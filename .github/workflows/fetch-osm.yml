@@ -1,0 +1,22 @@
+name: Fetch campus map data (OSM)
+on:
+  workflow_dispatch:
+  push:
+    paths: ['tools/fetch-osm.mjs']
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/fetch-osm.mjs
+      - name: Commit data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/client/public/data/campus-osm.json
+          git diff --cached --quiet || git commit -m "Update campus OSM data"
+          git push
