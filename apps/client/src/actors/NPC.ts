@@ -20,6 +20,7 @@ export const LINES_FLEE = ['Wahala dey o!', 'Run o!', 'Jesus!', 'Who dey drive l
 /** A campus pedestrian (students, staff, traders) or security guard. */
 const UP = new THREE.Vector3(0, 1, 0);
 const SKIN_TONES = [0x3b2416, 0x4a2c1a, 0x5a3520, 0x2e1c12, 0x6b4128, 0x51301d];
+const BAG_COLOURS = [0x1b1d22, 0x1f2c4d, 0x7a1f24, 0x3c4a34, 0x4a4f57, 0x9a6b2f, 0x2d5f8a];
 export function skinTone() { return new THREE.Color(pick(SKIN_TONES)).offsetHSL(0, 0, rand(-0.02, 0.02)); }
 
 export class NPC {
@@ -59,6 +60,8 @@ export class NPC {
     const tint = this.security ? new THREE.Color(0x3b4a2a) : new THREE.Color(pick(SHIRTS));
     const ok = await this.humanoid.init(`/assets/characters/npc/${model}.glb`, this.female ? rand(1.6, 1.72) : rand(1.68, 1.85), tint, skinTone());
     this.ready = ok;
+    // most students carry a bag
+    if (ok && !this.security && Math.random() < 0.72) this.humanoid.addBackpack(pick(BAG_COLOURS));
     return ok;
   }
 
