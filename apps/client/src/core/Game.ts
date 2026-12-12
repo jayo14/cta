@@ -19,7 +19,7 @@ import { clamp, pick, rand } from './math';
 interface Pickup { mesh: THREE.Object3D; value: number; t: number }
 type Flow = 'play' | 'busted' | 'wasted';
 
-const NPC_TARGET: Record<Quality, number> = { low: 12, medium: 22, high: 32 };
+const NPC_TARGET: Record<Quality, number> = { low: 14, medium: 26, high: 38 };
 const TRAFFIC_TARGET: Record<Quality, number> = { low: 7, medium: 12, high: 16 };
 
 export class Game {
@@ -234,7 +234,7 @@ export class Game {
   private async spawnStartingCrowd() {
     const s = this.world.spawn;
     const jobs: Promise<unknown>[] = [];
-    for (let i = 0; i < Math.min(NPC_TARGET[this.quality], 16); i++) jobs.push(this.spawnNPC(8, 90, s));
+    for (let i = 0; i < Math.min(NPC_TARGET[this.quality], 20); i++) jobs.push(this.spawnNPC(8, i < 8 ? 40 : 90, s));
     await Promise.all(jobs);
     // a gist group standing near the spawn
     this.npcs.slice(0, 3).forEach((n, i) => {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { loadGLTF, cloneScene, normalizeHeight } from '../core/Assets';
 import { clipsFor, type ClipName } from '../anim/AnimLibrary';
 import { mapSkeleton, type SlotMap } from '../anim/Retarget';
@@ -81,6 +82,21 @@ export class Humanoid {
     return true;
   }
 
+  /** Strap a school backpack to the upper spine so it follows the animation. */
+  addBackpack(color: THREE.ColorRepresentation) {
+    const bone = this.map.spine3 ?? this.map.spine2 ?? this.map.spine1;
+    if (!bone || !this.ready) return;
+    this.mixer.update(0);
+    this.root.updateMatrixWorld(true);
+    const at = this.root.worldToLocal(bone.getWorldPosition(new THREE.Vector3()));
+    const pack = backpackMesh(color);
+    // centre the pack slightly below the chest bone, against the back (model faces +Z)
+    pack.position.set(at.x, at.y - 0.12, at.z - 0.17);
+    this.root.add(pack);
+    this.root.updateMatrixWorld(true);
+    bone.attach(pack);
+  }
+
   has(name: ClipName) { return this.actions.has(name); }
 
   play(name: ClipName, fade = 0.2, opts: { once?: boolean; speed?: number; restart?: boolean } = {}) {
@@ -141,4 +157,29 @@ export class Humanoid {
     this.root.removeFromParent();
     this.mixer?.stopAllAction();
   }
+}
+
+const packGeo = (() => {
+  const body = new RoundedBoxGeometry(0.32, 0.4, 0.15, 2, 0.05);
+  const pocket = new RoundedBoxGeometry(0.24, 0.18, 0.06, 2, 0.025); pocket.translate(0, -0.08, -0.09);
+  const flap = new RoundedBoxGeometry(0.3, 0.08, 0.17, 2, 0.03); flap.translate(0, 0.17, -0.005);
+  return [body, pocket, flap];
+})();
+const strapGeo = new THREE.BoxGeometry(0.045, 0.42, 0.02);
+const strapMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
+const packMats = new Map<string, THREE.MeshStandardMaterial>();
+
+function backpackMesh(color: THREE.ColorRepresentation) {
+  const key = new THREE.Color(color).getHexString();
+  let mat = packMats.get(key);
+  if (!mat) { mat = new THREE.MeshStandardMaterial({ color, roughness: 0.85 }); packMats.set(key, mat); }
+  const g = new THREE.Group();
+  packGeo.forEach((geo, i) => {
+    const m = new THREE.Mesh(geo, i === 1 ? strapMat : mat);
+    m.castShadow = true; g.add(m);
+  });
+  for (const sx of [-0.09, 0.09]) {
+    const s = new THREE.Mesh(strapGeo, strapMat); s.position.set(sx, 0.02, 0.085); g.add(s);
+  }
+  return g;
 }
