@@ -71,6 +71,7 @@ export class Game {
     this.world = new OSMWorld(this.physics, this.scene);
     await this.world.load(progress);
     this.cam = new FollowCamera(this.r.camera, this.physics);
+    this.cam.yaw = this.world.spawnYaw;
     this.traffic = new TrafficManager(this.physics, this.world.roads, this.scene, this.vehicles);
 
     progress('Loading animations…');
@@ -82,6 +83,7 @@ export class Game {
     await this.player.init(custom, fallback);
     this.scene.add(this.player.humanoid.root);
     this.player.humanoid.root.position.copy(this.world.spawn);
+    this.player.humanoid.yaw = this.world.spawnYaw + Math.PI;
     this.player.onPunch = (o, d) => this.playerPunch(o, d);
     this.player.onUse = () => this.tryEnterVehicle();
 
@@ -161,6 +163,8 @@ export class Game {
 
   // ------------------------------------------------------------------ spawning
   private spawnVehicle(kind: VehicleKind, x: number, z: number, yaw: number, color?: number) {
+    const sp = this.world.spawn;
+    if (Math.hypot(x - sp.x, z - sp.z) < 5) return;
     const v = new Vehicle(this.physics, kind, new THREE.Vector3(x, 0.9, z), yaw, color);
     this.scene.add(v.root);
     this.vehicles.push(v);
@@ -173,12 +177,15 @@ export class Game {
     // a couple of kekes and a car right by the spawn, on the roadside
     const near = roads.nearestPoint(s.x, s.z);
     if (near) {
-      const [dx, dz] = near.dir, rx = -dz, rz = dx;
-      const yaw = Math.atan2(dx, dz);
-      const side = near.width / 2 - 1.0;
-      const kinds: VehicleKind[] = ['keke', 'keke', 'saloon', 'keke'];
+      const [dx, dz] = near.dir;
+      // park on the far side of the road from the player, a little up the avenue
+      const toPlayer = (s.x - near.p[0]) * -dz + (s.z - near.p[1]) * dx;
+      const sgn = toPlayer > 0 ? -1 : 1, rx = -dz * sgn, rz = dx * sgn;
+      const yaw = Math.atan2(dx, dz) + (sgn > 0 ? 0 : Math.PI);
+      const side = near.width / 2 - 1.1;
+      const kinds: VehicleKind[] = ['keke', 'saloon', 'keke', 'keke'];
       kinds.forEach((k, i) => {
-        const along = -16 + i * 10;
+        const along = -14 + i * 9;
         this.spawnVehicle(k, near.p[0] + dx * along + rx * side, near.p[1] + dz * along + rz * side, yaw);
       });
     }
@@ -186,7 +193,10 @@ export class Game {
     const [gx, gz] = this.world.mainGate;
     const g = roads.nearestPoint(gx, gz);
     if (g) {
-      const [dx, dz] = g.dir, rx = -dz, rz = dx, yaw = Math.atan2(dx, dz);
+      const [dx, dz] = g.dir;
+      // rank on the opposite side of the road from where the player starts
+      const ps = (s.x - g.p[0]) * -dz + (s.z - g.p[1]) * dx > 0 ? -1 : 1;
+      const rx = -dz * ps, rz = dx * ps, yaw = Math.atan2(dx, dz);
       for (let i = 0; i < 6; i++) {
         const along = 20 + i * 3.2;
         this.spawnVehicle('keke', g.p[0] + dx * along + rx * (g.width / 2 + 2.5), g.p[1] + dz * along + rz * (g.width / 2 + 2.5), yaw + Math.PI / 2);
