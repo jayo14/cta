@@ -8,6 +8,8 @@ export interface SaveData {
   time: number;
   pos: [number, number, number];
   stats: { hustles: number; earned: number };
+  /** ids of finished story missions */
+  missions?: string[];
   savedAt: number;
 }
 
