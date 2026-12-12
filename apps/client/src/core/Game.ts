@@ -13,6 +13,7 @@ import { Vehicle, type VehicleKind } from '../vehicles/Vehicle';
 import { TrafficManager, type AIDriver } from '../vehicles/Traffic';
 import { Wanted, type Crime } from '../gameplay/Wanted';
 import { loadAnimSource } from '../anim/AnimLibrary';
+import { writeSave, type SaveData } from '../gameplay/Save';
 import { clamp, pick, rand } from './math';
 
 interface Pickup { mesh: THREE.Object3D; value: number; t: number }
@@ -51,6 +52,8 @@ export class Game {
   private cashGeo = new THREE.BoxGeometry(0.16, 0.05, 0.08);
   private cashMat = new THREE.MeshStandardMaterial({ color: 0x7ac47a, emissive: 0x2a7a2a, emissiveIntensity: 0.6 });
   private sapaWarned = false;
+  private saveT = 30;
+  stats = { hustles: 0, earned: 0 };
   gender: 'male' | 'female' = 'male';
 
   constructor(container: HTMLElement, public quality: Quality) {
@@ -97,11 +100,37 @@ export class Game {
     this.wanted.onChange = (lvl, prev) => this.onWantedChange(lvl, prev);
   }
 
+  /** Restore a saved game (called after load, before start). */
+  applySave(d: SaveData) {
+    this.money = d.money; this.sapa = d.sapa; this.env.time = d.time; this.stats = { ...d.stats };
+    this.player.health = d.health;
+    const at = new THREE.Vector3(...d.pos);
+    this.player.respawn(at, this.scene);
+    this.player.health = Math.max(30, d.health);
+    this.resumed = true;
+  }
+  private resumed = false;
+
+  save() {
+    if (this.flow !== 'play' || !this.player) return false;
+    const p = this.player.position;
+    return writeSave({
+      gender: this.gender, money: this.money, sapa: this.sapa, health: this.player.health, time: this.env.time,
+      pos: [p.x, Math.max(p.y, 0) + 0.3, p.z], stats: this.stats,
+    });
+  }
+
   start() {
     this.hud.show();
+    window.addEventListener('beforeunload', () => { if (this.wanted.level === 0) this.save(); });
+    if (this.resumed) { this.hud.notify(`Welcome back. You get ₦${this.money.toLocaleString()}.`, 5000); this.audio.startAmbience(); this.loop(); return; }
     this.hud.notify(`<b>Welcome to LASUSTECH.</b> You be 100-level Jambite with ₦${this.money.toLocaleString()} for pocket. Sapa dey wait you.`, 7000);
     this.hud.notify('Find a <b>keke</b> and press <kbd>F</kbd> to drive. Press <kbd>P</kbd> to hide the controls.', 9000);
     this.audio.startAmbience();
+    this.loop();
+  }
+
+  private loop() {
     this.clock.start();
     const loop = () => {
       requestAnimationFrame(loop);
@@ -244,6 +273,10 @@ export class Game {
     this.updateWanted(dt);
     this.updateFlow(dt);
     this.updateSapa(dt);
+
+    // autosave while things are calm
+    this.saveT -= dt;
+    if (this.saveT <= 0) { this.saveT = 30; if (this.wanted.level === 0 && this.player.onFoot) this.save(); }
 
     this.spawnT -= dt;
     if (this.spawnT <= 0) { this.spawnT = 0.5; this.manageSpawns(); }
