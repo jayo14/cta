@@ -1,0 +1,71 @@
+import * as THREE from 'three';
+import { Physics, L, groups } from '../physics/Physics';
+import { clamp, damp, lerp, wrapAngle } from '../core/math';
+import type { Input } from '../core/Input';
+
+/** Third-person orbit camera with collision, vehicle chase mode and auto-recentre. */
+export class FollowCamera {
+  yaw = Math.PI;
+  pitch = -0.18;
+  distance = 4.2;
+  private curDist = 4.2;
+  private target = new THREE.Vector3();
+  private idle = 0;
+  fovKick = 0;
+  shake = 0;
+  mode: 'foot' | 'vehicle' = 'foot';
+  sensitivity = 0.0022;
+
+  constructor(public camera: THREE.PerspectiveCamera, private physics: Physics) {}
+
+  update(dt: number, input: Input, focus: THREE.Vector3, opts: { vehicleYaw?: number; vehicleSpeed?: number; vehicleSize?: number; excludeBody?: any }) {
+    const moved = Math.abs(input.mouseDX) + Math.abs(input.mouseDY) > 0;
+    this.yaw -= input.mouseDX * this.sensitivity;
+    this.pitch = clamp(this.pitch - input.mouseDY * this.sensitivity, -1.2, 0.6);
+    this.idle = moved ? 0 : this.idle + dt;
+    if (input.wheel) this.distance = clamp(this.distance + input.wheel * 0.6, 2.2, 12);
+
+    let height = 1.55, wantDist = this.distance, shoulder = 0.35;
+    if (this.mode === 'vehicle' && opts.vehicleYaw !== undefined) {
+      const size = opts.vehicleSize ?? 4.5;
+      wantDist = Math.max(this.distance, size * 1.25 + 1.5);
+      height = size * 0.35 + 0.8; shoulder = 0;
+      // auto chase: swing behind the vehicle when the player isn't steering the camera
+      if (this.idle > 1.0 && Math.abs(opts.vehicleSpeed ?? 0) > 2) {
+        const behind = (opts.vehicleSpeed ?? 0) >= 0 ? opts.vehicleYaw + Math.PI : opts.vehicleYaw;
+        this.yaw += wrapAngle(behind - this.yaw) * damp(3, dt);
+        this.pitch += (-0.2 - this.pitch) * damp(2, dt);
+      }
+      wantDist += clamp(Math.abs(opts.vehicleSpeed ?? 0) * 0.05, 0, 2.5);
+    }
+
+    this.target.lerp(new THREE.Vector3(focus.x, focus.y + height, focus.z), this.mode === 'vehicle' ? damp(14, dt) : 1);
+
+    const dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
+    const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    const pivot = this.target.clone().addScaledVector(right, shoulder); // over-the-right-shoulder
+
+    // collision: pull in when something is between pivot and camera
+    const hit = this.physics.raycast(pivot, dir, wantDist + 0.3, groups(L.CHARACTER, L.WORLD), opts.excludeBody);
+    const allowed = hit ? Math.max(0.6, hit.toi - 0.3) : wantDist;
+    this.curDist = allowed < this.curDist ? allowed : lerp(this.curDist, allowed, damp(4, dt));
+
+    const pos = pivot.clone().addScaledVector(dir, this.curDist);
+    if (pos.y < 0.3) pos.y = 0.3;
+    if (this.shake > 0) {
+      pos.x += (Math.random() - 0.5) * this.shake; pos.y += (Math.random() - 0.5) * this.shake;
+      this.shake = Math.max(0, this.shake - dt * 2);
+    }
+    this.camera.position.copy(pos);
+    this.camera.lookAt(pivot);
+    const fov = 60 + this.fovKick;
+    if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov = lerp(this.camera.fov, fov, damp(4, dt)); this.camera.updateProjectionMatrix(); }
+  }
+
+  /** Horizontal forward/right vectors for camera-relative movement. */
+  basis() {
+    const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); // forward x up
+    return { forward, right };
+  }
+}

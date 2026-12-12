@@ -1,0 +1,248 @@
+import * as THREE from 'three';
+import { Humanoid } from './Humanoid';
+import { CharacterBody } from './CharacterBody';
+import type { Physics } from '../physics/Physics';
+import type { RoadGraph } from '../world/RoadGraph';
+import { damp, pick, rand, wrapAngle } from '../core/math';
+
+export type NPCState = 'walk' | 'idle' | 'flee' | 'fight' | 'chase' | 'hit' | 'ragdoll' | 'down' | 'gone';
+
+export const MALE_MODELS = ['man_Casual', 'man_Casual2', 'man_Worker', 'man_Punk', 'man_Beach', 'man_Farmer', 'man_Suit'];
+export const FEMALE_MODELS = ['woman_Casual', 'woman_Formal', 'woman_Worker', 'woman_Punk', 'woman_Adventurer', 'woman_Suit'];
+const SHIRTS = [0x1d5e33, 0x9b2226, 0x264653, 0xe9c46a, 0x6a4c93, 0x2a9d8f, 0xd62828, 0xf77f00, 0x3a86ff, 0x8338ec, 0xffbe0b];
+
+export const LINES_BEG_YES = ['Take ₦{n}, go buy pure water.', 'Ehen, small thing. ₦{n}.', 'You dey owe me o! ₦{n}.', 'God dey. Take ₦{n}.'];
+export const LINES_BEG_NO = ['Abeg comot for my front!', 'Na me be your papa?', 'I no get change.', 'Sapa dey hold me too, my guy.', 'Go and meet your course rep.'];
+export const LINES_HIT = ['Ah! You don craze?!', 'Na fight you want?', 'Security! Security!', 'Who send you?!', 'You go see!'];
+export const LINES_FLEE = ['Wahala dey o!', 'Run o!', 'Jesus!', 'Who dey drive like this?!'];
+
+/** A campus pedestrian (students, staff, traders) or security guard. */
+const UP = new THREE.Vector3(0, 1, 0);
+const SKIN_TONES = [0x3b2416, 0x4a2c1a, 0x5a3520, 0x2e1c12, 0x6b4128, 0x51301d];
+export function skinTone() { return new THREE.Color(pick(SKIN_TONES)).offsetHSL(0, 0, rand(-0.02, 0.02)); }
+
+export class NPC {
+  humanoid: Humanoid;
+  body: CharacterBody;
+  state: NPCState = 'walk';
+  health = 100;
+  money = Math.floor(rand(50, 900));
+  brave = Math.random() < 0.3;
+  female: boolean;
+  security = false;
+  edge = 0; toNode = 0; side = 1;
+  private target = new THREE.Vector3();
+  private vel = new THREE.Vector3();
+  private stuck = 0;
+  private timer = 0;
+  private punchCd = 0;
+  private punchLand = 0;
+  private detour = 0;
+  private detourT = 0;
+  threat = new THREE.Vector3();
+  walkSpeed = rand(1.1, 1.6);
+  ready = false;
+  /** Set by game: callback when this NPC lands a punch on the player */
+  onPunchPlayer?: (npc: NPC) => void;
+
+  constructor(private physics: Physics, pos: THREE.Vector3, female = Math.random() < 0.45, security = false) {
+    this.female = female;
+    this.security = security;
+    if (security) { this.brave = true; this.walkSpeed = 1.3; }
+    this.humanoid = new Humanoid(physics);
+    this.body = new CharacterBody(physics, pos);
+  }
+
+  async init() {
+    const model = this.security ? 'man_Swat' : pick(this.female ? FEMALE_MODELS : MALE_MODELS);
+    const tint = this.security ? new THREE.Color(0x3b4a2a) : new THREE.Color(pick(SHIRTS));
+    const ok = await this.humanoid.init(`/assets/characters/npc/${model}.glb`, this.female ? rand(1.6, 1.72) : rand(1.68, 1.85), tint, skinTone());
+    this.ready = ok;
+    return ok;
+  }
+
+  get position() {
+    if (this.state === 'ragdoll' || this.state === 'down') return this.humanoid.ragdoll.pelvisPosition();
+    return this.body.feet.clone();
+  }
+  get alive() { return this.state !== 'down' && this.state !== 'gone'; }
+  get upright() { return this.state !== 'ragdoll' && this.state !== 'down' && this.state !== 'gone'; }
+
+  placeOnRoad(roads: RoadGraph, edge: number, t: number) {
+    const e = roads.edges[edge];
+    this.edge = edge;
+    this.toNode = Math.random() < 0.5 ? e.a : e.b;
+    this.side = Math.random() < 0.5 ? 1 : -1;
+    const a = roads.nodes[e.a], b = roads.nodes[e.b];
+    const p = this.sidewalkPoint(roads, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t);
+    this.body.teleport(new THREE.Vector3(p.x, 0.05, p.z));
+    this.humanoid.root.position.copy(this.body.feet);
+    this.humanoid.yaw = Math.random() * Math.PI * 2;
+  }
+
+  private sidewalkPoint(roads: RoadGraph, x: number, z: number) {
+    const e = roads.edges[this.edge], a = roads.nodes[e.a], b = roads.nodes[e.b];
+    const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
+    const rx = -dz / l, rz = dx / l;
+    const off = (e.width / 2 + 1.4) * this.side;
+    return new THREE.Vector3(x + rx * off, 0, z + rz * off);
+  }
+
+  update(dt: number, roads: RoadGraph, playerPos: THREE.Vector3, playerOnFoot: boolean) {
+    if (!this.ready) return;
+    const h = this.humanoid;
+    if (this.state === 'gone') return;
+    if (this.state === 'ragdoll' || this.state === 'down') {
+      h.update(dt);
+      this.timer += dt;
+      if (this.state === 'ragdoll' && this.timer > 3.5 && h.ragdoll.speed() < 0.5) this.getUp();
+      return;
+    }
+    this.punchCd -= dt;
+    if (this.punchLand > 0) {
+      this.punchLand -= dt;
+      if (this.punchLand <= 0 && this.body.feet.distanceTo(playerPos) < 1.8) this.onPunchPlayer?.(this);
+    }
+    let speed = 0;
+    let anim: 'walk' | 'run' | 'idle' | 'talk' = 'idle';
+    const pos = this.body.feet;
+
+    switch (this.state) {
+      case 'walk': {
+        const node = roads.nodes[this.toNode];
+        this.target.copy(this.sidewalkPoint(roads, node.x, node.z));
+        if (this.target.distanceTo(pos) < 1.4) {
+          const ne = roads.nextEdge(this.toNode, this.edge, Math.random, false);
+          const from = this.toNode;
+          this.edge = ne; this.toNode = roads.other(ne, from);
+          if (Math.random() < 0.04) { this.state = 'idle'; this.timer = rand(3, 9); }
+        }
+        speed = this.walkSpeed; anim = 'walk';
+        break;
+      }
+      case 'idle':
+        this.timer -= dt; anim = this.timer > 2 && Math.random() < 0.002 ? 'talk' : 'idle';
+        if (this.timer <= 0) this.state = 'walk';
+        break;
+      case 'flee': {
+        const away = pos.clone().sub(this.threat).setY(0);
+        if (away.lengthSq() < 0.01) away.set(Math.random() - 0.5, 0, Math.random() - 0.5);
+        this.target.copy(pos).add(away.normalize().multiplyScalar(5));
+        speed = 5.6; anim = 'run';
+        this.timer -= dt;
+        if (this.timer <= 0) this.resumeWalking(roads);
+        break;
+      }
+      case 'fight':
+      case 'chase': {
+        this.target.copy(playerPos);
+        const d = playerPos.distanceTo(pos);
+        this.timer -= dt;
+        if (this.state === 'fight' && (this.timer <= 0 || d > 30)) { this.resumeWalking(roads); break; }
+        if (d < 1.3 && playerOnFoot) {
+          speed = 0; anim = 'idle';
+          this.face(playerPos, dt);
+          if (this.punchCd <= 0) {
+            this.punchCd = this.security ? 1.0 : 1.3;
+            h.play(Math.random() < 0.5 ? 'Punch_Jab' : 'Punch_Cross', 0.08, { once: true, restart: true, speed: 1.4 });
+            this.punchLand = 0.25;
+          }
+        } else { speed = this.security ? 5.4 : 4.6; anim = 'run'; }
+        break;
+      }
+      case 'hit':
+        this.timer -= dt;
+        if (this.timer <= 0) this.state = this.brave ? 'fight' : 'flee', this.timer = this.brave ? 15 : 10;
+        break;
+    }
+
+    // steer toward target (with a temporary detour when something is in the way)
+    const to = this.target.clone().sub(pos).setY(0);
+    if (this.detourT > 0) { this.detourT -= dt; to.applyAxisAngle(UP, this.detour); }
+    const dist = to.length();
+    const want = dist > 0.2 && speed > 0 ? to.multiplyScalar(speed / dist) : new THREE.Vector3();
+    this.vel.lerp(want, damp(8, dt));
+    if (this.vel.lengthSq() > 0.05) {
+      h.yaw += wrapAngle(Math.atan2(this.vel.x, this.vel.z) - h.yaw) * damp(8, dt);
+    }
+    const before = pos.clone();
+    this.body.move(this.vel.x, this.vel.z, dt);
+    h.root.position.copy(this.body.feet);
+    const moved = this.body.feet.distanceTo(before) / Math.max(dt, 1e-3);
+    if (speed > 0.5 && moved < speed * 0.25) this.stuck += dt; else this.stuck = Math.max(0, this.stuck - dt);
+    if ((this.state === 'chase' || this.state === 'flee' || this.state === 'fight') && this.stuck > 0.5) {
+      this.stuck = 0; this.detour = (Math.random() < 0.5 ? 1 : -1) * rand(0.9, 1.5); this.detourT = rand(1.2, 2.2);
+    }
+    if (this.stuck > 1.5) { this.stuck = 0; if (this.state === 'walk') { this.side *= -1; this.toNode = roads.other(this.edge, this.toNode); } }
+
+    const busy = h.currentName.startsWith('Punch') && h.progress < 0.95 || h.currentName.startsWith('Hit_') && h.progress < 0.9;
+    if (!busy) {
+      const v = this.vel.length();
+      if (anim === 'run' && v > 2.5) h.play(v > 5 ? 'Sprint_Loop' : 'Jog_Fwd_Loop', 0.25, { speed: v / (v > 5 ? 6.8 : 3.9) });
+      else if (v > 0.3) h.play(this.female && h.has('Walk_Formal_Loop') && this.walkSpeed < 1.3 ? 'Walk_Formal_Loop' : 'Walk_Loop', 0.3, { speed: v / 1.5 });
+      else h.play(anim === 'talk' ? 'Idle_Talking_Loop' : 'Idle_Loop', 0.3);
+    }
+    h.update(dt);
+  }
+
+  private face(p: THREE.Vector3, dt: number) {
+    const d = p.clone().sub(this.body.feet);
+    this.humanoid.yaw += wrapAngle(Math.atan2(d.x, d.z) - this.humanoid.yaw) * damp(10, dt);
+  }
+
+  resumeWalking(roads: RoadGraph) {
+    const near = roads.nearestPoint(this.body.feet.x, this.body.feet.z);
+    if (near) {
+      this.edge = near.edge;
+      const e = roads.edges[near.edge];
+      this.toNode = Math.random() < 0.5 ? e.a : e.b;
+      this.side = Math.random() < 0.5 ? 1 : -1;
+    }
+    this.state = 'walk';
+  }
+
+  panic(from: THREE.Vector3) {
+    if (!this.upright || this.state === 'fight' || this.state === 'chase') return;
+    this.threat.copy(from);
+    this.state = 'flee'; this.timer = rand(6, 11);
+  }
+
+  /** Punched by the player. Returns true if knocked down. */
+  punched(dir: THREE.Vector3, dmg: number) {
+    if (!this.upright) return false;
+    this.health -= dmg;
+    if (this.health <= 35) {
+      this.ragdoll(dir.clone().multiplyScalar(2.5), dir.clone().multiplyScalar(110).setY(40));
+      return true;
+    }
+    this.humanoid.play(Math.random() < 0.5 ? 'Hit_Head' : 'Hit_Chest', 0.05, { once: true, restart: true, speed: 1.3 });
+    this.state = 'hit'; this.timer = 0.5;
+    return false;
+  }
+
+  ragdoll(velocity: THREE.Vector3, impulse?: THREE.Vector3, at?: THREE.Vector3) {
+    if (!this.upright) return;
+    this.humanoid.update(0);
+    this.body.setEnabled(false);
+    this.humanoid.goRagdoll(velocity, impulse, at);
+    this.state = this.health <= 0 ? 'down' : 'ragdoll';
+    this.timer = 0;
+  }
+
+  private getUp() {
+    const p = this.humanoid.recover();
+    this.body.setEnabled(true);
+    this.body.teleport(new THREE.Vector3(p.x, 0.1, p.z));
+    this.humanoid.root.position.copy(this.body.feet);
+    this.health = Math.max(this.health, 40);
+    this.state = this.brave ? 'fight' : 'flee';
+    this.threat.copy(this.body.feet).add(new THREE.Vector3(1, 0, 0));
+    this.timer = 10;
+  }
+
+  dispose() {
+    this.state = 'gone';
+    this.humanoid.dispose();
+    this.body.dispose();
+  }
+}

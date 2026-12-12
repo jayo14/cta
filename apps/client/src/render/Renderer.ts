@@ -1,0 +1,95 @@
+import * as THREE from 'three';
+import {
+  EffectComposer, RenderPass, EffectPass, BloomEffect, SMAAEffect, ToneMappingEffect, ToneMappingMode,
+  VignetteEffect, BrightnessContrastEffect, HueSaturationEffect,
+} from 'postprocessing';
+import { N8AOPostPass } from 'n8ao';
+
+export type Quality = 'low' | 'medium' | 'high';
+
+export class Renderer {
+  renderer: THREE.WebGLRenderer;
+  scene = new THREE.Scene();
+  camera: THREE.PerspectiveCamera;
+  composer!: EffectComposer;
+  quality: Quality;
+  private ao?: N8AOPostPass;
+  private aoDisabled = false;
+  private frameNo = 0;
+
+  constructor(container: HTMLElement, quality: Quality) {
+    this.quality = quality;
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, depth: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality === 'high' ? 1.5 : quality === 'medium' ? 1 : 0.75));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap; // r18x: PCFSoftShadowMap is gone; PCF is now soft
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.NoToneMapping; // done in post
+    container.appendChild(this.renderer.domElement);
+
+    this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 3500);
+    this.buildComposer();
+    window.addEventListener('resize', () => this.resize());
+  }
+
+  private buildComposer() {
+    const { renderer, scene, camera, quality } = this;
+    this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
+    if (quality !== 'low' && !this.aoDisabled) {
+      this.ao = new N8AOPostPass(scene, camera, window.innerWidth, window.innerHeight);
+      this.ao.configuration.aoRadius = 2.5;
+      this.ao.configuration.distanceFalloff = 1.0;
+      this.ao.configuration.intensity = 2.2;
+      this.ao.configuration.halfRes = quality === 'medium';
+      this.ao.configuration.gammaCorrection = false;
+      this.ao.setQualityMode(quality === 'high' ? 'Medium' : 'Performance');
+      this.composer.addPass(this.ao as any);
+    } else {
+      this.composer.addPass(new RenderPass(scene, camera));
+    }
+    const bloom = new BloomEffect({ intensity: 0.45, luminanceThreshold: 0.97, luminanceSmoothing: 0.08, mipmapBlur: true, radius: 0.6 });
+    const tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX });
+    const grade = new HueSaturationEffect({ saturation: 0.18 });
+    const contrast = new BrightnessContrastEffect({ contrast: 0.1 });
+    const vignette = new VignetteEffect({ darkness: 0.45, offset: 0.3 });
+    const effects: any[] = quality === 'low' ? [tone, grade, contrast, vignette] : [bloom, tone, grade, contrast, vignette];
+    this.composer.addPass(new EffectPass(camera, ...effects));
+    this.composer.addPass(new EffectPass(camera, new SMAAEffect()));
+  }
+
+  /**
+   * Safety net: some GPU/driver combos render N8AO's output as pure black. Sample the canvas a few
+   * frames in; if the AO path is black, fall back to a plain render pass for the rest of the session.
+   */
+  private checkOutput() {
+    const gl = this.renderer.getContext();
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    const px = new Uint8Array(4);
+    let sum = 0;
+    for (let i = 1; i <= 4; i++) for (let j = 1; j <= 3; j++) {
+      gl.readPixels(Math.floor((w * i) / 5), Math.floor((h * j) / 4), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      sum += px[0] + px[1] + px[2];
+    }
+    if (sum === 0) {
+      console.warn('[renderer] post-processing produced a black frame; disabling ambient occlusion');
+      this.aoDisabled = true; this.ao = undefined;
+      this.composer.dispose();
+      this.buildComposer();
+    }
+  }
+
+  resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+    this.composer.setSize(w, h);
+  }
+
+  render(dt: number) {
+    this.composer.render(dt);
+    this.frameNo++;
+    if (this.ao && (this.frameNo === 20 || this.frameNo === 120)) this.checkOutput();
+  }
+}

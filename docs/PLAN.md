@@ -1,4 +1,4 @@
-# CTA — Campus Theft Auto: Build Plan (draft for review)
+# CTA — Campus Theft Auto: Build Plan
 
 > A gritty, browser-native 3D open-world game. You start as a broke 100-level Jambite and hustle — on foot and by keke — through sapa, clearance bureaucracy and strict lecturers, all the way to a signed-out graduate. Shared, multiplayer campus.
 
@@ -34,21 +34,18 @@
 
 ---
 
-## 2. The world: "Federal University of [Fictional Name]"
+## 2. The world: LASUSTECH, Ikorodu (real map)
 
-A fictional Nigerian campus of about 1.5 × 1.5 km, inspired by real campuses but not copied from any one:
+The campus is the real **Lagos State University of Science and Technology** (formerly LASPOTECH), Ikorodu, built from **OpenStreetMap** data (© OpenStreetMap contributors, ODbL):
 
-- **Main Gate**: security post, keke park, and hawkers outside
-- **The Quad**: central open space, the multiplayer hub
-- **Senate Building**: the final boss of bureaucracy (clearance, signatures)
-- **Faculties**: Engineering, Sciences, Arts, Social Sciences, Law, each with lecture theatres
-- **Hostels**: male/female halls, off-campus "lodges" (your safehouse and save point)
-- **Library**, **Sports complex**, **Chapel/Mosque**, **Health centre**
-- **Buka / cafeteria row**, **Photocopy & typing shops**, **POS stands**, **"Shoprite" stand-in**
-- **Staff quarters**: lecturers' houses (high-risk area)
-- **Ring road and back roads**: keke routes, speed bumps, potholes, a flooded dip in the rainy season
-
-The layout is **procedurally assisted**: a hand-authored road graph and zone map (JSON) feed generators that place buildings, fences, trees, streetlights, gutters and props. That keeps it editable and lets us grow the map.
+- `tools/fetch-osm.mjs` pulls a 2.9 × 2.4 km box around the campus (roads, 3,700 building footprints, pitches, parking, the campus boundary). A GitHub Action runs it, because Overpass is not reachable from every machine, and commits `apps/client/public/data/campus-osm.json`.
+- At load, `OSMWorld` turns that into geometry:
+  - Extruded buildings with procedural Nigerian facades (louvres, burglar-proof bars, rain streaks) and zinc hip roofs or flat roofs with parapets.
+  - Asphalt and laterite road ribbons that also feed the traffic road graph.
+  - The campus perimeter wall and the main gate arch.
+  - Palms, trees and street lamps.
+- OSM has footprints but few names. `apps/client/public/data/campus-places.json` maps building ids to names and roles (Senate, Library, faculties, SUB/cafeteria, Health Centre, hostels…). **These are best guesses: correct them from real knowledge of the campus.**
+- Outside the wall is real Ikorodu: the surrounding streets and houses come from the same data.
 
 ---
 
@@ -189,14 +186,30 @@ A pnpm monorepo, so client and server share the same types and game data.
 
 ---
 
-## 8. Questions for you
+## 8. Decisions (signed off)
 
-1. **Art direction**: stylised realism (recommended, achievable) or pushing toward photoreal (needs bought or commissioned assets)?
-2. **Assets**: do you have, or plan to buy, any 3D models (characters, keke, buildings)? Or should I go fully CC0 plus procedural?
-3. **Campus**: fully fictional, or loosely inspired by a specific school (UNILAG, UI, OAU, UNN…)?
-4. **Platform priority**: desktop browser first (recommended), or mobile from day one?
-5. **Multiplayer timing**: fine to land it at M8 after the single-player slice, or do you need it earlier?
-6. **Tone**: how far does "theft" go? I'd keep it comedic and satirical (commandeering kekes, scams, chases), with no gore.
-7. **Hosting**: OK with Vercel (client) plus Fly.io or Render (server), or something else?
+1. **Art**: stylised realism, everything free (CC0 + procedural), achievable in a browser.
+2. **Assets**: the owner supplies male/female protagonist models. Everything else is CC0: Quaternius characters and nature, Kenney props and sounds, and the Universal Animation Library. Vehicles (keke, saloon, danfo) are procedural.
+3. **Campus**: the real LASUSTECH, from OpenStreetMap (see §2).
+4. **Platform**: desktop first.
+5. **Multiplayer**: at M8.
+6. **Tone**: comedic and satirical, but with GTA-style physics and core player actions.
+7. **Hosting**: Vercel (client) plus Fly.io or Render (server, M8).
 
-Once you sign off (or change any of this), I'll start with **M0 → M1** and push each milestone to the branch.
+## 9. Status
+
+**Vertical slice built** (M0 to most of M5). It is playable in the browser:
+
+| Area | What works |
+|---|---|
+| World | Real LASUSTECH and Ikorodu from OSM. Building signs, campus wall and gate, trees, street lamps that switch on at dusk. Day/night cycle with a physical sky, shadows and post-FX (AgX, bloom, AO with automatic fallback). |
+| Player | Third-person controller with walk, jog, sprint (stamina), jump and punch combos. 46 retargeted animation clips. Ragdoll on hits and bail-outs, then getting back up. |
+| Vehicles | Rapier raycast-vehicle physics for keke (3 wheels), saloon and danfo. Grip-limited steering, handbrake slides, drag, anti-roll, air control, crash damage, flip upright, headlights, engine audio and horn. |
+| Interactions | Enter and exit vehicles. Drag drivers out (carjack). Run people over (ragdoll). Punch, knock out and loot cash. Beg for money. Buy food at the SUB. |
+| Living campus | Pedestrians on sidewalks who walk, idle, flee, fight back and call security. AI traffic that keeps lanes, slows for corners, honks and reverses when stuck. |
+| Wahala | 5-level heat from witnessed crimes. Security guards on foot and in patrol cars, line-of-sight evasion, busted and fainted flows with fines and respawn. |
+| Survival | Sapa meter (hunger) drains and then hurts. Money HUD, minimap with blips, location names. |
+
+**Next:** hustle missions (M5 remainder), saves, then M6 (academics and clearance story).
+
+Run it: `pnpm install && pnpm dev`, then open http://localhost:5173.
