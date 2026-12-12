@@ -30,7 +30,7 @@ export function loadTemplate(url: string, height = 1.75): Promise<Template | nul
       const map = mapSkeleton(scene, gltf);
       const { clips } = await clipsFor(scene, gltf, map);
       normalizeHeight(scene, height);
-      return { scene, clips, height, map };
+      return { scene, clips: [...clips, ...splitBody(clips, map)], height, map };
     })();
     templates.set(url, p);
   }
@@ -104,8 +104,33 @@ export class Humanoid {
 
   has(name: ClipName) { return this.actions.has(name); }
 
+  /** Upper-body layer (e.g. pistol aim) playing over the legs' locomotion; null returns to full-body clips. */
+  upper?: THREE.AnimationAction;
+  upperName = '';
+  setUpper(name: ClipName | null, fade = 0.15, opts: { once?: boolean; restart?: boolean; speed?: number } = {}) {
+    if (!this.ready || this.ragdoll.active) return;
+    if (!name) {
+      if (!this.upper) return;
+      this.upper.fadeOut(fade); this.upper = undefined; this.upperName = '';
+      if (this.currentName) this.play(this.currentName as ClipName, fade, { restart: true, speed: this.current?.timeScale });
+      return;
+    }
+    const a = this.actions.get(name + '__U');
+    if (!a) return;
+    if (this.upper === a && !opts.restart) return;
+    const wasLayered = !!this.upper;
+    a.reset(); a.enabled = true; a.timeScale = opts.speed ?? 1;
+    a.setLoop(opts.once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = !!opts.once;
+    a.setEffectiveWeight(1);
+    if (this.upper && this.upper !== a) a.crossFadeFrom(this.upper, fade, true); else a.fadeIn(fade);
+    a.play();
+    this.upper = a; this.upperName = name;
+    if (!wasLayered && this.currentName) this.play(this.currentName as ClipName, fade, { restart: true, speed: this.current?.timeScale });
+  }
+  get upperProgress() { const a = this.upper; return a ? a.time / a.getClip().duration : 1; }
+
   play(name: ClipName, fade = 0.2, opts: { once?: boolean; speed?: number; restart?: boolean } = {}) {
-    const a = this.actions.get(name);
+    const a = (this.upper && this.actions.get(name + '__L')) || this.actions.get(name);
     if (!a) return undefined;
     if (this.current === a && !opts.restart) { if (opts.speed) a.timeScale = opts.speed; return a; }
     a.reset();
@@ -143,7 +168,7 @@ export class Humanoid {
   goRagdoll(velocity: THREE.Vector3, impulse?: THREE.Vector3, at?: THREE.Vector3) {
     if (!this.ready || this.ragdoll.active) return;
     this.mixer.stopAllAction();
-    this.current = undefined; this.currentName = '';
+    this.current = undefined; this.currentName = ''; this.upper = undefined; this.upperName = '';
     this.ragdoll.activate(this.model, velocity, impulse, at);
   }
 
@@ -187,4 +212,21 @@ function backpackMesh(color: THREE.ColorRepresentation) {
     const s = new THREE.Mesh(strapGeo, strapMat); s.position.set(sx, 0.02, 0.085); g.add(s);
   }
   return g;
+}
+
+/** Upper/lower body variants of clips, so an aim pose can layer over walking. */
+const UPPER_CLIPS = ['Pistol_Aim_Neutral', 'Pistol_Idle_Loop', 'Pistol_Shoot', 'Pistol_Reload'];
+const LOWER_CLIPS = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Jump_Loop', 'Jump_Land', 'Jump_Start', 'Crouch_Idle_Loop'];
+function splitBody(clips: THREE.AnimationClip[], map: SlotMap) {
+  const top = map.spine2 ?? map.spine3 ?? map.spine1;
+  if (!top) return [];
+  const upper = new Set<string>();
+  top.traverse((o) => upper.add(o.name));
+  const isUpper = (t: THREE.KeyframeTrack) => upper.has(t.name.slice(0, t.name.lastIndexOf('.')));
+  const out: THREE.AnimationClip[] = [];
+  for (const c of clips) {
+    if (UPPER_CLIPS.includes(c.name)) out.push(new THREE.AnimationClip(c.name + '__U', c.duration, c.tracks.filter(isUpper)));
+    if (LOWER_CLIPS.includes(c.name)) out.push(new THREE.AnimationClip(c.name + '__L', c.duration, c.tracks.filter((t) => !isUpper(t))));
+  }
+  return out;
 }

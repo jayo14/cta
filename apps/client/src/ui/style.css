@@ -67,7 +67,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .help { position: absolute; right: 24px; top: 140px; background: rgba(0,0,0,.65); padding: 12px 16px; border-radius: 8px; font-size: 13px; line-height: 1.9; }
 .help b { color: var(--gold); }
 #clicktoplay { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); background: rgba(0,0,0,.7); padding: 14px 22px; border-radius: 8px; font-weight: 700; }
-#crosshair { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; background: #fff; border-radius: 50%; opacity: .7; }
+#crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; background: #fff; border: 1px solid #000; border-radius: 50%; display: none; }
+#hud .weapon { display: none; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 6px; font: 400 26px Impact, sans-serif; text-shadow: 0 2px 0 #000; }
 
 #pause { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
   background: rgba(8,10,14,.72); backdrop-filter: blur(4px); pointer-events: auto; z-index: 10; }
