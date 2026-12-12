@@ -11,7 +11,7 @@ export class Environment {
   sun = new THREE.DirectionalLight(0xffffff, 3);
   hemi = new THREE.HemisphereLight(0xbfd8ff, 0x6b5a45, 0.6);
   /** Hours, 0–24 */
-  time = 16.6;
+  time = 18.05; // golden hour
   /** Real seconds per in-game hour */
   secondsPerHour = 60;
   private pmrem: THREE.PMREMGenerator;
@@ -24,15 +24,43 @@ export class Environment {
   daylight = 1;
   fog: THREE.Fog;
   shadowTarget = new THREE.Vector3();
+  private nightDome: THREE.Mesh;
+
+  /** Night sky: deep blue zenith, sodium-orange light pollution on the horizon (Lagos never gets truly dark), stars. */
+  private makeNightDome() {
+    const mat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+      uniforms: { opacity: { value: 0 } },
+      vertexShader: `varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        uniform float opacity; varying vec3 vDir;
+        float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+        void main() {
+          float h = clamp(vDir.y, 0.0, 1.0);
+          vec3 zenith = vec3(0.012, 0.022, 0.06), mid = vec3(0.03, 0.05, 0.11), glow = vec3(0.22, 0.12, 0.06);
+          vec3 c = mix(mid, zenith, smoothstep(0.05, 0.6, h));
+          c += glow * exp(-h * 9.0);
+          vec3 cell = floor(vDir * 380.0);
+          float s = step(0.9975, hash(cell)) * smoothstep(0.15, 0.5, h);
+          c += vec3(s) * 0.6;
+          gl_FragColor = vec4(c, opacity);
+        }`,
+    });
+    const m = new THREE.Mesh(new THREE.SphereGeometry(3500, 32, 16), mat);
+    m.renderOrder = -1; m.frustumCulled = false;
+    return m;
+  }
 
   constructor(private scene: THREE.Scene, private renderer: THREE.WebGLRenderer, shadowRes: number) {
     this.sky.scale.setScalar(4000);
     const u = this.sky.material.uniforms;
-    u.turbidity.value = 6; // dusty harmattan-ish haze
+    u.turbidity.value = 4.5; // light dusty haze
     u.rayleigh.value = 1.6;
-    u.mieCoefficient.value = 0.006;
+    u.mieCoefficient.value = 0.004;
     u.mieDirectionalG.value = 0.85;
     scene.add(this.sky);
+    this.nightDome = this.makeNightDome();
+    scene.add(this.nightDome);
 
     this.envSky.scale.setScalar(100);
     Object.assign(this.envSky.material.uniforms, {});
@@ -43,6 +71,7 @@ export class Environment {
     this.sun.shadow.mapSize.set(shadowRes, shadowRes);
     const s = 70;
     Object.assign(this.sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 600 });
+    this.sun.shadow.camera.updateProjectionMatrix();
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.04;
     scene.add(this.sun, this.sun.target, this.hemi);
@@ -69,7 +98,7 @@ export class Environment {
     const lightDir = isDay ? this.sunDir.clone() : new THREE.Vector3(-Math.cos(ang), Math.max(0.35, -elev), -0.2).normalize();
 
     this.daylight = clamp((elev + 0.08) / 0.35, 0, 1);
-    const golden = clamp(1 - Math.abs(elev) / 0.35, 0, 1) * (isDay ? 1 : 0);
+    const golden = clamp(1 - Math.abs(elev) / 0.7, 0, 1) * (isDay ? 1 : 0);
 
     const u = this.sky.material.uniforms;
     u.sunPosition.value.copy(this.sunDir).multiplyScalar(1000);
@@ -78,29 +107,33 @@ export class Environment {
     ue.sunPosition.value.copy(u.sunPosition.value);
 
     // Sun light
-    const sunColor = new THREE.Color().setRGB(1, lerp(0.95, 0.62, golden), lerp(0.88, 0.38, golden));
+    const sunColor = new THREE.Color().setRGB(1, lerp(0.95, 0.62, golden), lerp(0.88, 0.32, golden));
     const moonColor = new THREE.Color(0x8fa6d8);
     this.sun.color.copy(isDay ? sunColor : moonColor);
-    this.sun.intensity = isDay ? lerp(0.2, 2.6, clamp(elev / 0.4, 0, 1)) : 1.1;
+    this.sun.intensity = isDay ? lerp(0.3, 2.1, clamp(elev / 0.3, 0, 1)) : 0.9;
     this.sun.position.copy(focus).addScaledVector(lightDir, 250);
     // Snap the shadow camera to texels to reduce shimmering
     this.sun.target.position.copy(focus);
     this.sun.target.updateMatrixWorld();
 
-    this.hemi.intensity = lerp(0.75, 0.6, this.daylight);
+    this.hemi.intensity = lerp(0.6, lerp(0.38, 0.26, golden), this.daylight);
     this.hemi.color.setHSL(0.61, 0.55, lerp(0.5, 0.75, this.daylight));
-    this.hemi.groundColor.setHSL(0.08, 0.3, lerp(0.12, 0.3, this.daylight));
+    this.hemi.groundColor.setHSL(0.07, lerp(0.3, 0.55, golden), lerp(0.12, 0.3, this.daylight));
 
     // Fog tint follows the sky
-    const fogDay = new THREE.Color(0xd8cdb2), fogGold = new THREE.Color(0xe0a878), fogNight = new THREE.Color(0x0d1220);
-    const fc = fogNight.clone().lerp(fogDay, this.daylight).lerp(fogGold, golden * 0.6);
+    const fogDay = new THREE.Color(0xc9d3dc), fogGold = new THREE.Color(0xe7b98a), fogNight = new THREE.Color(0x141a2a);
+    const fc = fogNight.clone().lerp(fogDay, this.daylight).lerp(fogGold, golden * 0.75);
     this.fog.color.copy(fc);
-    this.fog.near = lerp(60, 150, this.daylight);
-    this.fog.far = lerp(500, 1400, this.daylight);
+    this.fog.near = lerp(80, 250, this.daylight);
+    this.fog.far = lerp(700, 1900, this.daylight);
+    (this.nightDome.material as THREE.ShaderMaterial).uniforms.opacity.value = 1 - this.daylight;
+    this.nightDome.position.copy(focus);
     this.renderer.setClearColor(fc);
 
     // Night sky: darken the dome
-    (this.sky.material as THREE.ShaderMaterial).uniforms.rayleigh.value = lerp(0.3, 1.6, this.daylight);
+    (this.sky.material as THREE.ShaderMaterial).uniforms.rayleigh.value = lerp(0.3, lerp(1.6, 3.2, golden), this.daylight);
+    u.turbidity.value = lerp(4.5, 10, golden);
+    u.mieDirectionalG.value = lerp(0.8, 0.93, golden);
 
     // Refresh image-based lighting every ~10 in-game minutes
     if (Math.abs(this.time - this.lastEnvTime) > 0.16) {
@@ -108,7 +141,7 @@ export class Environment {
       this.envRT?.dispose();
       this.envRT = this.pmrem.fromScene(this.envScene as any, 0, 0.1, 1000);
       this.scene.environment = this.envRT.texture;
-      this.scene.environmentIntensity = lerp(0.4, 0.55, this.daylight);
+      this.scene.environmentIntensity = lerp(0.4, lerp(0.22, 0.16, golden), this.daylight);
     }
   }
 

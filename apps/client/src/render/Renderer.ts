@@ -49,7 +49,7 @@ export class Renderer {
       this.composer.addPass(new RenderPass(scene, camera));
     }
     const bloom = new BloomEffect({ intensity: 0.45, luminanceThreshold: 0.97, luminanceSmoothing: 0.08, mipmapBlur: true, radius: 0.6 });
-    const tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX });
+    const tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
     const grade = new HueSaturationEffect({ saturation: 0.18 });
     const contrast = new BrightnessContrastEffect({ contrast: 0.1 });
     const vignette = new VignetteEffect({ darkness: 0.45, offset: 0.3 });
