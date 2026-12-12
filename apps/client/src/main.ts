@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { Game } from './core/Game';
 import type { Quality } from './render/Renderer';
 import { clearSave, loadSave, type SaveData } from './gameplay/Save';
@@ -55,6 +56,7 @@ async function start() {
   document.getElementById('loading')!.style.display = 'flex';
   const game = new Game(document.getElementById('app')!, choice.quality);
   (window as any).game = game;
+  (window as any).THREE = THREE;
   try {
     await game.load(choice.gender, progress);
   } catch (e) {
