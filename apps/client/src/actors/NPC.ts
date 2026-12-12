@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SIDEWALK_OFFSET } from '../world/StreetDressing';
 import { Humanoid } from './Humanoid';
 import { CharacterBody } from './CharacterBody';
 import type { Physics } from '../physics/Physics';
@@ -75,7 +76,7 @@ export class NPC {
     this.side = Math.random() < 0.5 ? 1 : -1;
     const a = roads.nodes[e.a], b = roads.nodes[e.b];
     const p = this.sidewalkPoint(roads, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t);
-    this.body.teleport(new THREE.Vector3(p.x, 0.05, p.z));
+    this.body.teleport(new THREE.Vector3(p.x, 0.25, p.z));
     this.humanoid.root.position.copy(this.body.feet);
     this.humanoid.yaw = Math.random() * Math.PI * 2;
   }
@@ -84,7 +85,7 @@ export class NPC {
     const e = roads.edges[this.edge], a = roads.nodes[e.a], b = roads.nodes[e.b];
     const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
     const rx = -dz / l, rz = dx / l;
-    const off = (e.width / 2 + 1.4) * this.side;
+    const off = (e.width / 2 + SIDEWALK_OFFSET) * this.side;
     return new THREE.Vector3(x + rx * off, 0, z + rz * off);
   }
 
