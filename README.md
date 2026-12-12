@@ -1,0 +1,37 @@
+# CTA — Campus Theft Auto
+
+A browser-native 3D open-world game set on the real LASUSTECH campus in Ikorodu, Lagos. You start as a broke 100-level Jambite and hustle on foot and by keke through sapa, bureaucracy and campus security.
+
+**Status:** playable vertical slice. See [docs/PLAN.md](docs/PLAN.md) for the plan and what's built.
+
+## Run
+
+```bash
+pnpm install
+pnpm dev          # http://localhost:5173
+pnpm build        # production build in apps/client/dist
+```
+
+Add `?autostart&gender=female&q=low` to the URL to skip the menu.
+
+## Controls
+
+| On foot | | Driving | |
+|---|---|---|---|
+| WASD | move | W / S | gas / brake-reverse |
+| Shift | sprint | A / D | steer |
+| Space | jump | Space | handbrake |
+| LMB / Q | punch | H | horn |
+| F | enter or carjack a vehicle | F | exit (bail out at speed) |
+| E | talk / beg / buy food | R | flip upright |
+| X | walk toggle | | |
+
+T skips an hour; P hides the controls.
+
+## Stack
+
+Three.js r187, Rapier 3D physics (raycast vehicles, character controllers, ragdolls), postprocessing + N8AO, Vite, TypeScript. Map from OpenStreetMap. All art and audio is CC0 or procedural; see [CREDITS.md](CREDITS.md).
+
+## Map data
+
+`pnpm fetch:osm` (or the "Fetch OSM" GitHub Action) regenerates `apps/client/public/data/campus-osm.json`. Building names and roles live in `apps/client/public/data/campus-places.json`.

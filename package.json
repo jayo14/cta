@@ -1,0 +1,12 @@
+{
+  "name": "cta",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "pnpm --filter client dev",
+    "build": "pnpm --filter client build",
+    "preview": "pnpm --filter client preview",
+    "typecheck": "pnpm --filter client typecheck",
+    "fetch:osm": "node tools/fetch-osm.mjs"
+  }
+}

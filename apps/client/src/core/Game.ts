@@ -1,0 +1,630 @@
+import * as THREE from 'three';
+import { Renderer, type Quality } from '../render/Renderer';
+import { Environment } from '../render/Environment';
+import { FollowCamera } from '../render/FollowCamera';
+import { Physics } from '../physics/Physics';
+import { OSMWorld } from '../world/OSMWorld';
+import { Input } from './Input';
+import { HUD } from '../ui/HUD';
+import { Audio } from './Audio';
+import { Player } from '../actors/Player';
+import { NPC, LINES_BEG_NO, LINES_BEG_YES, LINES_FLEE, LINES_HIT } from '../actors/NPC';
+import { Vehicle, type VehicleKind } from '../vehicles/Vehicle';
+import { TrafficManager, type AIDriver } from '../vehicles/Traffic';
+import { Wanted, type Crime } from '../gameplay/Wanted';
+import { loadAnimSource } from '../anim/AnimLibrary';
+import { clamp, pick, rand } from './math';
+
+interface Pickup { mesh: THREE.Object3D; value: number; t: number }
+type Flow = 'play' | 'busted' | 'wasted';
+
+const NPC_TARGET: Record<Quality, number> = { low: 12, medium: 22, high: 32 };
+const TRAFFIC_TARGET: Record<Quality, number> = { low: 7, medium: 12, high: 16 };
+
+export class Game {
+  r: Renderer;
+  physics = new Physics();
+  input: Input;
+  env!: Environment;
+  world!: OSMWorld;
+  cam!: FollowCamera;
+  hud = new HUD();
+  audio = new Audio();
+  player!: Player;
+  vehicles: Vehicle[] = [];
+  traffic!: TrafficManager;
+  npcs: NPC[] = [];
+  guards: NPC[] = [];
+  securityDrivers: AIDriver[] = [];
+  pickups: Pickup[] = [];
+  wanted = new Wanted();
+  money = 2500;
+  sapa = 0.85;
+  flow: Flow = 'play';
+  private flowTimer = 0;
+  private bustT = 0;
+  private spawnT = 0;
+  private locT = 0;
+  private location = '';
+  private clock = new THREE.Clock();
+  private headlight!: THREE.SpotLight;
+  private cashGeo = new THREE.BoxGeometry(0.16, 0.05, 0.08);
+  private cashMat = new THREE.MeshStandardMaterial({ color: 0x7ac47a, emissive: 0x2a7a2a, emissiveIntensity: 0.6 });
+  private sapaWarned = false;
+  gender: 'male' | 'female' = 'male';
+
+  constructor(container: HTMLElement, public quality: Quality) {
+    this.r = new Renderer(container, quality);
+    this.input = new Input(this.r.renderer.domElement);
+  }
+
+  get scene() { return this.r.scene; }
+
+  async load(gender: 'male' | 'female', progress: (t: string) => void) {
+    this.gender = gender;
+    progress('Starting physics…');
+    await this.physics.init();
+    this.env = new Environment(this.scene, this.r.renderer, this.quality === 'high' ? 4096 : this.quality === 'medium' ? 2048 : 1024);
+    this.world = new OSMWorld(this.physics, this.scene);
+    await this.world.load(progress);
+    this.cam = new FollowCamera(this.r.camera, this.physics);
+    this.traffic = new TrafficManager(this.physics, this.world.roads, this.scene, this.vehicles);
+
+    progress('Loading animations…');
+    await loadAnimSource();
+    progress('Loading your character…');
+    this.player = new Player(this.physics, this.world.spawn);
+    const custom = `/assets/characters/protagonist/${gender}.glb`;
+    const fallback = `/assets/characters/npc/${gender === 'male' ? 'man_Casual2' : 'woman_Casual'}.glb`;
+    await this.player.init(custom, fallback);
+    this.scene.add(this.player.humanoid.root);
+    this.player.humanoid.root.position.copy(this.world.spawn);
+    this.player.onPunch = (o, d) => this.playerPunch(o, d);
+    this.player.onUse = () => this.tryEnterVehicle();
+
+    progress('Parking kekes…');
+    this.spawnParked();
+    progress('Students resuming…');
+    await this.spawnStartingCrowd();
+    progress('Sounds…');
+    await this.audio.load(['engine', 'engine-motorcycle', 'skid', 'impact', 'walking', 'jump', 'land', 'ambience']);
+
+    this.headlight = new THREE.SpotLight(0xfff1d0, 0, 45, 0.55, 0.5, 1.2);
+    this.scene.add(this.headlight, this.headlight.target);
+
+    this.hud.buildMap(this.world);
+    this.physics.onFixed.push((dt) => this.fixed(dt));
+    this.wanted.onChange = (lvl, prev) => this.onWantedChange(lvl, prev);
+  }
+
+  start() {
+    this.hud.show();
+    this.hud.notify(`<b>Welcome to LASUSTECH.</b> You be 100-level Jambite with ₦${this.money.toLocaleString()} for pocket. Sapa dey wait you.`, 7000);
+    this.hud.notify('Find a <b>keke</b> and press <kbd>F</kbd> to drive. Press <kbd>P</kbd> to hide the controls.', 9000);
+    this.audio.startAmbience();
+    this.clock.start();
+    const loop = () => {
+      requestAnimationFrame(loop);
+      this.frame(Math.min(this.clock.getDelta(), 0.1));
+    };
+    loop();
+  }
+
+  // ------------------------------------------------------------------ spawning
+  private spawnVehicle(kind: VehicleKind, x: number, z: number, yaw: number, color?: number) {
+    const v = new Vehicle(this.physics, kind, new THREE.Vector3(x, 0.9, z), yaw, color);
+    this.scene.add(v.root);
+    this.vehicles.push(v);
+    return v;
+  }
+
+  private spawnParked() {
+    const roads = this.world.roads;
+    const s = this.world.spawn;
+    // a couple of kekes and a car right by the spawn, on the roadside
+    const near = roads.nearestPoint(s.x, s.z);
+    if (near) {
+      const [dx, dz] = near.dir, rx = -dz, rz = dx;
+      const yaw = Math.atan2(dx, dz);
+      const side = near.width / 2 - 1.0;
+      const kinds: VehicleKind[] = ['keke', 'keke', 'saloon', 'keke'];
+      kinds.forEach((k, i) => {
+        const along = -16 + i * 10;
+        this.spawnVehicle(k, near.p[0] + dx * along + rx * side, near.p[1] + dz * along + rz * side, yaw);
+      });
+    }
+    // keke park at the main gate
+    const [gx, gz] = this.world.mainGate;
+    const g = roads.nearestPoint(gx, gz);
+    if (g) {
+      const [dx, dz] = g.dir, rx = -dz, rz = dx, yaw = Math.atan2(dx, dz);
+      for (let i = 0; i < 6; i++) {
+        const along = 20 + i * 3.2;
+        this.spawnVehicle('keke', g.p[0] + dx * along + rx * (g.width / 2 + 2.5), g.p[1] + dz * along + rz * (g.width / 2 + 2.5), yaw + Math.PI / 2);
+      }
+      this.spawnVehicle('danfo', g.p[0] - dx * 25 + rx * (g.width / 2 + 3), g.p[1] - dz * 25 + rz * (g.width / 2 + 3), yaw);
+    }
+    // a few parked cars by named campus buildings
+    for (const b of this.world.named.slice(0, 10)) {
+      const rp = roads.nearestPoint(b.center[0], b.center[1]); if (!rp) continue;
+      const [dx, dz] = rp.dir, rx = -dz, rz = dx;
+      this.spawnVehicle(Math.random() < 0.5 ? 'saloon' : 'keke', rp.p[0] + rx * (rp.width / 2 + 2.2), rp.p[1] + rz * (rp.width / 2 + 2.2), Math.atan2(dx, dz));
+    }
+  }
+
+  private async spawnNPC(minR: number, maxR: number, center: THREE.Vector3, security = false) {
+    const roads = this.world.roads;
+    const inCampus = this.world.isInCampus(center.x, center.z);
+    for (let i = 0; i < 6; i++) {
+      const rp = roads.randomPointNear(center.x, center.z, minR, maxR, (e) => e.hw !== 'trunk');
+      if (!rp) continue;
+      const { edge: ei, t, x, z } = rp;
+      if (inCampus && !this.world.isInCampus(x, z) && Math.random() < 0.7) continue;
+      const npc = new NPC(this.physics, new THREE.Vector3(x, 0, z), undefined, security);
+      npc.placeOnRoad(roads, ei, t);
+      npc.onPunchPlayer = (n) => this.npcPunchPlayer(n);
+      (security ? this.guards : this.npcs).push(npc);
+      const ok = await npc.init();
+      if (!ok || npc.state === 'gone') { npc.dispose(); const l = security ? this.guards : this.npcs; const k = l.indexOf(npc); if (k >= 0) l.splice(k, 1); return null; }
+      this.scene.add(npc.humanoid.root);
+      return npc;
+    }
+    return null;
+  }
+
+  private async spawnStartingCrowd() {
+    const s = this.world.spawn;
+    const jobs: Promise<unknown>[] = [];
+    for (let i = 0; i < Math.min(NPC_TARGET[this.quality], 16); i++) jobs.push(this.spawnNPC(8, 90, s));
+    await Promise.all(jobs);
+    // a gist group standing near the spawn
+    this.npcs.slice(0, 3).forEach((n, i) => {
+      n.body.teleport(new THREE.Vector3(s.x + 4 + Math.cos(i * 2.1) * 1.3, 0.05, s.z + 3 + Math.sin(i * 2.1) * 1.3));
+      n.humanoid.yaw = i * 2.1 + Math.PI;
+      n.state = 'idle'; (n as any).timer = 25;
+    });
+  }
+
+  private manageSpawns() {
+    const p = this.player.position;
+    // pedestrians
+    for (const n of [...this.npcs]) {
+      const d = n.position.distanceTo(p);
+      if (d > 160 || (n.state === 'down' && d > 70)) { n.dispose(); this.npcs.splice(this.npcs.indexOf(n), 1); }
+    }
+    const night = this.env.isNight ? 0.45 : 1;
+    if (this.npcs.length < NPC_TARGET[this.quality] * night) this.spawnNPC(45, 130, p);
+    // traffic
+    const aiCount = this.traffic.drivers.filter((d) => d.mode === 'cruise').length;
+    if (aiCount < TRAFFIC_TARGET[this.quality] * (this.env.isNight ? 0.6 : 1)) this.traffic.spawnNear(p, 90, 260);
+    // abandoned vehicles far away
+    for (const v of [...this.vehicles]) {
+      if (v.driver || v === this.player.vehicle) continue;
+      if (v.position.distanceTo(p) > 450 && !this.traffic.driverOf(v)) this.removeVehicle(v);
+    }
+  }
+
+  private removeVehicle(v: Vehicle) {
+    const d = this.traffic.driverOf(v);
+    if (d?.humanoid) d.humanoid.dispose();
+    v.dispose();
+    this.vehicles.splice(this.vehicles.indexOf(v), 1);
+  }
+
+  // ------------------------------------------------------------------ fixed-step game logic
+  simTime = 0;
+  frames = 0;
+  private fixed(dt: number) {
+    if (!this.player) return;
+    this.simTime += dt;
+    const input = this.input;
+    const p = this.player;
+
+    if (this.flow === 'play') {
+      if (p.state === 'driving' && p.vehicle) this.driveInput(p.vehicle);
+      p.update(dt, input, this.cam);
+    } else {
+      p.update(dt, input, this.cam);
+    }
+    if (input.wasPressed('KeyP')) this.hud.helpVisible = !this.hud.helpVisible;
+    if (input.wasPressed('KeyT')) { this.env.time = (this.env.time + 1) % 24; this.hud.notify(`Time skipped to ${this.env.hourString}`, 1500); }
+    if (input.wasPressed('KeyE') && p.onFoot) this.interact();
+
+    const pp = p.position;
+    for (const n of this.npcs) n.update(dt, this.world.roads, pp, p.onFoot);
+    for (const g of this.guards) {
+      if (this.wanted.level > 0 && g.upright && g.state !== 'chase' && g.state !== 'hit') g.state = 'chase';
+      g.update(dt, this.world.roads, pp, p.onFoot);
+    }
+    for (const d of this.securityDrivers) d.chaseTarget.copy(pp);
+    this.traffic.update(dt, pp, (v) => this.removeVehicle(v));
+    for (const v of this.vehicles) v.fixedUpdate(dt);
+    this.vehiclePedestrianHits();
+    this.pickupCash(pp);
+    this.updateWanted(dt);
+    this.updateFlow(dt);
+    this.updateSapa(dt);
+
+    this.spawnT -= dt;
+    if (this.spawnT <= 0) { this.spawnT = 0.5; this.manageSpawns(); }
+    input.endFrame();
+  }
+
+  private driveInput(v: Vehicle) {
+    const i = this.input;
+    v.input = {
+      throttle: i.isDown('KeyW') || i.isDown('ArrowUp') ? 1 : 0,
+      brake: i.isDown('KeyS') || i.isDown('ArrowDown') ? 1 : 0,
+      steer: (i.isDown('KeyA') || i.isDown('ArrowLeft') ? 1 : 0) - (i.isDown('KeyD') || i.isDown('ArrowRight') ? 1 : 0),
+      handbrake: i.isDown('Space'),
+    };
+    v.horn = i.isDown('KeyH');
+    if (i.wasPressed('KeyR') && (v.upsideDownTime > 1 || Math.abs(v.speed) < 1)) {
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(v.quaternion);
+      if (up.y < 0.6) v.rightSelf();
+    }
+    if (v.horn) for (const n of this.npcs) if (n.upright && n.position.distanceTo(v.position) < 8 && Math.random() < 0.02) n.panic(v.position);
+    if (v.impact > 4) {
+      this.audio.play('impact', clamp(v.impact / 12, 0.3, 1));
+      this.cam.shake = Math.min(0.6, v.impact * 0.04);
+    }
+    if (i.wasPressed('KeyF')) { i.consume('KeyF'); this.player.exitVehicle(this.scene); this.audio.setEngine(null); }
+  }
+
+  private tryEnterVehicle() {
+    const pp = this.player.position;
+    let best: Vehicle | null = null, bd = Infinity;
+    for (const v of this.vehicles) {
+      if (v.wrecked) continue;
+      const d = v.position.distanceTo(pp) - v.spec.half[2] * 0.6;
+      if (d < 3.2 && d < bd) { bd = d; best = v; }
+    }
+    if (!best) return;
+    const v = best;
+    if (v.driver === 'ai') {
+      const drv = this.traffic.driverOf(v) ?? this.securityDrivers.find((d) => d.vehicle === v);
+      const old = drv?.eject();
+      if (drv) {
+        this.traffic.drivers.splice(this.traffic.drivers.indexOf(drv), 1);
+        const si = this.securityDrivers.indexOf(drv); if (si >= 0) this.securityDrivers.splice(si, 1);
+      }
+      if (old) { old.dispose(); }
+      this.jackedDriver(v);
+      this.crime('carjack', v.position);
+      this.hud.notify(pick(['Comot! This keke na my own now.', 'Oya come down!', 'Sorry o, emergency!']), 2500);
+    }
+    this.player.enterVehicle(v);
+    this.cam.mode = 'vehicle';
+  }
+
+  /** The thrown-out driver becomes a pedestrian who tumbles out and then flees or fights. */
+  private async jackedDriver(v: Vehicle) {
+    const exit = v.exitWorld();
+    const npc = new NPC(this.physics, new THREE.Vector3(exit.x, 0.05, exit.z));
+    npc.onPunchPlayer = (n) => this.npcPunchPlayer(n);
+    const ok = await npc.init();
+    if (!ok) { npc.dispose(); return; }
+    this.npcs.push(npc);
+    this.scene.add(npc.humanoid.root);
+    npc.body.teleport(new THREE.Vector3(exit.x, 0.05, exit.z));
+    npc.humanoid.root.position.copy(npc.body.feet);
+    const side = new THREE.Vector3(1, 0, 0).applyQuaternion(v.quaternion);
+    npc.ragdoll(side.clone().multiplyScalar(2), side.multiplyScalar(60).setY(30));
+  }
+
+  private interact() {
+    const pp = this.player.position;
+    // cafeteria / buka
+    const caf = this.world.named.find((b) => b.role === 'cafeteria' && Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) < Math.sqrt(b.area) * 0.75 + 6);
+    if (caf) {
+      if (this.money < 500) { this.hud.notify('Mama Put: "No money, no food. Go hustle."'); return; }
+      this.money -= 500; this.sapa = Math.min(1, this.sapa + 0.6); this.sapaWarned = false;
+      this.hud.notify(`You bought <b>${pick(['amala & ewedu', 'jollof rice & turkey', 'eba & egusi', 'bread & beans', 'Indomie with egg'])}</b> for ₦500.`);
+      return;
+    }
+    // beg the nearest pedestrian
+    const n = this.npcs.find((x) => x.upright && x.state !== 'fight' && x.position.distanceTo(pp) < 2.2);
+    if (n) {
+      n.state = 'idle'; (n as any).timer = 3;
+      n.humanoid.play('Idle_Talking_Loop', 0.2);
+      if (Math.random() < 0.3) {
+        const amt = Math.round(rand(1, 5)) * 100;
+        this.money += amt;
+        this.hud.notify(`🗣 "${pick(LINES_BEG_YES).replace('{n}', String(amt))}"`);
+      } else this.hud.notify(`🗣 "${pick(LINES_BEG_NO)}"`);
+    }
+  }
+
+  private playerPunch(origin: THREE.Vector3, dir: THREE.Vector3) {
+    let hit: NPC | null = null, hd = Infinity;
+    for (const n of [...this.npcs, ...this.guards]) {
+      if (!n.upright) continue;
+      const to = n.position.add(new THREE.Vector3(0, 1.2, 0)).sub(origin);
+      const d = to.length();
+      if (d > 1.7) continue;
+      if (to.normalize().dot(dir) < 0.35) continue;
+      if (d < hd) { hd = d; hit = n; }
+    }
+    if (!hit) return;
+    this.audio.play('impact', 0.5, 1.6);
+    const down = hit.punched(dir, rand(18, 30));
+    if (Math.random() < 0.4 && hit.upright) this.hud.notify(`🗣 "${pick(LINES_HIT)}"`, 2000);
+    this.crime(down ? 'knockout' : 'assault', hit.position);
+    if (hit.security) this.crime('resist', hit.position);
+    if (down) this.dropCash(hit);
+    for (const n of this.npcs) if (n !== hit && n.position.distanceTo(hit.position) < 14) n.panic(hit.position);
+  }
+
+  private npcPunchPlayer(n: NPC) {
+    const p = this.player;
+    if (!p.onFoot) return;
+    p.takeDamage(n.security ? 9 : 7);
+    this.audio.play('impact', 0.4, 1.4);
+    this.cam.shake = 0.15;
+    if (p.health <= 0) {
+      const dir = p.position.sub(n.position).setY(0).normalize();
+      p.ragdoll(dir.clone().multiplyScalar(2), dir.multiplyScalar(80).setY(30));
+    } else if (!p.humanoid.currentName.startsWith('Punch')) {
+      p.humanoid.play(Math.random() < 0.5 ? 'Hit_Chest' : 'Hit_Head', 0.05, { once: true, restart: true, speed: 1.4 });
+    }
+  }
+
+  private dropCash(n: NPC) {
+    if (n.money <= 0) return;
+    const m = new THREE.Group();
+    for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(this.cashGeo, this.cashMat); b.position.y = i * 0.05; b.rotation.y = i; m.add(b); }
+    m.position.copy(n.body.feet).add(new THREE.Vector3(rand(-0.6, 0.6), 0.1, rand(-0.6, 0.6)));
+    this.scene.add(m);
+    this.pickups.push({ mesh: m, value: n.money, t: 0 });
+    n.money = 0;
+  }
+
+  private pickupCash(pp: THREE.Vector3) {
+    for (const k of [...this.pickups]) {
+      k.t += 1 / 60;
+      k.mesh.rotation.y += 0.05;
+      k.mesh.position.y = 0.15 + Math.sin(k.t * 4) * 0.05;
+      if (this.player.onFoot && k.mesh.position.distanceTo(pp) < 1.3) {
+        this.money += k.value;
+        this.hud.notify(`+₦${k.value.toLocaleString()}`, 1500);
+        this.audio.play('jump', 0.4, 1.8);
+        this.scene.remove(k.mesh); this.pickups.splice(this.pickups.indexOf(k), 1);
+      } else if (k.t > 90) { this.scene.remove(k.mesh); this.pickups.splice(this.pickups.indexOf(k), 1); }
+    }
+  }
+
+  /** Vehicles vs people: oriented-box test in vehicle space, then ragdoll with the car's momentum. */
+  private vehiclePedestrianHits() {
+    const people: { pos: THREE.Vector3; hit: (vel: THREE.Vector3, imp: THREE.Vector3, at: THREE.Vector3) => void; isPlayer: boolean; npc?: NPC }[] = [];
+    for (const n of [...this.npcs, ...this.guards]) if (n.upright) people.push({
+      pos: n.body.feet, isPlayer: false, npc: n,
+      hit: (vel, imp, at) => { n.health -= vel.length() * 7; n.ragdoll(vel, imp, at); },
+    });
+    if (this.player.onFoot) people.push({
+      pos: this.player.body.feet, isPlayer: true,
+      hit: (vel, imp, at) => { this.player.takeDamage(vel.length() * 4); this.player.ragdoll(vel, imp, at); },
+    });
+    for (const v of this.vehicles) {
+      const vel = v.velocity; const speed = vel.length();
+      if (speed < 2.2) continue;
+      const vp = v.position, inv = v.quaternion.invert(), [hx, hy, hz] = v.spec.half;
+      for (const person of people) {
+        if (person.isPlayer && v === this.player.vehicle) continue;
+        if (Math.abs(person.pos.x - vp.x) > 6 || Math.abs(person.pos.z - vp.z) > 6) continue;
+        const local = person.pos.clone().add(new THREE.Vector3(0, 0.9, 0)).sub(vp).applyQuaternion(inv);
+        if (Math.abs(local.x) < hx + 0.35 && Math.abs(local.z) < hz + 0.4 && local.y > -hy - 1.2 && local.y < hy + 1.5) {
+          const at = person.pos.clone().add(new THREE.Vector3(0, 0.9, 0));
+          const throwVel = vel.clone().multiplyScalar(1.05).add(new THREE.Vector3(0, Math.min(speed * 0.35, 5), 0));
+          person.hit(throwVel, vel.clone().multiplyScalar(25).setY(speed * 10), at);
+          v.damage(speed * 3);
+          this.audio.play('impact', clamp(speed / 15, 0.3, 1), 0.9);
+          if (v === this.player.vehicle) {
+            this.cam.shake = 0.2;
+            const killed = person.npc ? person.npc.health <= 0 : false;
+            this.crime(killed ? 'killPedestrian' : 'hitPedestrian', person.pos);
+            if (person.npc) this.dropCash(person.npc);
+            if (Math.random() < 0.5) this.hud.notify(`🗣 "${pick(LINES_FLEE)}"`, 2000);
+          }
+          for (const n of this.npcs) if (n.upright && n.position.distanceTo(person.pos) < 18) n.panic(person.pos);
+        }
+      }
+    }
+  }
+
+  private witnesses(at: THREE.Vector3) {
+    return this.npcs.some((n) => n.upright && n.position.distanceTo(at) < 30) || this.guards.some((g) => g.upright && g.position.distanceTo(at) < 45);
+  }
+
+  private crime(c: Crime, at: THREE.Vector3) { this.wanted.report(c, this.witnesses(at)); }
+
+  // ------------------------------------------------------------------ wanted / security
+  private onWantedChange(level: number, prev: number) {
+    if (level > prev) this.hud.notify(level === 1 ? '🚨 <b>Security</b> don hear about you.' : `🚨 Wahala level <b>${level}</b>. Campus security dey come!`, 3000);
+    if (level === 0 && prev > 0) {
+      this.hud.notify('You don shake them off. Wahala don cool.', 3000);
+      for (const g of this.guards) if (g.upright) g.resumeWalking(this.world.roads);
+      for (const d of this.securityDrivers) d.mode = 'cruise';
+      this.securityDrivers = [];
+    }
+  }
+
+  private updateWanted(dt: number) {
+    const lvl = this.wanted.level;
+    const pp = this.player.position;
+    // keep guards / patrol cars topped up
+    if (lvl > 0) {
+      const wantGuards = Math.min(2 + lvl, 7);
+      const alive = this.guards.filter((g) => g.upright && g.position.distanceTo(pp) < 200);
+      if (alive.length < wantGuards && Math.random() < dt * 0.8) this.spawnNPC(35, 70, pp, true);
+      const wantCars = lvl >= 2 ? Math.min(lvl - 1, 3) : 0;
+      this.securityDrivers = this.securityDrivers.filter((d) => this.vehicles.includes(d.vehicle) && !d.vehicle.wrecked && d.vehicle.driver === 'ai');
+      if (this.securityDrivers.length < wantCars && Math.random() < dt * 0.3) {
+        this.traffic.spawnNear(pp, 70, 160, 'saloon', true).then((d) => { if (d) this.securityDrivers.push(d); });
+      }
+    }
+    // remove far guards
+    for (const g of [...this.guards]) {
+      if (g.position.distanceTo(pp) > 220 || (g.state === 'down' && g.position.distanceTo(pp) > 60)) { g.dispose(); this.guards.splice(this.guards.indexOf(g), 1); }
+    }
+    // line of sight
+    let seen = false;
+    for (const g of this.guards) {
+      if (!g.upright) continue;
+      const d = g.position.distanceTo(pp);
+      if (d < 40) {
+        const o = g.position.add(new THREE.Vector3(0, 1.6, 0));
+        const dir = pp.clone().add(new THREE.Vector3(0, 1.2, 0)).sub(o);
+        const hit = this.physics.raycast(o, dir.clone().normalize(), dir.length(), undefined, undefined);
+        if (!hit || hit.toi > dir.length() - 1.5) seen = true;
+      }
+    }
+    for (const d of this.securityDrivers) if (d.vehicle.position.distanceTo(pp) < 55) seen = true;
+    this.wanted.update(dt, seen);
+
+    // getting caught
+    if (lvl > 0 && this.flow === 'play') {
+      const p = this.player;
+      const close = this.guards.some((g) => g.upright && g.position.distanceTo(pp) < (p.onFoot ? 1.6 : 3.5));
+      const boxedIn = p.state === 'driving' && p.vehicle && Math.abs(p.vehicle.speed) < 1.5 &&
+        (close || this.securityDrivers.some((d) => d.vehicle.position.distanceTo(pp) < 6));
+      const caught = (p.onFoot && close) || boxedIn || ((p.state === 'ragdoll' || p.state === 'down') && close);
+      this.bustT = caught ? this.bustT + dt : Math.max(0, this.bustT - dt * 2);
+      if (this.bustT > (p.onFoot ? 1.2 : 2.5)) this.startFlow('busted');
+    }
+  }
+
+  // ------------------------------------------------------------------ busted / wasted
+  private startFlow(f: Flow) {
+    this.flow = f; this.flowTimer = 0; this.bustT = 0;
+    if (f === 'busted') this.hud.banner('SECURITY DON CATCH YOU', 'Dem carry you go Security Post. Fine: half your money.', '#7fb2ff');
+    if (f === 'wasted') this.hud.banner('YOU DON FAINT', 'Dem rush you go Health Centre. Hospital bill: ₦1,000.', '#ff6b6b');
+    if (this.player.state === 'driving') this.player.vehicle!.input = { throttle: 0, brake: 1, steer: 0, handbrake: true };
+  }
+
+  private updateFlow(dt: number) {
+    const p = this.player;
+    if (this.flow === 'play' && p.state === 'down') this.startFlow('wasted');
+    if (this.flow === 'play' && p.health <= 0 && p.state === 'foot') { p.ragdoll(new THREE.Vector3(), new THREE.Vector3(0, 20, 0)); }
+    if (this.flow === 'play') return;
+    this.flowTimer += dt;
+    if (this.flowTimer > 3) this.hud.fade(true);
+    if (this.flowTimer > 4) {
+      const busted = this.flow === 'busted';
+      if (busted) this.money = Math.floor(this.money / 2);
+      else this.money = Math.max(0, this.money - 1000);
+      const role = busted ? null : 'health';
+      const b = role ? this.world.named.find((x) => x.role === role) : null;
+      let at = this.world.spawn.clone();
+      if (b) { const rp = this.world.roads.nearestPoint(b.center[0], b.center[1]); if (rp) at = new THREE.Vector3(rp.p[0] + 3, 0.1, rp.p[1] + 3); }
+      else if (busted) { const g = this.world.roads.nearestPoint(this.world.mainGate[0], this.world.mainGate[1]); if (g) at = new THREE.Vector3(g.p[0] + 6, 0.1, g.p[1] + 6); }
+      this.cam.mode = 'foot';
+      this.audio.setEngine(null);
+      p.respawn(at, this.scene);
+      this.wanted.clear();
+      for (const g of this.guards) g.dispose(); this.guards = [];
+      this.flow = 'play';
+      this.hud.banner(null); this.hud.fade(false);
+      this.env.time = (this.env.time + 4) % 24;
+    }
+  }
+
+  private updateSapa(dt: number) {
+    this.sapa = Math.max(0, this.sapa - dt / 720);
+    if (this.sapa <= 0) {
+      this.player.takeDamage(dt * 0.6);
+      if (!this.sapaWarned) { this.sapaWarned = true; this.hud.notify('😩 <b>Sapa don hold you.</b> Go chop for the Cafeteria (press <kbd>E</kbd> there).', 6000); }
+    }
+  }
+
+  /** Debug/test hook: run the simulation for `seconds` without rendering. Returns ms per fixed step. */
+  advance(seconds: number) {
+    const n = Math.round(seconds * 60), t0 = performance.now();
+    for (let i = 0; i < n; i++) this.physics.step(1 / 60);
+    for (const v of this.vehicles) v.render();
+    return (performance.now() - t0) / Math.max(n, 1);
+  }
+
+  // ------------------------------------------------------------------ per-frame
+  private frame(dt: number) {
+    this.frames++;
+    this.physics.step(dt);
+    const p = this.player;
+    for (const v of this.vehicles) { v.lightsOn = this.env.daylight < 0.45 && (!!v.driver); v.render(); }
+
+    const veh = p.state === 'driving' ? p.vehicle : null;
+    if (veh) {
+      const size = veh.spec.half[2] * 2;
+      this.cam.mode = 'vehicle';
+      this.cam.fovKick = clamp(Math.abs(veh.speed) * 0.35, 0, 14);
+      this.cam.update(dt, this.input, veh.position, { vehicleYaw: veh.yaw, vehicleSpeed: veh.speed, vehicleSize: size, excludeBody: veh.body });
+      this.audio.setEngine(veh.spec.kind === 'keke' ? 'engine-motorcycle' : 'engine', clamp(Math.abs(veh.speed) / veh.spec.topSpeed, 0, 1), veh.input.throttle);
+      this.audio.horn(veh.horn, veh.spec.kind === 'keke');
+      // headlight
+      const on = this.env.daylight < 0.45;
+      this.headlight.intensity = on ? 60 : 0;
+      if (on) {
+        this.headlight.position.copy(veh.position).addScaledVector(veh.forward, veh.spec.half[2]).add(new THREE.Vector3(0, 0.6, 0));
+        this.headlight.target.position.copy(this.headlight.position).addScaledVector(veh.forward, 10).add(new THREE.Vector3(0, -1.5, 0));
+      }
+    } else {
+      this.cam.mode = 'foot';
+      this.cam.fovKick = p.onFoot && p.speed > 5 ? 4 : 0;
+      this.cam.update(dt, this.input, p.position, {});
+      this.audio.horn(false);
+      this.headlight.intensity = 0;
+    }
+    // AI horns
+    for (const d of this.traffic.drivers) if (d.honk && d.vehicle.position.distanceTo(p.position) < 25 && Math.random() < 0.02) this.audio.play('skid', 0.05, 2.5);
+
+    this.env.update(dt, p.position);
+    this.world.updateLights(this.env.daylight, this.r.camera.position);
+    this.updateHUD(dt);
+    this.r.render(dt);
+    this.input.endRender();
+  }
+
+  private updateHUD(dt: number) {
+    const p = this.player, pp = p.position;
+    this.locT -= dt;
+    if (this.locT <= 0) {
+      this.locT = 0.5;
+      let best = '', bd = 70;
+      for (const b of this.world.named) {
+        const d = Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) - Math.sqrt(b.area) / 2;
+        if (d < bd) { bd = d; best = b.name!; }
+      }
+      const inCampus = this.world.isInCampus(pp.x, pp.z);
+      this.location = best ? `${best}${inCampus ? ' · LASUSTECH' : ''}` : inCampus ? 'LASUSTECH CAMPUS' : 'IKORODU';
+    }
+    const veh = p.state === 'driving' ? p.vehicle : null;
+    // prompts
+    let prompt: string | null = null;
+    if (p.onFoot && this.flow === 'play') {
+      const v = this.vehicles.find((x) => !x.wrecked && x.position.distanceTo(pp) - x.spec.half[2] * 0.6 < 3.2);
+      if (v) prompt = v.driver === 'ai' ? `<kbd>F</kbd> Drag the driver out of the ${v.spec.label}` : `<kbd>F</kbd> Enter ${v.spec.label}`;
+      else {
+        const caf = this.world.named.find((b) => b.role === 'cafeteria' && Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) < Math.sqrt(b.area) * 0.75 + 6);
+        if (caf) prompt = '<kbd>E</kbd> Buy food (₦500)';
+        else if (this.npcs.some((n) => n.upright && n.state !== 'fight' && n.position.distanceTo(pp) < 2.2)) prompt = '<kbd>E</kbd> Beg for money';
+      }
+    }
+    if (veh && veh.upsideDownTime > 1.5) prompt = '<kbd>R</kbd> Flip vehicle';
+    this.hud.prompt(prompt);
+
+    const blips: { x: number; z: number; color: string; size?: number }[] = [];
+    for (const g of this.guards) if (g.upright) { const q = g.position; blips.push({ x: q.x, z: q.z, color: '#4ea3ff', size: 4 }); }
+    for (const d of this.securityDrivers) { const q = d.vehicle.position; blips.push({ x: q.x, z: q.z, color: Date.now() % 600 < 300 ? '#ff4040' : '#4ea3ff', size: 5 }); }
+    for (const b of this.world.named) if (b.role === 'cafeteria') blips.push({ x: b.center[0], z: b.center[1], color: '#ffb347', size: 5 });
+    for (const b of this.world.named) if (b.role === 'health') blips.push({ x: b.center[0], z: b.center[1], color: '#ff6b6b', size: 5 });
+    for (const k of this.pickups) blips.push({ x: k.mesh.position.x, z: k.mesh.position.z, color: '#7ee081', size: 3 });
+    const heading = veh ? veh.yaw : p.humanoid.yaw;
+    this.hud.drawMap(pp.x, pp.z, heading, this.cam.yaw, blips);
+
+    this.hud.update({
+      money: this.money, stars: this.wanted.level, flashing: this.wanted.evading, time: this.env.hourString,
+      location: this.location, health: clamp(p.health, 0, 100), sapa: this.sapa, stamina: p.stamina, locked: this.input.locked,
+      vehicle: veh ? { name: veh.spec.label, kmh: Math.abs(veh.speed) * 3.6, health: veh.health / 1000 } : undefined,
+    });
+  }
+}
+
