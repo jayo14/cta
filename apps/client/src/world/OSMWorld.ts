@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GeoBuf } from './GeoBuf';
+import { buildStreetDressing, type Street } from './StreetDressing';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Physics, RAPIER, L, groups, ALL } from '../physics/Physics';
 import { loadGLTF, loadJSON } from '../core/Assets';
@@ -28,6 +30,7 @@ const ROAD_WIDTH: Record<string, number> = {
 };
 
 const FLOOR_H = 3.3;
+const MAIN_ROADS = new Set(['trunk', 'primary', 'primary_link', 'secondary', 'tertiary', 'unclassified']);
 
 /** Occupancy grid used to keep trees/props off roads and buildings. */
 class Grid {
@@ -46,42 +49,6 @@ class Grid {
 }
 
 /** Arrays for building one merged mesh. */
-const _e1 = new THREE.Vector3(), _e2 = new THREE.Vector3();
-/** True when triangle a,b,c (counter-clockwise = front in three.js) faces the same way as n. */
-function faces(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, n: THREE.Vector3) {
-  _e1.subVectors(b, a); _e2.subVectors(c, a);
-  return _e1.cross(_e2).dot(n) >= 0;
-}
-
-class GeoBuf {
-  pos: number[] = []; nor: number[] = []; uv: number[] = []; idx: number[] = [];
-  /** Winding is fixed up to face along n, so callers only have to get the normal right. */
-  quad(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, n: THREE.Vector3, uv: number[]) {
-    const base = this.pos.length / 3;
-    for (const p of [a, b, c, d]) { this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); }
-    this.uv.push(...uv);
-    if (faces(a, b, c, n)) this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    else this.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
-  }
-  tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, n: THREE.Vector3, uvs: number[]) {
-    const base = this.pos.length / 3;
-    for (const p of [a, b, c]) { this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); }
-    this.uv.push(...uvs);
-    if (faces(a, b, c, n)) this.idx.push(base, base + 1, base + 2);
-    else this.idx.push(base, base + 2, base + 1);
-  }
-  build() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setIndex(this.idx);
-    g.computeBoundingSphere();
-    return g;
-  }
-  get empty() { return this.idx.length === 0; }
-}
-
 function polyArea(pts: V2[]) {
   let a = 0;
   for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }
@@ -215,6 +182,7 @@ export class OSMWorld {
     (junctionMat.map as THREE.Texture).repeat.set(1 / 8, 1 / 8);
 
     const asphalt = new GeoBuf(), dirt = new GeoBuf();
+    const streets: Street[] = [];
     const nodeUse = new Map<string, { p: V2; w: number; n: number }>();
     const key = (p: V2) => `${Math.round(p[0] * 2)},${Math.round(p[1] * 2)}`;
     const up = new THREE.Vector3(0, 1, 0);
@@ -222,11 +190,16 @@ export class OSMWorld {
     for (const f of features) {
       const hw = f.tags.highway;
       if (!hw || hw === 'construction' || hw === 'proposed') continue;
-      const width = ROAD_WIDTH[hw] ?? 5;
       const unpaved = hw === 'track' || hw === 'path' || hw === 'footway' || f.tags.surface === 'unpaved' || f.tags.surface === 'dirt';
+      const midPt = f.pts![Math.floor(f.pts!.length / 2)];
+      const campusRoad = this.isInCampus(midPt[0], midPt[1]);
+      // campus roads are proper two-lane carriageways, wider than the estate streets outside
+      const width = campusRoad && (hw === 'residential' || hw === 'unclassified') ? 8 : ROAD_WIDTH[hw] ?? 5;
+      const dressed = !unpaved && (MAIN_ROADS.has(hw) || (campusRoad && width >= 6));
       for (const line of this.clipPolyline(f.pts!)) {
         // graph (vehicles don't use footpaths)
         if (hw !== 'path' && hw !== 'footway') this.roads.addPolyline(line, width, hw, f.tags.oneway === 'yes');
+        if (dressed) streets.push({ pts: line, width, oneway: f.tags.oneway === 'yes' });
         const buf = unpaved ? dirt : asphalt;
         let vAcc = 0;
         const y = 0.02;
@@ -258,6 +231,7 @@ export class OSMWorld {
       }
     }
     this.roads.finalize();
+    buildStreetDressing(streets, this.roads, this.physics, this.group);
     if (!asphalt.empty) { const m = new THREE.Mesh(asphalt.build(), mat); m.receiveShadow = true; m.renderOrder = 1; this.group.add(m); }
     if (!dirt.empty) { const m = new THREE.Mesh(dirt.build(), dirtMat); m.receiveShadow = true; this.group.add(m); }
 
