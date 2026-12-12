@@ -95,6 +95,8 @@ export class OSMWorld {
   mainGate: V2 = [0, 0];
   /** Materials that glow at night (windows); intensity in userData.nightGlow. */
   glowMats: THREE.MeshStandardMaterial[] = [];
+  /** Asphalt materials: glossier at night so lamps streak across them like a damp Lagos road. */
+  roadMats: THREE.MeshStandardMaterial[] = [];
   roads = new RoadGraph();
   grid = new Grid(3);
   spawn = new THREE.Vector3();
@@ -142,6 +144,7 @@ export class OSMWorld {
     geo.rotateX(-Math.PI / 2);
     tex.repeat.set((WORLD_HALF.x * 2 + 2000) / 45, (WORLD_HALF.z * 2 + 2000) / 45);
     const ground = new THREE.Mesh(geo, mat);
+    ground.position.y = -0.06; // sit clearly below road ribbons to avoid z-fighting at grazing angles
     ground.receiveShadow = true;
     this.group.add(ground);
 
@@ -180,9 +183,11 @@ export class OSMWorld {
       color: 0x9b6b47, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
       map: groundTexture(),
     });
+    this.roadMats.push(mat);
     const junctionMat = new THREE.MeshStandardMaterial({
       map: asphaltTexture(), color: 0xd8d4cf, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
     });
+    this.roadMats.push(junctionMat);
     (junctionMat.map as THREE.Texture).repeat.set(1 / 8, 1 / 8);
 
     const asphalt = new GeoBuf(), dirt = new GeoBuf();
@@ -595,6 +600,8 @@ export class OSMWorld {
           const off = e.width / 2 + 3.6;
           const x = a.x + (dx * t) / len + nx * off * side, z = a.z + (dz * t) / len + nz * off * side;
           if (this.grid.get(x, z) !== 0) continue;
+          // keep the gate approach open so the arch reads from the spawn
+          if (Math.hypot(x - this.mainGate[0], z - this.mainGate[1]) < 45) continue;
           if (r() < 0.7) { shade.push(tr(x, z, 0.85 + r() * 0.35)); addTrunk(x, z, 0.35); }
           else { palms.push(tr(x, z, 0.85 + r() * 0.35)); addTrunk(x, z, 0.25); }
           this.grid.mark(x, z, 4);
@@ -668,6 +675,7 @@ export class OSMWorld {
     const night = 1 - Math.min(1, daylight * 2.5);
     if (this.lampMat) this.lampMat.emissiveIntensity = night * 6;
     for (const m of this.glowMats) m.emissiveIntensity = night * (m.userData.nightGlow ?? 1);
+    for (const m of this.roadMats) { m.roughness = 0.92 - night * 0.6; m.metalness = night * 0.15; }
     if (night <= 0.01) { for (const l of this.lampLights) l.intensity = 0; return; }
     const near = this.streetLamps
       .map((p) => ({ p, d: p.distanceToSquared(focus) }))
@@ -678,16 +686,24 @@ export class OSMWorld {
     });
   }
 
+  /** Yaw (camera convention) that looks from the spawn toward the main gate. */
+  spawnYaw = 0;
+
+  /** Start on the sidewalk just inside the main gate, facing it (the campus postcard view). */
   private pickSpawn() {
-    const near = this.places.spawn?.near;
-    const b = this.buildings.find((x) => String(x.id) === near) ?? this.named[0];
-    if (b) {
-      const rp = this.roads.nearestPoint(b.center[0], b.center[1]);
-      const p = rp ? rp.p : b.center;
-      // step off the road toward the building
-      const dx = b.center[0] - p[0], dz = b.center[1] - p[1], d = Math.hypot(dx, dz) || 1;
-      const off = rp ? rp.width / 2 + 2 : 0;
-      this.spawn.set(p[0] + (dx / d) * off, 1, p[1] + (dz / d) * off);
+    const [gx, gz] = this.mainGate;
+    const rp = this.roads.nearestPoint(gx, gz);
+    if (rp && this.campus.length) {
+      const c = this.campus.reduce((a, p) => [a[0] + p[0] / this.campus.length, a[1] + p[1] / this.campus.length], [0, 0]);
+      let [dx, dz] = rp.dir;
+      if ((c[0] - rp.p[0]) * dx + (c[1] - rp.p[1]) * dz < 0) { dx = -dx; dz = -dz; } // point into campus
+      const side = rp.width / 2 + 1.4;
+      this.spawn.set(rp.p[0] + dx * 30 - dz * side, 0.5, rp.p[1] + dz * 30 + dx * side);
+      // camera forward = (-sin yaw, -cos yaw); look back toward the gate (−dir)
+      this.spawnYaw = Math.atan2(dx, dz);
+      return;
     }
+    const b = this.named[0];
+    if (b) this.spawn.set(b.center[0], 1, b.center[1]);
   }
 }
