@@ -6,7 +6,7 @@ import { mapSkeleton, type SlotMap } from '../anim/Retarget';
 import { Ragdoll } from './Ragdoll';
 import type { Physics } from '../physics/Physics';
 
-interface Template { scene: THREE.Object3D; clips: THREE.AnimationClip[]; height: number }
+interface Template { scene: THREE.Object3D; clips: THREE.AnimationClip[]; height: number; map: SlotMap }
 const templates = new Map<string, Promise<Template | null>>();
 
 /** Loads a character model once, normalises its size and bakes animation clips for its skeleton. */
@@ -30,7 +30,7 @@ export function loadTemplate(url: string, height = 1.75): Promise<Template | nul
       const map = mapSkeleton(scene, gltf);
       const { clips } = await clipsFor(scene, gltf, map);
       normalizeHeight(scene, height);
-      return { scene, clips, height };
+      return { scene, clips, height, map };
     })();
     templates.set(url, p);
   }
@@ -73,7 +73,12 @@ export class Humanoid {
       });
     }
     this.root.add(this.model);
-    this.map = mapSkeleton(this.model);
+    // map the clone through the template's slots (it was mapped with the original glTF bone names, which three sanitises)
+    const byName = new Map<string, THREE.Bone>();
+    this.model.traverse((o) => { if ((o as THREE.Bone).isBone) byName.set(o.name, o as THREE.Bone); });
+    this.map = {};
+    for (const [slot, bone] of Object.entries(t.map)) { const b = byName.get(bone!.name); if (b) (this.map as any)[slot] = b; }
+    if (!this.map.hips) this.map = mapSkeleton(this.model);
     this.mixer = new THREE.AnimationMixer(this.model);
     for (const clip of t.clips) this.actions.set(clip.name, this.mixer.clipAction(clip));
     this.ragdoll = new Ragdoll(this.physics, this.map);
