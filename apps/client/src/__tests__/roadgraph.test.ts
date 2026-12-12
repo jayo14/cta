@@ -47,4 +47,14 @@ describe('RoadGraph', () => {
     expect(seen.has(north)).toBe(false);
     expect(seen.has(oneway)).toBe(g.edges[oneway].a === j);
   });
+  it('routes along roads around a corner', () => {
+    const r = grid().route(20, 2, 98, 80)!;
+    expect(r).not.toBeNull();
+    expect(r[0][0]).toBeCloseTo(20);
+    expect(r.some(([x, z]) => x === 100 && z === 0)).toBe(true);
+    expect(r[r.length - 1][1]).toBeCloseTo(80);
+  });
+  it('routes along a single edge directly', () => {
+    expect(grid().route(10, 0, 60, 0)!.length).toBe(2);
+  });
 });
