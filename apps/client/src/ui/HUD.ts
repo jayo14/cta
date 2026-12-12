@@ -11,6 +11,18 @@ export class HUD {
   private readonly PX = 0.6; // base map pixels per metre
   private shownMoney = 0;
   helpVisible = true;
+  paused = false;
+
+  /** Show or hide the pause menu; onAction receives resume | save | help | quit. */
+  showPause(on: boolean, onAction?: (a: string) => void) {
+    this.paused = on;
+    this.el.pause.style.display = on ? 'flex' : 'none';
+    this.el.pnote.textContent = '';
+    if (onAction) this.el.pause.querySelectorAll('button').forEach((b) => {
+      b.onclick = (e) => { e.stopPropagation(); onAction((b as HTMLElement).dataset.a!); };
+    });
+  }
+  pauseNote(t: string) { this.el.pnote.textContent = t; }
 
   constructor() {
     this.root = document.createElement('div');
@@ -38,10 +50,16 @@ export class HUD {
       <div class="br"><div id="speedo"></div><div id="vname"></div><div id="vhealth"><i></i></div></div>
       <div id="prompt"></div>
       <div id="banner"></div>
-      <div id="clicktoplay">Click to play</div>`;
+      <div id="clicktoplay">Click to play</div>
+      <div id="pause"><div class="ptitle">PAUSED</div>
+        <button data-a="resume" class="primary">Resume</button>
+        <button data-a="save">Save game</button>
+        <button data-a="help">Show / hide controls</button>
+        <button data-a="quit">Quit to menu</button>
+        <div class="pnote" id="pnote"></div></div>`;
     document.body.appendChild(this.root);
     const fade = document.createElement('div'); fade.id = 'fade'; document.body.appendChild(fade);
-    for (const id of ['money', 'stars', 'time', 'loc', 'speedo', 'vname', 'vhealth', 'prompt', 'banner', 'feed', 'help', 'hp', 'sapa', 'stam', 'clicktoplay'])
+    for (const id of ['money', 'stars', 'time', 'loc', 'speedo', 'vname', 'vhealth', 'prompt', 'banner', 'feed', 'help', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote'])
       this.el[id] = this.root.querySelector('#' + id)!;
     this.el.fade = fade;
     this.map = this.root.querySelector('#minimap')!;
@@ -122,7 +140,7 @@ export class HUD {
       this.el.vhealth.style.display = 'block';
       (this.el.vhealth.firstElementChild as HTMLElement).style.width = s.vehicle.health * 100 + '%';
     } else { this.el.speedo.innerHTML = ''; this.el.vname.textContent = ''; this.el.vhealth.style.display = 'none'; }
-    this.el.clicktoplay.style.display = s.locked ? 'none' : 'block';
+    this.el.clicktoplay.style.display = s.locked || this.paused ? 'none' : 'block';
     this.el.help.style.display = this.helpVisible ? 'block' : 'none';
   }
 

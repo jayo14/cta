@@ -110,6 +110,20 @@ export class Game {
     this.resumed = true;
   }
   private resumed = false;
+  paused = false;
+  private wasLocked = false;
+
+  pause(on: boolean) {
+    if (on === this.paused) return;
+    this.paused = on;
+    if (on) { this.audio.setEngine(null); this.audio.horn(false); }
+    this.hud.showPause(on, (a) => {
+      if (a === 'resume') { this.r.renderer.domElement.requestPointerLock?.(); this.pause(false); }
+      if (a === 'save') this.hud.pauseNote(this.wanted.level > 0 ? 'You can\'t save while security dey find you.' : this.save() ? 'Game saved.' : 'Could not save.');
+      if (a === 'help') this.hud.helpVisible = !this.hud.helpVisible;
+      if (a === 'quit') { if (this.wanted.level === 0) this.save(); location.href = location.pathname; }
+    });
+  }
 
   save() {
     if (this.flow !== 'play' || !this.player) return false;
@@ -123,6 +137,12 @@ export class Game {
   start() {
     this.hud.show();
     window.addEventListener('beforeunload', () => { if (this.wanted.level === 0) this.save(); });
+    // Esc releases the mouse: treat that as "pause"
+    document.addEventListener('pointerlockchange', () => {
+      const locked = document.pointerLockElement === this.r.renderer.domElement;
+      if (locked) { this.wasLocked = true; this.pause(false); } else if (this.wasLocked) this.pause(true);
+    });
+    window.addEventListener('blur', () => { if (this.wasLocked) this.pause(true); });
     if (this.resumed) { this.hud.notify(`Welcome back. You get ₦${this.money.toLocaleString()}.`, 5000); this.audio.startAmbience(); this.loop(); return; }
     this.hud.notify(`<b>Welcome to LASUSTECH.</b> You be 100-level Jambite with ₦${this.money.toLocaleString()} for pocket. Sapa dey wait you.`, 7000);
     this.hud.notify('Find a <b>keke</b> and press <kbd>F</kbd> to drive. Press <kbd>P</kbd> to hide the controls.', 9000);
@@ -580,6 +600,7 @@ export class Game {
   // ------------------------------------------------------------------ per-frame
   private frame(dt: number) {
     this.frames++;
+    if (this.paused) { this.r.render(0); this.input.endRender(); return; }
     this.physics.step(dt);
     const p = this.player;
     for (const v of this.vehicles) { v.lightsOn = this.env.daylight < 0.45 && (!!v.driver); v.render(); }
