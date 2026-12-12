@@ -1,3 +1,4 @@
+import { CampusLife } from '../gameplay/Missions';
 import * as THREE from 'three';
 import { Renderer, type Quality } from '../render/Renderer';
 import { Environment } from '../render/Environment';
@@ -104,7 +105,7 @@ export class Game {
 
   /** Restore a saved game (called after load, before start). */
   applySave(d: SaveData) {
-    this.money = d.money; this.sapa = d.sapa; this.env.time = d.time; this.stats = { ...d.stats };
+    this.money = d.money; this.sapa = d.sapa; this.env.time = d.time; this.stats = { ...d.stats }; this.doneMissions = d.missions ?? [];
     this.player.health = d.health;
     const at = new THREE.Vector3(...d.pos);
     this.player.respawn(at, this.scene);
@@ -112,6 +113,13 @@ export class Game {
     this.resumed = true;
   }
   private resumed = false;
+  private doneMissions: string[] = [];
+  mission!: CampusLife;
+  private waypoint: { x: number; z: number } | null = null;
+  private route: [number, number][] | null = null;
+  private routeT = 0;
+  private routeFrom = { x: 0, z: 0 };
+  mapOpen = false;
   paused = false;
   private wasLocked = false;
 
@@ -133,6 +141,7 @@ export class Game {
     return writeSave({
       gender: this.gender, money: this.money, sapa: this.sapa, health: this.player.health, time: this.env.time,
       pos: [p.x, Math.max(p.y, 0) + 0.3, p.z], stats: this.stats,
+      missions: this.mission?.state === 'done' ? [this.mission.id] : this.doneMissions,
     });
   }
 
@@ -142,14 +151,41 @@ export class Game {
     // Esc releases the mouse: treat that as "pause"
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === this.r.renderer.domElement;
-      if (locked) { this.wasLocked = true; this.pause(false); } else if (this.wasLocked) this.pause(true);
+      if (locked) { this.wasLocked = true; this.pause(false); } else if (this.wasLocked && !this.mapOpen) this.pause(true);
     });
     window.addEventListener('blur', () => { if (this.wasLocked) this.pause(true); });
+    this.setupMission();
     if (this.resumed) { this.hud.notify(`Welcome back. You get ₦${this.money.toLocaleString()}.`, 5000); this.audio.startAmbience(); this.loop(); return; }
     this.hud.notify(`<b>Welcome to LASUSTECH.</b> You be 100-level Jambite with ₦${this.money.toLocaleString()} for pocket. Sapa dey wait you.`, 7000);
     this.hud.notify('Find a <b>keke</b> and press <kbd>F</kbd> to drive. Press <kbd>P</kbd> to hide the controls.', 9000);
     this.audio.startAmbience();
     this.loop();
+  }
+
+  private setupMission() {
+    const hud = this.hud;
+    hud.onMapClick = (w) => { this.waypoint = w; this.route = null; this.routeT = 0; };
+    this.mission = new CampusLife({
+      subtitle: (w, t, ms) => hud.subtitle(w, t, ms),
+      objective: (o) => hud.objective(o),
+      card: (k, t, sub) => hud.missionCard(k, t, sub),
+      phone: (c) => hud.phone(c, this.env.hourString),
+      waypoint: (w) => { this.waypoint = w; this.route = null; this.routeT = 0; },
+      reward: (n) => { this.money += n; this.stats.earned += n; },
+      notify: (t) => hud.notify(t),
+      place: (role) => {
+        const b = this.world.named.find((x) => x.role === role);
+        return b ? { x: b.center[0], z: b.center[1], name: b.name!, r: Math.sqrt(b.area) * 0.75 + 8 } : null;
+      },
+    }, this.doneMissions.includes('campus-life'));
+  }
+
+  private toggleMap(on = !this.mapOpen) {
+    if (on === this.mapOpen || this.paused) return;
+    this.mapOpen = on;
+    this.hud.openMap(on);
+    if (on) { this.audio.setEngine(null); document.exitPointerLock?.(); }
+    else this.r.renderer.domElement.requestPointerLock?.();
   }
 
   private loop() {
@@ -287,6 +323,11 @@ export class Game {
     }
     if (input.wasPressed('KeyP')) this.hud.helpVisible = !this.hud.helpVisible;
     if (input.wasPressed('KeyT')) { this.env.time = (this.env.time + 1) % 24; this.hud.notify(`Time skipped to ${this.env.hourString}`, 1500); }
+    if (this.mission.ringing) {
+      if (input.wasPressed('KeyE')) { input.consume('KeyE'); this.mission.event('answer'); }
+      else if (input.wasPressed('Backspace')) this.mission.event('decline');
+    }
+    if (this.flow === 'play') this.mission.update(dt, p.position.x, p.position.z);
     if (input.wasPressed('KeyE') && p.onFoot) this.interact();
 
     const pp = p.position;
@@ -354,7 +395,7 @@ export class Game {
       if (old) { old.dispose(); }
       this.jackedDriver(v);
       this.crime('carjack', v.position);
-      this.hud.notify(pick(['Comot! This keke na my own now.', 'Oya come down!', 'Sorry o, emergency!']), 2500);
+      this.hud.subtitle('You', pick(['Comot! This keke na my own now.', 'Oya come down!', 'Sorry o, emergency!']), 2500, '#7ee081');
     }
     this.player.enterVehicle(v);
     this.cam.mode = 'vehicle';
@@ -383,6 +424,7 @@ export class Game {
       if (this.money < 500) { this.hud.notify('Mama Put: "No money, no food. Go hustle."'); return; }
       this.money -= 500; this.sapa = Math.min(1, this.sapa + 0.6); this.sapaWarned = false;
       this.hud.notify(`You bought <b>${pick(['amala & ewedu', 'jollof rice & turkey', 'eba & egusi', 'bread & beans', 'Indomie with egg'])}</b> for ₦500.`);
+      this.mission.event('boughtFood');
       return;
     }
     // beg the nearest pedestrian
@@ -393,8 +435,8 @@ export class Game {
       if (Math.random() < 0.3) {
         const amt = Math.round(rand(1, 5)) * 100;
         this.money += amt;
-        this.hud.notify(`🗣 "${pick(LINES_BEG_YES).replace('{n}', String(amt))}"`);
-      } else this.hud.notify(`🗣 "${pick(LINES_BEG_NO)}"`);
+        this.hud.subtitle('Student', pick(LINES_BEG_YES).replace('{n}', String(amt)));
+      } else this.hud.subtitle('Student', pick(LINES_BEG_NO));
     }
   }
 
@@ -411,7 +453,7 @@ export class Game {
     if (!hit) return;
     this.audio.play('impact', 0.5, 1.6);
     const down = hit.punched(dir, rand(18, 30));
-    if (Math.random() < 0.4 && hit.upright) this.hud.notify(`🗣 "${pick(LINES_HIT)}"`, 2000);
+    if (Math.random() < 0.4 && hit.upright) this.hud.subtitle('Student', pick(LINES_HIT), 2200, '#ff8a6b');
     this.crime(down ? 'knockout' : 'assault', hit.position);
     if (hit.security) this.crime('resist', hit.position);
     if (down) this.dropCash(hit);
@@ -486,7 +528,7 @@ export class Game {
             const killed = person.npc ? person.npc.health <= 0 : false;
             this.crime(killed ? 'killPedestrian' : 'hitPedestrian', person.pos);
             if (person.npc) this.dropCash(person.npc);
-            if (Math.random() < 0.5) this.hud.notify(`🗣 "${pick(LINES_FLEE)}"`, 2000);
+            if (Math.random() < 0.5) this.hud.subtitle('Student', pick(LINES_FLEE), 2200, '#ff8a6b');
           }
           for (const n of this.npcs) if (n.upright && n.position.distanceTo(person.pos) < 18) n.panic(person.pos);
         }
@@ -610,6 +652,15 @@ export class Game {
   // ------------------------------------------------------------------ per-frame
   private frame(dt: number) {
     this.frames++;
+    if (this.input.wasPressed('KeyM') && this.flow === 'play') { this.input.consume('KeyM'); this.toggleMap(); }
+    if (this.mapOpen && this.input.wasPressed('Escape')) { this.input.consume('Escape'); this.toggleMap(false); }
+    if (this.mapOpen) {
+      const p = this.player, pp = p.position;
+      this.updateRoute(0.016);
+      this.hud.drawBigMap(pp.x, pp.z, p.state === 'driving' && p.vehicle ? p.vehicle.yaw : p.humanoid.yaw, this.blips(), this.waypoint, this.route);
+      this.input.endRender();
+      return;
+    }
     if (this.paused) { this.r.render(0); this.input.endRender(); return; }
     this.physics.step(dt);
     const p = this.player;
@@ -647,6 +698,28 @@ export class Game {
     this.input.endRender();
   }
 
+  private blips() {
+    const blips: { x: number; z: number; color: string; size?: number }[] = [];
+    for (const g of this.guards) if (g.upright) { const q = g.position; blips.push({ x: q.x, z: q.z, color: '#4ea3ff', size: 4 }); }
+    for (const d of this.securityDrivers) { const q = d.vehicle.position; blips.push({ x: q.x, z: q.z, color: Date.now() % 600 < 300 ? '#ff4040' : '#4ea3ff', size: 5 }); }
+    for (const b of this.world.named) if (b.role === 'cafeteria') blips.push({ x: b.center[0], z: b.center[1], color: '#ffb347', size: 5 });
+    for (const b of this.world.named) if (b.role === 'health') blips.push({ x: b.center[0], z: b.center[1], color: '#ff6b6b', size: 5 });
+    for (const k of this.pickups) blips.push({ x: k.mesh.position.x, z: k.mesh.position.z, color: '#7ee081', size: 3 });
+    return blips;
+  }
+
+  /** GPS: re-plan the road route to the waypoint now and then, and drop it on arrival. */
+  private updateRoute(dt: number) {
+    const w = this.waypoint, pp = this.player.position;
+    if (!w) { this.route = null; return; }
+    if (Math.hypot(w.x - pp.x, w.z - pp.z) < 12 && !this.mission.active) { this.waypoint = null; this.route = null; return; }
+    this.routeT -= dt;
+    if (this.route && this.routeT > 0 && Math.hypot(pp.x - this.routeFrom.x, pp.z - this.routeFrom.z) < 12) return;
+    this.routeT = 1.5; this.routeFrom = { x: pp.x, z: pp.z };
+    const r = this.world.roads.route(pp.x, pp.z, w.x, w.z);
+    this.route = r ? [[pp.x, pp.z], ...r, [w.x, w.z]] : null;
+  }
+
   private updateHUD(dt: number) {
     const p = this.player, pp = p.position;
     this.locT -= dt;
@@ -658,7 +731,8 @@ export class Game {
         if (d < bd) { bd = d; best = b.name!; }
       }
       const inCampus = this.world.isInCampus(pp.x, pp.z);
-      this.location = best ? `${best}${inCampus ? ' · LASUSTECH' : ''}` : inCampus ? 'LASUSTECH CAMPUS' : 'IKORODU';
+      const tc = (t: string) => t.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\b(Of|And)\b/g, (m) => m.toLowerCase());
+      this.location = best ? `${tc(best)}${inCampus ? ', LASUSTECH' : ''}` : inCampus ? 'LASUSTECH Campus' : 'Ikorodu';
     }
     const veh = p.state === 'driving' ? p.vehicle : null;
     // prompts
@@ -675,14 +749,10 @@ export class Game {
     if (veh && veh.upsideDownTime > 1.5) prompt = '<kbd>R</kbd> Flip vehicle';
     this.hud.prompt(prompt);
 
-    const blips: { x: number; z: number; color: string; size?: number }[] = [];
-    for (const g of this.guards) if (g.upright) { const q = g.position; blips.push({ x: q.x, z: q.z, color: '#4ea3ff', size: 4 }); }
-    for (const d of this.securityDrivers) { const q = d.vehicle.position; blips.push({ x: q.x, z: q.z, color: Date.now() % 600 < 300 ? '#ff4040' : '#4ea3ff', size: 5 }); }
-    for (const b of this.world.named) if (b.role === 'cafeteria') blips.push({ x: b.center[0], z: b.center[1], color: '#ffb347', size: 5 });
-    for (const b of this.world.named) if (b.role === 'health') blips.push({ x: b.center[0], z: b.center[1], color: '#ff6b6b', size: 5 });
-    for (const k of this.pickups) blips.push({ x: k.mesh.position.x, z: k.mesh.position.z, color: '#7ee081', size: 3 });
+    const blips = this.blips();
+    this.updateRoute(dt);
     const heading = veh ? veh.yaw : p.humanoid.yaw;
-    this.hud.drawMap(pp.x, pp.z, heading, this.cam.yaw, blips);
+    this.hud.drawMap(pp.x, pp.z, heading, this.cam.yaw, blips, this.waypoint, this.route);
 
     this.hud.update({
       money: this.money, stars: this.wanted.level, flashing: this.wanted.evading, time: this.env.hourString,

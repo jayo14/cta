@@ -2,6 +2,8 @@ import type { OSMWorld } from '../world/OSMWorld';
 import { WORLD_HALF } from '../world/OSMWorld';
 
 /** DOM heads-up display: money, wahala stars, clock, minimap, bars, prompts, notifications. */
+type Blip = { x: number; z: number; color: string; size?: number };
+
 export class HUD {
   root: HTMLDivElement;
   private el: Record<string, HTMLElement> = {};
@@ -40,14 +42,20 @@ export class HUD {
         <kbd>LMB</kbd>/<kbd>Q</kbd> punch · <kbd>F</kbd> enter / jack vehicle · <kbd>E</kbd> talk / buy<br/>
         <b>DRIVING</b><br/><kbd>W</kbd>/<kbd>S</kbd> gas / brake · <kbd>A D</kbd> steer · <kbd>Space</kbd> handbrake<br/>
         <kbd>H</kbd> horn · <kbd>F</kbd> exit (bail out at speed) · <kbd>R</kbd> flip upright<br/>
-        <kbd>T</kbd> time skip · <kbd>P</kbd> hide help
+        <kbd>M</kbd> map · <kbd>T</kbd> time skip · <kbd>P</kbd> hide help
       </div>
-      <div class="loc" id="loc"></div>
       <div class="bl">
-        <canvas id="minimap" width="220" height="220"></canvas>
+        <canvas id="minimap" width="300" height="190"></canvas>
         <div class="bars"><div id="hp"><i></i></div><div id="sapa"><i></i></div><div id="stam"><i></i></div></div>
       </div>
-      <div class="br"><div id="speedo"></div><div id="vname"></div><div id="vhealth"><i></i></div></div>
+      <div class="br"><div class="loc" id="loc"></div><div id="speedo"></div><div id="vname"></div><div id="vhealth"><i></i></div></div>
+      <div id="objective"></div>
+      <div id="subtitle"></div>
+      <div id="mcard"></div>
+      <div id="phone"><div class="pscreen"><div class="pbar"><span id="pclock">18:00</span><span>▮▮▮ 4G</span></div>
+        <div class="pavatar" id="pavatar">CR</div><div class="pname" id="pname"></div><div class="pstatus" id="pstatus"></div>
+        <div class="pbtns" id="pbtns"><span class="ans"><kbd>E</kbd> Answer</span><span class="dec"><kbd>⌫</kbd> Decline</span></div></div></div>
+      <div id="bigmap"><canvas id="bigcanvas"></canvas><div class="mhint"><b>LASUSTECH · IKORODU</b> &nbsp; <kbd>LMB</kbd> set waypoint · <kbd>RMB</kbd> clear · <kbd>M</kbd> close</div></div>
       <div id="prompt"></div>
       <div id="banner"></div>
       <div id="clicktoplay">Click to play</div>
@@ -59,11 +67,101 @@ export class HUD {
         <div class="pnote" id="pnote"></div></div>`;
     document.body.appendChild(this.root);
     const fade = document.createElement('div'); fade.id = 'fade'; document.body.appendChild(fade);
-    for (const id of ['money', 'stars', 'time', 'loc', 'speedo', 'vname', 'vhealth', 'prompt', 'banner', 'feed', 'help', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote'])
+    for (const id of ['money', 'stars', 'time', 'loc', 'speedo', 'vname', 'vhealth', 'prompt', 'banner', 'feed', 'help', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote',
+      'objective', 'subtitle', 'mcard', 'phone', 'pname', 'pstatus', 'pavatar', 'pbtns', 'pclock', 'bigmap'])
       this.el[id] = this.root.querySelector('#' + id)!;
     this.el.fade = fade;
     this.map = this.root.querySelector('#minimap')!;
     this.mapCtx = this.map.getContext('2d')!;
+    this.big = this.root.querySelector('#bigcanvas')!;
+    this.big.addEventListener('mousedown', (e) => {
+      if (!this.mapOpen) return;
+      e.preventDefault();
+      const w = this.bigToWorld(e.clientX, e.clientY);
+      this.onMapClick?.(e.button === 2 ? null : w);
+    });
+    this.big.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  // ---------------------------------------------------------------- story UI
+  private subT?: ReturnType<typeof setTimeout>;
+  /** GTA-style subtitle at the bottom of the screen. */
+  subtitle(speaker: string | null, text: string, ms = 3500, color = '#ffd34d') {
+    clearTimeout(this.subT);
+    this.el.subtitle.innerHTML = speaker ? `<b style="color:${color}">${speaker}:</b> ${text}` : text;
+    this.el.subtitle.style.opacity = '1';
+    this.subT = setTimeout(() => (this.el.subtitle.style.opacity = '0'), ms);
+  }
+  objective(html: string | null) {
+    this.el.objective.style.display = html ? 'block' : 'none';
+    if (html) this.el.objective.innerHTML = html;
+  }
+  private cardT?: ReturnType<typeof setTimeout>;
+  missionCard(kicker: string, title: string, sub = '', ms = 5000) {
+    clearTimeout(this.cardT);
+    this.el.mcard.innerHTML = `<div class="k">${kicker}</div><div class="t">${title}</div>${sub ? `<div class="s">${sub}</div>` : ''}`;
+    this.el.mcard.classList.add('on');
+    this.cardT = setTimeout(() => this.el.mcard.classList.remove('on'), ms);
+  }
+  /** null hides the phone; otherwise show the call screen. */
+  phone(call: { caller: string; initials: string; status: string; ringing: boolean } | null, clock = '') {
+    this.el.phone.classList.toggle('on', !!call);
+    if (!call) return;
+    this.el.pname.textContent = call.caller; this.el.pavatar.textContent = call.initials;
+    this.el.pstatus.textContent = call.status; this.el.pclock.textContent = clock;
+    this.el.pbtns.style.display = call.ringing ? 'flex' : 'none';
+    this.el.phone.classList.toggle('ringing', call.ringing);
+  }
+
+  // ---------------------------------------------------------------- full map
+  private big!: HTMLCanvasElement;
+  private labels: { x: number; z: number; name: string }[] = [];
+  mapOpen = false;
+  onMapClick?: (w: { x: number; z: number } | null) => void;
+  private bigView = { s: 1, ox: 0, oy: 0 };
+  openMap(on: boolean) {
+    this.mapOpen = on;
+    this.el.bigmap.style.display = on ? 'block' : 'none';
+    if (on) { this.big.width = window.innerWidth; this.big.height = window.innerHeight; }
+  }
+  private bigToWorld(cx: number, cy: number) {
+    const v = this.bigView;
+    return { x: (cx - v.ox) / v.s / this.PX - WORLD_HALF.x, z: (cy - v.oy) / v.s / this.PX - WORLD_HALF.z };
+  }
+  drawBigMap(px: number, pz: number, heading: number, blips: Blip[], waypoint: { x: number; z: number } | null, route: [number, number][] | null) {
+    if (!this.mapOpen || !this.base) return;
+    const c = this.big, g = c.getContext('2d')!, W = c.width, H = c.height;
+    // centred on the player, ~1.2 km across the short side
+    const s = Math.min(W, H) / (1200 * this.PX);
+    const v = this.bigView; v.s = s;
+    v.ox = W / 2 - (px + WORLD_HALF.x) * this.PX * s;
+    v.oy = H / 2 - (pz + WORLD_HALF.z) * this.PX * s;
+    g.fillStyle = '#1b2418'; g.fillRect(0, 0, W, H);
+    g.save(); g.translate(v.ox, v.oy); g.scale(s, s);
+    g.drawImage(this.base, 0, 0);
+    const T = (x: number, z: number): [number, number] => [(x + WORLD_HALF.x) * this.PX, (z + WORLD_HALF.z) * this.PX];
+    if (route && route.length > 1) {
+      g.strokeStyle = '#c45cf0'; g.lineWidth = 5 / s; g.lineJoin = 'round'; g.beginPath();
+      route.forEach(([x, z], i) => { const [a, b] = T(x, z); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.stroke();
+    }
+    for (const b of blips) { const [a, bb] = T(b.x, b.z); g.fillStyle = b.color; g.beginPath(); g.arc(a, bb, (b.size ?? 3) * 1.6 / s, 0, Math.PI * 2); g.fill(); }
+    g.save(); g.scale(1 / s, 1 / s);
+    g.font = '600 12px Arial'; g.textAlign = 'center'; g.fillStyle = '#f3ead2'; g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineWidth = 3;
+    for (const l of this.labels) { const [a, b] = T(l.x, l.z); g.strokeText(l.name, a * s, b * s - 10); g.fillText(l.name, a * s, b * s - 10); }
+    g.restore();
+    if (waypoint) { const [a, b] = T(waypoint.x, waypoint.z); this.pin(g, a, b, 1 / s, '#f5d742'); }
+    const [ax, az] = T(px, pz);
+    g.translate(ax, az); g.rotate(-heading + Math.PI); g.scale(1.6 / s, 1.6 / s);
+    g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(0, 3); g.lineTo(-6, 7); g.closePath(); g.fill(); g.stroke();
+    g.restore();
+  }
+  private pin(g: CanvasRenderingContext2D, x: number, y: number, k: number, color: string) {
+    g.save(); g.translate(x, y); g.scale(k, k);
+    g.fillStyle = color; g.strokeStyle = '#000'; g.lineWidth = 2;
+    g.beginPath(); g.arc(0, -14, 8, Math.PI, 0); g.lineTo(0, 0); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#000'; g.beginPath(); g.arc(0, -14, 3, 0, Math.PI * 2); g.fill();
+    g.restore();
   }
 
   show() { this.root.style.display = 'block'; }
@@ -90,33 +188,50 @@ export class HUD {
       g.beginPath(); g.moveTo(tx(a.x), tz(a.z)); g.lineTo(tx(b.x), tz(b.z)); g.stroke();
     }
     this.base = c;
+    this.labels = world.named.map((b) => ({ x: b.center[0], z: b.center[1], name: b.name!.replace(/\s*\(.*\)/, '') }));
   }
 
-  drawMap(px: number, pz: number, heading: number, camYaw: number, blips: { x: number; z: number; color: string; size?: number }[]) {
-    const g = this.mapCtx, S = 220, zoom = 2.2; // screen px per base px
+  drawMap(px: number, pz: number, heading: number, camYaw: number, blips: Blip[], waypoint: { x: number; z: number } | null = null, route: [number, number][] | null = null) {
+    const g = this.mapCtx, W = this.map.width, H = this.map.height, zoom = 2.2; // screen px per base px
+    const cx = W / 2, cy = H * 0.62; // player sits a little low, like GTA
     g.save();
-    g.clearRect(0, 0, S, S);
-    g.beginPath(); g.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); g.clip();
-    g.fillStyle = '#23301f'; g.fillRect(0, 0, S, S);
-    g.translate(S / 2, S / 2);
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = '#23301f'; g.fillRect(0, 0, W, H);
+    g.translate(cx, cy);
     g.rotate(camYaw); // map rotates so the camera's forward is up
     g.scale(zoom, zoom);
     const bx = (px + WORLD_HALF.x) * this.PX, bz = (pz + WORLD_HALF.z) * this.PX;
     g.drawImage(this.base, -bx, -bz);
+    const L = (x: number, z: number): [number, number] => [(x - px) * this.PX, (z - pz) * this.PX];
+    if (route && route.length > 1) {
+      g.strokeStyle = '#c45cf0'; g.lineWidth = 6 / zoom; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath();
+      route.forEach(([x, z], i) => { const [a, b] = L(x, z); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.stroke();
+    }
     for (const b of blips) {
       g.fillStyle = b.color;
-      g.beginPath(); g.arc((b.x - px) * this.PX, (b.z - pz) * this.PX, (b.size ?? 3) / zoom * 1.5, 0, Math.PI * 2); g.fill();
+      const [a, bb] = L(b.x, b.z);
+      g.beginPath(); g.arc(a, bb, (b.size ?? 3) / zoom * 1.5, 0, Math.PI * 2); g.fill();
     }
     g.restore();
-    // player arrow (always centre)
-    g.save(); g.translate(S / 2, S / 2); g.rotate(-(heading - camYaw) + Math.PI);
+    // waypoint: drawn in screen space, clamped to the frame edge when off-map
+    if (waypoint) {
+      const dx = (waypoint.x - px) * this.PX * zoom, dz = (waypoint.z - pz) * this.PX * zoom;
+      const c = Math.cos(camYaw), sn = Math.sin(camYaw);
+      let sx = dx * c - dz * sn, sy = dx * sn + dz * c;
+      const lim = Math.max(Math.abs(sx) / (W / 2 - 12), sy > 0 ? sy / (H - cy - 14) : -sy / (cy - 20), 1);
+      sx /= lim; sy /= lim;
+      this.pin(g, cx + sx, cy + sy + 7, 0.9, '#f5d742');
+    }
+    // player arrow
+    g.save(); g.translate(cx, cy); g.rotate(-(heading - camYaw) + Math.PI);
     g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
     g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(0, 3); g.lineTo(-6, 7); g.closePath(); g.fill(); g.stroke();
     g.restore();
-    // north marker (world north = -z = canvas up before rotation)
-    g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 3; g.font = 'bold 14px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const nx = S / 2 + 94 * Math.sin(camYaw), ny = S / 2 - 94 * Math.cos(camYaw);
-    g.strokeText('N', nx, ny); g.fillText('N', nx, ny);
+    // north marker on the frame edge
+    const ndx = Math.sin(camYaw), ndy = -Math.cos(camYaw);
+    const k = Math.min(Math.abs((W / 2 - 12) / (ndx || 1e-6)), ndy < 0 ? (cy - 12) / -ndy : (H - cy - 12) / (ndy || 1e-6));
+    g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 3; g.font = 'bold 13px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.strokeText('N', cx + ndx * k, cy + ndy * k); g.fillText('N', cx + ndx * k, cy + ndy * k);
   }
 
   update(s: {
@@ -125,7 +240,7 @@ export class HUD {
   }) {
     this.shownMoney += (s.money - this.shownMoney) * 0.2;
     if (Math.abs(this.shownMoney - s.money) < 1) this.shownMoney = s.money;
-    this.el.money.textContent = '₦' + Math.round(this.shownMoney).toLocaleString('en-NG');
+    this.el.money.textContent = '₦' + String(Math.max(0, Math.round(this.shownMoney))).padStart(8, '0');
     const stars = this.el.stars.children;
     for (let i = 0; i < 5; i++) stars[i].className = i < s.stars ? 'on' : '';
     this.el.stars.classList.toggle('flash', s.flashing);
