@@ -9,6 +9,7 @@ export const CLIPS = [
   'Punch_Jab', 'Punch_Cross', 'Hit_Chest', 'Hit_Head', 'Death01', 'Driving_Loop', 'Idle_Talking_Loop',
   'Interact', 'PickUp_Table', 'Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Sitting_Idle_Loop', 'Dance_Loop',
   'Push_Loop', 'Roll', 'Walk_Formal_Loop', 'A_TPose',
+  'Pistol_Aim_Neutral', 'Pistol_Idle_Loop', 'Pistol_Shoot', 'Pistol_Reload',
 ] as const;
 export type ClipName = (typeof CLIPS)[number];
 

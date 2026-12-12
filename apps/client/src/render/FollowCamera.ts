@@ -12,6 +12,9 @@ export class FollowCamera {
   private target = new THREE.Vector3();
   private idle = 0;
   fovKick = 0;
+  /** true while the player aims a weapon: tight over-the-shoulder view */
+  aim = false;
+  private aimBlend = 0;
   shake = 0;
   mode: 'foot' | 'vehicle' = 'foot';
   sensitivity = 0.0022;
@@ -39,6 +42,8 @@ export class FollowCamera {
       wantDist += clamp(Math.abs(opts.vehicleSpeed ?? 0) * 0.05, 0, 2.5);
     }
 
+    this.aimBlend += ((this.aim && this.mode === 'foot' ? 1 : 0) - this.aimBlend) * damp(10, dt);
+    wantDist = lerp(wantDist, 1.7, this.aimBlend); shoulder = lerp(shoulder, 0.62, this.aimBlend); height = lerp(height, 1.5, this.aimBlend);
     this.target.lerp(new THREE.Vector3(focus.x, focus.y + height, focus.z), this.mode === 'vehicle' ? damp(14, dt) : 1);
 
     const dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
@@ -58,7 +63,7 @@ export class FollowCamera {
     }
     this.camera.position.copy(pos);
     this.camera.lookAt(pivot);
-    const fov = 60 + this.fovKick;
+    const fov = 60 + this.fovKick - 14 * this.aimBlend;
     if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov = lerp(this.camera.fov, fov, damp(4, dt)); this.camera.updateProjectionMatrix(); }
   }
 

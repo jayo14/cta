@@ -36,7 +36,9 @@ export class HUD {
         <div class="stars" id="stars"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
         <div class="wahala">WAHALA LEVEL</div>
         <div class="time" id="time">00:00</div>
+        <div class="weapon" id="weapon"><svg viewBox="0 0 64 40" width="54" height="34"><path d="M4 8h50l4 4v6H30l-3 4h-6l2 14H11L13 18H4z" fill="#fff" stroke="#000" stroke-width="2"/></svg><span id="ammo">12 / 36</span></div>
       </div>
+      <div id="crosshair"></div>
       <div class="help" id="help">
         <b>ON FOOT</b><br/><kbd>W A S D</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump · <kbd>X</kbd> walk<br/>
         <kbd>LMB</kbd>/<kbd>Q</kbd> punch · <kbd>F</kbd> enter / jack vehicle · <kbd>E</kbd> talk / buy<br/>
@@ -68,7 +70,7 @@ export class HUD {
     document.body.appendChild(this.root);
     const fade = document.createElement('div'); fade.id = 'fade'; document.body.appendChild(fade);
     for (const id of ['money', 'stars', 'time', 'loc', 'speedo', 'vname', 'vhealth', 'prompt', 'banner', 'feed', 'help', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote',
-      'objective', 'subtitle', 'mcard', 'phone', 'pname', 'pstatus', 'pavatar', 'pbtns', 'pclock', 'bigmap'])
+      'weapon', 'ammo', 'crosshair', 'objective', 'subtitle', 'mcard', 'phone', 'pname', 'pstatus', 'pavatar', 'pbtns', 'pclock', 'bigmap'])
       this.el[id] = this.root.querySelector('#' + id)!;
     this.el.fade = fade;
     this.map = this.root.querySelector('#minimap')!;
@@ -237,7 +239,11 @@ export class HUD {
   update(s: {
     money: number; stars: number; flashing: boolean; time: string; location: string; health: number; sapa: number; stamina: number;
     vehicle?: { name: string; kmh: number; health: number }; locked: boolean;
+    weapon?: { mag: number; reserve: number; aiming: boolean; reloading: boolean };
   }) {
+    this.el.weapon.style.display = s.weapon?.aiming ? 'flex' : 'none';
+    this.el.crosshair.style.display = s.weapon?.aiming ? 'block' : 'none';
+    if (s.weapon) this.el.ammo.textContent = s.weapon.reloading ? 'RELOADING' : `${s.weapon.mag} / ${s.weapon.reserve}`;
     this.shownMoney += (s.money - this.shownMoney) * 0.2;
     if (Math.abs(this.shownMoney - s.money) < 1) this.shownMoney = s.money;
     this.el.money.textContent = '₦' + String(Math.max(0, Math.round(this.shownMoney))).padStart(8, '0');

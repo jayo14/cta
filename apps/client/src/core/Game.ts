@@ -1,9 +1,10 @@
-import { CampusLife } from '../gameplay/Missions';
 import * as THREE from 'three';
+import { CampusLife } from '../gameplay/Missions';
+import { ShotFX } from '../render/ShotFX';
 import { Renderer, type Quality } from '../render/Renderer';
 import { Environment } from '../render/Environment';
 import { FollowCamera } from '../render/FollowCamera';
-import { Physics } from '../physics/Physics';
+import { Physics, L, groups } from '../physics/Physics';
 import { OSMWorld } from '../world/OSMWorld';
 import { Input } from './Input';
 import { HUD } from '../ui/HUD';
@@ -87,6 +88,9 @@ export class Game {
     this.player.humanoid.yaw = this.world.spawnYaw + Math.PI;
     this.player.onPunch = (o, d) => this.playerPunch(o, d);
     this.player.onUse = () => this.tryEnterVehicle();
+    this.player.onShoot = () => this.playerShoot();
+    this.scene.add(this.player.gun);
+    this.fx = new ShotFX(this.scene);
 
     progress('Parking kekes…');
     this.spawnParked();
@@ -120,6 +124,11 @@ export class Game {
   private routeT = 0;
   private routeFrom = { x: 0, z: 0 };
   mapOpen = false;
+  private fx!: ShotFX;
+  private timers: { t: number; fn: () => void }[] = [];
+  private stealTarget: Vehicle | null = null;
+  /** run fn after `sec` seconds of simulated time */
+  private later(sec: number, fn: () => void) { this.timers.push({ t: this.simTime + sec, fn }); }
   paused = false;
   private wasLocked = false;
 
@@ -328,6 +337,10 @@ export class Game {
       else if (input.wasPressed('Backspace')) this.mission.event('decline');
     }
     if (this.flow === 'play') this.mission.update(dt, p.position.x, p.position.z);
+    for (const t of this.timers.filter((x) => x.t <= this.simTime)) { this.timers.splice(this.timers.indexOf(t), 1); t.fn(); }
+    this.cam.aim = p.aiming;
+    this.stealTarget = p.aiming ? this.aimedVehicle() : null;
+    if (this.stealTarget && input.wasPressed('KeyE')) { input.consume('KeyE'); this.gunpointJack(this.stealTarget); }
     if (input.wasPressed('KeyE') && p.onFoot) this.interact();
 
     const pp = p.position;
@@ -414,6 +427,87 @@ export class Game {
     npc.humanoid.root.position.copy(npc.body.feet);
     const side = new THREE.Vector3(1, 0, 0).applyQuaternion(v.quaternion);
     npc.ragdoll(side.clone().multiplyScalar(2), side.multiplyScalar(60).setY(30));
+  }
+
+  // ------------------------------------------------------------------ guns
+  private playerShoot() {
+    const cam = this.r.camera, p = this.player;
+    const origin = cam.position.clone(), dir = cam.getWorldDirection(new THREE.Vector3());
+    // skip the stretch between camera and player
+    const start = origin.clone().addScaledVector(dir, Math.max(0, p.position.clone().setY(origin.y).distanceTo(origin) - 0.2));
+    const range = 120;
+    const wh = this.physics.raycast(start, dir, range, groups(L.CHARACTER, L.WORLD | L.VEHICLE), p.body.body);
+    let toi = wh ? wh.toi : range;
+    // people: ray vs a vertical capsule around each body
+    let hit: NPC | null = null;
+    for (const n of [...this.npcs, ...this.guards]) {
+      if (!n.upright) continue;
+      const f = n.position;
+      const t = (f.x - start.x) * dir.x + (f.y + 1.1 - start.y) * dir.y + (f.z - start.z) * dir.z;
+      if (t < 0 || t > toi) continue;
+      const q = start.clone().addScaledVector(dir, t);
+      if (Math.hypot(q.x - f.x, q.z - f.z) < 0.38 && q.y > f.y + 0.1 && q.y < f.y + 1.85) { toi = t; hit = n; }
+    }
+    const at = start.clone().addScaledVector(dir, toi);
+    this.fx.shot(p.muzzle(), at, !!wh || !!hit);
+    this.audio.play('impact', 1, 0.55);
+    this.cam.shake = 0.08;
+    // everyone nearby hears it
+    for (const n of this.npcs) if (n !== hit && n.position.distanceTo(p.position) < 45) n.panic(p.position);
+    this.crime('shooting', p.position);
+    if (hit) {
+      hit.health -= rand(45, 70);
+      hit.ragdoll(dir.clone().multiplyScalar(3), dir.clone().multiplyScalar(140).setY(30), at);
+      if (hit.security) this.crime('resist', hit.position);
+      if (!hit.upright) this.dropCash(hit);
+      if (Math.random() < 0.5) this.later(0.4, () => this.hud.subtitle('Student', pick(['Chai! Dem don shoot person!', 'Run o! Gun!', 'Jesu! Who carry gun come school?']), 2400, '#ff8a6b'));
+    } else if (wh) {
+      const v = this.vehicles.find((x) => x.position.distanceTo(at) < x.spec.half[2] + 0.8);
+      if (v) { v.damage(35); this.audio.play('impact', 0.5, 2.2); }
+    }
+  }
+
+  /** While aiming: an AI-driven vehicle close in front of the crosshair, slow enough to stop. */
+  private aimedVehicle(): Vehicle | null {
+    const cam = this.r.camera, dir = cam.getWorldDirection(new THREE.Vector3()), o = cam.position;
+    let best: Vehicle | null = null, bt = Infinity;
+    for (const v of this.vehicles) {
+      if (v.driver !== 'ai' || v.wrecked || Math.abs(v.speed) > 9) continue;
+      const c = v.position, t = (c.x - o.x) * dir.x + (c.y - o.y) * dir.y + (c.z - o.z) * dir.z;
+      if (t < 0 || t > 18 || t > bt) continue;
+      const q = o.clone().addScaledVector(dir, t);
+      if (q.distanceTo(c) < v.spec.half[0] + 1.2) { best = v; bt = t; }
+    }
+    return best;
+  }
+
+  /** Hold someone up: they stop, raise their hands, get out and run. The vehicle is left for you. */
+  private gunpointJack(v: Vehicle) {
+    const drv = this.traffic.driverOf(v) ?? this.securityDrivers.find((d) => d.vehicle === v);
+    if (!drv) return;
+    drv.mode = 'parked';
+    this.hud.subtitle('You', 'Get out the car, now!', 2200, '#7ee081');
+    this.crime('carjack', v.position);
+    this.later(1.1, () => {
+      if (!this.vehicles.includes(v) || v.driver !== 'ai') return;
+      const old = drv.eject(); old?.dispose();
+      const i = this.traffic.drivers.indexOf(drv); if (i >= 0) this.traffic.drivers.splice(i, 1);
+      const si = this.securityDrivers.indexOf(drv); if (si >= 0) this.securityDrivers.splice(si, 1);
+      this.hud.subtitle(v.spec.kind === 'keke' ? 'Keke man' : 'Driver', pick(['Abeg no shoot me! Take am!', 'Na your own! I no see anything!', 'Ehn ehn! Oya take the key!']), 2600, '#ff8a6b');
+      this.surrenderedDriver(v);
+    });
+  }
+
+  private async surrenderedDriver(v: Vehicle) {
+    const exit = v.exitWorld();
+    const npc = new NPC(this.physics, new THREE.Vector3(exit.x, 0.05, exit.z));
+    npc.onPunchPlayer = (n) => this.npcPunchPlayer(n);
+    if (!(await npc.init())) { npc.dispose(); return; }
+    this.npcs.push(npc); this.scene.add(npc.humanoid.root);
+    npc.body.teleport(new THREE.Vector3(exit.x, 0.05, exit.z));
+    npc.humanoid.root.position.copy(npc.body.feet);
+    npc.brave = false;
+    npc.panic(this.player.position);
   }
 
   private interact() {
@@ -691,6 +785,7 @@ export class Game {
     // AI horns
     for (const d of this.traffic.drivers) if (d.honk && d.vehicle.position.distanceTo(p.position) < 25 && Math.random() < 0.02) this.audio.play('skid', 0.05, 2.5);
 
+    this.fx.update(dt);
     this.env.update(dt, p.position);
     this.world.updateLights(this.env.daylight, this.r.camera.position);
     this.updateHUD(dt);
@@ -747,6 +842,9 @@ export class Game {
       }
     }
     if (veh && veh.upsideDownTime > 1.5) prompt = '<kbd>R</kbd> Flip vehicle';
+    if (p.aiming) prompt = this.stealTarget ? `<kbd>E</kbd> Steal the ${this.stealTarget.spec.label}` : null;
+    else if (!prompt && p.onFoot && this.flow === 'play' && this.vehicles.some((v) => v.driver === 'ai' && v.position.distanceTo(pp) < 12 && Math.abs(v.speed) < 9))
+      prompt = 'Hold <kbd>RMB</kbd> or <kbd>R</kbd> to aim, then press <kbd>E</kbd> to steal.';
     this.hud.prompt(prompt);
 
     const blips = this.blips();
@@ -757,6 +855,7 @@ export class Game {
     this.hud.update({
       money: this.money, stars: this.wanted.level, flashing: this.wanted.evading, time: this.env.hourString,
       location: this.location, health: clamp(p.health, 0, 100), sapa: this.sapa, stamina: p.stamina, locked: this.input.locked,
+      weapon: p.onFoot ? { mag: p.pistol.mag, reserve: p.pistol.reserve, aiming: p.aiming, reloading: p.pistol.reloading } : undefined,
       vehicle: veh ? { name: veh.spec.label, kmh: Math.abs(veh.speed) * 3.6, health: veh.health / 1000 } : undefined,
     });
   }

@@ -2,10 +2,10 @@
  * "Wahala level": the campus security wanted system (0–5 stars).
  * Crimes raise heat; staying out of security's sight for long enough clears it.
  */
-export type Crime = 'assault' | 'knockout' | 'carjack' | 'hitPedestrian' | 'killPedestrian' | 'resist' | 'theft';
+export type Crime = 'assault' | 'knockout' | 'carjack' | 'hitPedestrian' | 'killPedestrian' | 'resist' | 'theft' | 'shooting';
 
 const HEAT: Record<Crime, number> = {
-  assault: 0.6, knockout: 1, carjack: 1, hitPedestrian: 1, killPedestrian: 2, resist: 0.8, theft: 0.5,
+  assault: 0.6, knockout: 1, carjack: 1, hitPedestrian: 1, killPedestrian: 2, resist: 0.8, theft: 0.5, shooting: 1.6,
 };
 
 export class Wanted {

@@ -6,6 +6,7 @@ import type { Input } from '../core/Input';
 import type { FollowCamera } from '../render/FollowCamera';
 import type { Vehicle } from '../vehicles/Vehicle';
 import { clamp, damp, wrapAngle } from '../core/math';
+import { Pistol, pistolMesh } from '../gameplay/Pistol';
 
 export type PlayerState = 'foot' | 'driving' | 'ragdoll' | 'down';
 
@@ -31,10 +32,16 @@ export class Player {
   /** Ask the game for a vehicle to enter */
   onUse?: () => void;
   walkToggle = false;
+  pistol = new Pistol();
+  gun = pistolMesh();
+  aiming = false;
+  /** Set by Game: a round was fired */
+  onShoot?: () => void;
 
   constructor(private physics: Physics, spawn: THREE.Vector3) {
     this.humanoid = new Humanoid(physics);
     this.body = new CharacterBody(physics, spawn);
+    this.gun.visible = false;
   }
 
   async init(modelUrl: string, fallbackUrl: string) {
@@ -54,6 +61,8 @@ export class Player {
   /** Per-frame on-foot control. */
   update(dt: number, input: Input, cam: FollowCamera) {
     const h = this.humanoid;
+    if (this.state !== 'foot') this.setAim(false);
+    this.pistol.update(dt);
     if (this.state === 'driving') { h.update(dt); return; }
     if (this.state === 'ragdoll' || this.state === 'down') {
       h.update(dt);
@@ -72,15 +81,20 @@ export class Player {
     const sprinting = input.isDown('ShiftLeft') && moving && this.stamina > 0.05 && !this.walkToggle;
     this.stamina = clamp(this.stamina + (sprinting ? -0.12 : 0.18) * dt, 0, 1);
     const punching = this.punchTimer > 0;
+    this.setAim((input.mouseDown[2] || input.isDown('KeyR')) && this.body.grounded && !punching);
     let speed = !moving ? 0 : this.walkToggle ? WALK : sprinting ? SPRINT : JOG;
     if (punching) speed *= 0.25;
+    if (this.aiming) speed = Math.min(speed, WALK * 1.15);
 
     const target = wish.multiplyScalar(speed);
     const accel = this.body.grounded ? 14 : 2.5;
     this.moveVel.lerp(target, damp(accel, dt));
 
     // face movement direction (or camera direction while punching)
-    if (moving && !punching) {
+    if (this.aiming) {
+      const want = Math.atan2(forward.x, forward.z);
+      h.yaw += wrapAngle(want - h.yaw) * damp(20, dt);
+    } else if (moving && !punching) {
       const want = Math.atan2(target.x, target.z);
       h.yaw += wrapAngle(want - h.yaw) * damp(sprinting ? 8 : 12, dt);
     } else if (punching) {
@@ -95,7 +109,11 @@ export class Player {
     }
 
     // punch (left mouse or Q)
-    if ((input.mousePressed[0] || input.wasPressed('KeyQ')) && this.body.grounded && this.punchTimer <= 0.15) {
+    if (this.aiming) {
+      if (input.mousePressed[0] && this.pistol.fire()) { this.onShoot?.(); cam.shake = Math.max(cam.shake, 0.05); }
+      if (input.wasPressed('KeyQ')) this.pistol.startReload();
+      h.setUpper(this.pistol.reloading ? 'Pistol_Reload' : 'Pistol_Aim_Neutral', 0.12);
+    } else if ((input.mousePressed[0] || input.wasPressed('KeyQ')) && this.body.grounded && this.punchTimer <= 0.15) {
       this.punchSide ^= 1;
       h.play(this.punchSide ? 'Punch_Cross' : 'Punch_Jab', 0.08, { once: true, restart: true, speed: 1.5 });
       this.punchTimer = 0.55; this.punchHitDone = false;
@@ -132,6 +150,31 @@ export class Player {
       }
     }
     h.update(dt);
+    this.placeGun(cam);
+  }
+
+  private setAim(on: boolean) {
+    if (on === this.aiming) return;
+    this.aiming = on;
+    this.gun.visible = on;
+    if (!on) this.humanoid.setUpper(null);
+  }
+
+  /** Put the gun in the right hand, pointing where the camera aims. */
+  private placeGun(cam: FollowCamera) {
+    const hand = this.humanoid.map.handR;
+    if (!this.aiming || !hand) return;
+    this.humanoid.root.updateMatrixWorld(true);
+    hand.getWorldPosition(this.gun.position);
+    const aim = cam.camera.getWorldDirection(new THREE.Vector3());
+    this.gun.lookAt(this.gun.position.clone().add(aim));
+  }
+
+  /** World position of the muzzle (for flashes and tracers). */
+  muzzle() {
+    const m = this.gun.getObjectByName('muzzle')!;
+    this.gun.updateMatrixWorld(true);
+    return m.getWorldPosition(new THREE.Vector3());
   }
 
   enterVehicle(v: Vehicle) {
@@ -145,6 +188,7 @@ export class Player {
     h.root.position.copy(v.spec.seat);
     h.root.position.y -= 0.55; // seated hips height
     h.yaw = 0; h.root.rotation.set(0, 0, 0);
+    this.setAim(false);
     h.play('Driving_Loop', 0.2);
   }
 
