@@ -7,6 +7,7 @@
     "build": "pnpm --filter client build",
     "preview": "pnpm --filter client preview",
     "typecheck": "pnpm --filter client typecheck",
+    "test": "pnpm --filter client test",
     "fetch:osm": "node tools/fetch-osm.mjs"
   }
 }
