@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GeoBuf } from './GeoBuf';
 import { buildStreetDressing, type Street } from './StreetDressing';
+import { buildCampusFence, buildMainGate } from './CampusGate';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Physics, RAPIER, L, groups, ALL } from '../physics/Physics';
 import { loadGLTF, loadJSON } from '../core/Assets';
@@ -91,6 +92,8 @@ export class OSMWorld {
   campus: V2[] = [];
   gates: V2[] = [];
   mainGate: V2 = [0, 0];
+  /** Materials that glow at night (windows); intensity in userData.nightGlow. */
+  glowMats: THREE.MeshStandardMaterial[] = [];
   roads = new RoadGraph();
   grid = new Grid(3);
   spawn = new THREE.Vector3();
@@ -517,73 +520,15 @@ export class OSMWorld {
 
   // ---------------------------------------------------------------- fence
   private buildFence() {
-    if (this.campus.length < 3) return;
-    const mat = new THREE.MeshStandardMaterial({ map: concreteTexture('#d9d2c3'), roughness: 0.9 });
-    (mat.map as THREE.Texture).repeat.set(0.25, 0.25);
-    const buf = new GeoBuf();
-    const H = 2.4, T = 0.25;
-    const body = this.physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-    const nearGate = (x: number, z: number) => this.gates.some((g) => Math.hypot(g[0] - x, g[1] - z) < 7);
-    const ring = this.campus;
-    for (let i = 0; i < ring.length; i++) {
-      const p = ring[i], q = ring[(i + 1) % ring.length];
-      const len = Math.hypot(q[0] - p[0], q[1] - p[1]); if (len < 0.5) continue;
-      const dx = (q[0] - p[0]) / len, dz = (q[1] - p[1]) / len;
-      // split into 4m panels so gates (and road crossings) get openings
-      const n = Math.ceil(len / 4);
-      for (let k = 0; k < n; k++) {
-        const t0 = (k / n) * len, t1 = ((k + 1) / n) * len;
-        const ax = p[0] + dx * t0, az = p[1] + dz * t0, bx = p[0] + dx * t1, bz = p[1] + dz * t1;
-        const mx = (ax + bx) / 2, mz = (az + bz) / 2;
-        if (nearGate(mx, mz) || this.grid.get(mx, mz) === 2) continue; // leave openings at gates and roads
-        const nrm = new THREE.Vector3(dz, 0, -dx);
-        for (const side of [1, -1]) {
-          const off = (T / 2) * side;
-          const A = new THREE.Vector3(ax + nrm.x * off, 0, az + nrm.z * off), B = new THREE.Vector3(bx + nrm.x * off, 0, bz + nrm.z * off);
-          const nn = nrm.clone().multiplyScalar(side);
-          if (side === 1) buf.quad(A, B, new THREE.Vector3(B.x, H, B.z), new THREE.Vector3(A.x, H, A.z), nn, [t0 / 4, 0, t1 / 4, 0, t1 / 4, H / 4, t0 / 4, H / 4]);
-          else buf.quad(B, A, new THREE.Vector3(A.x, H, A.z), new THREE.Vector3(B.x, H, B.z), nn, [t1 / 4, 0, t0 / 4, 0, t0 / 4, H / 4, t1 / 4, H / 4]);
-        }
-        // coping on top
-        const up = new THREE.Vector3(0, 1, 0);
-        const o1 = (T / 2 + 0.05);
-        buf.quad(new THREE.Vector3(ax - nrm.x * o1, H, az - nrm.z * o1), new THREE.Vector3(bx - nrm.x * o1, H, bz - nrm.z * o1),
-          new THREE.Vector3(bx + nrm.x * o1, H, bz + nrm.z * o1), new THREE.Vector3(ax + nrm.x * o1, H, az + nrm.z * o1), up, [0, 0, 1, 0, 1, 0.1, 0, 0.1]);
-        const ang = Math.atan2(dz, dx);
-        this.physics.world.createCollider(
-          RAPIER.ColliderDesc.cuboid((t1 - t0) / 2, H / 2, T / 2).setTranslation(mx, H / 2, mz)
-            .setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -ang))
-            .setCollisionGroups(groups(L.WORLD, ALL)),
-          body,
-        );
-      }
-    }
-    const m = new THREE.Mesh(buf.build(), mat); m.castShadow = true; m.receiveShadow = true; this.group.add(m);
-
-    // Main gate arch
-    const [gx, gz] = this.mainGate;
-    const arch = new THREE.Group();
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x2f6b3f, roughness: 0.7 });
-    const pg = new THREE.BoxGeometry(1.2, 6, 1.2);
-    const p1 = new THREE.Mesh(pg, pillarMat); p1.position.set(-7, 3, 0);
-    const p2 = new THREE.Mesh(pg, pillarMat); p2.position.set(7, 3, 0);
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(15.4, 1.6, 1.0), pillarMat); beam.position.set(0, 6.4, 0);
-    const tex = signTexture('LAGOS STATE UNIVERSITY OF SCIENCE & TECHNOLOGY', '#1d5e33');
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(14.6, 1.4), new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.2 }));
-    sign.position.set(0, 6.4, 0.51);
-    const sign2 = sign.clone(); sign2.position.z = -0.51; sign2.rotation.y = Math.PI;
-    arch.add(p1, p2, beam, sign, sign2);
-    arch.traverse((c) => { c.castShadow = true; c.receiveShadow = true; });
-    // orient the arch across the road nearest the gate
-    const near = this.roads.nearestPoint(gx, gz);
-    if (near) arch.rotation.y = -Math.atan2(near.dir[1], near.dir[0]);
-    arch.position.set(near ? near.p[0] : gx, 0, near ? near.p[1] : gz);
-    this.group.add(arch);
-    for (const px of [-7, 7]) {
-      const wp = new THREE.Vector3(px, 3, 0).applyEuler(arch.rotation).add(arch.position);
-      this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(0.6, 3, 0.6).setTranslation(wp.x, 3, wp.z).setCollisionGroups(groups(L.WORLD, ALL)), body);
-    }
+    const ctx = {
+      physics: this.physics, group: this.group, roads: this.roads, campus: this.campus, gates: this.gates, mainGate: this.mainGate,
+      isRoad: (x: number, z: number) => this.grid.get(x, z) === 2,
+    };
+    buildCampusFence(ctx);
+    const gate = buildMainGate(ctx);
+    this.glowMats.push(...gate.glowMats);
   }
+
 
   // ---------------------------------------------------------------- vegetation
   private async instancedModel(url: string, transforms: THREE.Matrix4[], targetHeight: number, cast = true) {
@@ -698,6 +643,7 @@ export class OSMWorld {
   updateLights(daylight: number, focus: THREE.Vector3) {
     const night = 1 - Math.min(1, daylight * 2.5);
     if (this.lampMat) this.lampMat.emissiveIntensity = night * 6;
+    for (const m of this.glowMats) m.emissiveIntensity = night * (m.userData.nightGlow ?? 1);
     if (night <= 0.01) { for (const l of this.lampLights) l.intensity = 0; return; }
     const near = this.streetLamps
       .map((p) => ({ p, d: p.distanceToSquared(focus) }))
