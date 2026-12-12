@@ -8,7 +8,7 @@ import { Physics, RAPIER, L, groups, ALL } from '../physics/Physics';
 import { loadGLTF, loadJSON } from '../core/Assets';
 import { pointInPolygon, rng } from '../core/math';
 import {
-  WALL_STYLES, asphaltTexture, concreteTexture, groundTexture, roadTexture, signTexture, wallTexture, zincTexture,
+  WALL_STYLES, windowGlowTexture, asphaltTexture, concreteTexture, groundTexture, roadTexture, signTexture, wallTexture, zincTexture,
 } from './Textures';
 import { RoadGraph } from './RoadGraph';
 
@@ -320,9 +320,16 @@ export class OSMWorld {
     const styleKeys = Object.keys(WALL_STYLES);
     const wallMats: Record<string, THREE.MeshStandardMaterial> = {};
     styleKeys.forEach((k, i) => {
-      wallMats[k] = new THREE.MeshStandardMaterial({ map: wallTexture(WALL_STYLES[k], 100 + i), roughness: 0.88 });
+      const m = new THREE.MeshStandardMaterial({
+        map: wallTexture(WALL_STYLES[k], 100 + i), roughness: 0.88,
+        emissive: 0xffffff, emissiveMap: windowGlowTexture(200 + i, k.startsWith('campus') ? 0.6 : 0.45), emissiveIntensity: 0,
+      });
+      m.userData.nightGlow = 1.6;
+      this.glowMats.push(m);
+      wallMats[k] = m;
     });
     const roofFlat = new THREE.MeshStandardMaterial({ map: concreteTexture('#9a958c'), roughness: 0.95 });
+    const ledgeMat = new THREE.MeshStandardMaterial({ map: concreteTexture('#d8ceb4'), roughness: 0.9 });
     (roofFlat.map as THREE.Texture).repeat.set(1 / 5, 1 / 5);
     const zincMats = [0.2, 0.6, 1].map((rust, i) => new THREE.MeshStandardMaterial({ map: zincTexture(rust, 300 + i), roughness: 0.55, metalness: 0.45 }));
 
@@ -354,7 +361,7 @@ export class OSMWorld {
       // floors
       let floors = f.tags['building:levels'] ? parseInt(f.tags['building:levels']) : 0;
       if (!floors) {
-        if (inCampus && btype !== 'house') floors = area > 1500 ? 3 : area > 500 ? 2 : 1;
+        if (inCampus && btype !== 'house') floors = area > 1500 ? 4 : area > 500 ? 3 : area > 150 ? 2 : 1;
         else floors = area > 400 ? 2 : r() < 0.25 ? 2 : 1;
       }
       if (info?.floors) floors = info.floors;
@@ -399,6 +406,18 @@ export class OSMWorld {
           wb.quad(A, B, Bt, At, n, [u0, 0, u1, 0, u1, vt, u0, vt]);
           pushTri(A, B, Bt); pushTri(A, Bt, At);
           u += len;
+          // concrete slab edges / sun-shade ledges at each floor on campus blocks
+          if (inCampus && floors >= 2) {
+            const lb = get(`ledge:${tileKey}`, ledgeMat);
+            const o = 0.35, upN = new THREE.Vector3(0, 1, 0), dn = new THREE.Vector3(0, -1, 0);
+            for (let fl = 1; fl <= floors; fl++) {
+              const y = fl * FLOOR_H - 0.05;
+              const P = (q2: V2, off: number, yy: number) => new THREE.Vector3(q2[0] + n.x * off, yy, q2[1] + n.z * off);
+              lb.quad(P(p, o, y - 0.18), P(q, o, y - 0.18), P(q, o, y + 0.1), P(p, o, y + 0.1), n, [0, 0, len / 3, 0, len / 3, 0.1, 0, 0.1]);
+              lb.quad(P(p, 0, y + 0.1), P(q, 0, y + 0.1), P(q, o, y + 0.1), P(p, o, y + 0.1), upN, [0, 0, len / 3, 0, len / 3, 0.1, 0, 0.1]);
+              lb.quad(P(p, 0, y - 0.18), P(q, 0, y - 0.18), P(q, o, y - 0.18), P(p, o, y - 0.18), dn, [0, 0, len / 3, 0, len / 3, 0.1, 0, 0.1]);
+            }
+          }
         }
       } else {
         // open canopy: pillars at the corners of the OBB

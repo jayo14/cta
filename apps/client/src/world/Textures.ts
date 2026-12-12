@@ -195,3 +195,24 @@ export function signTexture(text: string, bg = '#1d5e33', fg = '#ffffff') {
   g.fillText(text, 512, 84);
   return toTexture(c, false);
 }
+
+/**
+ * Night-time window glow for the facade: a 4×4 block of storey modules (repeat 0.25) with a random mix of
+ * lit (warm or fluorescent) and dark windows, laid out to match wallTexture's window.
+ */
+export function windowGlowTexture(seed: number, litShare = 0.55) {
+  const W = 256, H = 212, N = 4;
+  const [c, g] = canvas(W * N, H * N);
+  g.fillStyle = '#000'; g.fillRect(0, 0, W * N, H * N);
+  const r = rng(seed);
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    if (r() > litShare) continue;
+    const warm = r() < 0.6;
+    const b = 0.55 + r() * 0.45;
+    g.fillStyle = warm ? `rgba(255,${190 + r() * 40},${120 + r() * 40},${b})` : `rgba(215,235,255,${b})`;
+    g.fillRect(i * W + 70, j * H + 55, 116, 92);
+  }
+  const t = toTexture(c);
+  t.repeat.set(1 / N, 1 / N);
+  return t;
+}
