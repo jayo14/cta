@@ -1,0 +1,43 @@
+/** Single-slot save game in localStorage. */
+export interface SaveData {
+  v: 1;
+  gender: 'male' | 'female';
+  money: number;
+  sapa: number;
+  health: number;
+  time: number;
+  pos: [number, number, number];
+  stats: { hustles: number; earned: number };
+  savedAt: number;
+}
+
+const KEY = 'cta.save.v1';
+
+type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+const store = (): Store | null => {
+  try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; }
+};
+
+function valid(d: any): d is SaveData {
+  return d && d.v === 1 && (d.gender === 'male' || d.gender === 'female') &&
+    Number.isFinite(d.money) && Number.isFinite(d.sapa) && Number.isFinite(d.time) &&
+    Array.isArray(d.pos) && d.pos.length === 3 && d.pos.every(Number.isFinite);
+}
+
+export function loadSave(s: Store | null = store()): SaveData | null {
+  try {
+    const raw = s?.getItem(KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (!valid(d)) return null;
+    d.stats ??= { hustles: 0, earned: 0 };
+    d.health = Number.isFinite(d.health) ? d.health : 100;
+    return d;
+  } catch { return null; }
+}
+
+export function writeSave(d: Omit<SaveData, 'v' | 'savedAt'>, s: Store | null = store()) {
+  try { s?.setItem(KEY, JSON.stringify({ ...d, v: 1, savedAt: Date.now() })); return true; } catch { return false; }
+}
+
+export function clearSave(s: Store | null = store()) { try { s?.removeItem(KEY); } catch { /* ignore */ } }

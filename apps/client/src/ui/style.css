@@ -17,6 +17,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #menu button { font: inherit; font-weight: 800; font-size: 18px; padding: 16px 28px; border-radius: 10px; border: 2px solid var(--gold);
   background: rgba(0,0,0,.4); color: #fff; cursor: pointer; min-width: 220px; }
 #menu button:hover { background: var(--gold); color: #000; }
+#menu button.primary { background: var(--gold); color: #000; }
+#menu button.primary:hover { filter: brightness(1.1); }
 #menu .note { margin-top: 26px; max-width: 640px; font-size: 13px; line-height: 1.6; opacity: .75; text-align: center; }
 #menu select { font: inherit; background: #111; color: #fff; border: 1px solid #555; border-radius: 6px; padding: 4px 8px; }
 

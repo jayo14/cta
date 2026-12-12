@@ -1,5 +1,6 @@
 import { Game } from './core/Game';
 import type { Quality } from './render/Renderer';
+import { clearSave, loadSave, type SaveData } from './gameplay/Save';
 
 const fill = document.getElementById('loading-fill')!;
 const text = document.getElementById('loading-text')!;
@@ -10,13 +11,18 @@ const progress = (t: string) => {
   text.textContent = t;
 };
 
-function showMenu(): Promise<{ gender: 'male' | 'female'; quality: Quality }> {
+interface Choice { gender: 'male' | 'female'; quality: Quality; save?: SaveData }
+
+function showMenu(): Promise<Choice> {
+  const saved = loadSave();
   const menu = document.createElement('div');
   menu.id = 'menu';
   const q = (new URLSearchParams(location.search).get('q') as Quality) || 'medium';
   menu.innerHTML = `
     <div class="logo">CTA</div>
     <div class="sub">CAMPUS THEFT AUTO · LASUSTECH, IKORODU</div>
+    ${saved ? `<div class="choose"><button data-continue="1" class="primary">Continue · ₦${saved.money.toLocaleString()}</button></div>
+    <div class="sub">or start a new game (overwrites your save)</div>` : ''}
     <div class="choose">
       <button data-g="male">Play as the guy</button>
       <button data-g="female">Play as the babe</button>
@@ -32,6 +38,8 @@ function showMenu(): Promise<{ gender: 'male' | 'female'; quality: Quality }> {
       b.addEventListener('click', () => {
         const quality = (menu.querySelector('#q') as HTMLSelectElement).value as Quality;
         menu.remove();
+        if ((b as HTMLElement).dataset.continue && saved) { resolve({ gender: saved.gender, quality, save: saved }); return; }
+        clearSave();
         resolve({ gender: (b as HTMLElement).dataset.g as 'male' | 'female', quality });
       }),
     );
@@ -41,7 +49,7 @@ function showMenu(): Promise<{ gender: 'male' | 'female'; quality: Quality }> {
 async function start() {
   const params = new URLSearchParams(location.search);
   document.getElementById('loading')!.style.display = 'none';
-  const choice = params.has('autostart')
+  const choice: Choice = params.has('autostart')
     ? { gender: (params.get('gender') as 'male' | 'female') || 'male', quality: (params.get('q') as Quality) || 'medium' }
     : await showMenu();
   document.getElementById('loading')!.style.display = 'flex';
@@ -54,6 +62,7 @@ async function start() {
     text.textContent = 'Failed to load: ' + (e as Error).message;
     return;
   }
+  if (choice.save) game.applySave(choice.save);
   fill.style.width = '100%';
   document.getElementById('loading')!.style.display = 'none';
   game.start();
