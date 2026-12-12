@@ -68,6 +68,45 @@ export class RoadGraph {
     return best;
   }
 
+  /**
+   * Shortest route along roads (A*), from the road point nearest (fx, fz) to the one nearest (tx, tz).
+   * Returns world points including both snapped ends, or null when unreachable. Ignores one-way rules (GPS for walkers too).
+   */
+  route(fx: number, fz: number, tx: number, tz: number): V2[] | null {
+    const s = this.nearestPoint(fx, fz, 8), t = this.nearestPoint(tx, tz, 8);
+    if (!s || !t) return null;
+    if (s.edge === t.edge) return [s.p, t.p];
+    const se = this.edges[s.edge], te = this.edges[t.edge];
+    const goal = new Set([te.a, te.b]);
+    const g = new Map<number, number>(), came = new Map<number, number>();
+    const h = (n: number) => Math.hypot(this.nodes[n].x - t.p[0], this.nodes[n].z - t.p[1]);
+    const open: [number, number][] = []; // [f, node]
+    const push = (n: number, cost: number, from: number) => {
+      if (cost >= (g.get(n) ?? Infinity)) return;
+      g.set(n, cost); came.set(n, from);
+      open.push([cost + h(n), n]);
+    };
+    push(se.a, se.len * s.t, -1); push(se.b, se.len * (1 - s.t), -1);
+    let end = -1, endCost = Infinity;
+    while (open.length) {
+      let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i;
+      const [f, n] = open[bi]; open[bi] = open[open.length - 1]; open.pop();
+      if (f >= endCost) break;
+      const gn = g.get(n)!;
+      if (f > gn + h(n) + 1e-6) continue; // stale entry
+      if (goal.has(n)) {
+        const rest = n === te.a ? te.len * t.t : te.len * (1 - t.t);
+        if (gn + rest < endCost) { endCost = gn + rest; end = n; }
+      }
+      for (const e of this.nodes[n].edges) push(this.other(e, n), gn + this.edges[e].len, n);
+    }
+    if (end < 0) return null;
+    const pts: V2[] = [t.p];
+    for (let n = end; n >= 0; n = came.get(n)!) pts.push([this.nodes[n].x, this.nodes[n].z]);
+    pts.push(s.p);
+    return pts.reverse();
+  }
+
   /** Returns the other end of edge e from node n. */
   other(e: number, n: number) { const ed = this.edges[e]; return ed.a === n ? ed.b : ed.a; }
 
