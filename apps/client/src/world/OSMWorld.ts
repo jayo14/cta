@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GeoBuf } from './GeoBuf';
 import { buildStreetDressing, type Street } from './StreetDressing';
 import { buildCampusFence, buildMainGate } from './CampusGate';
+import { buildShadeTrees } from './Trees';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Physics, RAPIER, L, groups, ALL } from '../physics/Physics';
 import { loadGLTF, loadJSON } from '../core/Assets';
@@ -555,27 +556,29 @@ export class OSMWorld {
 
   private async buildVegetation() {
     const r = rng(777);
-    const palms: THREE.Matrix4[] = [], trees: THREE.Matrix4[][] = [[], [], []], bushes: THREE.Matrix4[] = [];
+    const palms: THREE.Matrix4[] = [], trees: THREE.Matrix4[][] = [[], [], []], bushes: THREE.Matrix4[] = [], shade: THREE.Matrix4[] = [];
     const trunkBody = this.physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     const tr = (x: number, z: number, s: number) => new THREE.Matrix4().compose(
       new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * Math.PI * 2), new THREE.Vector3(s, s, s));
     const addTrunk = (x: number, z: number, rad: number) =>
       this.physics.world.createCollider(RAPIER.ColliderDesc.cylinder(2, rad).setTranslation(x, 2, z).setCollisionGroups(groups(L.WORLD, ALL)), trunkBody);
 
-    // Palms lining campus roads
+    // Shade trees and palms lining campus roads, just behind the sidewalk
     for (const e of this.roads.edges) {
       const a = this.roads.nodes[e.a], b = this.roads.nodes[e.b];
       const mid: V2 = [(a.x + b.x) / 2, (a.z + b.z) / 2];
       if (!this.isInCampus(mid[0], mid[1])) continue;
       const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz); if (len < 8) continue;
       const nx = -dz / len, nz = dx / len;
-      for (let t = 6; t < len - 4; t += 16 + r() * 6) {
+      for (let t = 6; t < len - 4; t += 11 + r() * 5) {
         for (const side of [1, -1]) {
-          if (r() < 0.35) continue;
-          const off = e.width / 2 + 3.2;
+          if (r() < 0.2) continue;
+          const off = e.width / 2 + 3.6;
           const x = a.x + (dx * t) / len + nx * off * side, z = a.z + (dz * t) / len + nz * off * side;
           if (this.grid.get(x, z) !== 0) continue;
-          palms.push(tr(x, z, 0.85 + r() * 0.35)); addTrunk(x, z, 0.25); this.grid.mark(x, z, 4);
+          if (r() < 0.7) { shade.push(tr(x, z, 0.85 + r() * 0.35)); addTrunk(x, z, 0.35); }
+          else { palms.push(tr(x, z, 0.85 + r() * 0.35)); addTrunk(x, z, 0.25); }
+          this.grid.mark(x, z, 4);
         }
       }
     }
@@ -585,10 +588,12 @@ export class OSMWorld {
       if (this.grid.get(x, z) !== 0) continue;
       const campus = this.isInCampus(x, z);
       const roll = r();
-      if (roll < (campus ? 0.16 : 0.1)) { const k = Math.floor(r() * 3); trees[k].push(tr(x, z, 0.8 + r() * 0.6)); addTrunk(x, z, 0.35); this.grid.mark(x, z, 4); }
+      if (campus && roll < 0.1) { shade.push(tr(x, z, 0.8 + r() * 0.5)); addTrunk(x, z, 0.35); this.grid.mark(x, z, 4); }
+      else if (roll < (campus ? 0.16 : 0.1)) { const k = Math.floor(r() * 3); trees[k].push(tr(x, z, 0.8 + r() * 0.6)); addTrunk(x, z, 0.35); this.grid.mark(x, z, 4); }
       else if (roll < 0.22) { palms.push(tr(x, z, 0.8 + r() * 0.4)); addTrunk(x, z, 0.25); this.grid.mark(x, z, 4); }
       else if (roll < 0.5) bushes.push(tr(x, z, 0.6 + r() * 0.8));
     }
+    buildShadeTrees(shade, this.group);
     await Promise.all([
       this.instancedModel('/assets/nature/PalmTree_1.glb', palms.filter((_, i) => i % 2 === 0), 9),
       this.instancedModel('/assets/nature/PalmTree_3.glb', palms.filter((_, i) => i % 2 === 1), 8),
