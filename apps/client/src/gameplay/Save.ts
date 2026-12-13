@@ -15,6 +15,9 @@ export interface SaveData {
   stash?: number;
   day?: number;
   ammoDay?: number;
+  /** weapons carried / in hand, and pistol [mag, reserve] */
+  weapons?: { owned: string[]; current: string };
+  ammo?: [number, number];
   savedAt: number;
 }
 

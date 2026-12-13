@@ -4,6 +4,7 @@ import { ShotFX } from '../render/ShotFX';
 import { HostelRoom } from '../world/HostelRoom';
 import { OUTFITS, sleepUntil, sapaAfterSleep, deposit, withdraw, canTakeAmmo } from '../gameplay/Hostel';
 import type { Building } from '../world/OSMWorld';
+import { Inventory, ORDER, WEAPONS, type WeaponId, type WeaponSpec } from '../gameplay/Inventory';
 import { Renderer, type Quality } from '../render/Renderer';
 import { Environment } from '../render/Environment';
 import { FollowCamera } from '../render/FollowCamera';
@@ -92,7 +93,7 @@ export class Game {
     this.scene.add(this.player.humanoid.root);
     this.player.humanoid.root.position.copy(this.world.spawn);
     this.player.humanoid.yaw = this.world.spawnYaw + Math.PI;
-    this.player.onPunch = (o, d) => this.playerPunch(o, d);
+    this.player.onPunch = (o, d, m) => this.playerPunch(o, d, m);
     this.player.onUse = () => this.tryEnterVehicle();
     this.player.onShoot = () => this.playerShoot();
     this.scene.add(this.player.gun);
@@ -122,6 +123,8 @@ export class Game {
     this.player.health = Math.max(30, d.health);
     this.outfit = d.outfit ?? 0; this.stash = d.stash ?? 0; this.day = d.day ?? 0; this.ammoDay = d.ammoDay;
     this.applyOutfit();
+    if (d.weapons) { const inv = new Inventory(d.weapons.owned as WeaponId[], d.weapons.current as WeaponId); this.player.inv.owned = inv.owned; this.player.equip(inv.current); }
+    if (d.ammo) { this.player.pistol.mag = d.ammo[0]; this.player.pistol.reserve = d.ammo[1]; }
     this.resumed = true;
   }
   private resumed = false;
@@ -147,6 +150,14 @@ export class Game {
   private fx!: ShotFX;
   private timers: { t: number; fn: () => void }[] = [];
   private stealTarget: Vehicle | null = null;
+  /** weapon wheel (hold Tab) */
+  private wheelOpen = false;
+  private wheelVec = new THREE.Vector2();
+  private wheelPick: WeaponId = 'fist';
+  private weaponShowT = 0;
+  /** what the centre dot is over: a person, for the red reticle */
+  private aimOnPerson = false;
+  private shotKick = 0;
   /** run fn after `sec` seconds of simulated time */
   private later(sec: number, fn: () => void) { this.timers.push({ t: this.simTime + sec, fn }); }
   paused = false;
@@ -171,6 +182,7 @@ export class Game {
       gender: this.gender, money: this.money, sapa: this.sapa, health: this.player.health, time: this.env.time,
       pos: [p.x, Math.max(p.y, 0) + 0.3, p.z], stats: this.stats,
       outfit: this.outfit, stash: this.stash, day: this.day, ammoDay: this.ammoDay,
+      weapons: this.player.inv.toJSON(), ammo: [this.player.pistol.mag, this.player.pistol.reserve],
       missions: this.mission?.state === 'done' ? [this.mission.id] : this.doneMissions,
     });
   }
@@ -359,7 +371,8 @@ export class Game {
     }
     if (this.flow === 'play') this.mission.update(dt, p.position.x, p.position.z);
     for (const t of this.timers.filter((x) => x.t <= this.simTime)) { this.timers.splice(this.timers.indexOf(t), 1); t.fn(); }
-    this.cam.aim = p.aiming;
+    if (!this.roomMenu && p.onFoot) for (let k = 0; k < ORDER.length; k++) if (input.wasPressed('Digit' + (k + 1))) this.equip(ORDER[k]);
+    this.cam.aim = p.aiming && p.aimHeld;
     this.stealTarget = p.aiming ? this.aimedVehicle() : null;
     if (this.stealTarget && input.wasPressed('KeyE')) { input.consume('KeyE'); this.gunpointJack(this.stealTarget); }
     if (this.roomMenu) this.roomMenuInput();
@@ -455,6 +468,10 @@ export class Game {
   private playerShoot() {
     const cam = this.r.camera, p = this.player;
     const origin = cam.position.clone(), dir = cam.getWorldDirection(new THREE.Vector3());
+    // hip fire is loose; aimed fire tightens after a moment on target
+    const spread = p.aimHeld ? 0.004 : 0.035;
+    dir.add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(spread)).normalize();
+    this.shotKick = 1;
     // skip the stretch between camera and player
     const start = origin.clone().addScaledVector(dir, Math.max(0, p.position.clone().setY(origin.y).distanceTo(origin) - 0.2));
     const range = 120;
@@ -563,6 +580,53 @@ export class Game {
         this.hud.subtitle('Student', pick(LINES_BEG_YES).replace('{n}', String(amt)));
       } else this.hud.subtitle('Student', pick(LINES_BEG_NO));
     }
+  }
+
+  // ------------------------------------------------------------------ weapons
+  private equip(id: WeaponId) {
+    if (!this.player.equip(id)) return;
+    this.weaponShowT = 2.5;
+    this.audio.play('impact', 0.15, 2.6);
+  }
+
+  /** Hold Tab: time slows, move the mouse toward a weapon, let go to equip. */
+  private updateWheel(dt: number) {
+    const i = this.input, p = this.player;
+    const want = i.isDown('Tab') && p.onFoot && this.flow === 'play' && !this.roomMenu;
+    if (want) {
+      if (!this.wheelOpen) { this.wheelOpen = true; this.wheelVec.set(0, 0); this.wheelPick = p.inv.current; }
+      this.wheelVec.x += i.mouseDX; this.wheelVec.y += i.mouseDY;
+      if (this.wheelVec.length() > 140) this.wheelVec.setLength(140);
+      i.mouseDX = i.mouseDY = 0;
+      if (this.wheelVec.length() > 25) {
+        const pick = Inventory.wheelPick(Math.atan2(this.wheelVec.x, -this.wheelVec.y));
+        if (p.inv.has(pick)) this.wheelPick = pick;
+      }
+    } else if (this.wheelOpen) {
+      this.wheelOpen = false;
+      this.equip(this.wheelPick);
+    }
+    this.hud.weaponWheel(this.wheelOpen ? { current: this.wheelPick, owned: ORDER.filter((w) => p.inv.has(w)), ammo: `${p.pistol.mag} / ${p.pistol.reserve}` } : null);
+    this.weaponShowT = Math.max(0, this.weaponShowT - dt);
+    this.shotKick = Math.max(0, this.shotKick - dt * 5);
+  }
+
+  /** Is there a person under the centre dot (within reach of the weapon in hand)? */
+  private personUnderDot() {
+    const cam = this.r.camera, p = this.player;
+    const spec = p.inv.spec;
+    const reach = spec.gun ? 80 : spec.melee!.reach + 0.6;
+    const start = cam.position.clone(), dir = cam.getWorldDirection(new THREE.Vector3());
+    const skip = Math.max(0, p.position.clone().setY(start.y).distanceTo(start) - 0.2);
+    for (const n of [...this.npcs, ...this.guards]) {
+      if (!n.upright) continue;
+      const f = n.position;
+      const t = (f.x - start.x) * dir.x + (f.y + 1.1 - start.y) * dir.y + (f.z - start.z) * dir.z;
+      if (t < skip || t > skip + reach) continue;
+      const q = start.clone().addScaledVector(dir, t);
+      if (Math.hypot(q.x - f.x, q.z - f.z) < 0.4 && q.y > f.y + 0.1 && q.y < f.y + 1.85) return true;
+    }
+    return false;
   }
 
   // ------------------------------------------------------------------ hostel room
@@ -708,19 +772,20 @@ export class Game {
     if (this.roomMenu) this.hud.menu(this.roomMenu);
   }
 
-  private playerPunch(origin: THREE.Vector3, dir: THREE.Vector3) {
+  private playerPunch(origin: THREE.Vector3, dir: THREE.Vector3, melee: NonNullable<WeaponSpec['melee']> = WEAPONS.fist.melee!) {
     let hit: NPC | null = null, hd = Infinity;
     for (const n of [...this.npcs, ...this.guards]) {
       if (!n.upright) continue;
       const to = n.position.add(new THREE.Vector3(0, 1.2, 0)).sub(origin);
       const d = to.length();
-      if (d > 1.7) continue;
+      if (d > melee.reach) continue;
       if (to.normalize().dot(dir) < 0.35) continue;
       if (d < hd) { hd = d; hit = n; }
     }
     if (!hit) return;
-    this.audio.play('impact', 0.5, 1.6);
-    const down = hit.punched(dir, rand(18, 30));
+    this.audio.play('impact', melee.force > 1 ? 0.8 : 0.5, melee.force > 1 ? 1.0 : 1.6);
+    if (melee.force > 1) this.cam.shake = Math.max(this.cam.shake, 0.06);
+    const down = hit.punched(dir.clone().multiplyScalar(melee.force), rand(...melee.damage));
     if (Math.random() < 0.4 && hit.upright) this.hud.subtitle('Student', pick(LINES_HIT), 2200, '#ff8a6b');
     this.crime(down ? 'knockout' : 'assault', hit.position);
     if (hit.security) this.crime('resist', hit.position);
@@ -930,7 +995,8 @@ export class Game {
       return;
     }
     if (this.paused) { this.r.render(0); this.input.endRender(); return; }
-    this.physics.step(dt);
+    this.updateWheel(dt);
+    this.physics.step(this.wheelOpen ? dt * 0.25 : dt);
     const p = this.player;
     for (const v of this.vehicles) { v.lightsOn = this.env.daylight < 0.45 && (!!v.driver); v.render(); }
 
@@ -1034,7 +1100,10 @@ export class Game {
     this.hud.update({
       money: this.money, stars: this.wanted.level, flashing: this.wanted.evading, time: this.env.hourString,
       location: this.location, health: clamp(p.health, 0, 100), sapa: this.sapa, stamina: p.stamina, locked: this.input.locked,
-      weapon: p.onFoot ? { mag: p.pistol.mag, reserve: p.pistol.reserve, aiming: p.aiming, reloading: p.pistol.reloading } : undefined,
+      weapon: p.onFoot ? { id: p.inv.current, name: p.inv.spec.name, mag: p.pistol.mag, reserve: p.pistol.reserve, aiming: p.aiming, reloading: p.pistol.reloading,
+        show: p.aiming || this.weaponShowT > 0 || this.wheelOpen } : undefined,
+      reticle: p.onFoot && this.flow === 'play' && !this.roomMenu && !this.wheelOpen
+        ? { gun: p.aiming, onPerson: (this.frames & 3) === 0 ? (this.aimOnPerson = this.personUnderDot()) : this.aimOnPerson, kick: this.shotKick } : undefined,
       vehicle: veh ? { name: veh.spec.label, kmh: Math.abs(veh.speed) * 3.6, health: veh.health / 1000 } : undefined,
     });
   }
