@@ -58,6 +58,8 @@ export class HUD {
         <div class="pavatar" id="pavatar">CR</div><div class="pname" id="pname"></div><div class="pstatus" id="pstatus"></div>
         <div class="pbtns" id="pbtns"><span class="ans"><kbd>E</kbd> Answer</span><span class="dec"><kbd>⌫</kbd> Decline</span></div></div></div>
       <div id="bigmap"><canvas id="bigcanvas"></canvas><div class="mhint"><b>LASUSTECH · IKORODU</b> &nbsp; <kbd>LMB</kbd> set waypoint · <kbd>RMB</kbd> clear · <kbd>M</kbd> close</div></div>
+      <div id="rmenu"><div class="rhead" id="rhead"></div><div class="rsub"><span id="rsub"></span><span id="rcount"></span></div><div id="ritems"></div><div class="rdesc" id="rdesc"></div>
+        <div class="rkeys"><kbd>↑</kbd><kbd>↓</kbd> select · <kbd>E</kbd> choose · <kbd>⌫</kbd> back</div></div>
       <div id="prompt"></div>
       <div id="banner"></div>
       <div id="clicktoplay">Click to play</div>
@@ -70,7 +72,7 @@ export class HUD {
     document.body.appendChild(this.root);
     const fade = document.createElement('div'); fade.id = 'fade'; document.body.appendChild(fade);
     for (const id of ['money', 'stars', 'time', 'loc', 'speedo', 'vname', 'vhealth', 'prompt', 'banner', 'feed', 'help', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote',
-      'weapon', 'ammo', 'crosshair', 'objective', 'subtitle', 'mcard', 'phone', 'pname', 'pstatus', 'pavatar', 'pbtns', 'pclock', 'bigmap'])
+      'weapon', 'ammo', 'crosshair', 'objective', 'subtitle', 'mcard', 'phone', 'pname', 'pstatus', 'pavatar', 'pbtns', 'pclock', 'bigmap', 'rmenu', 'rhead', 'rsub', 'rcount', 'ritems', 'rdesc'])
       this.el[id] = this.root.querySelector('#' + id)!;
     this.el.fade = fade;
     this.map = this.root.querySelector('#minimap')!;
@@ -263,6 +265,19 @@ export class HUD {
     } else { this.el.speedo.innerHTML = ''; this.el.vname.textContent = ''; this.el.vhealth.style.display = 'none'; }
     this.el.clicktoplay.style.display = s.locked || this.paused ? 'none' : 'block';
     this.el.help.style.display = this.helpVisible ? 'block' : 'none';
+  }
+
+  /** GTA-style interaction menu (hostel room etc.); null hides it. */
+  menu(m: { title: string; sub: string; items: { label: string; desc?: string; right?: string }[]; sel: number } | null) {
+    this.el.rmenu.style.display = m ? 'block' : 'none';
+    if (!m) return;
+    this.el.rhead.textContent = m.title;
+    this.el.rsub.textContent = m.sub;
+    this.el.rcount.textContent = `${m.sel + 1} / ${m.items.length}`;
+    this.el.ritems.innerHTML = m.items.map((it, i) => `<div class="ritem${i === m.sel ? ' on' : ''}"><span>${it.label}</span><span>${it.right ?? ''}</span></div>`).join('');
+    const d = m.items[m.sel]?.desc;
+    this.el.rdesc.style.display = d ? 'block' : 'none';
+    this.el.rdesc.textContent = d ?? '';
   }
 
   prompt(html: string | null) {

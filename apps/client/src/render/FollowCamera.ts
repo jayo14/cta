@@ -16,6 +16,10 @@ export class FollowCamera {
   aim = false;
   private aimBlend = 0;
   shake = 0;
+  /** Cap on the follow distance (tight rooms) */
+  maxDist = Infinity;
+  /** Lowest the camera may go (ground level, or an interior floor) */
+  floorY = 0;
   mode: 'foot' | 'vehicle' = 'foot';
   sensitivity = 0.0022;
 
@@ -42,6 +46,7 @@ export class FollowCamera {
       wantDist += clamp(Math.abs(opts.vehicleSpeed ?? 0) * 0.05, 0, 2.5);
     }
 
+    wantDist = Math.min(wantDist, this.maxDist);
     this.aimBlend += ((this.aim && this.mode === 'foot' ? 1 : 0) - this.aimBlend) * damp(10, dt);
     wantDist = lerp(wantDist, 1.7, this.aimBlend); shoulder = lerp(shoulder, 0.62, this.aimBlend); height = lerp(height, 1.5, this.aimBlend);
     this.target.lerp(new THREE.Vector3(focus.x, focus.y + height, focus.z), this.mode === 'vehicle' ? damp(14, dt) : 1);
@@ -56,7 +61,7 @@ export class FollowCamera {
     this.curDist = allowed < this.curDist ? allowed : lerp(this.curDist, allowed, damp(4, dt));
 
     const pos = pivot.clone().addScaledVector(dir, this.curDist);
-    if (pos.y < 0.3) pos.y = 0.3;
+    if (pos.y < this.floorY + 0.3) pos.y = this.floorY + 0.3;
     if (this.shake > 0) {
       pos.x += (Math.random() - 0.5) * this.shake; pos.y += (Math.random() - 0.5) * this.shake;
       this.shake = Math.max(0, this.shake - dt * 2);

@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { CampusLife } from '../gameplay/Missions';
 import { ShotFX } from '../render/ShotFX';
+import { HostelRoom } from '../world/HostelRoom';
+import { OUTFITS, sleepUntil, sapaAfterSleep, deposit, withdraw, canTakeAmmo } from '../gameplay/Hostel';
+import type { Building } from '../world/OSMWorld';
 import { Renderer, type Quality } from '../render/Renderer';
 import { Environment } from '../render/Environment';
 import { FollowCamera } from '../render/FollowCamera';
@@ -21,6 +24,9 @@ import { clamp, pick, rand } from './math';
 interface Pickup { mesh: THREE.Object3D; value: number; t: number }
 type Flow = 'play' | 'busted' | 'wasted';
 
+const ROOMMATE_HELLO = ['Ehen, you don come back. Shey you buy anything?', 'Guy, close that door. Mosquito don dey enter.', 'You see the course rep? Dem say test na tomorrow.', 'Welcome back. NEPA never bring light since morning o.'];
+const ROOMMATE_CHAT = ['Who take my bucket? I go curse am.', 'Abeg if you dey go out, buy me gala.', 'Exam na next week and I never open book. God dey.', 'Porter talk say if him catch anybody with cooker again...', 'This fan no dey even do anything. Na hot air e dey blow.', 'My data don finish. Abeg share hotspot.'];
+const ROOMMATE_WAKE = ['You snore like generator, you know?', 'Good morning. You fit lend me ₦200 till my alert land?', 'Rise and shine. Sapa no dey sleep.'];
 const NPC_TARGET: Record<Quality, number> = { low: 14, medium: 26, high: 38 };
 const TRAFFIC_TARGET: Record<Quality, number> = { low: 7, medium: 12, high: 16 };
 
@@ -114,9 +120,23 @@ export class Game {
     const at = new THREE.Vector3(...d.pos);
     this.player.respawn(at, this.scene);
     this.player.health = Math.max(30, d.health);
+    this.outfit = d.outfit ?? 0; this.stash = d.stash ?? 0; this.day = d.day ?? 0; this.ammoDay = d.ammoDay;
+    this.applyOutfit();
     this.resumed = true;
   }
   private resumed = false;
+  // hostel
+  private room: HostelRoom | null = null;
+  inRoom = false;
+  private roomDoor = new THREE.Vector3();
+  private roomDoorYaw = 0;
+  private roomMenu: { title: string; sub: string; items: { label: string; desc?: string; right?: string; fn: () => void }[]; sel: number; back?: () => void } | null = null;
+  private roomBusy = false;
+  private roomTalkT = 20;
+  outfit = 0;
+  stash = 0;
+  private day = 0;
+  private ammoDay: number | undefined;
   private doneMissions: string[] = [];
   mission!: CampusLife;
   private waypoint: { x: number; z: number } | null = null;
@@ -146,10 +166,11 @@ export class Game {
 
   save() {
     if (this.flow !== 'play' || !this.player) return false;
-    const p = this.player.position;
+    const p = this.inRoom ? this.roomDoor : this.player.position;
     return writeSave({
       gender: this.gender, money: this.money, sapa: this.sapa, health: this.player.health, time: this.env.time,
       pos: [p.x, Math.max(p.y, 0) + 0.3, p.z], stats: this.stats,
+      outfit: this.outfit, stash: this.stash, day: this.day, ammoDay: this.ammoDay,
       missions: this.mission?.state === 'done' ? [this.mission.id] : this.doneMissions,
     });
   }
@@ -341,7 +362,8 @@ export class Game {
     this.cam.aim = p.aiming;
     this.stealTarget = p.aiming ? this.aimedVehicle() : null;
     if (this.stealTarget && input.wasPressed('KeyE')) { input.consume('KeyE'); this.gunpointJack(this.stealTarget); }
-    if (input.wasPressed('KeyE') && p.onFoot) this.interact();
+    if (this.roomMenu) this.roomMenuInput();
+    if (input.wasPressed('KeyE') && p.onFoot && !this.roomBusy) this.interact();
 
     const pp = p.position;
     for (const n of this.npcs) n.update(dt, this.world.roads, pp, p.onFoot);
@@ -512,6 +534,15 @@ export class Game {
 
   private interact() {
     const pp = this.player.position;
+    if (this.inRoom) { this.openRoomMenu(); return; }
+    const h = this.hostelDoor();
+    if (h) {
+      if (h.mine) this.enterRoom(h.at);
+      else this.hud.subtitle('Porter', pick(this.gender === 'male'
+        ? ['Oga, na female hostel be this! Comot before I report you.', 'Visiting hours don close. Go your side.', 'You wan make dem rusticate you? Waka!']
+        : ['Madam, na boys hostel be this. Wetin you dey find here?', 'Visiting hours don close. Go your side.', 'Abeg no cause wahala for my gate.']));
+      return;
+    }
     // cafeteria / buka
     const caf = this.world.named.find((b) => b.role === 'cafeteria' && Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) < Math.sqrt(b.area) * 0.75 + 6);
     if (caf) {
@@ -532,6 +563,149 @@ export class Game {
         this.hud.subtitle('Student', pick(LINES_BEG_YES).replace('{n}', String(amt)));
       } else this.hud.subtitle('Student', pick(LINES_BEG_NO));
     }
+  }
+
+  // ------------------------------------------------------------------ hostel room
+  private myHostel(): Building | undefined {
+    const want = this.gender === 'male' ? 'MALE HOSTEL' : 'FEMALE HOSTEL';
+    return this.world.named.find((b) => b.role === 'hostel' && b.name === want) ?? this.world.named.find((b) => b.role === 'hostel');
+  }
+
+  /** A hostel wall within reach of the player on foot: where its door is, and whether it is the player's hostel. */
+  private hostelDoor(): { at: THREE.Vector3; mine: boolean } | null {
+    const pp = this.player.position;
+    if (!this.player.onFoot) return null;
+    const mine = this.myHostel();
+    for (const b of this.world.named) {
+      if (b.role !== 'hostel') continue;
+      if (Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) > Math.sqrt(b.area) + 20) continue;
+      let best = Infinity, bx = 0, bz = 0;
+      const pts = b.pts;
+      for (let i = 0; i < pts.length; i++) {
+        const [ax, az] = pts[i], [cx, cz] = pts[(i + 1) % pts.length];
+        const dx = cx - ax, dz = cz - az, l2 = dx * dx + dz * dz || 1;
+        const t = clamp(((pp.x - ax) * dx + (pp.z - az) * dz) / l2, 0, 1);
+        const qx = ax + dx * t, qz = az + dz * t, d = Math.hypot(pp.x - qx, pp.z - qz);
+        if (d < best) { best = d; bx = qx; bz = qz; }
+      }
+      if (best < 2.6) return { at: new THREE.Vector3(bx, 0, bz), mine: b === mine };
+    }
+    return null;
+  }
+
+  private async enterRoom(wall: THREE.Vector3) {
+    if (this.wanted.level > 0 || this.roomBusy) return;
+    const hostel = this.myHostel();
+    if (!hostel) return;
+    this.roomBusy = true;
+    const pp = this.player.position;
+    // stand just outside the wall, facing away from it, when we come back out
+    const out = new THREE.Vector3(pp.x - wall.x, 0, pp.z - wall.z);
+    if (out.lengthSq() < 0.01) out.set(pp.x - hostel.center[0], 0, pp.z - hostel.center[1]);
+    out.normalize();
+    this.roomDoor.set(wall.x + out.x * 1.6, 0.1, wall.z + out.z * 1.6);
+    this.roomDoorYaw = Math.atan2(out.x, out.z);
+    this.hud.fade(true);
+    if (!this.room) this.room = new HostelRoom(this.physics, new THREE.Vector3(hostel.center[0], -40, hostel.center[1]), this.gender === 'male' ? 'ROOM B12' : 'ROOM F07');
+    await Promise.all([this.room.build(this.scene, this.gender === 'female'), new Promise((r) => setTimeout(r, 450))]);
+    this.player.teleport(this.room.entry, this.room.entryYaw);
+    this.cam.yaw = 0; this.cam.pitch = -0.12;
+    this.inRoom = true; this.roomBusy = false; this.roomTalkT = rand(18, 30);
+    this.player.noWeapons = true; this.cam.maxDist = 2.6; this.world.group.visible = false; this.room.setActive(true); this.cam.floorY = this.room.origin.y;
+    this.hud.fade(false);
+    this.later(1.2, () => this.inRoom && this.hud.subtitle('Roommate', pick(ROOMMATE_HELLO)));
+  }
+
+  private leaveRoom() {
+    if (!this.inRoom || this.roomBusy) return;
+    this.closeRoomMenu();
+    this.roomBusy = true;
+    this.hud.fade(true);
+    this.later(0.5, () => {
+      this.player.teleport(this.roomDoor, this.roomDoorYaw);
+      this.cam.yaw = this.roomDoorYaw + Math.PI; this.cam.pitch = -0.1;
+      this.inRoom = false; this.roomBusy = false;
+      this.player.noWeapons = false; this.cam.maxDist = Infinity; this.world.group.visible = true; this.room?.setActive(false); this.cam.floorY = 0;
+      this.hud.fade(false);
+    });
+  }
+
+  private openRoomMenu() {
+    this.roomMenu = { title: 'Hostel Room', sub: 'Options', sel: 0, items: [
+      { label: 'Sleep', desc: 'Sleep until morning (or nap 4 hours). Restores health and saves your game.', fn: () => this.sleep() },
+      { label: 'Change Clothes', desc: 'Pick an outfit from your bag.', right: '›', fn: () => this.outfitMenu() },
+      { label: 'Use Wardrobe', desc: 'Hide money where security and thieves can\'t reach it. Spare ammo is in here too.', right: '›', fn: () => this.wardrobeMenu() },
+      { label: 'Leave Room', desc: 'Go back outside.', fn: () => this.leaveRoom() },
+    ] };
+    this.menuAt = this.player.position.clone();
+  }
+  private menuAt = new THREE.Vector3();
+
+  private outfitMenu() {
+    this.roomMenu = { title: 'Change Clothes', sub: 'Outfits', sel: this.outfit, back: () => { this.openRoomMenu(); this.roomMenu!.sel = 1; }, items: OUTFITS.map((o, i) => ({
+      label: o.name, right: i === this.outfit ? '✓' : '',
+      fn: () => { this.outfit = i; this.applyOutfit(); this.outfitMenu(); this.roomMenu!.sel = i; this.hud.notify(`You changed into <b>${o.name}</b>.`, 2500); },
+    })) };
+  }
+
+  private applyOutfit() {
+    const o = OUTFITS[this.outfit] ?? OUTFITS[0];
+    this.player.humanoid.setOutfit(o.color === null ? null : new THREE.Color(o.color));
+  }
+
+  private wardrobeMenu(sel = 0) {
+    const fmt = (n: number) => '₦' + n.toLocaleString();
+    this.roomMenu = { title: 'Wardrobe', sub: `Stash ${fmt(this.stash)}`, sel, back: () => { this.openRoomMenu(); this.roomMenu!.sel = 2; }, items: [
+      { label: 'Hide your money', right: fmt(this.money), desc: 'Money in the wardrobe is safe if you faint or security catch you.',
+        fn: () => { const r = deposit(this.money, this.stash); this.money = r.money; this.stash = r.stash; this.wardrobeMenu(0); } },
+      { label: 'Take your money', right: fmt(this.stash), desc: 'Collect everything you hid.',
+        fn: () => { const r = withdraw(this.money, this.stash); this.money = r.money; this.stash = r.stash; this.wardrobeMenu(1); } },
+      { label: 'Take spare ammo', right: canTakeAmmo(this.day, this.ammoDay) ? '+24' : 'Empty', desc: 'A box of rounds under your clothes. Refills after a night\'s sleep.',
+        fn: () => {
+          if (!canTakeAmmo(this.day, this.ammoDay)) { this.hud.notify('The box is empty. Sleep and check tomorrow.', 2500); return; }
+          this.ammoDay = this.day; this.player.pistol.addAmmo(24); this.hud.notify('You took <b>24 rounds</b>.', 2500); this.wardrobeMenu(2);
+        } },
+    ] };
+  }
+
+  private sleep() {
+    this.closeRoomMenu();
+    this.roomBusy = true;
+    this.hud.fade(true);
+    this.later(1.6, () => {
+      const { wake, slept } = sleepUntil(this.env.time);
+      if (slept > 4) this.day++;
+      this.env.time = wake;
+      this.player.health = 100; this.player.stamina = 1;
+      this.sapa = sapaAfterSleep(this.sapa, slept);
+      const saved = this.save();
+      this.roomBusy = false;
+      this.hud.fade(false);
+      this.hud.notify(`You slept ${Math.round(slept)} hours. It's ${this.env.hourString}.${saved ? ' Game saved.' : ''}`, 4000);
+      this.later(1.5, () => this.inRoom && this.hud.subtitle('Roommate', pick(ROOMMATE_WAKE)));
+    });
+  }
+
+  private closeRoomMenu() { this.roomMenu = null; this.hud.menu(null); }
+
+  private roomMenuInput() {
+    const m = this.roomMenu!, i = this.input;
+    if (!this.inRoom || this.player.position.distanceTo(this.menuAt) > 1.5) { this.closeRoomMenu(); return; }
+    if (i.wasPressed('ArrowUp')) m.sel = (m.sel + m.items.length - 1) % m.items.length;
+    if (i.wasPressed('ArrowDown')) m.sel = (m.sel + 1) % m.items.length;
+    for (let k = 1; k <= m.items.length; k++) if (i.wasPressed('Digit' + k)) { m.sel = k - 1; i.consume('KeyE'); m.items[k - 1].fn(); return; }
+    if (i.wasPressed('KeyE') || i.wasPressed('Enter')) { i.consume('KeyE'); m.items[m.sel].fn(); return; }
+    if (i.wasPressed('Backspace')) { if (m.back) m.back(); else this.closeRoomMenu(); }
+  }
+
+  private updateRoom(dt: number) {
+    if (!this.room) return;
+    if (this.inRoom) {
+      this.room.update(dt, this.env.time);
+      this.roomTalkT -= dt;
+      if (this.roomTalkT <= 0) { this.roomTalkT = rand(25, 45); this.hud.subtitle('Roommate', pick(ROOMMATE_CHAT)); }
+    }
+    if (this.roomMenu) this.hud.menu(this.roomMenu);
   }
 
   private playerPunch(origin: THREE.Vector3, dir: THREE.Vector3) {
@@ -786,6 +960,7 @@ export class Game {
     for (const d of this.traffic.drivers) if (d.honk && d.vehicle.position.distanceTo(p.position) < 25 && Math.random() < 0.02) this.audio.play('skid', 0.05, 2.5);
 
     this.fx.update(dt);
+    this.updateRoom(dt);
     this.env.update(dt, p.position);
     this.world.updateLights(this.env.daylight, this.r.camera.position);
     this.updateHUD(dt);
@@ -828,6 +1003,7 @@ export class Game {
       const inCampus = this.world.isInCampus(pp.x, pp.z);
       const tc = (t: string) => t.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\b(Of|And)\b/g, (m) => m.toLowerCase());
       this.location = best ? `${tc(best)}${inCampus ? ', LASUSTECH' : ''}` : inCampus ? 'LASUSTECH Campus' : 'Ikorodu';
+      if (this.inRoom && this.room) this.location = `${this.room.label}, ${tc(this.myHostel()?.name ?? 'Hostel')}`;
     }
     const veh = p.state === 'driving' ? p.vehicle : null;
     // prompts
@@ -837,7 +1013,10 @@ export class Game {
       if (v) prompt = v.driver === 'ai' ? `<kbd>F</kbd> Drag the driver out of the ${v.spec.label}` : `<kbd>F</kbd> Enter ${v.spec.label}`;
       else {
         const caf = this.world.named.find((b) => b.role === 'cafeteria' && Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) < Math.sqrt(b.area) * 0.75 + 6);
-        if (caf) prompt = '<kbd>E</kbd> Buy food (₦500)';
+        const hd = this.inRoom ? null : this.hostelDoor();
+        if (this.inRoom) prompt = this.roomMenu || this.roomBusy ? null : '<kbd>E</kbd> Room options';
+        else if (hd) prompt = hd.mine ? (this.wanted.level > 0 ? 'Lose the security first: the porter won\'t let you in.' : '<kbd>E</kbd> Enter your room') : '<kbd>E</kbd> Knock';
+        else if (caf) prompt = '<kbd>E</kbd> Buy food (₦500)';
         else if (this.npcs.some((n) => n.upright && n.state !== 'fight' && n.position.distanceTo(pp) < 2.2)) prompt = '<kbd>E</kbd> Beg for money';
       }
     }
