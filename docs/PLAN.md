@@ -202,14 +202,17 @@ A pnpm monorepo, so client and server share the same types and game data.
 
 | Area | What works |
 |---|---|
-| World | Real LASUSTECH and Ikorodu from OSM. Building signs, campus wall and gate, trees, street lamps that switch on at dusk. Day/night cycle with a physical sky, shadows and post-FX (AgX, bloom, AO with automatic fallback). |
-| Player | Third-person controller with walk, jog, sprint (stamina), jump and punch combos. 46 retargeted animation clips. Ragdoll on hits and bail-outs, then getting back up. |
+| World | Real LASUSTECH and Ikorodu from OSM. Main gate with arch, crest, railings and banners. Sidewalks, painted kerbs and lane markings. Shade trees, lit windows, street lamps that switch on at dusk. Golden-hour lighting, night sky and wet night roads, physical sky, shadows and post-FX (ACES, bloom, AO with automatic fallback). |
+| Hostel room | Enter your own hostel (E at its wall). Furnished room with bunks, louvre window, fan, wardrobe and two chatty roommates. Menu: Sleep (skip to morning, heal, save), Change Clothes (7 outfits), Use Wardrobe (hide money from busts and faints; daily spare ammo), Leave Room. |
+| Player | Third-person controller with walk, jog, sprint (stamina), jump and punch combos. Retargeted animation clips with upper/lower-body layering. Ragdoll on hits and bail-outs, then getting back up. |
+| Weapons | Fist, club and Glock. Switch with 1/2/3 or hold Tab for a slow-motion weapon wheel. Over-the-shoulder aim, hip fire, reload, muzzle flash and tracers. Gunpoint carjacking. Centre dot that becomes a crosshair when aiming a gun and turns red over a person. |
 | Vehicles | Rapier raycast-vehicle physics for keke (3 wheels), saloon and danfo. Grip-limited steering, handbrake slides, drag, anti-roll, air control, crash damage, flip upright, headlights, engine audio and horn. |
 | Interactions | Enter and exit vehicles. Drag drivers out (carjack). Run people over (ragdoll). Punch, knock out and loot cash. Beg for money. Buy food at the SUB. |
 | Living campus | Pedestrians on sidewalks who walk, idle, flee, fight back and call security. AI traffic that keeps lanes, slows for corners, honks and reverses when stuck. |
 | Wahala | 5-level heat from witnessed crimes. Security guards on foot and in patrol cars, line-of-sight evasion, busted and fainted flows with fines and respawn. |
-| Survival | Sapa meter (hunger) drains and then hurts. Money HUD, minimap with blips, location names. |
+| Survival | Sapa meter (hunger) drains and then hurts. |
+| HUD and story | GTA-style HUD: money, wahala stars, minimap with GPS route, full map with waypoints, phone calls, subtitles, mission cards. First story mission: "Campus Life". Autosave and save slot. |
 
-**Next:** hustle missions (M5 remainder), saves, then M6 (academics and clearance story).
+**Next:** okadas (motorbikes), more hustle missions, then M6 (academics and clearance story). Photoreal characters need the protagonist GLBs (see `apps/client/public/assets/characters/protagonist/README.md`).
 
 Run it: `pnpm install && pnpm dev`, then open http://localhost:5173.
