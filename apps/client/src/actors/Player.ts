@@ -35,6 +35,8 @@ export class Player {
   pistol = new Pistol();
   gun = pistolMesh();
   aiming = false;
+  /** Indoors: no drawing the pistol */
+  noWeapons = false;
   /** Set by Game: a round was fired */
   onShoot?: () => void;
 
@@ -81,7 +83,7 @@ export class Player {
     const sprinting = input.isDown('ShiftLeft') && moving && this.stamina > 0.05 && !this.walkToggle;
     this.stamina = clamp(this.stamina + (sprinting ? -0.12 : 0.18) * dt, 0, 1);
     const punching = this.punchTimer > 0;
-    this.setAim((input.mouseDown[2] || input.isDown('KeyR')) && this.body.grounded && !punching);
+    this.setAim((input.mouseDown[2] || input.isDown('KeyR')) && this.body.grounded && !punching && !this.noWeapons);
     let speed = !moving ? 0 : this.walkToggle ? WALK : sprinting ? SPRINT : JOG;
     if (punching) speed *= 0.25;
     if (this.aiming) speed = Math.min(speed, WALK * 1.15);
@@ -247,6 +249,13 @@ export class Player {
     this.humanoid.root.position.copy(at);
     this.state = 'foot';
     this.humanoid.play('Idle_Loop', 0);
+  }
+
+  /** Move the player on foot to `at`, facing `yaw`, keeping health. */
+  teleport(at: THREE.Vector3, yaw: number) {
+    this.body.teleport(at);
+    this.humanoid.root.position.copy(at);
+    this.humanoid.yaw = yaw;
   }
 
   takeDamage(n: number) {

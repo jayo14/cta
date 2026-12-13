@@ -10,6 +10,11 @@ export interface SaveData {
   stats: { hustles: number; earned: number };
   /** ids of finished story missions */
   missions?: string[];
+  /** hostel: outfit index, wardrobe stash, day counter, last day spare ammo was taken */
+  outfit?: number;
+  stash?: number;
+  day?: number;
+  ammoDay?: number;
   savedAt: number;
 }
 

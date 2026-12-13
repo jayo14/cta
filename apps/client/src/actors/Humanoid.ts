@@ -87,6 +87,28 @@ export class Humanoid {
     return true;
   }
 
+  /** Recolour the clothes (everything but skin, hair, eyes); null restores the original outfit. */
+  setOutfit(tint: THREE.Color | null) {
+    if (!this.ready) return;
+    this.model.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh) return;
+      const list = Array.isArray(m.material) ? m.material : [m.material];
+      const fresh = list.map((mm) => {
+        const own = mm.userData.ownedBy === this ? mm : (mm as THREE.MeshStandardMaterial).clone();
+        own.userData.ownedBy = this;
+        own.userData.base ??= (own as THREE.MeshStandardMaterial).color.clone();
+        return own;
+      });
+      for (const mm of fresh) {
+        const c = mm as THREE.MeshStandardMaterial;
+        if (/skin|eye|hair|brow|beard|mouth|teeth/i.test(mm.name)) continue;
+        c.color.copy(mm.userData.base);
+        if (tint) c.color.lerp(tint, 0.75);
+      }
+      m.material = (fresh.length === 1 ? fresh[0] : fresh) as any;
+    });
+  }
+
   /** Strap a school backpack to the upper spine so it follows the animation. */
   addBackpack(color: THREE.ColorRepresentation) {
     const bone = this.map.spine3 ?? this.map.spine2 ?? this.map.spine1;
