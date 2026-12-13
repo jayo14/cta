@@ -7,6 +7,8 @@ import type { FollowCamera } from '../render/FollowCamera';
 import type { Vehicle } from '../vehicles/Vehicle';
 import { clamp, damp, wrapAngle } from '../core/math';
 import { Pistol, pistolMesh } from '../gameplay/Pistol';
+import { Inventory, WEAPONS, type WeaponId, type WeaponSpec } from '../gameplay/Inventory';
+import { clubMesh, attachToHand } from '../gameplay/WeaponMeshes';
 
 export type PlayerState = 'foot' | 'driving' | 'ragdoll' | 'down';
 
@@ -28,13 +30,22 @@ export class Player {
   private wasGrounded = true;
   private ragdollTimer = 0;
   /** Set by Game: called when a punch connects window opens */
-  onPunch?: (origin: THREE.Vector3, dir: THREE.Vector3) => void;
+  onPunch?: (origin: THREE.Vector3, dir: THREE.Vector3, melee: NonNullable<WeaponSpec['melee']>) => void;
   /** Ask the game for a vehicle to enter */
   onUse?: () => void;
   walkToggle = false;
   pistol = new Pistol();
   gun = pistolMesh();
   aiming = false;
+  /** Aim button held (as opposed to the brief raise when hip-firing) */
+  aimHeld = false;
+  private hipT = 0;
+  inv = new Inventory(['fist', 'club', 'glock'], 'fist');
+  /** Weapons carried in the hand when not aiming */
+  club = clubMesh();
+  heldGun = pistolMesh();
+  private attached = false;
+  private swingWith: WeaponSpec = WEAPONS.fist;
   /** Indoors: no drawing the pistol */
   noWeapons = false;
   /** Set by Game: a round was fired */
@@ -50,6 +61,7 @@ export class Player {
     const ok = await this.humanoid.init(modelUrl, 1.78);
     // The stand-in model gets a fixed skin tone; the user's own protagonist keeps its materials.
     if (!ok) await this.humanoid.init(fallbackUrl, 1.78, undefined, new THREE.Color(0x4a2c1a));
+    this.attachWeapons();
   }
 
   get position() {
@@ -63,7 +75,7 @@ export class Player {
   /** Per-frame on-foot control. */
   update(dt: number, input: Input, cam: FollowCamera) {
     const h = this.humanoid;
-    if (this.state !== 'foot') this.setAim(false);
+    if (this.state !== 'foot') { this.setAim(false); this.syncWeapons(); }
     this.pistol.update(dt);
     if (this.state === 'driving') { h.update(dt); return; }
     if (this.state === 'ragdoll' || this.state === 'down') {
@@ -83,7 +95,12 @@ export class Player {
     const sprinting = input.isDown('ShiftLeft') && moving && this.stamina > 0.05 && !this.walkToggle;
     this.stamina = clamp(this.stamina + (sprinting ? -0.12 : 0.18) * dt, 0, 1);
     const punching = this.punchTimer > 0;
-    this.setAim((input.mouseDown[2] || input.isDown('KeyR')) && this.body.grounded && !punching && !this.noWeapons);
+    const spec = this.inv.spec;
+    const canGun = !!spec.gun && this.body.grounded && !punching && !this.noWeapons;
+    this.aimHeld = canGun && (input.mouseDown[2] || input.isDown('KeyR'));
+    if (canGun && input.mousePressed[0] && !this.aiming) this.hipT = 0.9; // hip fire: raise the gun briefly
+    this.hipT = Math.max(0, this.hipT - dt);
+    this.setAim(canGun && (this.aimHeld || this.hipT > 0));
     let speed = !moving ? 0 : this.walkToggle ? WALK : sprinting ? SPRINT : JOG;
     if (punching) speed *= 0.25;
     if (this.aiming) speed = Math.min(speed, WALK * 1.15);
@@ -112,20 +129,24 @@ export class Player {
 
     // punch (left mouse or Q)
     if (this.aiming) {
-      if (input.mousePressed[0] && this.pistol.fire()) { this.onShoot?.(); cam.shake = Math.max(cam.shake, 0.05); }
+      if (input.mousePressed[0] && this.pistol.fire()) { this.hipT = Math.max(this.hipT, 0.6); this.onShoot?.(); cam.shake = Math.max(cam.shake, 0.05); }
       if (input.wasPressed('KeyQ')) this.pistol.startReload();
       h.setUpper(this.pistol.reloading ? 'Pistol_Reload' : 'Pistol_Aim_Neutral', 0.12);
+    } else if (spec.gun) {
+      if (input.wasPressed('KeyQ')) this.pistol.startReload();
     } else if ((input.mousePressed[0] || input.wasPressed('KeyQ')) && this.body.grounded && this.punchTimer <= 0.15) {
+      const m = spec.melee!;
       this.punchSide ^= 1;
-      h.play(this.punchSide ? 'Punch_Cross' : 'Punch_Jab', 0.08, { once: true, restart: true, speed: 1.5 });
-      this.punchTimer = 0.55; this.punchHitDone = false;
+      const club = spec.id === 'club';
+      h.play(club || this.punchSide ? 'Punch_Cross' : 'Punch_Jab', 0.08, { once: true, restart: true, speed: club ? 1.15 : 1.5 });
+      this.punchTimer = m.swing; this.punchHitDone = false; this.swingWith = spec;
     }
     if (this.punchTimer > 0) {
       this.punchTimer -= dt;
-      if (!this.punchHitDone && this.punchTimer < 0.35) {
+      if (!this.punchHitDone && this.punchTimer < this.swingWith.melee!.swing * 0.62) {
         this.punchHitDone = true;
         const dir = new THREE.Vector3(Math.sin(h.yaw), 0, Math.cos(h.yaw));
-        this.onPunch?.(this.body.feet.clone().add(new THREE.Vector3(0, 1.3, 0)), dir);
+        this.onPunch?.(this.body.feet.clone().add(new THREE.Vector3(0, 1.3, 0)), dir, this.swingWith.melee!);
       }
     }
 
@@ -152,7 +173,35 @@ export class Player {
       }
     }
     h.update(dt);
+    this.syncWeapons();
     this.placeGun(cam);
+  }
+
+  /** Glue the club and holstered pistol to the right hand in the idle pose, so they swing with the animation. */
+  private attachWeapons() {
+    const h = this.humanoid, hand = h.map.handR;
+    if (!h.ready || !hand || this.attached) return;
+    this.attached = true;
+    h.root.rotation.y = 0; h.yaw = 0;
+    h.play('Idle_Loop', 0, { restart: true }); h.mixer.update(0);
+    h.root.updateMatrixWorld(true);
+    attachToHand(this.club, hand, new THREE.Vector3(0, -0.9, 0.45), new THREE.Vector3(0, -0.04, 0.02));
+    attachToHand(this.heldGun, hand, new THREE.Vector3(0, -0.75, 0.66), new THREE.Vector3(0, -0.03, 0.03));
+    this.syncWeapons();
+  }
+
+  /** Switch weapon; returns true if the weapon in hand changed. */
+  equip(id: WeaponId) {
+    if (!this.inv.select(id)) return false;
+    if (!this.inv.spec.gun) { this.setAim(false); this.hipT = 0; }
+    this.syncWeapons();
+    return true;
+  }
+
+  private syncWeapons() {
+    const foot = this.state === 'foot', w = this.inv.current;
+    this.club.visible = foot && w === 'club';
+    this.heldGun.visible = foot && w === 'glock' && !this.aiming;
   }
 
   private setAim(on: boolean) {

@@ -36,12 +36,13 @@ export class HUD {
         <div class="stars" id="stars"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
         <div class="wahala">WAHALA LEVEL</div>
         <div class="time" id="time">00:00</div>
-        <div class="weapon" id="weapon"><svg viewBox="0 0 64 40" width="54" height="34"><path d="M4 8h50l4 4v6H30l-3 4h-6l2 14H11L13 18H4z" fill="#fff" stroke="#000" stroke-width="2"/></svg><span id="ammo">12 / 36</span></div>
+        <div class="weapon" id="weapon"><span id="wicon"></span><span id="ammo">12 / 36</span></div>
       </div>
-      <div id="crosshair"></div>
+      <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b></b></div>
+      <div id="wwheel"><div class="wring" id="wring"></div><div class="wname" id="wname"></div></div>
       <div class="help" id="help">
         <b>ON FOOT</b><br/><kbd>W A S D</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump · <kbd>X</kbd> walk<br/>
-        <kbd>LMB</kbd>/<kbd>Q</kbd> punch · <kbd>F</kbd> enter / jack vehicle · <kbd>E</kbd> talk / buy<br/>
+        <kbd>LMB</kbd> attack / shoot · <kbd>RMB</kbd>/<kbd>R</kbd> aim · <kbd>Q</kbd> reload<br/><kbd>1</kbd> fist <kbd>2</kbd> club <kbd>3</kbd> Glock · hold <kbd>Tab</kbd> weapon wheel<br/><kbd>F</kbd> enter / jack vehicle · <kbd>E</kbd> talk / buy<br/>
         <b>DRIVING</b><br/><kbd>W</kbd>/<kbd>S</kbd> gas / brake · <kbd>A D</kbd> steer · <kbd>Space</kbd> handbrake<br/>
         <kbd>H</kbd> horn · <kbd>F</kbd> exit (bail out at speed) · <kbd>R</kbd> flip upright<br/>
         <kbd>M</kbd> map · <kbd>T</kbd> time skip · <kbd>P</kbd> hide help
@@ -72,7 +73,7 @@ export class HUD {
     document.body.appendChild(this.root);
     const fade = document.createElement('div'); fade.id = 'fade'; document.body.appendChild(fade);
     for (const id of ['money', 'stars', 'time', 'loc', 'speedo', 'vname', 'vhealth', 'prompt', 'banner', 'feed', 'help', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote',
-      'weapon', 'ammo', 'crosshair', 'objective', 'subtitle', 'mcard', 'phone', 'pname', 'pstatus', 'pavatar', 'pbtns', 'pclock', 'bigmap', 'rmenu', 'rhead', 'rsub', 'rcount', 'ritems', 'rdesc'])
+      'weapon', 'ammo', 'crosshair', 'objective', 'subtitle', 'mcard', 'phone', 'pname', 'pstatus', 'pavatar', 'pbtns', 'pclock', 'bigmap', 'rmenu', 'rhead', 'rsub', 'rcount', 'ritems', 'rdesc', 'wicon', 'wwheel', 'wring', 'wname'])
       this.el[id] = this.root.querySelector('#' + id)!;
     this.el.fade = fade;
     this.map = this.root.querySelector('#minimap')!;
@@ -241,11 +242,21 @@ export class HUD {
   update(s: {
     money: number; stars: number; flashing: boolean; time: string; location: string; health: number; sapa: number; stamina: number;
     vehicle?: { name: string; kmh: number; health: number }; locked: boolean;
-    weapon?: { mag: number; reserve: number; aiming: boolean; reloading: boolean };
+    weapon?: { id: string; name: string; mag: number; reserve: number; aiming: boolean; reloading: boolean; show: boolean };
+    reticle?: { gun: boolean; onPerson: boolean; kick: number };
   }) {
-    this.el.weapon.style.display = s.weapon?.aiming ? 'flex' : 'none';
-    this.el.crosshair.style.display = s.weapon?.aiming ? 'block' : 'none';
-    if (s.weapon) this.el.ammo.textContent = s.weapon.reloading ? 'RELOADING' : `${s.weapon.mag} / ${s.weapon.reserve}`;
+    this.el.weapon.style.display = s.weapon?.show ? 'flex' : 'none';
+    if (s.weapon) {
+      if (this.el.wicon.dataset.id !== s.weapon.id) { this.el.wicon.dataset.id = s.weapon.id; this.el.wicon.innerHTML = WEAPON_ICONS[s.weapon.id] ?? ''; }
+      this.el.ammo.textContent = s.weapon.id !== 'glock' ? '' : s.weapon.reloading ? 'RELOADING' : `${s.weapon.mag} / ${s.weapon.reserve}`;
+    }
+    const r = s.reticle, ch = this.el.crosshair;
+    ch.style.display = r ? 'block' : 'none';
+    if (r) {
+      ch.classList.toggle('gun', r.gun);
+      ch.classList.toggle('person', r.onPerson);
+      ch.style.setProperty('--gap', (5 + r.kick * 7).toFixed(1) + 'px');
+    }
     this.shownMoney += (s.money - this.shownMoney) * 0.2;
     if (Math.abs(this.shownMoney - s.money) < 1) this.shownMoney = s.money;
     this.el.money.textContent = '₦' + String(Math.max(0, Math.round(this.shownMoney))).padStart(8, '0');
@@ -265,6 +276,22 @@ export class HUD {
     } else { this.el.speedo.innerHTML = ''; this.el.vname.textContent = ''; this.el.vhealth.style.display = 'none'; }
     this.el.clicktoplay.style.display = s.locked || this.paused ? 'none' : 'block';
     this.el.help.style.display = this.helpVisible ? 'block' : 'none';
+  }
+
+  /** Weapon wheel (hold Tab); null hides it. */
+  weaponWheel(w: { current: string; owned: string[]; ammo: string } | null) {
+    this.el.wwheel.style.display = w ? 'block' : 'none';
+    if (!w) { this.el.wring.dataset.k = ''; return; }
+    const key = w.current + w.owned.join() + w.ammo;
+    if (this.el.wring.dataset.k === key) return;
+    this.el.wring.dataset.k = key;
+    const slots = ['fist', 'club', 'glock'];
+    this.el.wring.innerHTML = slots.map((id, i) => {
+      const a = (i / slots.length) * Math.PI * 2, x = Math.sin(a) * 105, y = -Math.cos(a) * 105;
+      const own = w.owned.includes(id);
+      return `<div class="wslot${id === w.current ? ' on' : ''}${own ? '' : ' none'}" style="transform:translate(${x.toFixed(0)}px,${y.toFixed(0)}px)">${own ? WEAPON_ICONS[id] : ''}<small>${i + 1}</small></div>`;
+    }).join('');
+    this.el.wname.innerHTML = `${WEAPON_NAMES[w.current] ?? ''}${w.current === 'glock' ? `<small>${w.ammo}</small>` : ''}`;
   }
 
   /** GTA-style interaction menu (hostel room etc.); null hides it. */
@@ -299,3 +326,10 @@ export class HUD {
 
   fade(on: boolean) { this.el.fade.style.opacity = on ? '1' : '0'; }
 }
+
+const WEAPON_NAMES: Record<string, string> = { fist: 'Fist', club: 'Club', glock: 'Glock 17' };
+const WEAPON_ICONS: Record<string, string> = {
+  fist: '<svg viewBox="0 0 64 40" width="54" height="34"><path d="M18 14c0-4 3-6 6-6h20c4 0 6 3 6 6v4c3 0 5 2 5 5v4c0 6-5 11-11 11H28c-6 0-10-4-10-10zM24 8v8M32 8v8M40 8v8M18 20h14" fill="#fff" stroke="#000" stroke-width="2" stroke-linejoin="round"/></svg>',
+  club: '<svg viewBox="0 0 64 40" width="54" height="34"><path d="M6 30l34-20c4-3 10-3 13 0s2 8-2 10L12 36c-3 1-5 1-6-1s-1-4 0-5z" fill="#c8915a" stroke="#000" stroke-width="2" stroke-linejoin="round"/><path d="M5 31l9-5 3 5-9 5z" fill="#222"/><path d="M44 9l3-4M50 9l4-3M53 15l5-1" stroke="#000" stroke-width="2"/></svg>',
+  glock: '<svg viewBox="0 0 64 40" width="54" height="34"><path d="M4 8h50l4 4v6H30l-3 4h-6l2 14H11L13 18H4z" fill="#fff" stroke="#000" stroke-width="2"/></svg>',
+};
