@@ -4,6 +4,7 @@
 |---|---|---|
 | Map data (roads, buildings, campus boundary) | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | ODbL 1.0 |
 | Protagonists (`assets/characters/protagonist`), built by `tools/characters/build_protagonists.py` | Models created with [Meshy](https://www.meshy.ai) by the project owner, from their own images; rigged, coloured and textured by this repo's script | CC BY 4.0 if made on Meshy's free plan (this line is then the required credit); privately owned if made on a paid plan. Which plan is not recorded yet |
+| Loading and title art (`assets/title`) | Stills of this game, restyled by `tools/art/illustrate.py` | — |
 | NPC characters (`assets/characters`), built by `tools/characters/build_characters.py` | [MakeHuman](http://www.makehumancommunity.org) base mesh, skins, clothes and hair, via the [ara3d-data](https://www.npmjs.com/package/ara3d-data) npm package. Data Collection AB, Joel Palmius, Jonas Hauquier; community clothes and hair by Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront, wdg | CC0 |
 | Trees, plants, rocks (`assets/nature`; no longer drawn, replaced by `Trees.ts`) | [Quaternius](https://quaternius.com) (via quaternius-showcase) | CC0 |
 | Animations (`assets/anim`) | Quaternius Universal Animation Library (glTF conversion by J-Ponzo) | CC0 |
