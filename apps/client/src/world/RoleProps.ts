@@ -253,8 +253,33 @@ export function buildRoleProps(ctx: PropContext, buildings: PropBuilding[]) {
       counts.scaffoldPoles = (counts.scaffoldPoles ?? 0) + poles;
     }
 
+    // ---------------------------------------------------------------- ICT centre: lattice telecom mast behind the building
+    // (Commons photo "ICT center of LASPOTECH": a tall galvanised lattice tower rises behind the roof)
+    if (role === 'ict') {
+      const H = 32, x = (r() - 0.5) * half * 0.6, z = -Math.min(8, 3 + b.height * 0.3);
+      const mast = new THREE.Group(); mast.position.set(x, 0, z); g.add(mast);
+      // three legs tapering from a 2.4 m base to 0.9 m at the top, zig-zag bracing between them
+      const R0 = 1.4, R1 = 0.5, rad = (y: number) => R0 + (R1 - R0) * (y / H);
+      const at = (i: number, y: number) => new THREE.Vector3(Math.cos(i * 2.094) * rad(y), y, Math.sin(i * 2.094) * rad(y));
+      const strut = (p0: THREE.Vector3, p1: THREE.Vector3, r0: number) => {
+        const m = add(new THREE.CylinderGeometry(r0, r0, p0.distanceTo(p1), 5), M.steel, (p0.x + p1.x) / 2, (p0.y + p1.y) / 2, (p0.z + p1.z) / 2, mast);
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize());
+      };
+      for (let i = 0; i < 3; i++) strut(at(i, 0), at(i, H), 0.09);
+      for (let y = 0; y < H - 0.5; y += 2) for (let i = 0; i < 3; i++) {
+        strut(at(i, y), at((i + 1) % 3, y + 2), 0.035);
+        strut(at(i, y + 2), at((i + 1) % 3, y + 2), 0.03);
+      }
+      // panel antennas and a microwave dish near the top, aviation light
+      for (let i = 0; i < 3; i++) { const a = i * 2.094; add(new THREE.BoxGeometry(0.3, 1.3, 0.12), M.block, Math.cos(a) * 0.75, H - 1.5, Math.sin(a) * 0.75, mast).rotation.y = -a; }
+      const dish = add(new THREE.CylinderGeometry(0.45, 0.45, 0.25, 14), M.block, 0.6, H - 4, 0.3, mast); dish.rotation.z = Math.PI / 2;
+      add(new THREE.SphereGeometry(0.14, 8, 6), M.awning, 0, H + 0.2, 0, mast);
+      collide(x, H / 2, z, 1.4, H / 2, 1.4);
+      counts.masts = (counts.masts ?? 0) + 1;
+    }
+
     // ---------------------------------------------------------------- notice board and benches at faculties and lecture halls
-    if (['faculty', 'lecture', 'senate', 'admin', 'hall'].includes(role)) {
+    if (['faculty', 'lecture', 'senate', 'admin', 'hall', 'ict'].includes(role)) {
       const x = Math.min(half - 3, 6) * (r() < 0.5 ? -1 : 1), z = 3.5;
       if (free(x, z)) {
         add(new THREE.BoxGeometry(2.4, 1.3, 0.08), M.board, x, 1.55, z);
