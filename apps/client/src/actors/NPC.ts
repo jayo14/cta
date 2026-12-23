@@ -55,7 +55,7 @@ export class NPC {
   /** heading out of the simulation: the game removes them once out of sight */
   leaving = false;
   /** vendors and okada riders keep to a fixed spot and return to it after any fuss */
-  post: { x: number; z: number; yaw: number } | null = null;
+  post: { x: number; z: number; yaw: number; pose?: 'sit' | 'stand' } | null = null;
   /** Set by game: callback when this NPC lands a punch on the player */
   onPunchPlayer?: (npc: NPC) => void;
 
@@ -87,8 +87,8 @@ export class NPC {
   setGoal(field: Int32Array | null, node = -1, label = '') { this.goal = field; this.goalNode = node; this.goalLabel = label; }
 
   /** Stand at a fixed post (vendor, okada rider). */
-  placeAtPost(x: number, z: number, yaw: number) {
-    this.post = { x, z, yaw };
+  placeAtPost(x: number, z: number, yaw: number, pose: 'sit' | 'stand' = 'stand') {
+    this.post = { x, z, yaw, pose };
     this.body.teleport(new THREE.Vector3(x, 0.25, z));
     this.humanoid.root.position.copy(this.body.feet);
     this.humanoid.yaw = yaw;
@@ -221,6 +221,7 @@ export class NPC {
       const v = this.vel.length();
       if (anim === 'run' && v > 2.5) h.play(v > 5 ? 'Sprint_Loop' : 'Jog_Fwd_Loop', 0.25, { speed: v / (v > 5 ? 6.8 : 3.9) });
       else if (v > 0.3) h.play(this.female && h.has('Walk_Formal_Loop') && this.walkSpeed < 1.3 ? 'Walk_Formal_Loop' : 'Walk_Loop', 0.3, { speed: v / 1.5 });
+      else if (this.post?.pose === 'sit' && this.state === 'idle') h.play('Sitting_Idle_Loop', 0.4);
       else h.play(anim === 'talk' ? 'Idle_Talking_Loop' : 'Idle_Loop', 0.3);
     }
     h.update(dt);

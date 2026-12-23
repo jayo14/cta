@@ -19,6 +19,8 @@ import { HUD } from '../ui/HUD';
 import { Audio } from './Audio';
 import { Soundscape } from './Soundscape';
 import { CampusCrowd } from '../gameplay/CampusCrowd';
+import { Vendors, WARES, okadaFare, OKADA_LINES } from '../gameplay/Vendors';
+import type { Post } from '../world/GateLife';
 import { Settings, type SettingsData } from './Settings';
 import { SettingsPanel } from '../ui/SettingsPanel';
 import { Player } from '../actors/Player';
@@ -66,6 +68,7 @@ export class Game {
   private bustT = 0;
   private spawnT = 0;
   crowd!: CampusCrowd;
+  vendors!: Vendors;
   private locT = 0;
   private location = '';
   private clock = new THREE.Clock();
@@ -93,6 +96,7 @@ export class Game {
     this.world = new OSMWorld(this.physics, this.scene, PROFILES[this.quality]);
     await this.world.load(progress);
     this.crowd = new CampusCrowd(this.world.roads, this.world.named);
+    this.vendors = new Vendors(this.world.posts, (post) => this.spawnVendor(post));
     if (new URLSearchParams(location.search).has('placeedit')) {
       const { buildings, ...extras } = this.world.places;
       this.placeEditor = new PlaceEditor(this.scene, this.r.camera, this.world.group, this.world.buildings, buildings, extras);
@@ -405,6 +409,52 @@ export class Game {
     return null;
   }
 
+  /** A trader or okada rider at a fixed post (kiosks, gate stalls, the okada park). */
+  private async spawnVendor(post: Post) {
+    const female = post.kind === 'okada' ? false : Math.random() < 0.75; // most food and water sellers are women
+    const npc = new NPC(this.physics, new THREE.Vector3(post.x, 0, post.z), female);
+    npc.placeAtPost(post.x, post.z, post.yaw, post.pose);
+    npc.onPunchPlayer = (n) => this.npcPunchPlayer(n);
+    this.npcs.push(npc);
+    const ok = await npc.init();
+    if (!ok || npc.state === 'gone') { npc.dispose(); const k = this.npcs.indexOf(npc); if (k >= 0) this.npcs.splice(k, 1); return null; }
+    this.scene.add(npc.humanoid.root);
+    return npc;
+  }
+
+  /** Buy from a trader, or pay an okada rider to take you to your waypoint. */
+  private serveAtPost(post: Post, npc: NPC) {
+    npc.humanoid.play('Idle_Talking_Loop', 0.2);
+    if (post.kind === 'okada') {
+      const pp = this.player.position;
+      if (!this.waypoint) { this.hud.subtitle('Okada man', pick(OKADA_LINES)); this.hud.notify('Set a waypoint on the map (<b>M</b>) and an okada will take you there.', 3500); return; }
+      const dist = Math.hypot(this.waypoint.x - pp.x, this.waypoint.z - pp.z), fare = okadaFare(dist);
+      if (this.money < fare) { this.hud.subtitle('Okada man', `Na ₦${fare}. You no get am? Waka!`); return; }
+      const rp = this.world.roads.nearestPoint(this.waypoint.x, this.waypoint.z, 8);
+      if (!rp) return;
+      this.money -= fare;
+      this.hud.subtitle('Okada man', pick(['Hold me well o!', 'Oya, we dey go.', 'No shake, I sabi road.']));
+      this.hud.fade(true);
+      setTimeout(() => {
+        const side = rp.width / 2 + 1.4;
+        this.player.teleport(new THREE.Vector3(rp.p[0] - rp.dir[1] * side, 0.4, rp.p[1] + rp.dir[0] * side), this.cam.yaw);
+        // the ride at ~9 m/s; a quarter of that on the compressed game clock, so a cross-campus trip costs ~20 min
+        this.env.time = (this.env.time + dist / 9 / this.env.secondsPerHour / 4) % 24;
+        this.waypoint = null; this.route = null;
+        this.hud.fade(false);
+        this.hud.notify(`The okada dropped you off. Fare: <b>₦${fare}</b>.`, 3000);
+      }, 650);
+      return;
+    }
+    const w = WARES[post.kind];
+    const can = w.items.filter((it) => it.price <= this.money);
+    if (!can.length) { this.hud.subtitle(w.seller, pick(['No money, no market. Go hustle.', 'You wan beg? I no dey give credit.', 'Come back when you get money.'])); return; }
+    const it = pick(can);
+    this.money -= it.price; this.sapa = Math.min(1, this.sapa + it.sapa); if (this.sapa > 0.3) this.sapaWarned = false;
+    this.hud.notify(`You bought <b>${it.name}</b> for ₦${it.price}.`);
+    this.audio.uiTick(true);
+  }
+
   private async spawnStartingCrowd() {
     const s = this.world.spawn;
     const jobs: Promise<unknown>[] = [];
@@ -426,6 +476,7 @@ export class Game {
   private manageSpawns() {
     const p = this.player.position;
     this.world.parked?.updateLOD(p.x, p.z);
+    this.vendors.update(p.x, p.z);
     // pedestrians: the campus timetable sets how many are about (see CampusSchedule)
     const cam = this.r.camera;
     this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
@@ -690,6 +741,9 @@ export class Game {
         : ['Madam, na boys hostel be this. Wetin you dey find here?', 'Visiting hours don close. Go your side.', 'Abeg no cause wahala for my gate.']));
       return;
     }
+    // traders and okada riders at their posts
+    const vp = this.vendors.nearby(pp.x, pp.z);
+    if (vp) { this.serveAtPost(vp.post, vp.npc); return; }
     // cafeteria / buka
     const caf = this.world.named.find((b) => b.role === 'cafeteria' && Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) < Math.sqrt(b.area) * 0.75 + 6);
     if (caf) {
@@ -700,7 +754,7 @@ export class Game {
       return;
     }
     // beg the nearest pedestrian
-    const n = this.npcs.find((x) => x.upright && x.state !== 'fight' && x.position.distanceTo(pp) < 2.2);
+    const n = this.npcs.find((x) => x.upright && !x.post && x.state !== 'fight' && x.position.distanceTo(pp) < 2.2);
     if (n) {
       n.state = 'idle'; (n as any).timer = 3;
       n.humanoid.play('Idle_Talking_Loop', 0.2);
@@ -1274,13 +1328,19 @@ export class Game {
     if (p.onFoot && this.flow === 'play') {
       const v = this.vehicles.find((x) => !x.wrecked && x.position.distanceTo(pp) - x.spec.half[2] * 0.6 < 3.2);
       if (v) prompt = v.driver === 'ai' ? `<kbd>F</kbd> Drag the driver out of the ${v.spec.label}` : `<kbd>F</kbd> Enter ${v.spec.label}`;
-      else {
+      else if (this.world.parked && this.world.parked.nearest(pp.x, pp.z, 3.6) >= 0) prompt = '<kbd>F</kbd> Break into the car';
+      else if (!this.inRoom && this.vendors.nearby(pp.x, pp.z)) {
+        const vp = this.vendors.nearby(pp.x, pp.z)!;
+        prompt = vp.post.kind === 'okada'
+          ? (this.waypoint ? `<kbd>E</kbd> Okada to your waypoint (₦${okadaFare(Math.hypot(this.waypoint.x - pp.x, this.waypoint.z - pp.z))})` : '<kbd>E</kbd> Talk to the okada man')
+          : `<kbd>E</kbd> Buy from the ${WARES[vp.post.kind].seller.toLowerCase()}`;
+      } else {
         const caf = this.world.named.find((b) => b.role === 'cafeteria' && Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) < Math.sqrt(b.area) * 0.75 + 6);
         const hd = this.inRoom ? null : this.hostelDoor();
         if (this.inRoom) prompt = this.roomMenu || this.roomBusy ? null : '<kbd>E</kbd> Room options';
         else if (hd) prompt = hd.mine ? (this.wanted.level > 0 ? 'Lose the security first: the porter won\'t let you in.' : '<kbd>E</kbd> Enter your room') : '<kbd>E</kbd> Knock';
         else if (caf) prompt = '<kbd>E</kbd> Buy food (₦500)';
-        else if (this.npcs.some((n) => n.upright && n.state !== 'fight' && n.position.distanceTo(pp) < 2.2)) prompt = '<kbd>E</kbd> Beg for money';
+        else if (this.npcs.some((n) => n.upright && !n.post && n.state !== 'fight' && n.position.distanceTo(pp) < 2.2)) prompt = '<kbd>E</kbd> Beg for money';
       }
     }
     if (veh && veh.upsideDownTime > 1.5) prompt = '<kbd>R</kbd> Flip vehicle';

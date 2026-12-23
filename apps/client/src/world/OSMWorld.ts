@@ -6,6 +6,7 @@ import { BuildingLOD } from './BuildingLOD';
 import { gapFill } from './Footprints';
 import { buildSignage } from './Signage';
 import { ParkedCars } from './ParkedCars';
+import { buildGateLife, type Post } from './GateLife';
 import { buildRoleProps } from './RoleProps';
 import { buildSchoolOfTech } from './SchoolOfTech';
 import { applyOverrides, loadOverrides } from '../ui/PlaceEditor';
@@ -190,6 +191,8 @@ export class OSMWorld {
   /** car-park polygons from OSM (amenity=parking) */
   parkingLots: V2[][] = [];
   parked?: ParkedCars;
+  /** where vendors and okada riders wait (kiosks, gate stalls, the okada park) */
+  posts: Post[] = [];
   /** distance-LODed vegetation (see Foliage.ts) */
   foliage = new Foliage();
 
@@ -764,6 +767,16 @@ export class OSMWorld {
       }, this.named.filter((b) => b.role && b.inCampus && b.role !== 'library'));
       this.roleProps = props.counts;
       this.gensets = props.gensets;
+      this.posts.push(...props.posts);
+      // okada park and roadside traders just outside the main gate
+      if (this.gate) {
+        const gp = this.gate.root.position, near = this.roads.nearestPoint(gp.x, gp.z);
+        const life = buildGateLife(this.physics, { x: gp.x, z: gp.z, yaw: this.gate.root.rotation.y, halfRoad: (near?.width ?? 8) / 2 },
+          (x, z) => { const v = this.grid.get(x, z); return v === 0 || v === 1; });
+        this.group.add(life.root);
+        this.posts.push(...life.posts);
+        this.roleProps = { ...this.roleProps, okadas: life.bikes, stalls: life.stalls };
+      }
       this.signage = { monuments: sig.monuments, posts: sig.posts, arms: sig.arms, spots: sig.spots };
     };
     const sot = this.named.find((b) => b.name === 'SCHOOL OF TECHNOLOGY');
