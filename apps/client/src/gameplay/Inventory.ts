@@ -6,7 +6,7 @@ export interface WeaponSpec {
   id: WeaponId;
   name: string;
   /** melee: reach (m), damage range, shove strength */
-  melee?: { reach: number; damage: [number, number]; force: number; swing: number };
+  melee?: { reach: number; damage: [number, number]; force: number; swing: number; /** always puts them on the floor */ knock?: boolean };
   /** ranged weapon using the pistol magazine */
   gun?: boolean;
 }

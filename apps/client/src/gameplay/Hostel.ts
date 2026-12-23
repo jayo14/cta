@@ -1,15 +1,4 @@
-/** Hostel-room rules: sleeping, outfits and the wardrobe stash. Pure logic, no rendering. */
-
-export interface Outfit { name: string; color: number | null }
-export const OUTFITS: Outfit[] = [
-  { name: 'Campus Casual', color: null },
-  { name: 'Ankara Blue', color: 0x1f5fa8 },
-  { name: 'Super Eagles Green', color: 0x0b7a3e },
-  { name: 'Owambe Gold', color: 0xd4a017 },
-  { name: 'All Black Everything', color: 0x18181b },
-  { name: 'Sunday White', color: 0xf2f2ee },
-  { name: 'Lagos Red', color: 0xb3202a },
-];
+/** Hostel-room rules: sleeping and the wardrobe stash. Pure logic, no rendering. */
 
 /**
  * Sleep until 7am if it is evening or night, otherwise nap for 4 hours.

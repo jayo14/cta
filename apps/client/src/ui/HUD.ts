@@ -13,6 +13,7 @@ export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
   { title: 'On foot', rows: [
     ['W A S D', 'Move'], ['Shift', 'Sprint'], ['Space', 'Jump'], ['X', 'Walk'],
     ['LMB', 'Attack or shoot'], ['RMB  /  R', 'Aim'], ['Q', 'Reload pistol, or strike with fist or club'],
+    ['Shift + LMB', 'Bare hands, sprinting: your own move (Tobi barges, Amaka sidesteps and shoves)'],
     ['1  2  3', 'Fist, club, Glock'], ['Tab (hold)', 'Weapon wheel'],
     ['F', 'Enter a vehicle'], ['E', 'Talk, buy, use a stall'],
     ['RMB or R, then E', 'Carjack at gunpoint'],
