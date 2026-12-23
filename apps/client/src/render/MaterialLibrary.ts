@@ -42,8 +42,13 @@ export const SURFACES: Record<string, SurfaceDef> = {
 
 type MapKind = 'color' | 'normal' | 'roughness';
 
+/** One downloaded PBR set, shared by every material that draws the surface. */
+type PbrSet = { color: THREE.Texture; normal: THREE.Texture | null; rough: THREE.Texture | null };
+
 export class MaterialLibrary {
   private cache = new Map<string, THREE.MeshStandardMaterial>();
+  /** Sets are loaded once per surface, so the road and junction variants share one GPU copy of each map. */
+  private sets = new Map<string, Promise<PbrSet | null>>();
   private index: Promise<Record<string, MapKind[]>>;
   private loader = new THREE.TextureLoader();
   /** surfaces now drawn with downloaded PBR sets */
@@ -75,13 +80,26 @@ export class MaterialLibrary {
     return m;
   }
 
+  private loadSet(name: string): Promise<PbrSet | null> {
+    let p = this.sets.get(name);
+    if (!p) {
+      p = this.index.then(async (idx) => {
+        const avail = idx[name];
+        if (!avail?.includes('color')) return null;
+        const load = (kind: MapKind) => new Promise<THREE.Texture | null>((res) =>
+          this.loader.load(`${this.base}/${name}/${kind}.jpg`, res, undefined, () => res(null)));
+        const [color, normal, rough] = await Promise.all([load('color'), avail.includes('normal') ? load('normal') : null, avail.includes('roughness') ? load('roughness') : null]);
+        return color ? { color, normal, rough } : null;
+      });
+      this.sets.set(name, p);
+    }
+    return p;
+  }
+
   private async upgrade(name: string, m: THREE.MeshStandardMaterial, def: SurfaceDef) {
-    const avail = (await this.index)[name];
-    if (!avail?.includes('color')) return;
-    const load = (kind: MapKind) => new Promise<THREE.Texture | null>((res) =>
-      this.loader.load(`${this.base}/${name}/${kind}.jpg`, res, undefined, () => res(null)));
-    const [color, normal, rough] = await Promise.all([load('color'), avail.includes('normal') ? load('normal') : null, avail.includes('roughness') ? load('roughness') : null]);
-    if (!color) return;
+    const set = await this.loadSet(name);
+    if (!set) return;
+    const { color, normal, rough } = set;
     const rep = 1 / def.metresPerTile;
     for (const t of [color, normal, rough]) if (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; }
     color.colorSpace = THREE.SRGBColorSpace;
