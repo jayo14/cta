@@ -101,7 +101,7 @@ export class Player {
     const h = this.humanoid;
     if (this.state !== 'foot') { this.setAim(false); this.syncWeapons(); }
     this.pistol.update(dt);
-    if (this.scripted) { h.update(dt); return; }
+    if (this.scripted) { h.update(dt); this.showPhone(); return; }
     if (this.state !== 'foot') { this.sig = null; this.phone.visible = false; }
     if (this.state === 'driving') { h.update(dt); return; }
     if (this.state === 'ragdoll' || this.state === 'down') {

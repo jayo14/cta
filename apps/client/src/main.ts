@@ -69,6 +69,7 @@ async function start() {
   const tips = startTips(document.getElementById('loading-tip')!);
   const game = new Game(document.getElementById('app')!, choice.quality, settings);
   game.urlQuality = validQ;
+  game.playOpening = !params.has('autostart') || params.has('opening');
   (window as any).game = game;
   (window as any).THREE = THREE;
   try {
