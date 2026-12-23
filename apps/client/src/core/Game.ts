@@ -6,7 +6,8 @@ import { PerfOverlay, FrameStats } from '../ui/PerfOverlay';
 import { PROFILES } from '../render/Profiles';
 import { setCastShadow } from '../render/Batching';
 import { HostelRoom } from '../world/HostelRoom';
-import { Opening } from './Opening';
+import { Film, Opening } from './Opening';
+import { FILMS } from '../gameplay/Openings';
 import { MOVE_SETS } from '../anim/MoveSets';
 import { WARDROBE, look } from '../gameplay/Wardrobe';
 import { ROOMMATES, sleepUntil, sapaAfterSleep, deposit, withdraw, canTakeAmmo } from '../gameplay/Hostel';
@@ -262,7 +263,8 @@ export class Game {
     if (on === this.paused) return;
     if (!on) this.settingsPanel?.close();
     this.paused = on;
-    this.audio.setPaused(on);
+    this.opening?.hold(on);
+    this.audio.setPaused(on || this.opening instanceof Film);
     if (on) { this.audio.setEngine(null); this.audio.horn(false); }
     this.hud.showPause(on, (a) => {
       if (a === 'resume') { this.r.renderer.domElement.requestPointerLock?.(); this.pause(false); }
@@ -302,21 +304,31 @@ export class Game {
     this.audio.startAmbience();
     this.soundscape.start();
     if (this.playOpening && this.world.gate) {
-      const g = this.world.gate;
+      const film = FILMS[this.gender];
       this.flow = 'scene';
-      this.opening = new Opening(this.physics, this.scene, g.root, Math.sign(g.start[0]) || 1, this.player, this.cam, this.gender);
+      if (film) { this.opening = new Film(film, this.audio.master.gain.value / 0.75); this.audio.setPaused(true); } // the film brings its own sound
+      else this.opening = this.newOpening();
     } else this.welcome();
     this.loop();
+  }
+  private newOpening() {
+    const g = this.world.gate!;
+    return new Opening({ physics: this.physics, scene: this.scene, gate: g.root, mirror: Math.sign(g.start[0]) || 1, player: this.player, cam: this.cam, env: this.env, audio: this.audio, gender: this.gender });
   }
 
   /** play the lead's opening scene on a new game (scripted test runs turn it off) */
   playOpening = true;
-  private opening: Opening | null = null;
+  private opening: Opening | Film | null = null;
   private updateOpening(dt: number) {
     const o = this.opening; if (!o) return;
     const skip = ['Enter', 'NumpadEnter', 'Space'].some((k) => this.input.wasPressed(k));
     // the renderer's first frames are black while it warms up: hold the scene until there is a picture
-    if (!skip && o.update(this.frames > 24 ? dt : 0)) return;
+    if (!skip && o.update(this.frames > 24 ? dt : 0)) { for (const n of this.npcs) n.humanoid.root.visible = !o.empty; return; }
+    for (const n of this.npcs) n.humanoid.root.visible = true;
+    if (o instanceof Film) {
+      this.audio.setPaused(false);
+      if (o.failed && !skip) { o.end(); this.opening = this.newOpening(); return; } // missing or unplayable file: play the scene
+    }
     o.end(); this.opening = null; this.flow = 'play';
     this.player.teleport(this.world.spawn, this.world.spawnYaw + Math.PI);
     this.cam.yaw = this.world.spawnYaw; this.cam.pitch = -0.04;
