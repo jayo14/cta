@@ -3,6 +3,8 @@ import { GeoBuf } from './GeoBuf';
 import { buildStreetDressing, type Street } from './StreetDressing';
 import { buildCampusFence, buildMainGate } from './CampusGate';
 import { buildShadeTrees } from './Trees';
+import { Foliage, proxyFor } from './Foliage';
+import { PROFILES, type GraphicsProfile } from '../render/Profiles';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Physics, RAPIER, L, groups, ALL } from '../physics/Physics';
 import { loadGLTF, loadJSON } from '../core/Assets';
@@ -107,8 +109,12 @@ export class OSMWorld {
   /** Named, role-tagged buildings (gameplay uses these). */
   named: Building[] = [];
 
-  constructor(private physics: Physics, private scene: THREE.Scene) {
+  /** distance-LODed vegetation (see Foliage.ts) */
+  foliage = new Foliage();
+
+  constructor(private physics: Physics, private scene: THREE.Scene, private profile: GraphicsProfile = PROFILES.medium) {
     scene.add(this.group);
+    this.group.add(this.foliage.group);
   }
 
   async load(onProgress: (t: string) => void) {
@@ -556,7 +562,7 @@ export class OSMWorld {
 
 
   // ---------------------------------------------------------------- vegetation
-  private async instancedModel(url: string, transforms: THREE.Matrix4[], targetHeight: number, cast = true) {
+  private async instancedModel(url: string, transforms: THREE.Matrix4[], targetHeight: number, cast = true, ground = false) {
     const gltf = await loadGLTF(url);
     if (!gltf || !transforms.length) return;
     const root = gltf.scene;
@@ -564,18 +570,16 @@ export class OSMWorld {
     const box = new THREE.Box3().setFromObject(root);
     const s = targetHeight / Math.max(box.max.y - box.min.y, 1e-3);
     const norm = new THREE.Matrix4().makeScale(s, s, s).premultiply(new THREE.Matrix4().makeTranslation(0, -box.min.y * s, 0));
+    const parts: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [];
     root.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
-      const inst = new THREE.InstancedMesh(mesh.geometry, mesh.material, transforms.length);
-      const local = new THREE.Matrix4().multiplyMatrices(norm, mesh.matrixWorld);
-      const m = new THREE.Matrix4();
-      transforms.forEach((t, i) => inst.setMatrixAt(i, m.multiplyMatrices(t, local)));
-      inst.castShadow = cast; inst.receiveShadow = true;
-      inst.computeBoundingSphere();
-      inst.frustumCulled = false;
-      this.group.add(inst);
+      const geo = mesh.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(norm, mesh.matrixWorld));
+      parts.push({ geo, mat: mesh.material as THREE.Material });
     });
+    const P = this.profile;
+    const ranges = ground ? { near: P.groundCover, far: P.groundCover, shadow: 0 } : { near: P.foliageNear, far: P.foliageFar, shadow: P.foliageShadow };
+    this.foliage.add(parts, ground ? null : proxyFor(parts), transforms, ranges, cast);
   }
 
   private async buildVegetation() {
@@ -619,15 +623,17 @@ export class OSMWorld {
       else if (roll < 0.22) { palms.push(tr(x, z, 0.8 + r() * 0.4)); addTrunk(x, z, 0.25); this.grid.mark(x, z, 4); }
       else if (roll < 0.5) bushes.push(tr(x, z, 0.6 + r() * 0.8));
     }
-    buildShadeTrees(shade, this.group);
+    const P = this.profile;
+    buildShadeTrees(shade, this.foliage, { near: P.foliageNear, far: P.foliageFar, shadow: P.foliageShadow });
     await Promise.all([
       this.instancedModel('/assets/nature/PalmTree_1.glb', palms.filter((_, i) => i % 2 === 0), 9),
       this.instancedModel('/assets/nature/PalmTree_3.glb', palms.filter((_, i) => i % 2 === 1), 8),
       this.instancedModel('/assets/nature/CommonTree_1.glb', trees[0], 9),
       this.instancedModel('/assets/nature/CommonTree_2.glb', trees[1], 8),
       this.instancedModel('/assets/nature/CommonTree_3.glb', trees[2], 10),
-      this.instancedModel('/assets/nature/Bush_1.glb', bushes, 1.2, false),
+      this.instancedModel('/assets/nature/Bush_1.glb', bushes, 1.2, false, true),
     ]);
+    this.foliage.finalize();
   }
 
   // ---------------------------------------------------------------- street lights
@@ -671,7 +677,8 @@ export class OSMWorld {
   }
 
   /** Light up lamps at night; real point lights follow the nearest lamps to the camera. */
-  updateLights(daylight: number, focus: THREE.Vector3) {
+  updateLights(daylight: number, focus: THREE.Vector3, dt = 0) {
+    this.foliage.update(dt, focus);
     const night = 1 - Math.min(1, daylight * 2.5);
     if (this.lampMat) this.lampMat.emissiveIntensity = night * 6;
     for (const m of this.glowMats) m.emissiveIntensity = night * (m.userData.nightGlow ?? 1);
