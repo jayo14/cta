@@ -189,7 +189,7 @@ export class OSMWorld {
   /** distance-LODed vegetation (see Foliage.ts) */
   foliage = new Foliage();
 
-  constructor(private physics: Physics, private scene: THREE.Scene, private profile: GraphicsProfile = PROFILES.medium) {
+  constructor(private physics: Physics, private scene: THREE.Scene, public profile: GraphicsProfile = PROFILES.medium) {
     scene.add(this.group);
     this.group.add(this.foliage.group);
   }
@@ -760,6 +760,13 @@ export class OSMWorld {
     }
   }
 
+
+  /** Apply another graphics profile live (draw distances only; geometry is shared by every tier). */
+  setProfile(P: GraphicsProfile) {
+    this.profile = P;
+    this.foliage.setRanges({ near: P.foliageNear, far: P.foliageFar, shadow: P.foliageShadow }, P.groundCover);
+    if (this.buildingLOD) this.buildingLOD.farDist = P.buildingFar;
+  }
 
   // ---------------------------------------------------------------- vegetation
   private async instancedModel(url: string, transforms: THREE.Matrix4[], targetHeight: number, cast = true, ground = false) {

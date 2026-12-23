@@ -22,6 +22,9 @@ export class FollowCamera {
   floorY = 0;
   mode: 'foot' | 'vehicle' = 'foot';
   sensitivity = 0.0022;
+  /** field of view at rest (settings); kicks and aiming are added on top */
+  baseFov = 60;
+  invertY = false;
   /** Photo mode for scripted visual QA: when set, the camera sits at `pos` looking at `look`. */
   photo: { pos: THREE.Vector3; look: THREE.Vector3; fov?: number } | null = null;
 
@@ -37,7 +40,7 @@ export class FollowCamera {
     }
     const moved = Math.abs(input.mouseDX) + Math.abs(input.mouseDY) > 0;
     this.yaw -= input.mouseDX * this.sensitivity;
-    this.pitch = clamp(this.pitch - input.mouseDY * this.sensitivity, -1.2, 0.6);
+    this.pitch = clamp(this.pitch - input.mouseDY * this.sensitivity * (this.invertY ? -1 : 1), -1.2, 0.6);
     this.idle = moved ? 0 : this.idle + dt;
     if (input.wheel) this.distance = clamp(this.distance + input.wheel * 0.6, 2.2, 12);
 
@@ -77,7 +80,7 @@ export class FollowCamera {
     }
     this.camera.position.copy(pos);
     this.camera.lookAt(pivot);
-    const fov = 60 + this.fovKick - 14 * this.aimBlend;
+    const fov = this.baseFov + this.fovKick - 14 * this.aimBlend;
     if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov = lerp(this.camera.fov, fov, damp(4, dt)); this.camera.updateProjectionMatrix(); }
   }
 
