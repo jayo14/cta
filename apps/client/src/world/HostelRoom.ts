@@ -120,7 +120,7 @@ export class HostelRoom {
     ];
     await Promise.all(spots.map(async ([x, z, yaw, clip], i) => {
       const h = new Humanoid(this.physics);
-      if (!(await h.init(`/assets/characters/npc/${models[i]}.glb`, female ? 1.66 : 1.76, new THREE.Color(shirts[i]), new THREE.Color(i ? 0x3d2416 : 0x5a3620)))) return;
+      if (!(await h.init(`/assets/characters/npc/${models[i]}.glb`, female ? 1.66 : 1.76, new THREE.Color(shirts[i]), new THREE.Color().setScalar(i ? 0.7 : 0.95)))) return;
       h.root.position.set(x, clip.startsWith('Sitting') ? 0.0 : 0, z);
       h.yaw = yaw;
       h.play(clip as any, 0, {});

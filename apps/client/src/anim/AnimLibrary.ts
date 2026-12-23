@@ -28,7 +28,10 @@ export async function clipsFor(model: THREE.Object3D, gltf?: GLTF, map?: SlotMap
   const src = await loadAnimSource();
   const m = map ?? mapSkeleton(model, gltf);
   if (!src || !m.hips) return { clips: [], map: m };
-  const sig = (Object.keys(m) as (keyof SlotMap)[]).sort().map((k) => `${k}:${m[k]!.name}`).join('|');
+  // clips carry the hips' height, so two bodies only share them if their legs are the same length (to 1 cm)
+  model.updateMatrixWorld(true);
+  const hipY = Math.round(m.hips.getWorldPosition(new THREE.Vector3()).y * 100);
+  const sig = `${hipY}|` + (Object.keys(m) as (keyof SlotMap)[]).sort().map((k) => `${k}:${m[k]!.name}`).join('|');
   let clips = cache.get(sig);
   if (!clips) {
     clips = retargetClips(src, model, m, 30, CLIPS as unknown as string[]);
