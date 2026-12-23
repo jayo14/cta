@@ -111,13 +111,15 @@ export function concreteTexture(base = '#a39e94') {
   return toTexture(c);
 }
 
-export interface WallStyle { wall: string; trim: string; window: string; frame: string; bars: boolean; dirt: number; louvre: boolean; brick?: boolean; roof?: string; fins?: string }
+export interface WallStyle { wall: string; trim: string; window: string; frame: string; bars: boolean; dirt: number; louvre: boolean; brick?: boolean; roof?: string; fins?: string; piers?: string }
 
 export const WALL_STYLES: Record<string, WallStyle> = {
   // LASUSTECH academic blocks, from the aerial reference photo (docs/WORLD_DESIGN.md §3)
   brickBlock: { wall: '#9a4a33', trim: '#cfcbc2', window: '#2c3d4c', frame: '#c4c9ce', bars: false, dirt: 0.3, louvre: false, brick: true, roof: '#b8a67c' },
   campusCream: { wall: '#e8d7a8', trim: '#7a5a3a', window: '#2f4f6a', frame: '#f2efe8', bars: false, dirt: 0.35, louvre: true, roof: '#7b4a2c' },
   libraryGrey: { wall: '#b3b5b4', trim: '#e6e6e2', window: '#1f2b36', frame: '#e6e6e2', bars: false, dirt: 0.25, louvre: false, fins: '#2559a8', roof: '#2f62a3' },
+  // School of Technology long block (Commons photo): weathered grey concrete, pale-blue piers between bays, louvred windows
+  techGrey: { wall: '#a8a59d', trim: '#a7a49c', window: '#2a3540', frame: '#d6d6d0', bars: false, dirt: 0.6, louvre: true, piers: '#8fb5cf', roof: '#3f6fae' },
   campusWhite: { wall: '#efede6', trim: '#2a64ad', window: '#33485a', frame: '#2a64ad', bars: false, dirt: 0.3, louvre: true, roof: '#2f62a3' },
   housePeach: { wall: '#e9b896', trim: '#8c5b3b', window: '#26323c', frame: '#5b3d2b', bars: true, dirt: 0.45, louvre: false },
   houseBlue: { wall: '#a9c6d6', trim: '#3a5566', window: '#22303a', frame: '#e8e8e8', bars: true, dirt: 0.45, louvre: false },
@@ -154,6 +156,11 @@ export function wallTexture(style: WallStyle, seed: number) {
   if (style.fins) { // vertical sun-shading louvres across the glazing
     g.fillStyle = style.fins;
     for (let x = wx - 2; x < wx + ww; x += 13) { g.fillRect(x, wy - 8, 7, wh + 16); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + 7, wy - 8, 3, wh + 16); g.fillStyle = style.fins; }
+  }
+  if (style.piers) { // full-height pilasters at the edges of every bay
+    g.fillStyle = style.piers; g.fillRect(0, 0, 16, H); g.fillRect(W - 16, 0, 16, H);
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(16, 0, 4, H);
+    g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(W - 16, 0, 3, H);
   }
   if (style.bars) { // burglary-proof bars
     g.strokeStyle = '#2b2b2b'; g.lineWidth = 3;
