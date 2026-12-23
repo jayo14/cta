@@ -4,16 +4,16 @@
 
 ```
 apps/client/src
-├── main.ts                 boot, start menu, quality choice, ?autostart / ?bench / ?dev
-├── core/      Game (loop + orchestration), Input, Audio, Assets
+├── main.ts                 boot, front end, quality choice, ?autostart / ?bench / ?dev
+├── core/      Game (loop + orchestration), Opening (scene and film player), Input, Audio, Assets
 ├── physics/   Rapier wrapper: fixed 60 Hz step, collision groups, raycasts
 ├── render/    Renderer (composer, AO, post FX), Environment (sky, sun, fog, day/night), FollowCamera, ShotFX
 ├── world/     OSMWorld (roads, footprints, landuse, lamps, vegetation), CampusGate, HostelRoom, StreetDressing, Trees, RoadGraph, Textures, GeoBuf
 ├── actors/    Humanoid (skinned + anim layers), Player, NPC, CharacterBody (Rapier KCC), Ragdoll
 ├── anim/      AnimLibrary, Retarget (runtime humanoid retarget)
 ├── vehicles/  Vehicle (raycast suspension), Traffic (AI drivers on road graph), VehicleModels
-├── gameplay/  Missions, Wanted, Inventory, Pistol, Hostel, Save, WeaponMeshes  ← pure logic, unit-tested
-└── ui/        HUD (DOM overlay), PerfOverlay
+├── gameplay/  Openings (scene data), Missions, Wanted, Inventory, Pistol, Hostel, Save, WeaponMeshes  ← pure logic, unit-tested
+└── ui/        Front (loading, title, choice of lead), titleArt, HUD (DOM overlay), PerfOverlay
 ```
 
 **Frame order** (`Game.frame`):

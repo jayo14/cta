@@ -58,4 +58,4 @@ Every in-game day has a timetable: lectures at fixed hours in real buildings, du
 Aim-assist toggle, subtitles always on, colour-blind-safe minimap blips, rebindable keys (M3), and the option to hold or toggle sprint and aim.
 
 ## 7. UX flow
-Start menu (Continue / New: pick protagonist / Settings / Credits) → loading tips → in-game. **Esc** opens the pause menu (Resume, Map, Settings, Save, Quit). **F3** shows the developer overlay.
+Loading screen (moving banners, tips, progress; **Start** when ready) → title page (Continue / New game / Settings) → choice of student with credits → opening scene (Enter skips) → in-game. The campus loads first, so nothing has to load after the choice. To use your own art or film, see `docs/art/README.md`. **Esc** opens the pause menu (Resume, Map, Settings, Save, Quit). **F3** shows the developer overlay.
