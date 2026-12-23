@@ -48,6 +48,8 @@ export function mergeByMaterial(root: THREE.Object3D, keep: Set<THREE.Material> 
   root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || (m as THREE.InstancedMesh).isInstancedMesh || Array.isArray(m.material) || !m.visible) return;
+    // anything animated (flags, clock hands) is tagged userData.noMerge on itself or an ancestor
+    for (let a: THREE.Object3D | null = m; a && a !== root; a = a.parent) if (a.userData.noMerge) return;
     let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
     for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
     // every merged geometry gets a colour attribute (white unless baked below) so the sets stay compatible
