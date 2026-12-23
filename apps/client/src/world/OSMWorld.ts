@@ -4,6 +4,7 @@ import { buildStreetDressing, type Street } from './StreetDressing';
 import { buildCampusFence } from './CampusGate';
 import { BuildingLOD } from './BuildingLOD';
 import { gapFill } from './Footprints';
+import { applyOverrides, loadOverrides } from '../ui/PlaceEditor';
 import { buildLibrary, type Landmark } from './Library';
 import { buildMainGate, type MainGate } from './MainGate';
 import { buildShadeTrees } from './Trees';
@@ -199,6 +200,8 @@ export class OSMWorld {
       for (const f of added) data.features.push({ id: f.id, t: 'building', tags: { building: 'yes', source: 'open-buildings' }, pts: f.pts });
       this.obAdded = added.length;
     }
+    // label edits made in-game with ?placeedit (kept in this browser until exported)
+    places.buildings = applyOverrides(places.buildings, loadOverrides());
     this.places = places;
     this.mainGate = places.mainGate;
     const campusF = data.features.find((f) => f.t === 'campus');
