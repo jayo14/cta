@@ -30,3 +30,21 @@ describe('foliage LOD', () => {
     expect(casts).toEqual([true, false]);
   });
 });
+
+describe('skeleton roof', () => {
+  it('rises with distance from the walls and stays inside the footprint', async () => {
+    const { skeletonRoof, distToRing } = await import('../world/OSMWorld');
+    const { GeoBuf } = await import('../world/GeoBuf');
+    // an L-shaped block, 30 x 30 with a 15 x 15 notch
+    const ring: [number, number][] = [[0, 0], [30, 0], [30, 15], [15, 15], [15, 30], [0, 30]];
+    const buf = new GeoBuf();
+    skeletonRoof(buf, ring, 10, 0.2, 2.8);
+    const geo = buf.build(), pos = geo.attributes.position;
+    let maxY = 0, minY = Infinity;
+    for (let i = 0; i < pos.count; i++) { maxY = Math.max(maxY, pos.getY(i)); minY = Math.min(minY, pos.getY(i)); }
+    expect(minY).toBeCloseTo(10);
+    expect(maxY).toBeGreaterThan(11);
+    expect(maxY).toBeLessThanOrEqual(12.8 + 1e-6);
+    expect(distToRing(7.5, 7.5, ring)).toBeCloseTo(7.5);
+  });
+});

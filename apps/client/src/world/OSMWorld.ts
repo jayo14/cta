@@ -11,7 +11,7 @@ import { Physics, RAPIER, L, groups, ALL } from '../physics/Physics';
 import { loadGLTF, loadJSON } from '../core/Assets';
 import { pointInPolygon, rng } from '../core/math';
 import {
-  WALL_STYLES, windowGlowTexture, asphaltTexture, concreteTexture, groundTexture, roadTexture, signTexture, wallTexture, zincTexture,
+  WALL_STYLES, windowGlowTexture, longSpanTexture, asphaltTexture, concreteTexture, groundTexture, roadTexture, signTexture, wallTexture, zincTexture,
 } from './Textures';
 import { RoadGraph } from './RoadGraph';
 
@@ -54,6 +54,61 @@ class Grid {
 }
 
 /** Arrays for building one merged mesh. */
+/** Distance from a point to the polygon's boundary. */
+export function distToRing(x: number, z: number, ring: V2[]) {
+  let best = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
+    const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return best;
+}
+
+/**
+ * A hipped roof for any footprint: roof height rises with distance from the nearest wall (a sampled
+ * straight skeleton), capped at `maxRise`. The footprint is triangulated, triangles are split until no
+ * edge exceeds ~2.5 m, and every vertex is lifted, so ridges and hips form where wings meet.
+ */
+export function skeletonRoof(buf: GeoBuf, ring: V2[], h: number, pitch: number, maxRise: number,
+  pushTri?: (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => void, maxEdge = 2.5) {
+  const contour = ring.map(([x, z]) => new THREE.Vector2(x, z));
+  const tris = THREE.ShapeUtils.triangulateShape(contour, []);
+  const small: [V2, V2, V2][] = [];
+  const split = (a: V2, b: V2, c: V2, depth: number) => {
+    const ab = Math.hypot(a[0] - b[0], a[1] - b[1]), bc = Math.hypot(b[0] - c[0], b[1] - c[1]), ca = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    const m = Math.max(ab, bc, ca);
+    if (m <= maxEdge || depth > 12) { small.push([a, b, c]); return; }
+    if (m === ab) { const p: V2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; split(a, p, c, depth + 1); split(p, b, c, depth + 1); }
+    else if (m === bc) { const p: V2 = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2]; split(a, b, p, depth + 1); split(a, p, c, depth + 1); }
+    else { const p: V2 = [(c[0] + a[0]) / 2, (c[1] + a[1]) / 2]; split(a, b, p, depth + 1); split(p, b, c, depth + 1); }
+  };
+  for (const [i0, i1, i2] of tris) split(ring[i0], ring[i1], ring[i2], 0);
+  const cache = new Map<string, number>();
+  const lift = (p: V2) => {
+    const k = `${p[0].toFixed(2)},${p[1].toFixed(2)}`;
+    let y = cache.get(k);
+    if (y === undefined) { y = h + Math.min(maxRise, distToRing(p[0], p[1], ring) * pitch); cache.set(k, y); }
+    return new THREE.Vector3(p[0], y, p[1]);
+  };
+  for (const [a, b, c] of small) {
+    let A = lift(a), B = lift(b), C = lift(c);
+    let n = new THREE.Vector3().subVectors(B, A).cross(new THREE.Vector3().subVectors(C, A));
+    if (n.y < 0) { [B, C] = [C, B]; n.negate(); }
+    n.normalize();
+    buf.tri(A, B, C, n, [A.x / 3, A.z / 3, B.x / 3, B.z / 3, C.x / 3, C.z / 3]);
+    pushTri?.(A, B, C);
+  }
+}
+
+/** Stable 0..1 value per OSM id, so a building keeps its look across reloads and data refreshes. */
+function hash01(id: number | string) {
+  let h = 2166136261;
+  for (const ch of String(id)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 10000) / 10000;
+}
+
 function polyArea(pts: V2[]) {
   let a = 0;
   for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }
@@ -348,6 +403,19 @@ export class OSMWorld {
     const ledgeMat = new THREE.MeshStandardMaterial({ map: concreteTexture('#d8ceb4'), roughness: 0.9 });
     (roofFlat.map as THREE.Texture).repeat.set(1 / 5, 1 / 5);
     const zincMats = [0.2, 0.6, 1].map((rust, i) => new THREE.MeshStandardMaterial({ map: zincTexture(rust, 300 + i), roughness: 0.55, metalness: 0.45 }));
+    // long-span roofing, one tinted material per roof colour; gable ends in plain wall colour
+    const sheet = longSpanTexture(400);
+    const roofMats = new Map<string, THREE.MeshStandardMaterial>();
+    const roofMat = (hex: string) => {
+      let m = roofMats.get(hex);
+      if (!m) { m = new THREE.MeshStandardMaterial({ map: sheet, color: hex, roughness: 0.5, metalness: 0.35, side: THREE.DoubleSide }); roofMats.set(hex, m); }
+      return m;
+    };
+    const plainMats: Record<string, THREE.MeshStandardMaterial> = {};
+    for (const k of styleKeys) plainMats[k] = new THREE.MeshStandardMaterial({ color: WALL_STYLES[k].brick ? '#93472f' : WALL_STYLES[k].wall, roughness: 0.9 });
+    const clereGlass = new THREE.MeshStandardMaterial({ color: 0x2b3946, roughness: 0.15, metalness: 0.3, emissive: 0xffe2b0, emissiveIntensity: 0 });
+    clereGlass.userData.nightGlow = 0.8;
+    this.glowMats.push(clereGlass);
 
     const bufs = new Map<string, { buf: GeoBuf; mat: THREE.Material }>();
     const get = (key: string, mat: THREE.Material) => {
@@ -387,7 +455,8 @@ export class OSMWorld {
       // style
       let style = info?.style;
       if (!style) {
-        if (inCampus && btype !== 'house') style = r() < 0.55 ? 'campusCream' : 'campusWhite';
+        // the aerial photo's mix: mostly red-brick blocks, then cream/brown, then white/blue
+        if (inCampus && btype !== 'house') { const v = hash01(f.id); style = v < 0.55 ? 'brickBlock' : v < 0.8 ? 'campusCream' : 'campusWhite'; }
         else if (btype === 'construction' || info?.role === 'construction') style = 'houseBlock';
         else { const opts = ['housePeach', 'houseBlue', 'houseCream', 'houseBlock', 'houseCream', 'shopYellow']; style = opts[Math.floor(r() * opts.length)]; }
       }
@@ -458,7 +527,14 @@ export class OSMWorld {
       // roofs
       const rectangular = area / (o.w * o.d) > 0.82 && ring.length <= 8;
       const pitched = (btype === 'house' || (!inCampus && r() < 0.7) || isCanopy) && rectangular && o.w < 40 && o.d < 40;
-      if (pitched) {
+      const longSpan = !pitched && inCampus && btype !== 'house' && !isCanopy && rectangular && Math.min(o.w, o.d) < 34 && Math.max(o.w, o.d) < 120 && !!WALL_STYLES[style].roof;
+      if (longSpan) {
+        this.longSpanRoof(get(`r:ls:${WALL_STYLES[style].roof}:${tileKey}`, roofMat(WALL_STYLES[style].roof!)), get(`clere:${tileKey}`, clereGlass),
+          get(`gable:${style}:${tileKey}`, plainMats[style]), o, h, pushTri);
+      } else if (!pitched && inCampus && btype !== 'house' && !isCanopy && WALL_STYLES[style].roof && area < 6000) {
+        // irregular academic blocks (L, T, Z plans) get hipped metal roofs that follow the footprint
+        skeletonRoof(get(`r:ls:${WALL_STYLES[style].roof}:${tileKey}`, roofMat(WALL_STYLES[style].roof!)), ring, h, 0.2, 2.8, pushTri);
+      } else if (pitched) {
         const zm = zincMats[Math.floor(r() * zincMats.length)];
         const rb = get(`r:zinc${zincMats.indexOf(zm)}:${tileKey}`, zm);
         this.hipRoof(rb, o, h, pushTri);
@@ -504,6 +580,61 @@ export class OSMWorld {
     );
 
     for (const { b } of signs) this.addSign(b);
+  }
+
+  /**
+   * Low-pitch long-span metal gable roof along the block's long axis, with a raised glazed clerestory
+   * ridge on wide spans: the LASUSTECH academic-block roof in the aerial photo.
+   */
+  private longSpanRoof(roof: GeoBuf, glass: GeoBuf, gable: GeoBuf, o: ReturnType<typeof obb>, h: number,
+    pushTri: (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => void) {
+    const ov = 0.7, pitch = 0.2;
+    const alongX = o.w >= o.d;
+    const Lw = (alongX ? o.w : o.d) / 2, Sw = (alongX ? o.d : o.w) / 2;  // wall half-length / half-span
+    const L = Lw + ov, S = Sw + ov;
+    const clere = Sw > 6.5 && Lw > 8;
+    const cw = clere ? Math.min(1.7, Sw * 0.16) : 0, cH = clere ? 0.95 : 0;
+    const top = h + (Sw - cw) * pitch, capTop = top + cH + (cw + 0.3) * pitch;
+    const ca = Math.cos(o.angle), sa = Math.sin(o.angle);
+    // a: along the ridge, c: across it
+    const P = (a: number, y: number, c: number) => {
+      const lx = alongX ? a : c, lz = alongX ? c : a;
+      return new THREE.Vector3(o.cx + lx * ca - lz * sa, y, o.cz + lx * sa + lz * ca);
+    };
+    const centre = new THREE.Vector3(o.cx, h, o.cz);
+    const face = (buf: GeoBuf, q: THREE.Vector3[], uv: number[], collide = true, outward = false) => {
+      // q: quad corners in order; fix winding so the normal faces up (roofs) or away from the centre (walls)
+      let n = new THREE.Vector3().subVectors(q[1], q[0]).cross(new THREE.Vector3().subVectors(q[2], q[0])).normalize();
+      const mid = q.reduce((m, v) => m.add(v), new THREE.Vector3()).multiplyScalar(1 / q.length);
+      const flip = outward ? n.dot(mid.clone().sub(centre).setY(0)) < 0 : n.y < 0;
+      if (flip) { q = [q[0], q[3], q[2], q[1]]; uv = [uv[0], uv[1], uv[6], uv[7], uv[4], uv[5], uv[2], uv[3]]; n = n.negate(); }
+      buf.quad(q[0], q[1], q[2], q[3], n, uv);
+      if (collide) { pushTri(q[0], q[1], q[2]); pushTri(q[0], q[2], q[3]); }
+    };
+    const yAt = (c: number) => h + (Sw - Math.abs(c)) * pitch;
+    for (const s of [-1, 1]) {
+      // main slope: eave → clerestory (or ridge)
+      const c0 = s * S, c1 = s * cw;
+      face(roof, [P(-L, yAt(c0), c0), P(L, yAt(c0), c0), P(L, top, c1), P(-L, top, c1)],
+        [-L / 3, 0, L / 3, 0, L / 3, (S - cw) / 3, -L / 3, (S - cw) / 3]);
+      if (clere) {
+        // glazed clerestory strip, then its little cap roof
+        face(glass, [P(-Lw, top, c1), P(Lw, top, c1), P(Lw, top + cH, c1), P(-Lw, top + cH, c1)], [0, 0, Lw / 2, 0, Lw / 2, 1, 0, 1], true, true);
+        face(roof, [P(-L, top + cH, s * (cw + 0.3)), P(L, top + cH, s * (cw + 0.3)), P(L, capTop, 0), P(-L, capTop, 0)],
+          [-L / 3, 0, L / 3, 0, L / 3, (cw + 0.3) / 3, -L / 3, (cw + 0.3) / 3]);
+      }
+    }
+    // gable ends: fill the triangle (and clerestory step) above the wall top
+    for (const e of [-1, 1]) {
+      const a = e * Lw;
+      const prof: [number, number][] = clere
+        ? [[-Sw, h], [-cw, top], [-cw, top + cH], [0, capTop], [cw, top + cH], [cw, top], [Sw, h]]
+        : [[-Sw, h], [0, top], [Sw, h]];
+      for (let i = 0; i < prof.length - 1; i++) {
+        const [c0, y0] = prof[i], [c1, y1] = prof[i + 1];
+        face(gable, [P(a, h, c0), P(a, h, c1), P(a, y1, c1), P(a, y0, c0)], [0, 0, 1, 0, 1, 1, 0, 1], true, true);
+      }
+    }
   }
 
   private hipRoof(buf: GeoBuf, o: ReturnType<typeof obb>, h: number, pushTri: (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => void) {
