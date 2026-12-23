@@ -67,3 +67,31 @@ describe('mergeByMaterial noMerge', () => {
     expect(root.children.filter((c) => (c as THREE.Mesh).isMesh).length).toBe(1);
   });
 });
+
+describe('mergeSkinned', () => {
+  it('folds skinned parts into one coloured mesh with remapped bones', async () => {
+    const THREE = await import('three');
+    const { mergeSkinned } = await import('../render/Batching');
+    const root = new THREE.Group();
+    const b0 = new THREE.Bone(), b1 = new THREE.Bone(); b0.add(b1); b1.position.y = 1; root.add(b0);
+    root.updateMatrixWorld(true);
+    const part = (bones: THREE.Bone[], col: number, boneIdx: number) => {
+      const g = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+      const n = g.attributes.position.count;
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Array(n * 4).fill(0).map((_, i) => (i % 4 === 0 ? boneIdx : 0)), 4));
+      g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Array(n * 4).fill(0).map((_, i) => (i % 4 === 0 ? 1 : 0)), 4));
+      const m = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial({ color: col }));
+      root.add(m); m.bind(new THREE.Skeleton(bones)); return m;
+    };
+    part([b0, b1], 0xff0000, 1);      // bound to b1 via index 1
+    part([b1, b0], 0x0000ff, 0);      // also b1, but listed first in this part's skeleton
+    expect(mergeSkinned(root)).toBe(1);
+    const merged = root.children.find((c) => (c as THREE.SkinnedMesh).isSkinnedMesh) as THREE.SkinnedMesh;
+    expect(merged.skeleton.bones.length).toBe(2);
+    const si = merged.geometry.attributes.skinIndex;
+    const target = merged.skeleton.bones.indexOf(b1);
+    for (let v = 0; v < si.count; v++) expect(si.getX(v)).toBe(target);
+    const col = merged.geometry.attributes.color;
+    expect(col.getX(0)).toBeCloseTo(1); expect(col.getZ(col.count - 1)).toBeCloseTo(1);
+  });
+});

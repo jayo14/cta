@@ -111,3 +111,58 @@ export function setCastShadow(root: THREE.Object3D, on: boolean) {
   for (const m of list) m.castShadow = on;
   root.userData.castOn = on;
 }
+
+/**
+ * Merge a character's skinned parts (body, shirt, shoes, hair...) into one vertex-coloured SkinnedMesh,
+ * so a pedestrian is one draw (plus one for its shadow) instead of ten. Only for untextured parts that
+ * share bones; their material colour is baked per vertex. Returns the number of meshes removed, or 0
+ * if the model can't be merged (then it is left untouched).
+ */
+export function mergeSkinned(model: THREE.Object3D) {
+  const parts: THREE.SkinnedMesh[] = [];
+  model.traverse((o) => { const s = o as THREE.SkinnedMesh; if (s.isSkinnedMesh && s.visible) parts.push(s); });
+  if (parts.length < 2) return 0;
+  for (const s of parts) {
+    const mats = Array.isArray(s.material) ? s.material : [s.material];
+    if (mats.some((m) => !(m as THREE.MeshStandardMaterial).isMeshStandardMaterial || (m as THREE.MeshStandardMaterial).map || m.transparent)) return 0;
+    if (!s.bindMatrix.equals(parts[0].bindMatrix)) return 0;
+  }
+  const bones: THREE.Bone[] = [], inverses: THREE.Matrix4[] = [], index = new Map<THREE.Bone, number>();
+  for (const s of parts) s.skeleton.bones.forEach((b, i) => {
+    if (!index.has(b)) { index.set(b, bones.length); bones.push(b); inverses.push(s.skeleton.boneInverses[i].clone()); }
+  });
+  let rough = 0;
+  const geos = parts.map((s) => {
+    const g = (s.geometry.index ? s.geometry.toNonIndexed() : s.geometry.clone());
+    for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'skinIndex', 'skinWeight'].includes(name)) g.deleteAttribute(name);
+    g.morphAttributes = {};
+    const n = g.attributes.position.count, col = new Float32Array(n * 3);
+    const mats = (Array.isArray(s.material) ? s.material : [s.material]) as THREE.MeshStandardMaterial[];
+    const groups = s.geometry.groups.length ? s.geometry.groups : [{ start: 0, count: n, materialIndex: 0 }];
+    for (const gr of groups) {
+      const c = mats[gr.materialIndex ?? 0]?.color ?? new THREE.Color(1, 1, 1);
+      // toNonIndexed keeps group ranges in index units, which are vertex units after expansion
+      for (let v = gr.start; v < Math.min(n, gr.start + gr.count); v++) { col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b; }
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    g.clearGroups();
+    // remap this part's bone indices into the shared bone list
+    const si = g.attributes.skinIndex as THREE.BufferAttribute;
+    const out = new Uint16Array(si.count * 4);
+    for (let v = 0; v < si.count; v++) for (let k = 0; k < 4; k++) out[v * 4 + k] = index.get(s.skeleton.bones[si.getComponent(v, k)]) ?? 0;
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(out, 4));
+    rough += mats[0]?.roughness ?? 0.8;
+    return g;
+  });
+  const merged = mergeGeometries(geos, false);
+  if (!merged) return 0;
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough / parts.length, metalness: 0.05 });
+  const mesh = new THREE.SkinnedMesh(merged, mat);
+  mesh.name = 'merged-skin';
+  mesh.castShadow = parts.some((p) => p.castShadow); mesh.receiveShadow = parts.some((p) => p.receiveShadow);
+  const host = parts[0].parent!;
+  host.add(mesh);
+  mesh.bind(new THREE.Skeleton(bones, inverses), parts[0].bindMatrix.clone());
+  for (const p of parts) p.removeFromParent();
+  return parts.length - 1;
+}
