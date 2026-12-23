@@ -115,6 +115,16 @@ export function makeSource(gltf: GLTF, refClipName?: string): AnimSource {
   };
 }
 
+/** leg bones and the joint each one points at */
+const NEXT: Partial<Record<Slot, Slot>> = { thighL: 'shinL', shinL: 'footL', thighR: 'shinR', shinR: 'footR' };
+
+/**
+ * Standing clips from the library are fighting stances, feet well apart. A student waiting for a keke
+ * stands easy, so their legs are eased this far back toward straight and the hips raised to suit.
+ */
+const STAND_EASY: Record<string, number> = { Idle_Loop: 0.68, Idle_Talking_Loop: 0.68 };
+const LEG = new Set<Slot>(['thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR']);
+
 /** Bakes all source clips onto `target` (a freshly loaded model in bind pose). fps controls sampling. */
 export function retargetClips(src: AnimSource, target: THREE.Object3D, tmap: SlotMap, fps = 30, only?: string[]): THREE.AnimationClip[] {
   const sRoot = src.root;
@@ -127,6 +137,11 @@ export function retargetClips(src: AnimSource, target: THREE.Object3D, tmap: Slo
   const slots = (Object.keys(tmap) as Slot[]).filter((s) => src.map[s]);
   const sRef = new Map<Slot, THREE.Quaternion>();
   for (const s of slots) sRef.set(s, worldQuat(src.map[s]!));
+  const limbDir = (map: SlotMap, s: Slot) => {
+    const next = NEXT[s], a = map[s], b = next && map[next]; if (!a || !b) return null;
+    return new THREE.Vector3().setFromMatrixPosition(b.matrixWorld).sub(new THREE.Vector3().setFromMatrixPosition(a.matrixWorld)).normalize();
+  };
+  const sDir = new Map(slots.map((s) => [s, limbDir(src.map, s)] as const));
   const sFrame = bodyFrame(src.map);
   const sHipsRef = new THREE.Vector3().setFromMatrixPosition(src.map.hips!.matrixWorld);
   mixer.stopAllAction();
@@ -141,6 +156,14 @@ export function retargetClips(src: AnimSource, target: THREE.Object3D, tmap: Slo
   const F = tFrame.clone().multiply(sFrame.clone().invert());
   const Finv = F.clone().invert();
 
+  // The two reference poses differ (one model stands with its feet apart): turn each target leg bone to
+  // point the way the source's does, or that spread is added to every clip.
+  for (const s of slots) {
+    const from = limbDir(tmap, s), to = sDir.get(s); if (!from || !to) continue;
+    tRest.get(s)!.premultiply(new THREE.Quaternion().setFromUnitVectors(from, to.clone().applyQuaternion(F)));
+  }
+
+  const ankleRest = tmap.footL ? new THREE.Vector3().setFromMatrixPosition(tmap.footL.matrixWorld).y : 0;
   // Target bones in hierarchy order (parents before children)
   const tBones: THREE.Bone[] = [];
   target.traverse((o) => { if ((o as THREE.Bone).isBone) tBones.push(o as THREE.Bone); });
@@ -160,6 +183,7 @@ export function retargetClips(src: AnimSource, target: THREE.Object3D, tmap: Slo
     for (const b of tBones) if (slotOf.has(b)) qData.set(b, new Float32Array(frames * 4));
     const hipsPos = new Float32Array(frames * 3);
     const tWorld = new Map<THREE.Object3D, THREE.Quaternion>();
+    const ease = STAND_EASY[clip.name] ?? 0, identity = new THREE.Quaternion();
     const parentWorldOfRoot = worldQuat(tmap.hips!.parent ?? target);
 
     for (let f = 0; f < frames; f++) {
@@ -176,6 +200,7 @@ export function retargetClips(src: AnimSource, target: THREE.Object3D, tmap: Slo
         if (s) {
           const delta = worldQuat(src.map[s]!, _q).multiply(sRef.get(s)!.clone().invert());
           const d = F.clone().multiply(delta).multiply(Finv);
+          if (ease && LEG.has(s)) d.slerp(identity, ease);
           w = d.multiply(tRest.get(s)!);
           const local = pw.clone().invert().multiply(w);
           local.toArray(qData.get(b)!, f * 4);
@@ -186,6 +211,16 @@ export function retargetClips(src: AnimSource, target: THREE.Object3D, tmap: Slo
       }
       // hips translation: rest position + scaled source displacement
       const sh = new THREE.Vector3().setFromMatrixPosition(src.map.hips!.matrixWorld).sub(sHipsRef).applyQuaternion(F).multiplyScalar(hipScale);
+      if (ease) {
+        // stand on the longer leg: hips sit as high above the ankle as that leg now reaches
+        let reach = 0;
+        for (const side of ['L', 'R'] as const) {
+          const th = tmap[`thigh${side}`], shin = tmap[`shin${side}`], foot = tmap[`foot${side}`]; if (!th || !shin || !foot) continue;
+          const seg = (child: THREE.Bone, w: THREE.Quaternion) => -child.position.clone().multiply(new THREE.Vector3().setFromMatrixScale(child.parent!.matrixWorld)).applyQuaternion(w).y;
+          reach = Math.max(reach, seg(shin, tWorld.get(th)!) + seg(foot, tWorld.get(shin)!) + tHipsRest.y - new THREE.Vector3().setFromMatrixPosition(th.matrixWorld).y);
+        }
+        if (reach) sh.y = reach + ankleRest - tHipsRest.y;
+      }
       const wp = tHipsRest.clone().add(sh).applyMatrix4(hipsParentWorldInv);
       void parentWorldOfRoot; void hipsRestLocalPos;
       wp.toArray(hipsPos, f * 3);
