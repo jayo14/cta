@@ -790,15 +790,20 @@ export class Game {
     }
     this.bench = { stops, i: -1, t: 0, out: [] };
     this.hud.helpVisible = false;
+    // ?bench&hour=11 holds the clock at that hour (11:00 is a class change: the crowd peak)
+    const hour = parseFloat(new URLSearchParams(location.search).get('hour') ?? '');
+    if (Number.isFinite(hour)) { this.env.time = hour; this.benchHour = hour; }
     this.nextBenchStop();
   }
 
+  private benchHour: number | null = null;
   private nextBenchStop() {
     const b = this.bench!;
     b.i++; b.t = 0;
     const s = b.stops[b.i];
     if (!s) {
-      const result = { quality: this.quality, ua: navigator.userAgent, stops: b.out };
+      const result = { quality: this.quality, hour: this.benchHour, ua: navigator.userAgent, stops: b.out };
+      this.benchHour = null;
       (window as any).benchResult = result;
       console.log('[bench] ' + JSON.stringify(result));
       this.bench = null;
@@ -811,13 +816,16 @@ export class Game {
   private updateBench(dt: number) {
     const b = this.bench!;
     b.t += dt;
-    if (b.t < 2) { this.frameStats.reset(); return; } // let streaming, shadows and spawns settle
+    if (this.benchHour !== null) this.env.time = this.benchHour;
+    // let streaming, shadows and spawns settle (a full class-change crowd takes a few seconds to arrive)
+    const settle = this.benchHour !== null ? 8 : 2;
+    if (b.t < settle) { this.frameStats.reset(); return; }
     this.cam.yaw += dt * ((Math.PI * 2) / 8); // one full turn in 8 s
-    if (b.t >= 10) {
+    if (b.t >= settle + 8) {
       const c = this.r.counters;
       b.out.push({ stop: b.stops[b.i].label, fps: +this.frameStats.fps.toFixed(1), avgMs: +this.frameStats.avg.toFixed(2),
         p95Ms: +this.frameStats.pct(0.95).toFixed(2), p99Ms: +this.frameStats.pct(0.99).toFixed(2), simMs: +this.simStats.avg.toFixed(2),
-        draws: c.calls, tris: c.triangles, npcs: this.npcs.length, vehicles: this.vehicles.length });
+        draws: c.calls, tris: c.triangles, npcs: this.npcs.length, pedestrians: this.pedestrians, wanted: this.crowd.target(NPC_TARGET[this.quality], this.env.time), vehicles: this.vehicles.length });
       this.nextBenchStop();
     }
   }
