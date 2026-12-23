@@ -33,13 +33,21 @@ export function mergeByMaterial(root: THREE.Object3D, keep: Set<THREE.Material> 
   const vc = new Map<string, THREE.MeshStandardMaterial>();
   const plain = (m: THREE.Material): m is THREE.MeshStandardMaterial => {
     const s = m as THREE.MeshStandardMaterial;
-    return m.type === 'MeshStandardMaterial' && !keep.has(m) && !s.map && !s.normalMap && !s.emissiveMap && !m.transparent && s.alphaTest === 0
+    const p = m as THREE.MeshPhysicalMaterial;
+    const okType = m.type === 'MeshStandardMaterial' || (m.type === 'MeshPhysicalMaterial' && !p.transmission && !p.sheen && !p.iridescence && !p.clearcoatMap);
+    return okType && !keep.has(m) && !s.map && !s.normalMap && !s.emissiveMap && !m.transparent && s.alphaTest === 0
       && (s.emissive.getHex() === 0 || s.emissiveIntensity === 0) && m.side === THREE.FrontSide;
   };
   const vcFor = (m: THREE.MeshStandardMaterial) => {
-    const k = `${Math.round(m.roughness * 4)}|${Math.round(m.metalness * 4)}|${m.flatShading}`;
+    // clear-coated paint folds with other paint of the same finish, into a physical vertex-colour material
+    const cc = (m as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial ? Math.round(((m as THREE.MeshPhysicalMaterial).clearcoat ?? 0) * 4) : -1;
+    const k = `${Math.round(m.roughness * 4)}|${Math.round(m.metalness * 4)}|${m.flatShading}|${cc}`;
     let v = vc.get(k);
-    if (!v) { v = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: Math.round(m.roughness * 4) / 4, metalness: Math.round(m.metalness * 4) / 4, flatShading: m.flatShading }); vc.set(k, v); }
+    if (!v) {
+      const params = { vertexColors: true, roughness: Math.round(m.roughness * 4) / 4, metalness: Math.round(m.metalness * 4) / 4, flatShading: m.flatShading };
+      v = cc >= 0 ? new THREE.MeshPhysicalMaterial({ ...params, clearcoat: cc / 4, clearcoatRoughness: (m as THREE.MeshPhysicalMaterial).clearcoatRoughness }) : new THREE.MeshStandardMaterial(params);
+      vc.set(k, v);
+    }
     return v;
   };
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
