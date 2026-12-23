@@ -68,6 +68,7 @@ async function start() {
   fill.style.width = '100%';
   document.getElementById('loading')!.style.display = 'none';
   game.start();
+  if (params.has('bench')) game.startBenchmark();
 }
 
 start();

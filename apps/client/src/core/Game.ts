@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CampusLife } from '../gameplay/Missions';
 import { ShotFX } from '../render/ShotFX';
+import { PerfOverlay, FrameStats } from '../ui/PerfOverlay';
 import { HostelRoom } from '../world/HostelRoom';
 import { OUTFITS, sleepUntil, sapaAfterSleep, deposit, withdraw, canTakeAmmo } from '../gameplay/Hostel';
 import type { Building } from '../world/OSMWorld';
@@ -150,6 +151,11 @@ export class Game {
   private fx!: ShotFX;
   private timers: { t: number; fn: () => void }[] = [];
   private stealTarget: Vehicle | null = null;
+  /** developer overlay (F3 / ?dev) and the stats behind it */
+  private perf = new PerfOverlay(new URLSearchParams(location.search).has('dev'));
+  frameStats = new FrameStats(1200);
+  simStats = new FrameStats(120);
+  private bench: { stops: { x: number; z: number; label: string }[]; i: number; t: number; out: Record<string, unknown>[] } | null = null;
   /** weapon wheel (hold Tab) */
   private wheelOpen = false;
   private wheelVec = new THREE.Vector2();
@@ -582,6 +588,53 @@ export class Game {
     }
   }
 
+  // ------------------------------------------------------------------ benchmark
+  /**
+   * ?bench: stand at fixed campus spots and turn the camera a full circle at each, recording frame times
+   * and render counters. The result lands in window.benchResult (and the console) as JSON.
+   */
+  startBenchmark() {
+    const named = (role: string) => this.world.named.find((b) => b.role === role);
+    const stops = [{ x: this.world.spawn.x, z: this.world.spawn.z, label: 'main gate' }];
+    for (const [role, label] of [['library', 'library'], ['hostel', 'hostel'], ['cafeteria', 'cafeteria']] as const) {
+      const b = named(role); if (!b) continue;
+      const rp = this.world.roads.nearestPoint(b.center[0], b.center[1]);
+      if (rp) stops.push({ x: rp.p[0], z: rp.p[1], label });
+    }
+    this.bench = { stops, i: -1, t: 0, out: [] };
+    this.hud.helpVisible = false;
+    this.nextBenchStop();
+  }
+
+  private nextBenchStop() {
+    const b = this.bench!;
+    b.i++; b.t = 0;
+    const s = b.stops[b.i];
+    if (!s) {
+      const result = { quality: this.quality, ua: navigator.userAgent, stops: b.out };
+      (window as any).benchResult = result;
+      console.log('[bench] ' + JSON.stringify(result));
+      this.bench = null;
+      return;
+    }
+    this.player.teleport(new THREE.Vector3(s.x, 0.1, s.z), 0);
+    this.cam.pitch = -0.08;
+  }
+
+  private updateBench(dt: number) {
+    const b = this.bench!;
+    b.t += dt;
+    if (b.t < 2) { this.frameStats.reset(); return; } // let streaming, shadows and spawns settle
+    this.cam.yaw += dt * ((Math.PI * 2) / 8); // one full turn in 8 s
+    if (b.t >= 10) {
+      const c = this.r.counters;
+      b.out.push({ stop: b.stops[b.i].label, fps: +this.frameStats.fps.toFixed(1), avgMs: +this.frameStats.avg.toFixed(2),
+        p95Ms: +this.frameStats.pct(0.95).toFixed(2), p99Ms: +this.frameStats.pct(0.99).toFixed(2), simMs: +this.simStats.avg.toFixed(2),
+        draws: c.calls, tris: c.triangles, npcs: this.npcs.length, vehicles: this.vehicles.length });
+      this.nextBenchStop();
+    }
+  }
+
   // ------------------------------------------------------------------ weapons
   private equip(id: WeaponId) {
     if (!this.player.equip(id)) return;
@@ -985,6 +1038,8 @@ export class Game {
   // ------------------------------------------------------------------ per-frame
   private frame(dt: number) {
     this.frames++;
+    this.frameStats.push(dt * 1000);
+    if (this.input.wasPressed('F3') || this.input.wasPressed('Backquote')) { this.input.consume('F3'); this.input.consume('Backquote'); this.perf.toggle(); }
     if (this.input.wasPressed('KeyM') && this.flow === 'play') { this.input.consume('KeyM'); this.toggleMap(); }
     if (this.mapOpen && this.input.wasPressed('Escape')) { this.input.consume('Escape'); this.toggleMap(false); }
     if (this.mapOpen) {
@@ -996,7 +1051,10 @@ export class Game {
     }
     if (this.paused) { this.r.render(0); this.input.endRender(); return; }
     this.updateWheel(dt);
+    const simT0 = performance.now();
     this.physics.step(this.wheelOpen ? dt * 0.25 : dt);
+    this.simStats.push(performance.now() - simT0);
+    if (this.bench) this.updateBench(dt);
     const p = this.player;
     for (const v of this.vehicles) { v.lightsOn = this.env.daylight < 0.45 && (!!v.driver); v.render(); }
 
@@ -1031,6 +1089,9 @@ export class Game {
     this.world.updateLights(this.env.daylight, this.r.camera.position);
     this.updateHUD(dt);
     this.r.render(dt);
+    this.perf.update(dt, { frame: this.frameStats, sim: this.simStats, render: this.r.counters, quality: this.quality,
+      pixelRatio: this.r.renderer.getPixelRatio(), npcs: this.npcs.length, vehicles: this.vehicles.length,
+      extra: this.bench ? `bench    ${this.bench.stops[this.bench.i]?.label ?? 'done'}` : undefined });
     this.input.endRender();
   }
 
