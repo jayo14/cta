@@ -28,9 +28,18 @@ The Commons photos above are **CC BY-SA 4.0**. We may use them as *reference*, s
 
 `public/data/campus-places.json` assigns names to large footprints (Senate, University Library, Multipurpose Hall, hostels, colleges and so on). **These are guesses based on size and position, not facts.** Before Milestone 1 can claim authenticity, someone who knows the campus should mark the real buildings on the map.
 
-**Tooling plan:**
-- A `?placeedit` dev mode: click a footprint, type a name, export JSON. This lets the user correct the labels in minutes.
+**Labelling tool (built):** open the game with `?placeedit`, walk or drive to a building, aim the centre dot at it and press **B**. A form sets the name, role, floors and facade style. Edits are saved in the browser and applied on reload. **Export JSON** downloads a complete `campus-places.json` to copy into `apps/client/public/data/` and commit. Open Buildings footprints have ids like `ob:6FR4…` and can be labelled the same way.
 - Until then, the in-game signage for unverified buildings is kept generic ("COLLEGE OF …" fascia only where confirmed).
+
+### Building footprints: OSM + Google Open Buildings
+
+OSM's building layer for LASUSTECH is years out of date. `tools/fetch-open-buildings.py` streams Google Open Buildings v3 (model-detected from satellite imagery up to 2023; licensed ODbL or CC BY 4.0) for the same bounding box. At load, `world/Footprints.ts:gapFill` adds every detected footprint that OSM lacks; OSM wins wherever the two overlap by more than 30%. Measured on this area:
+- The two datasets agree to within ~0.1 m (median centroid offset over 3,078 matched pairs), so no re-alignment is needed.
+- In the campus, OSM has 215 buildings and Open Buildings 454. **213 detected footprints were added on campus** and 2,743 in total (after dropping any on a mapped road).
+- Only 12 OSM campus buildings have no detected match. They may be demolished, or simply missed by the model; they are kept.
+- Open Buildings has no names, heights or types. Floors stay estimated from footprint area until labelled.
+
+**Not usable: Google Maps / Google Earth.** The Google Maps Platform Terms (§3.2.3) forbid exporting or caching Maps content and "creat[ing] content based on Google Maps Content", for example tracing building outlines from satellite imagery or building 3D models from its imagery. Google Maps can be used as a personal *visual reference* while labelling, but nothing may be copied or traced from it into the game.
 
 ## 3. Architectural language, from the photos
 
