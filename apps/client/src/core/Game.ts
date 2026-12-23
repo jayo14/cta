@@ -1274,7 +1274,7 @@ export class Game {
     } else {
       this.cam.mode = 'foot';
       this.cam.fovKick = p.onFoot && p.speed > 5 ? 4 : 0;
-      this.cam.update(dt, this.input, p.position, {});
+      this.cam.update(dt, this.input, p.position, { moveVel: p.velocity });
       this.audio.horn(false);
       this.headlight.intensity = 0;
     }

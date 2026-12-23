@@ -71,6 +71,8 @@ export class Player {
   }
   get onFoot() { return this.state === 'foot'; }
   get speed() { return this.moveVel.length(); }
+  /** on-foot velocity (m/s) for the camera's look-ahead */
+  get velocity() { return this.moveVel; }
 
   /** Per-frame on-foot control. */
   update(dt: number, input: Input, cam: FollowCamera) {
