@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { RAPIER, L, groups, ALL } from '../physics/Physics';
 import type { Physics } from '../physics/Physics';
 import type { RoadGraph } from './RoadGraph';
-import { paverTexture, plasterTexture } from './Textures';
+import { plasterTexture } from './Textures';
+import { materials } from '../render/MaterialLibrary';
 import { mergeByMaterial } from '../render/Batching';
 
 type V2 = [number, number];
@@ -11,6 +12,8 @@ export interface LibraryContext {
   physics: Physics; group: THREE.Group; roads: RoadGraph;
   reserve: (x: number, z: number, r: number) => void;
   isRoad?: (x: number, z: number) => boolean;
+  /** true where a building footprint lies (the entrance must face open ground) */
+  isBuilding?: (x: number, z: number) => boolean;
 }
 
 export interface Landmark {
@@ -69,7 +72,14 @@ export function buildLibrary(ctx: LibraryContext, pts: V2[], height: number): La
     const mx = (p[0] + q[0]) / 2 + nx * 6, mz = (p[1] + q[1]) / 2 + nz * 6;
     const np = ctx.roads.nearestPoint(mx, mz);
     const d = np ? np.d : 100;
-    const score = len / longest - d / 60;
+    // the forecourt needs ~30 m of open ground in front of the wall
+    let blocked = 0;
+    if (ctx.isBuilding) for (let t = 4; t <= 32; t += 2) for (const o of [-6, 0, 6]) {
+      const tx = (q[0] - p[0]) / len, tz = (q[1] - p[1]) / len;
+      const x = (p[0] + q[0]) / 2 + nx * t + tx * o, z = (p[1] + q[1]) / 2 + nz * t + tz * o;
+      if (ctx.isBuilding(x, z)) blocked++;
+    }
+    const score = len / longest - d / 60 - blocked * 0.5;
     if (score > best) { best = score; fi = i; }
   }
   const p = pts[fi], q = pts[(fi + 1) % pts.length], flen = Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -175,12 +185,11 @@ export function buildLibrary(ctx: LibraryContext, pts: V2[], height: number): La
 
   // interlocking-paver forecourt, and a paved walk out to the nearest road
   root.updateMatrixWorld(true);
-  const pav = paverTexture(); pav.wrapS = pav.wrapT = THREE.RepeatWrapping;
-  const pavMat = new THREE.MeshStandardMaterial({ map: pav, color: 0xb9b3a8, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const pavMat = materials.get('pavers', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'decal');
   const slab = (w: number, z0: number, z1: number) => {
     const g = new THREE.PlaneGeometry(w, z1 - z0); g.rotateX(-Math.PI / 2); g.translate(0, 0.03, (z0 + z1) / 2);
     const uv = g.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - 0.5) * w / 2, uv.getY(i) * (z1 - z0) / 2);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - 0.5) * w, uv.getY(i) * (z1 - z0)); // metres
     const m = add(g, pavMat, 0, 0, 0); m.castShadow = false;
   };
   slab(Math.max(CW + 10, 18), 0.2, SZ + 5);
@@ -194,7 +203,7 @@ export function buildLibrary(ctx: LibraryContext, pts: V2[], height: number): La
     if (L > 2) {
       const g = new THREE.PlaneGeometry(3.5, L); g.rotateX(-Math.PI / 2);
       const uv = g.attributes.uv as THREE.BufferAttribute;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - 0.5) * 1.75, uv.getY(i) * L / 2);
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - 0.5) * 3.5, uv.getY(i) * L); // metres
       g.translate(0, 0.035, L / 2);
       const m = add(g, pavMat, a.x, 0, a.z); m.castShadow = false;
       m.rotation.y = Math.atan2(dir.x, dir.z);
