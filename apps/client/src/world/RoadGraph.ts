@@ -107,6 +107,44 @@ export class RoadGraph {
     return pts.reverse();
   }
 
+  private fields = new Map<number, Int32Array>();
+  /**
+   * Walking directions to `goal`: for every node, the edge to take next to get closer (-1 at the goal
+   * or where it is unreachable). Dijkstra over every edge in both directions (people ignore one-ways).
+   * Cached per goal: there are only a few dozen destinations on campus.
+   */
+  towards(goal: number): Int32Array {
+    let f = this.fields.get(goal);
+    if (f) return f;
+    const n = this.nodes.length, dist = new Float64Array(n).fill(Infinity);
+    f = new Int32Array(n).fill(-1);
+    dist[goal] = 0;
+    const heap: [number, number][] = [[0, goal]];
+    const pop = () => {
+      const top = heap[0], last = heap.pop()!;
+      if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; } }
+      return top;
+    };
+    const push = (d: number, v: number) => { heap.push([d, v]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[i], heap[p]] = [heap[p], heap[i]]; i = p; } };
+    while (heap.length) {
+      const [d, u] = pop();
+      if (d > dist[u]) continue;
+      for (const e of this.nodes[u].edges) {
+        const v = this.other(e, u), nd = d + this.edges[e].len;
+        if (nd < dist[v]) { dist[v] = nd; f[v] = e; push(nd, v); }
+      }
+    }
+    this.fields.set(goal, f);
+    return f;
+  }
+
+  /** The node nearest to (x, z) among the ends of the closest road, or -1. */
+  nearestNode(x: number, z: number) {
+    const np = this.nearestPoint(x, z, 8); if (!np) return -1;
+    const e = this.edges[np.edge];
+    return np.t < 0.5 ? e.a : e.b;
+  }
+
   /** Returns the other end of edge e from node n. */
   other(e: number, n: number) { const ed = this.edges[e]; return ed.a === n ? ed.b : ed.a; }
 

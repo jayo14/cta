@@ -406,6 +406,7 @@ export class Game {
 
   private manageSpawns() {
     const p = this.player.position;
+    this.world.parked?.updateLOD(p.x, p.z);
     // pedestrians
     for (const n of [...this.npcs]) {
       const d = n.position.distanceTo(p);
@@ -513,6 +514,19 @@ export class Game {
       if (v.wrecked) continue;
       const d = v.position.distanceTo(pp) - v.spec.half[2] * 0.6;
       if (d < 3.2 && d < bd) { bd = d; best = v; }
+    }
+    // a car in a car park is a static copy until someone tries its door: swap in a real vehicle
+    const parked = this.world.parked;
+    const pi = parked ? parked.nearest(pp.x, pp.z, 3.6) : -1;
+    if (parked && pi >= 0) {
+      const b = parked.occupied[pi];
+      if (Math.hypot(b.x - pp.x, b.z - pp.z) - 1.35 < bd) {
+        parked.take(pi);
+        const v = new Vehicle(this.physics, 'saloon', new THREE.Vector3(b.x, 0.9, b.z), b.yaw, b.color);
+        this.scene.add(v.root); this.vehicles.push(v);
+        best = v;
+        this.crime('theft', v.position);
+      }
     }
     if (!best) return;
     const v = best;

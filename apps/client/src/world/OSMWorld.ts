@@ -5,6 +5,7 @@ import { buildCampusFence } from './CampusGate';
 import { BuildingLOD } from './BuildingLOD';
 import { gapFill } from './Footprints';
 import { buildSignage } from './Signage';
+import { ParkedCars } from './ParkedCars';
 import { buildRoleProps } from './RoleProps';
 import { buildSchoolOfTech } from './SchoolOfTech';
 import { applyOverrides, loadOverrides } from '../ui/PlaceEditor';
@@ -186,6 +187,9 @@ export class OSMWorld {
   /** generator house positions, for the soundscape */
   gensets: [number, number][] = [];
   buildingLOD?: BuildingLOD;
+  /** car-park polygons from OSM (amenity=parking) */
+  parkingLots: V2[][] = [];
+  parked?: ParkedCars;
   /** distance-LODed vegetation (see Foliage.ts) */
   foliage = new Foliage();
 
@@ -222,6 +226,15 @@ export class OSMWorld {
     onProgress('Raising buildings…'); this.buildBuildings(data.features.filter((f) => f.t === 'building'));
     onProgress('Building campus fence…'); this.buildFence();
     onProgress('Putting up signs…'); this.buildSignageLater?.();
+    onProgress('Parking cars…');
+    this.parked = new ParkedCars(this.physics, this.parkingLots, (x, z) => { const v = this.grid.get(x, z); return v === 0 || v === 1; });
+    this.group.add(this.parked.root);
+    // car parks are paved: keep trees and ground cover out of them
+    for (const ring of this.parkingLots) {
+      const xs = ring.map((q) => q[0]), zs = ring.map((q) => q[1]);
+      for (let x = Math.min(...xs); x <= Math.max(...xs); x += 1.5) for (let z = Math.min(...zs); z <= Math.max(...zs); z += 1.5)
+        if (pointInPolygon(x, z, ring)) this.grid.mark(x, z, 4);
+    }
     onProgress('Planting trees…'); await this.buildVegetation();
     onProgress('Street lights…'); await this.buildStreetLights();
     this.pickSpawn();
@@ -394,6 +407,7 @@ export class OSMWorld {
       for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i), pos.getZ(i));
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; this.group.add(m);
       if (kind === 'pitch') this.addGoalposts(ring);
+      if (kind === 'parking') this.parkingLots.push(ring);
     }
   }
 
