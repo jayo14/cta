@@ -30,7 +30,7 @@ function showMenu(): Promise<Choice> {
     </div>
     <div class="note">Graphics: <select id="q">
       <option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
-      <br/>Map data © OpenStreetMap contributors (ODbL). Characters &amp; animations: Quaternius (CC0). Props &amp; sounds: Kenney (CC0).</div>`;
+      <br/>Map data © OpenStreetMap contributors (ODbL); extra building footprints from Google Open Buildings (ODbL). Characters &amp; animations: Quaternius (CC0). Props &amp; sounds: Kenney (CC0).</div>`;
   document.body.appendChild(menu);
   menu.style.display = 'flex';
   (menu.querySelector('#q') as HTMLSelectElement).value = q;

@@ -3,6 +3,7 @@ import { GeoBuf } from './GeoBuf';
 import { buildStreetDressing, type Street } from './StreetDressing';
 import { buildCampusFence } from './CampusGate';
 import { BuildingLOD } from './BuildingLOD';
+import { gapFill } from './Footprints';
 import { buildLibrary, type Landmark } from './Library';
 import { buildMainGate, type MainGate } from './MainGate';
 import { buildShadeTrees } from './Trees';
@@ -18,13 +19,15 @@ import {
 import { RoadGraph } from './RoadGraph';
 
 type V2 = [number, number];
-interface Feature { id: number; t: string; tags: Record<string, string>; pts?: V2[]; p?: V2 }
+interface Feature { id: number | string; t: string; tags: Record<string, string>; pts?: V2[]; p?: V2 }
 interface OSMData { features: Feature[]; origin: { lat: number; lon: number } }
 interface PlaceInfo { name: string; role: string; floors?: number; style?: string }
 interface Places { buildings: Record<string, PlaceInfo>; spawn: { near: string }; mainGate: V2 }
 
 export interface Building {
-  id: number; pts: V2[]; center: V2; height: number; area: number; inCampus: boolean;
+  id: number | string; pts: V2[]; center: V2; height: number; area: number; inCampus: boolean;
+  /** 'osm' (mapped by people) or 'ob' (Google Open Buildings, machine-detected from 2023 imagery) */
+  source?: 'osm' | 'ob';
   name?: string; role?: string;
 }
 
@@ -166,6 +169,8 @@ export class OSMWorld {
   private lampLights: THREE.PointLight[] = [];
   /** Named, role-tagged buildings (gameplay uses these). */
   named: Building[] = [];
+  /** footprints added from Google Open Buildings */
+  obAdded = 0;
 
   /** one-way carriageways (the slip roads around the gate island use these) */
   private onewayLines: V2[][] = [];
@@ -182,10 +187,18 @@ export class OSMWorld {
 
   async load(onProgress: (t: string) => void) {
     onProgress('Downloading LASUSTECH map…');
-    const [data, places] = await Promise.all([
+    const [data, places, ob] = await Promise.all([
       loadJSON<OSMData>('/data/campus-osm.json'),
       loadJSON<Places>('/data/campus-places.json'),
+      loadJSON<{ features: { id: string; conf: number; pts: V2[] }[] }>('/data/campus-openbuildings.json').catch(() => null),
     ]);
+    // OSM's building layer here is years old; fill its gaps with Google Open Buildings (newer imagery).
+    const osmBuildings = data.features.filter((f) => f.t === 'building' && f.pts && f.pts.length >= 3);
+    if (ob) {
+      const added = gapFill(osmBuildings.map((f) => ({ id: f.id, pts: f.pts! })), ob.features.map((f) => ({ id: `ob:${f.id}`, pts: f.pts })));
+      for (const f of added) data.features.push({ id: f.id, t: 'building', tags: { building: 'yes', source: 'open-buildings' }, pts: f.pts });
+      this.obAdded = added.length;
+    }
     this.places = places;
     this.mainGate = places.mainGate;
     const campusF = data.features.find((f) => f.t === 'campus');
@@ -466,7 +479,10 @@ export class OSMWorld {
       }
       if (info?.role === 'construction') style = 'houseBlock';
 
-      const b: Building = { id: f.id, pts: ring, center: c, height: h, area, inCampus, name: info?.name, role: info?.role };
+      const isOB = f.tags.source === 'open-buildings';
+      // a detected footprint on top of a mapped road is a misdetection or a roadside stall; skip it
+      if (isOB && this.grid.get(c[0], c[1]) === 2) continue;
+      const b: Building = { source: isOB ? 'ob' : 'osm', id: f.id, pts: ring, center: c, height: h, area, inCampus, name: info?.name, role: info?.role };
       this.buildings.push(b);
       if (info) { this.named.push(b); signs.push({ b }); }
 
