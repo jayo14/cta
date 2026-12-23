@@ -6,7 +6,9 @@ import { PerfOverlay, FrameStats } from '../ui/PerfOverlay';
 import { PROFILES } from '../render/Profiles';
 import { setCastShadow } from '../render/Batching';
 import { HostelRoom } from '../world/HostelRoom';
-import { OUTFITS, sleepUntil, sapaAfterSleep, deposit, withdraw, canTakeAmmo } from '../gameplay/Hostel';
+import { MOVE_SETS } from '../anim/MoveSets';
+import { WARDROBE, look } from '../gameplay/Wardrobe';
+import { sleepUntil, sapaAfterSleep, deposit, withdraw, canTakeAmmo } from '../gameplay/Hostel';
 import type { Building } from '../world/OSMWorld';
 import { Inventory, ORDER, WEAPONS, type WeaponId, type WeaponSpec } from '../gameplay/Inventory';
 import { Renderer, type Quality } from '../render/Renderer';
@@ -111,12 +113,14 @@ export class Game {
     this.player = new Player(this.physics, this.world.spawn);
     const custom = `/assets/characters/protagonist/${gender}.glb`;
     const fallback = `/assets/characters/npc/${gender === 'male' ? 'man_Casual2' : 'woman_Casual'}.glb`;
-    await this.player.init(custom, fallback, gender === 'male' ? 1.78 : 1.68);
+    await this.player.init(custom, fallback, gender === 'male' ? 1.78 : 1.68, MOVE_SETS[gender]);
+    this.applyOutfit();
     this.scene.add(this.player.humanoid.root);
     this.player.humanoid.root.position.copy(this.world.spawn);
     this.player.humanoid.yaw = this.world.spawnYaw + Math.PI;
     this.player.onPunch = (o, d, m) => this.playerPunch(o, d, m);
     this.player.onUse = () => this.tryEnterVehicle();
+    this.player.onSignature = () => this.audio.play('jump', 0.4, 0.8);
     this.player.onShoot = () => this.playerShoot();
     this.scene.add(this.player.gun);
     this.fx = new ShotFX(this.scene);
@@ -930,15 +934,14 @@ export class Game {
   private menuAt = new THREE.Vector3();
 
   private outfitMenu() {
-    this.roomMenu = { title: 'Change Clothes', sub: 'Outfits', sel: this.outfit, back: () => { this.openRoomMenu(); this.roomMenu!.sel = 1; }, items: OUTFITS.map((o, i) => ({
-      label: o.name, right: i === this.outfit ? '✓' : '',
+    this.roomMenu = { title: 'Change Clothes', sub: 'Outfits', sel: this.outfit, back: () => { this.openRoomMenu(); this.roomMenu!.sel = 1; }, items: WARDROBE[this.gender].map((o, i) => ({
+      label: o.name, desc: o.desc, right: i === this.outfit ? '✓' : '',
       fn: () => { this.outfit = i; this.applyOutfit(); this.outfitMenu(); this.roomMenu!.sel = i; this.hud.notify(`You changed into <b>${o.name}</b>.`, 2500); },
     })) };
   }
 
   private applyOutfit() {
-    const o = OUTFITS[this.outfit] ?? OUTFITS[0];
-    this.player.humanoid.setOutfit(o.color === null ? null : new THREE.Color(o.color));
+    this.player.humanoid.wear(look(this.gender, this.outfit));
   }
 
   private wardrobeMenu(sel = 0) {
@@ -1006,20 +1009,21 @@ export class Game {
       if (to.normalize().dot(dir) < 0.35) continue;
       if (d < hd) { hd = d; hit = n; }
     }
-    if (!hit) return;
+    if (!hit) return false;
     this.audio.play('impact', melee.force > 1 ? 0.8 : 0.5, melee.force > 1 ? 1.0 : 1.6);
     if (melee.force > 1) this.cam.shake = Math.max(this.cam.shake, 0.06);
-    const down = hit.punched(dir.clone().multiplyScalar(melee.force), rand(...melee.damage));
+    const down = hit.punched(dir.clone().multiplyScalar(melee.force), rand(...melee.damage), melee.knock);
     if (Math.random() < 0.4 && hit.upright) this.hud.subtitle('Student', pick(LINES_HIT), 2200, '#ff8a6b');
     this.crime(down ? 'knockout' : 'assault', hit.position);
     if (hit.security) this.crime('resist', hit.position);
     if (down) this.dropCash(hit);
     for (const n of this.npcs) if (n !== hit && n.position.distanceTo(hit.position) < 14) n.panic(hit.position);
+    return true;
   }
 
   private npcPunchPlayer(n: NPC) {
     const p = this.player;
-    if (!p.onFoot) return;
+    if (!p.onFoot || p.dodging) return;
     p.takeDamage(n.security ? 9 : 7);
     this.audio.play('impact', 0.4, 1.4);
     this.cam.shake = 0.15;

@@ -250,11 +250,11 @@ export class NPC {
     this.state = 'flee'; this.timer = rand(6, 11);
   }
 
-  /** Punched by the player. Returns true if knocked down. */
-  punched(dir: THREE.Vector3, dmg: number) {
+  /** Punched by the player; `knock` puts them down whatever their health. Returns true if knocked down. */
+  punched(dir: THREE.Vector3, dmg: number, knock = false) {
     if (!this.upright) return false;
     this.health -= dmg;
-    if (this.health <= 35) {
+    if (knock || this.health <= 35) {
       this.ragdoll(dir.clone().multiplyScalar(2.5), dir.clone().multiplyScalar(110).setY(40));
       return true;
     }

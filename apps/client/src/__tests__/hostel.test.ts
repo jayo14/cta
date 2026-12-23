@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sleepUntil, sapaAfterSleep, deposit, withdraw, canTakeAmmo, OUTFITS } from '../gameplay/Hostel';
+import { sleepUntil, sapaAfterSleep, deposit, withdraw, canTakeAmmo } from '../gameplay/Hostel';
 
 describe('hostel', () => {
   it('sleeps through the night to 7am', () => {
@@ -23,8 +23,5 @@ describe('hostel', () => {
     expect(canTakeAmmo(3, undefined)).toBe(true);
     expect(canTakeAmmo(3, 3)).toBe(false);
     expect(canTakeAmmo(4, 3)).toBe(true);
-  });
-  it('first outfit restores the default clothes', () => {
-    expect(OUTFITS[0].color).toBeNull();
   });
 });
