@@ -24,7 +24,7 @@ export function strap(cloth: THREE.SkinnedMesh, through: THREE.Vector3, normal: 
       const x = d.dot(u), y = d.dot(v), a = Math.floor(((Math.atan2(y, x) / (Math.PI * 2) + 1) % 1) * N), l = Math.hypot(x, y); if (l > r[a]) r[a] = l;
     }
     for (let k = 0; k < N; k++) if (!r[k]) { let a = 1, b = 1; while (!r[(k - a + N) % N] && a < N) a++; while (!r[(k + b) % N] && b < N) b++; r[k] = -(r[(k - a + N) % N] * b + r[(k + b) % N] * a) / (a + b); }
-    const f = r.map(Math.abs); for (let it = 0; it < 2; it++) { const c = f.slice(); for (let k = 0; k < N; k++) f[k] = Math.max(c[k] * 0.999, (c[(k + N - 1) % N] + 2 * c[k] + c[(k + 1) % N]) / 4); }
+    const f = r.map(Math.abs); for (let it = 0; it < 8; it++) { const c = f.slice(); for (let k = 0; k < N; k++) f[k] = Math.max(c[k] * 0.999, (c[(k + N - 1) % N] + 2 * c[k] + c[(k + 1) % N]) / 4); }
     return f;
   });
   const P: number[] = [], S: number[] = [], W: number[] = [], I: number[] = [], on: boolean[] = [];

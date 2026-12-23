@@ -408,7 +408,7 @@ class Part:
 
 def arm_skin(fig, p, P):
     """Forearms and hands: skin between the hip and the armpit that is not a leg inside a skirt."""
-    x, y, z = p.T; leg = (np.hypot(np.abs(x) - .09, z + .015) < .115) & (y < .80)
+    x, y, z = p.T; leg = (np.hypot(np.abs(x) - .09, z + .015) < .115) & (y < .80) & any(n.startswith('skirt') for n, *_ in fig['loose'])
     return (P.argmax(1) == SKIN) & (y > .6) & (y < fig['armpit'] + .05) & ~leg
 
 
