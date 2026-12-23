@@ -3,7 +3,8 @@
 | What | Source | Licence |
 |---|---|---|
 | Map data (roads, buildings, campus boundary) | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | ODbL 1.0 |
-| Player and NPC characters (`assets/characters`), built by `tools/characters/build_characters.py` | [MakeHuman](http://www.makehumancommunity.org) base mesh, skins, clothes and hair, via the [ara3d-data](https://www.npmjs.com/package/ara3d-data) npm package. Data Collection AB, Joel Palmius, Jonas Hauquier; community clothes and hair by Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront, wdg | CC0 |
+| Protagonists (`assets/characters/protagonist`), built by `tools/characters/build_protagonists.py` | Sculpts supplied by the project owner; how they were made and under what terms is not recorded yet | Owner-supplied |
+| NPC characters (`assets/characters`), built by `tools/characters/build_characters.py` | [MakeHuman](http://www.makehumancommunity.org) base mesh, skins, clothes and hair, via the [ara3d-data](https://www.npmjs.com/package/ara3d-data) npm package. Data Collection AB, Joel Palmius, Jonas Hauquier; community clothes and hair by Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront, wdg | CC0 |
 | Trees, plants, rocks (`assets/nature`; no longer drawn, replaced by `Trees.ts`) | [Quaternius](https://quaternius.com) (via quaternius-showcase) | CC0 |
 | Animations (`assets/anim`) | Quaternius Universal Animation Library (glTF conversion by J-Ponzo) | CC0 |
 | Props (`assets/props`), okada/truck models (`assets/vehicles`), sound effects (`assets/audio`) | [Kenney](https://kenney.nl) | CC0 |

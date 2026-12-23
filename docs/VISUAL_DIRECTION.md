@@ -63,7 +63,7 @@ The midday mean falls because the clipped white is gone. That is the trade we ma
 3. **Dawn has more near-white and hot pixels.** Player view at 07:30: white 1.71% → 3.31%, hot 3.71% → 4.52%. Photo view: hot 3.75% → 7.28%. Not investigated.
 4. **Night is dark.** Crush is 34.7% in the player view and 24.7% in the photo view at 19:12.
 5. **Ambient occlusion and bloom are not verified.** The black-frame guard checks the frame once, at frame 120. In the software-rendered QA runs it found a black frame and disabled AO, so the QA frames were rendered without AO. Its effect is not measured.
-6. **Protagonist models are missing.** M5 is blocked on the owner's GLB files; the NPC stand-in is used.
+6. ~~Protagonist models are missing.~~ Fixed: both leads are the owner's own sculpts (see `docs/qa/protagonists/`).
 7. **No hardware GPU timings.** Everything was rendered in software (SwiftShader).
 8. **Only ACES Filmic was tested.** AGX and NEUTRAL were not.
 

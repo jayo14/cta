@@ -25,7 +25,7 @@ Triangle counts were measured from the GLB files in this repo. Texture "—" mea
 | Bark012 (1K JPG) | Tree trunks | ambientCG, https://ambientcg.com | CC0 1.0 | built by `tools/textures/build_textures.py` | `apps/client/public/assets/textures/bark/` | — | shared surface material | procedural fallback if removed | integrated |
 | LeafSet005, LeafSet023, Foliage001 (1K JPG) | Leaf, frond and grass cards | ambientCG, https://ambientcg.com | CC0 1.0 | built by `tools/textures/build_textures.py` | `apps/client/public/assets/textures/foliage/` | — | shared surface material | required: no procedural fallback | integrated |
 | Building labels | Names and roles for footprints | Hand-authored | own | JSON | `apps/client/public/data/campus-places.json` | — | — | **Mostly unverified guesses**; see `docs/WORLD_DESIGN.md` §2 | placeholder |
-| 14 NPC characters (`man_*`, `woman_*`) | Students, staff, guards; current protagonist bodies | Quaternius, https://quaternius.com | CC0 | GLB, skinned | `public/assets/characters/npc/` | — | 5.2k–7.8k each | Tinted per instance; outfits via `Humanoid.setOutfit` | integrated |
+| 14 NPC characters (`man_*`, `woman_*`) | Students, staff, guards | Quaternius, https://quaternius.com | CC0 | GLB, skinned | `public/assets/characters/npc/` | — | 5.2k–7.8k each | Tinted per instance; outfits via `Humanoid.setOutfit` | integrated |
 | Universal Animation Library | Every humanoid animation | Quaternius (glTF conversion by J-Ponzo) | CC0 | glTF + bin (3.9 MB) | `public/assets/anim/` | — | — | Retargeted at runtime (`anim/Retarget.ts`) | integrated |
 | Trees: CommonTree 1–3, PalmTree 1–4 | Shade trees, palms | Quaternius | CC0 | GLB | `public/assets/nature/` | — | 1.0k–2.95k each | Instanced | integrated (**over the triangle budget at scale; LOD needed**) |
 | Bushes, flowers, grass, plants, rocks | Ground cover | Quaternius | CC0 | GLB | `public/assets/nature/` | — | 70–600 | Instanced | integrated |
@@ -68,7 +68,7 @@ The build container's network proxy blocks these hosts. A person can download th
 
 | Asset | Purpose | Requirements | Status |
 |---|---|---|---|
-| Male protagonist GLB | Player character | Humanoid rig (any bone names; retargeted), Y-up, metres, ≤25k tris, ≤2k textures | waiting; Quaternius placeholder in use |
-| Female protagonist GLB | Player character | same | waiting; Quaternius placeholder in use |
+| Male protagonist GLB | Player character | Humanoid rig (any bone names; retargeted), Y-up, metres, ≤25k tris, ≤2k textures | done: rigged and textured from the owner's STL by `build_protagonists.py` |
+| Female protagonist GLB | Player character | same | done: rigged and textured from the owner's STL by `build_protagonists.py` |
 | On-site photos for photogrammetry: gate statue, library statue | Landmark props | 60–150 photos each; see `docs/ASSET_RESEARCH.md` §4 | not started |
 | Building identification | Correct names for footprints | Mark them on the map, or use `?placeedit` once built | not started |
