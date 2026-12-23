@@ -183,6 +183,8 @@ export class OSMWorld {
   signage?: { monuments: number; posts: number; arms: number; spots: { kind: string; x: number; z: number; yaw: number; name: string }[] };
   private buildSignageLater?: () => void;
   roleProps?: Record<string, number>;
+  /** generator house positions, for the soundscape */
+  gensets: [number, number][] = [];
   buildingLOD?: BuildingLOD;
   /** distance-LODed vegetation (see Foliage.ts) */
   foliage = new Foliage();
@@ -747,6 +749,7 @@ export class OSMWorld {
         claim: (x, z, r) => { for (let dx = -r; dx <= r; dx += 1.5) for (let dz = -r; dz <= r; dz += 1.5) this.grid.mark(x + dx, z + dz, 4); },
       }, this.named.filter((b) => b.role && b.inCampus && b.role !== 'library'));
       this.roleProps = props.counts;
+      this.gensets = props.gensets;
       this.signage = { monuments: sig.monuments, posts: sig.posts, arms: sig.arms, spots: sig.spots };
     };
     const sot = this.named.find((b) => b.name === 'SCHOOL OF TECHNOLOGY');
