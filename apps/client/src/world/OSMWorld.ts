@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GeoBuf } from './GeoBuf';
 import { buildStreetDressing, type Street } from './StreetDressing';
 import { buildCampusFence } from './CampusGate';
+import { BuildingLOD } from './BuildingLOD';
 import { buildLibrary, type Landmark } from './Library';
 import { buildMainGate, type MainGate } from './MainGate';
 import { buildShadeTrees } from './Trees';
@@ -170,6 +171,7 @@ export class OSMWorld {
   private onewayLines: V2[][] = [];
   gate?: MainGate;
   library?: Landmark;
+  buildingLOD?: BuildingLOD;
   /** distance-LODed vegetation (see Foliage.ts) */
   foliage = new Foliage();
 
@@ -567,11 +569,16 @@ export class OSMWorld {
       }
     }
 
-    for (const [, { buf, mat }] of bufs) {
+    this.buildingLOD = new BuildingLOD(this.profile.buildingFar);
+    this.group.add(this.buildingLOD.group);
+    for (const [key, { buf, mat }] of bufs) {
       const m = new THREE.Mesh(buf.build(), mat);
       m.castShadow = true; m.receiveShadow = true;
       this.group.add(m);
+      m.updateMatrixWorld();
+      this.buildingLOD.add(key.slice(key.lastIndexOf(':') + 1), m);
     }
+    this.buildingLOD.finalize();
 
     // One static trimesh collider for every wall and roof (exact shapes, cheap for Rapier's BVH).
     const body = this.physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
@@ -828,6 +835,7 @@ export class OSMWorld {
   updateLights(daylight: number, focus: THREE.Vector3, dt = 0, hour = 12) {
     this.library?.update(hour);
     this.foliage.update(dt, focus);
+    this.buildingLOD?.update(dt, focus);
     this.gate?.update(dt);
     const night = 1 - Math.min(1, daylight * 2.5);
     if (this.lampMat) this.lampMat.emissiveIntensity = night * 6;
