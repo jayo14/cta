@@ -5,6 +5,7 @@ import {
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
 import { readCounters, type RenderCounters } from '../ui/PerfOverlay';
+import { ExposureEffect } from './ExposureEffect';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -15,6 +16,10 @@ export class Renderer {
   composer!: EffectComposer;
   quality: Quality;
   private ao?: N8AOPostPass;
+  /** post-processing effects, kept so the grade can be tuned (and QA'd) at runtime */
+  fx?: { exposure: ExposureEffect; bloom: BloomEffect; tone: ToneMappingEffect; grade: HueSaturationEffect; contrast: BrightnessContrastEffect; vignette: VignetteEffect };
+  /** scene exposure (linear multiplier before tone mapping), set per frame by the time-of-day model */
+  exposure = 1;
   private aoDisabled = false;
   private bloomDisabled = false;
   private hasBloom = false;
@@ -75,13 +80,16 @@ export class Renderer {
     } else {
       this.composer.addPass(new RenderPass(scene, camera));
     }
-    const bloom = new BloomEffect({ intensity: 0.45, luminanceThreshold: 0.97, luminanceSmoothing: 0.08, mipmapBlur: true, radius: 0.6 });
+    // Bloom is for real HDR light (lamps, glints), not for every white wall: the threshold sits above 1.
+    const exposure = new ExposureEffect();
+    const bloom = new BloomEffect({ intensity: 0.5, luminanceThreshold: 1.2, luminanceSmoothing: 0.12, mipmapBlur: true, radius: 0.6 });
     const tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
     const grade = new HueSaturationEffect({ saturation: 0.18 });
     const contrast = new BrightnessContrastEffect({ contrast: 0.1 });
     const vignette = new VignetteEffect({ darkness: 0.45, offset: 0.3 });
+    this.fx = { exposure, bloom, tone, grade, contrast, vignette };
     this.hasBloom = quality !== 'low' && !this.bloomDisabled;
-    const effects: any[] = this.hasBloom ? [bloom, tone, grade, contrast, vignette] : [tone, grade, contrast, vignette];
+    const effects: any[] = this.hasBloom ? [exposure, bloom, tone, grade, contrast, vignette] : [exposure, tone, grade, contrast, vignette];
     this.composer.addPass(new EffectPass(camera, ...effects));
     this.composer.addPass(new EffectPass(camera, new SMAAEffect()));
   }
@@ -118,6 +126,7 @@ export class Renderer {
 
   render(dt: number) {
     this.renderer.info.reset();
+    if (this.fx) this.fx.exposure.exposure = this.exposure;
     this.composer.render(dt);
     this.counters = readCounters(this.renderer);
     this.frameNo++;
