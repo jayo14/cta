@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { SkyDome } from './SkyDome';
 import { clamp, lerp } from '../core/math';
 
 /**
@@ -9,7 +9,7 @@ import { clamp, lerp } from '../core/math';
  * 65°, a season-averaged value. A sun nearly overhead flattens every surface and kills shadows.
  */
 export class Environment {
-  sky = new Sky();
+  sky = new SkyDome();
   sun = new THREE.DirectionalLight(0xffffff, 3);
   hemi = new THREE.HemisphereLight(0xbfd8ff, 0x6b5a45, 0.6);
   /** Hours, 0–24 */
@@ -22,7 +22,6 @@ export class Environment {
   secondsPerHour = 60;
   private pmrem: THREE.PMREMGenerator;
   private envScene = new THREE.Scene();
-  private envSky = new Sky();
   private envRT?: THREE.WebGLRenderTarget;
   private lastEnvTime = -99;
   private sunDir = new THREE.Vector3();
@@ -58,28 +57,11 @@ export class Environment {
   }
 
   constructor(private scene: THREE.Scene, private renderer: THREE.WebGLRenderer, shadowRes: number) {
-    this.sky.scale.setScalar(4000);
-    // The physical sky is HDR, and at its original exposure (0.5) the horizon haze clipped to white (8% of a
-    // midday frame, measured). The sky is scaled on its own; see the midday value in update().
-    for (const sky of [this.sky, this.envSky]) {
-      const m = sky.material as THREE.ShaderMaterial;
-      m.uniforms.skyExposure = { value: 1 };
-      m.fragmentShader = m.fragmentShader
-        .replace('void main() {', 'uniform float skyExposure;\nvoid main() {')
-        .replace('gl_FragColor = vec4( texColor, 1.0 );', 'gl_FragColor = vec4( texColor * skyExposure, 1.0 );');
-    }
-    const u = this.sky.material.uniforms;
-    u.turbidity.value = 4.5; // light dusty haze
-    u.rayleigh.value = 1.6;
-    u.mieCoefficient.value = 0.004;
-    u.mieDirectionalG.value = 0.85;
-    scene.add(this.sky);
+    scene.add(this.sky.mesh);
     this.nightDome = this.makeNightDome();
     scene.add(this.nightDome);
 
-    this.envSky.scale.setScalar(100);
-    Object.assign(this.envSky.material.uniforms, {});
-    this.envScene.add(this.envSky);
+    this.envScene.add(this.sky.envMesh);
     this.pmrem = new THREE.PMREMGenerator(renderer);
 
     this.sun.castShadow = true;
@@ -124,52 +106,39 @@ export class Environment {
     this.daylight = clamp((elev + 0.08) / 0.35, 0, 1);
     const golden = clamp(1 - Math.abs(elev) / 0.7, 0, 1) * (isDay ? 1 : 0);
 
-    const u = this.sky.material.uniforms;
-    u.sunPosition.value.copy(this.sunDir).multiplyScalar(1000);
-    const ue = this.envSky.material.uniforms;
-    for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) ue[k].value = u[k].value;
-    ue.sunPosition.value.copy(u.sunPosition.value);
-
-    // Sun light
-    const sunColor = new THREE.Color().setRGB(1, lerp(0.95, 0.62, golden), lerp(0.88, 0.32, golden));
-    const moonColor = new THREE.Color(0x8fa6d8);
-    this.sun.color.copy(isDay ? sunColor : moonColor);
-    // Peak 1.7 (was 2.1 at a 90° sun): with the lower sun, that is about the same ground irradiance as before
-    this.sun.intensity = (isDay ? lerp(0.3, 1.7, clamp(elev / 0.3, 0, 1)) : 0.9) * this.tune.sun;
+    // Sun light. A Lambert surface returns albedo × intensity / π, so π is a "white = 1" noon sun.
+    const sunUp = THREE.MathUtils.smoothstep(elev, -0.04, 0.3);
+    const sunColor = new THREE.Color().setRGB(1, lerp(0.95, 0.6, golden), lerp(0.86, 0.3, golden));
+    this.sun.color.copy(isDay ? sunColor : new THREE.Color(0x8fa6d8));
+    this.sun.intensity = (isDay ? Math.PI * 0.98 * sunUp : 0.9 * clamp((-0.05 - elev) / 0.12, 0, 1)) * this.tune.sun;
     this.sun.position.copy(focus).addScaledVector(lightDir, 250);
     // Snap the shadow camera to texels to reduce shimmering
     this.sun.target.position.copy(focus);
     this.sun.target.updateMatrixWorld();
 
-    // Low sun leaves asphalt in the dark, so the sky fill rises at golden hour (0.26 read as a black road)
-    this.hemi.intensity = lerp(0.6, lerp(0.38, 0.5, golden), this.daylight) * this.tune.hemi;
+    // Daytime fill comes from the sky itself (image-based light below). The hemisphere light only
+    // stands in for street glow at night, when the dome is nearly black.
+    this.hemi.intensity = lerp(0.6, 0.06, this.daylight) * this.tune.hemi;
     this.hemi.color.setHSL(0.61, 0.55, lerp(0.5, 0.75, this.daylight));
-    this.hemi.groundColor.setHSL(0.07, lerp(0.3, 0.55, golden), lerp(0.12, 0.3, this.daylight));
+    this.hemi.groundColor.setHSL(0.07, 0.35, lerp(0.12, 0.3, this.daylight));
 
-    // Fog tint follows the sky
-    // Day fog is the sky's horizon colour, so distant buildings melt into the sky instead of a grey veil
-    const fogDay = new THREE.Color(0x7b9eb7), fogGold = new THREE.Color(0xe7b98a), fogNight = new THREE.Color(0x141a2a);
-    const fc = fogNight.clone().lerp(fogDay, this.daylight).lerp(fogGold, golden * 0.75);
-    this.fog.color.copy(fc);
-    this.fog.near = lerp(80, 250, this.daylight);
+    // Light bounced off laterite, grass and tarmac: what fills the undersides of things
+    const bounce = new THREE.Color(0.2, 0.165, 0.11).multiply(sunColor).multiplyScalar(sunUp * (0.35 + 0.65 * clamp(elev / 0.6, 0, 1)));
+    bounce.r += 0.07 * this.daylight; bounce.g += 0.065 * this.daylight; bounce.b += 0.055 * this.daylight;
+    this.sky.update(this.sunDir, this.time, bounce, this.tune.sky);
+    this.sky.mesh.position.copy(focus);
+
+    // Fog is the sky's own horizon colour, so distance melts into the sky instead of greying out
+    this.fog.color.copy(new THREE.Color(0x0b0f18)).lerp(this.sky.horizon, clamp(this.daylight * 1.4, 0, 1));
+    this.fog.near = lerp(80, 160, this.daylight);
     this.fog.far = lerp(700, 1900, this.daylight);
-    (this.nightDome.material as THREE.ShaderMaterial).uniforms.opacity.value = 1 - this.daylight;
+    this.renderer.setClearColor(this.fog.color);
+    (this.nightDome.material as THREE.ShaderMaterial).uniforms.opacity.value = clamp(1 - this.daylight * 2.2, 0, 1);
     this.nightDome.position.copy(focus);
-    this.renderer.setClearColor(fc);
 
-    // Night sky: darken the dome
-    (this.sky.material as THREE.ShaderMaterial).uniforms.rayleigh.value = lerp(0.3, lerp(1.6, 3.2, golden), this.daylight);
-    u.turbidity.value = lerp(3.2, 10, golden);
-    // 0.12 at midday: the sun-side haze stays under the ACES shoulder (0.25 clipped 10% of a midday player frame).
-    // Before noon, with the sun low, the dome has nothing to clip, so it gets its exposure back (a dawn dome at 0.26
-    // read as dim; the original build used about 0.9 there). Afternoon and evening keep the glare cut.
-    const morning = clamp((12 - this.time) / 4, 0, 1);
-    u.skyExposure.value = (lerp(0.12, 0.3, golden) + 0.7 * morning * golden) * this.tune.sky;
     // Eyes and cameras adapt to the dark: exposure lifts smoothly from dusk into night
     const dark = clamp((0.5 - this.daylight) / 0.45, 0, 1);
     this.exposure = lerp(1, 2.1, dark * dark * (3 - 2 * dark)) * this.tune.exp;
-    ue.skyExposure.value = u.skyExposure.value;
-    u.mieDirectionalG.value = lerp(0.8, 0.93, golden);
 
     // Refresh image-based lighting every ~10 in-game minutes
     if (Math.abs(this.time - this.lastEnvTime) > 0.16) {
@@ -177,8 +146,8 @@ export class Environment {
       this.envRT?.dispose();
       this.envRT = this.pmrem.fromScene(this.envScene as any, 0, 0.1, 1000);
       this.scene.environment = this.envRT.texture;
-      this.scene.environmentIntensity = lerp(0.4, lerp(0.22, 0.3, golden), this.daylight) * this.tune.ibl;
     }
+    this.scene.environmentIntensity = this.tune.ibl;
   }
 
   get isNight() { return this.daylight < 0.25; }
