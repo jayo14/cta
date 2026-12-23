@@ -341,36 +341,9 @@ export class Game {
 
   private spawnParked() {
     const roads = this.world.roads;
-    const s = this.world.spawn;
-    // a couple of kekes and a car right by the spawn, on the roadside
-    const near = roads.nearestPoint(s.x, s.z);
-    if (near) {
-      const [dx, dz] = near.dir;
-      // park on the far side of the road from the player, a little up the avenue
-      const toPlayer = (s.x - near.p[0]) * -dz + (s.z - near.p[1]) * dx;
-      const sgn = toPlayer > 0 ? -1 : 1, rx = -dz * sgn, rz = dx * sgn;
-      const yaw = Math.atan2(dx, dz) + (sgn > 0 ? 0 : Math.PI);
-      const side = near.width / 2 - 1.1;
-      const kinds: VehicleKind[] = ['keke', 'saloon', 'keke', 'keke'];
-      kinds.forEach((k, i) => {
-        const along = -14 + i * 9;
-        this.spawnVehicle(k, near.p[0] + dx * along + rx * side, near.p[1] + dz * along + rz * side, yaw);
-      });
-    }
-    // keke park at the main gate
-    const [gx, gz] = this.world.mainGate;
-    const g = roads.nearestPoint(gx, gz);
-    if (g) {
-      const [dx, dz] = g.dir;
-      // rank on the opposite side of the road from where the player starts
-      const ps = (s.x - g.p[0]) * -dz + (s.z - g.p[1]) * dx > 0 ? -1 : 1;
-      const rx = -dz * ps, rz = dx * ps, yaw = Math.atan2(dx, dz);
-      for (let i = 0; i < 6; i++) {
-        const along = 20 + i * 3.2;
-        this.spawnVehicle('keke', g.p[0] + dx * along + rx * (g.width / 2 + 2.5), g.p[1] + dz * along + rz * (g.width / 2 + 2.5), yaw + Math.PI / 2);
-      }
-      this.spawnVehicle('danfo', g.p[0] - dx * 25 + rx * (g.width / 2 + 3), g.p[1] - dz * 25 + rz * (g.width / 2 + 3), yaw);
-    }
+    // the forecourt outside West Gate 1: a keke rank along one side, a danfo loading, a couple of cars.
+    // Positions come from the gate, so nothing is left standing in the lanes through it.
+    for (const v of this.world.gate?.parking ?? []) this.spawnVehicle(v.kind, v.x, v.z, v.yaw);
     // a few parked cars by named campus buildings
     for (const b of this.world.named.slice(0, 10)) {
       const rp = roads.nearestPoint(b.center[0], b.center[1]); if (!rp) continue;
@@ -813,7 +786,7 @@ export class Game {
       return;
     }
     this.player.teleport(new THREE.Vector3(s.x, 0.1, s.z), 0);
-    this.cam.pitch = -0.08;
+    this.cam.pitch = 0.03; // the whole gate and some sky in the first frame
   }
 
   private updateBench(dt: number) {
