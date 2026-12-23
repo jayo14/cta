@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { RAPIER, L, groups, ALL } from '../physics/Physics';
 import { pointInPolygon } from '../core/math';
 import { drawCrest, gateLeafTexture, type GateContext } from './CampusGate';
-import { lateriteTexture, plasterTexture } from './Textures';
+import { plasterTexture } from './Textures';
+import { materials } from '../render/MaterialLibrary';
 import { mergeByMaterial } from '../render/Batching';
 
 /**
@@ -252,8 +253,7 @@ export function buildMainGate(ctx: GateContext, features?: { oneway: V2[][] }): 
   }
 
   // ---- laterite shoulders on the approach roads outside the campus
-  const lat = lateriteTexture(); lat.repeat.set(1 / 4, 1 / 4);
-  const latMat = new THREE.MeshStandardMaterial({ map: lat, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const latMat = materials.get('laterite', { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, 'decal');
   const sh: number[] = [], uv: number[] = [];
   for (const e of ctx.roads.edges) {
     const a = ctx.roads.nodes[e.a], b = ctx.roads.nodes[e.b];
