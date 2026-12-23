@@ -44,7 +44,7 @@ export class HostelRoom {
     this.built = true;
     scene.add(this.group);
     const g = this.group;
-    const m = mats();
+    const m = mats(female);
 
     // shell: floor, ceiling, four walls (seen from inside)
     this.box(g, [W, 0.2, D], [0, -0.1, 0], m.floor, true);
@@ -59,10 +59,10 @@ export class HostelRoom {
       this.box(g, [sx, 0.12, sz], [px, 0.06, pz], m.skirt);
 
     // bunks: two along the left wall, one along the right
-    const blankets = [m.blanket(0x1f5fa8, 0xf2c14e), m.blanket(0x9b2226, 0x2a9d8f), m.blanket(0x3d5a3d, 0xe9d8a6)];
+    const blankets = female ? [m.blanket(0x7a3b69, 0xf2c14e), m.blanket(0x1f7f7a, 0xf6ead0), m.blanket(0xc8553d, 0xf6ead0)] : [m.blanket(0x1f5fa8, 0xf2c14e), m.blanket(0x9b2226, 0x2a9d8f), m.blanket(0x3d5a3d, 0xe9d8a6)];
     this.bunk(g, m, -W / 2 + 0.55, -D / 2 + 1.15, blankets[0], blankets[1]);
     this.bunk(g, m, -W / 2 + 0.55, 0.85, blankets[2], blankets[0]);
-    this.bunk(g, m, W / 2 - 0.55, -D / 2 + 1.15, blankets[1], blankets[2]);
+    if (female) this.printShop(g, m); else { this.bunk(g, m, W / 2 - 0.55, -D / 2 + 1.15, blankets[1], blankets[2]); this.workshop(g, m); }
 
     // wardrobe on the right wall
     const wd = new THREE.Group(); wd.position.set(W / 2 - 0.33, 0, 0.75); g.add(wd);
@@ -109,7 +109,7 @@ export class HostelRoom {
     this.fill.position.set(0, H, 0); g.add(this.fill);
     const doorLight = new THREE.PointLight(0xffe6c4, 4, 6, 1.8); doorLight.position.set(1.6, 2.2, D / 2 - 1.2); g.add(doorLight);
 
-    this.clutter(g, m);
+    this.clutter(g, m, female);
 
     // roommates
     const models = female ? ['woman_Casual', 'woman_Punk'] : ['man_Casual', 'man_Punk'];
@@ -222,16 +222,16 @@ export class HostelRoom {
     const rech = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.09), m.plasticGrey); rech.position.set(0.48, 0.84, -0.18); desk.add(rech); // rechargeable lamp: NEPA insurance
   }
 
-  private clutter(g: THREE.Object3D, m: Mats) {
+  private clutter(g: THREE.Object3D, m: Mats, female: boolean) {
     // bucket + cup, slippers, cooler, kettle
     const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.14, 0.32, 20, 1, true), m.bucket);
     bucket.position.set(W / 2 - 0.35, 0.16, D / 2 - 0.45); bucket.castShadow = true; g.add(bucket);
     const water = new THREE.Mesh(new THREE.CircleGeometry(0.16, 20), new THREE.MeshStandardMaterial({ color: 0x5c7d8c, roughness: 0.1, metalness: 0.2 }));
     water.rotation.x = -Math.PI / 2; water.position.set(W / 2 - 0.35, 0.22, D / 2 - 0.45); g.add(water);
-    for (const [px, pz, r] of [[-0.6, 2.4, 0.3], [-0.45, 2.45, 0.1], [0.4, -0.6, 1.2], [0.52, -0.55, 1.4]]) {
+    for (const [px, pz, r] of [...(female ? [[1.05, 3.3, 0], [1.18, 3.3, 0], [0.75, 3.3, 0], [0.88, 3.3, 0]] : [[-0.6, 2.4, 0.3], [-0.45, 2.45, 0.1], [0.4, -0.6, 1.2], [0.52, -0.55, 1.4]])]) {
       const s = new THREE.Mesh(new RoundedBoxGeometry(0.1, 0.025, 0.27, 2, 0.01), m.slipper); s.position.set(px, 0.013, pz); s.rotation.y = r; g.add(s);
     }
-    const cooler = new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.32, 0.3, 3, 0.05), new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.5 }));
+    const cooler = new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.32, 0.3, 3, 0.05), new THREE.MeshStandardMaterial({ color: female ? 0x2f6fb0 : 0xc0392b, roughness: 0.5 }));
     cooler.position.set(-W / 2 + 1.25, 0.16, D / 2 - 0.6); cooler.castShadow = true; g.add(cooler);
     const bag = new THREE.Mesh(new RoundedBoxGeometry(0.75, 0.38, 0.45, 2, 0.06), m.bag); bag.position.set(-W / 2 + 0.55, 0.19, 2.6); bag.castShadow = true; g.add(bag);
     this.collider([0.38, 0.2, 0.23], new THREE.Vector3(-W / 2 + 0.55, 0.2, 2.6).add(this.origin), false);
@@ -239,7 +239,7 @@ export class HostelRoom {
     const a = new THREE.Vector3(-W / 2 + 0.02, 2.35, 1.95), b = new THREE.Vector3(-0.6, 2.35, D / 2 - 0.02);
     const line = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, a.distanceTo(b), 4), m.dark);
     line.position.copy(a).add(b).multiplyScalar(0.5); line.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()); g.add(line);
-    const cloth = [0xf1faee, 0x264653, 0xe63946, 0xffb703];
+    const cloth = female ? [0xb3202a, 0xe8e2d6, 0x9a7fc0, 0x46566f] : [0xf1faee, 0x0b7a3e, 0x74777a, 0x1c2f52];
     for (let i = 0; i < 4; i++) {
       const t = 0.18 + i * 0.2, p = a.clone().lerp(b, t);
       const c = new THREE.Mesh(new THREE.PlaneGeometry(i % 2 ? 0.45 : 0.55, i % 2 ? 0.6 : 0.5), new THREE.MeshStandardMaterial({ color: cloth[i], side: THREE.DoubleSide, roughness: 0.95 }));
@@ -247,8 +247,8 @@ export class HostelRoom {
     }
     // posters, calendar, mirror
     const posters: [string, string, string, number, number, number, number][] = [
-      ['SUG WEEK\nAFROBEATS\nNIGHT', '#ffde59', '#2b0f54', -W / 2 + 0.012, 2.0, -0.2, Math.PI / 2],
-      ['READ TO\nPASS!\nCGPA 5.0', '#ffffff', '#0c4a2f', W / 2 - 0.012, 1.75, -1.4, -Math.PI / 2],
+      female ? ['PLAN B\nHAS A\nPLAN B', '#4a1942', '#f6d7c3', -W / 2 + 0.012, 2.0, -0.2, Math.PI / 2] : ['SUG WEEK\nAFROBEATS\nNIGHT', '#ffde59', '#2b0f54', -W / 2 + 0.012, 2.0, -0.2, Math.PI / 2],
+      female ? ['TYPING 100\nPRINTING 50\nPHONE REPAIR\nNO CREDIT', '#ffffff', '#8c1c3a', W / 2 - 0.012, 1.95, -2.55, -Math.PI / 2] : ['FIVE-A-SIDE\nSUNDAY 4PM\nBRING BOOTS', '#ffffff', '#0c4a2f', W / 2 - 0.012, 1.98, 0.02, -Math.PI / 2],
       ['2026\nCALENDAR\nLASUSTECH', '#1b1b1b', '#f4f1e8', 0.12, 1.6, D / 2 - 0.012, Math.PI],
     ];
     for (const [txt, fg, bg, px, py, pz, ry] of posters) {
@@ -261,6 +261,77 @@ export class HostelRoom {
     const ext = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.08), m.white); ext.position.set(-0.2, 0.025, -D / 2 + 0.3); g.add(ext);
   }
 
+  private mesh(g: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, at: [number, number, number], rot: [number, number, number] = [0, 0, 0]) {
+    const o = new THREE.Mesh(geo, mat); o.position.set(...at); o.rotation.set(...rot); o.castShadow = o.receiveShadow = true; g.add(o); return o;
+  }
+
+  /** Tobi's corner: a small generator in pieces on old newspaper, tools, a tyre and helmet from the okada park, a ball. */
+  private workshop(g: THREE.Object3D, m: Mats) {
+    const std = (color: number, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+    const steel = std(0x9aa0a6, 0.35, 0.85), rubber = std(0x18191b, 0.95), red = std(0xb3261e, 0.45), oil = std(0x0d0c0b, 0.15);
+    const paper = new THREE.MeshStandardMaterial({ map: newsTex(), roughness: 0.95 });
+    const s = new THREE.Group(); s.position.set(0.15, 0, -1.75); g.add(s);
+    for (const [x, z, r] of [[0, 0, 0.15], [0.42, 0.12, -0.3], [0.1, 0.42, 0.9]]) this.mesh(s, new THREE.PlaneGeometry(0.62, 0.45), paper, [x, 0.004 + x * 0.004 + z * 0.002, z], [-Math.PI / 2, 0, r]);
+    // generator: tank, engine block with fins, recoil starter taken off and lying beside it
+    const gen = new THREE.Group(); gen.position.set(0, 0.01, 0.05); gen.rotation.y = 0.5; s.add(gen);
+    for (const z of [-0.13, 0.13]) for (const y of [0.02, 0.3]) this.mesh(gen, new THREE.CylinderGeometry(0.011, 0.011, 0.4, 8), rubber, [0, y, z], [0, 0, Math.PI / 2]);
+    for (const x of [-0.19, 0.19]) for (const z of [-0.13, 0.13]) this.mesh(gen, new THREE.CylinderGeometry(0.011, 0.011, 0.29, 8), rubber, [x, 0.16, z]);
+    this.mesh(gen, new RoundedBoxGeometry(0.34, 0.09, 0.22, 3, 0.03), red, [0, 0.35, 0]);
+    this.mesh(gen, new THREE.CylinderGeometry(0.026, 0.026, 0.02, 12), rubber, [0.08, 0.4, 0]);
+    for (let i = 0; i < 6; i++) this.mesh(gen, new THREE.BoxGeometry(0.012, 0.13, 0.15), steel, [-0.13 + i * 0.022, 0.17, 0]);
+    this.mesh(gen, new THREE.CylinderGeometry(0.075, 0.075, 0.14, 18), steel, [0.09, 0.15, 0], [0, 0, Math.PI / 2]);
+    this.mesh(s, new THREE.CylinderGeometry(0.09, 0.09, 0.03, 20), red, [0.45, 0.025, 0.1]);
+    this.mesh(s, new THREE.CircleGeometry(0.09, 18), oil, [0.25, 0.012, 0.34], [-Math.PI / 2, 0, 0]);
+    for (let i = 0; i < 4; i++) { // spanners, big to small
+      const k = 1 - i * 0.13, w = new THREE.Group(); w.position.set(0.06 + i * 0.07, 0.016, 0.45); w.rotation.y = 0.12 * i; s.add(w);
+      this.mesh(w, new THREE.BoxGeometry(0.016 * k, 0.006, 0.17 * k), steel, [0, 0, 0]); this.mesh(w, new THREE.TorusGeometry(0.014 * k, 0.005, 6, 12), steel, [0, 0, 0.09 * k], [Math.PI / 2, 0, 0]);
+    }
+    this.collider([0.2, 0.2, 0.16], new THREE.Vector3(0.15, 0.2, -1.7).add(this.origin), false);
+    // toolbox and jerrycan
+    this.mesh(g, new RoundedBoxGeometry(0.42, 0.18, 0.2, 2, 0.02), red, [-0.55, 0.09, -D / 2 + 0.3]); this.mesh(g, new THREE.TorusGeometry(0.07, 0.011, 6, 14, Math.PI), steel, [-0.55, 0.18, -D / 2 + 0.3]);
+    this.mesh(g, new RoundedBoxGeometry(0.2, 0.32, 0.13, 3, 0.03), std(0xd9b63a, 0.55), [-1.0, 0.16, -D / 2 + 0.25], [0, 0.2, 0]); this.mesh(g, new THREE.CylinderGeometry(0.022, 0.022, 0.04, 10), rubber, [-1.06, 0.34, -D / 2 + 0.24]);
+    // okada tyre against the wall by the door, helmet on the wardrobe, ball under the line
+    this.mesh(g, new THREE.TorusGeometry(0.24, 0.05, 10, 30), rubber, [0.75, 0.29, D / 2 - 0.13], [0.16, 0, 0]);
+    this.mesh(g, new THREE.SphereGeometry(0.14, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), std(0x1a4fa3, 0.25), [W / 2 - 0.34, 2.16, 0.42]);
+    this.mesh(g, new THREE.SphereGeometry(0.11, 20, 14), new THREE.MeshStandardMaterial({ map: ballTex(), roughness: 0.6 }), [-1.35, 0.11, 2.25]);
+  }
+
+  /** Amaka's corner: a one-woman business centre where the other bunk would be, tidy, wired and earning. */
+  private printShop(g: THREE.Object3D, m: Mats) {
+    const std = (color: number, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+    const t = new THREE.Group(); t.position.set(W / 2 - 0.36, 0, -1.75); g.add(t);
+    this.box(t, [0.66, 0.045, 2.1], [0, 0.76, 0], m.wood); for (const z of [-1, 1]) for (const x of [-0.28, 0.28]) this.box(t, [0.05, 0.76, 0.05], [x, 0.38, z], m.woodDark);
+    this.box(t, [0.6, 0.03, 2.0], [0, 0.22, 0], m.woodDark); this.collider([0.33, 0.4, 1.05], new THREE.Vector3(W / 2 - 0.36, 0.4, -1.75).add(this.origin));
+    const shell = std(0x3a3d42, 0.45, 0.3), light = std(0xd9dadb, 0.5), ink = std(0x222428, 0.5);
+    // laptop, open, with code on it
+    const lap = new THREE.Group(); lap.position.set(0, 0.79, -0.6); lap.rotation.y = -Math.PI / 2 - 0.15; t.add(lap);
+    this.mesh(lap, new RoundedBoxGeometry(0.34, 0.018, 0.23, 2, 0.006), shell, [0, 0, 0]); this.mesh(lap, new THREE.PlaneGeometry(0.29, 0.1), ink, [0, 0.011, -0.03], [-Math.PI / 2, 0, 0]);
+    this.mesh(lap, new RoundedBoxGeometry(0.34, 0.225, 0.01, 2, 0.004), shell, [0, 0.11, -0.145], [-0.25, 0, 0]);
+    const scr = codeTex(); this.mesh(lap, new THREE.PlaneGeometry(0.315, 0.195), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: scr, emissiveIntensity: 0.9 }), [0, 0.112, -0.137], [-0.25, 0, 0]);
+    // printer with a job half out, reams below, cut passports and price tags
+    this.mesh(t, new RoundedBoxGeometry(0.42, 0.2, 0.46, 3, 0.025), light, [0.02, 0.885, 0.08]); this.mesh(t, new RoundedBoxGeometry(0.4, 0.05, 0.42, 2, 0.015), ink, [0.02, 1.0, 0.08]);
+    this.mesh(t, new THREE.BoxGeometry(0.02, 0.05, 0.32), ink, [-0.19, 0.85, 0.08]); this.mesh(t, new THREE.PlaneGeometry(0.2, 0.22), m.paper, [-0.24, 0.84, 0.08], [-Math.PI / 2, -0.12, 0]);
+    this.mesh(t, new THREE.BoxGeometry(0.004, 0.012, 0.02), std(0x2ee87a, 0.4), [-0.195, 0.95, 0.24]);
+    const ream = std(0xf4f2ec, 0.9), wrap = std(0x2f6fb0, 0.6);
+    for (let i = 0; i < 5; i++) this.mesh(t, new THREE.BoxGeometry(0.22, 0.05, 0.3), i % 2 ? ream : wrap, [0.05, 0.262 + i * 0.052, -0.55 + (i % 2) * 0.01]);
+    for (let i = 0; i < 3; i++) this.mesh(t, new THREE.BoxGeometry(0.22, 0.05, 0.3), wrap, [0.05, 0.262 + i * 0.052, -0.15]);
+    // phone bench: mat, four phones (one opened), iron on its stand, lamp
+    this.mesh(t, new THREE.BoxGeometry(0.42, 0.006, 0.56), std(0x1f6f8b, 0.8), [-0.04, 0.787, 0.7]);
+    for (let i = 0; i < 4; i++) this.mesh(t, new RoundedBoxGeometry(0.075, 0.01, 0.15, 2, 0.004), i === 2 ? std(0x2f7d4a, 0.6) : ink, [-0.14 + (i % 2) * 0.13, 0.796, 0.55 + Math.floor(i / 2) * 0.2], [0, i * 0.12, 0]);
+    this.mesh(t, new THREE.CylinderGeometry(0.03, 0.04, 0.05, 14), ink, [0.17, 0.815, 0.62]); this.mesh(t, new THREE.CylinderGeometry(0.007, 0.012, 0.18, 10), std(0xe0a526, 0.5), [0.17, 0.88, 0.62], [0.5, 0, 0]);
+    this.mesh(t, new THREE.CylinderGeometry(0.07, 0.07, 0.02, 18), ink, [0.2, 0.795, 0.92]); this.mesh(t, new THREE.CylinderGeometry(0.008, 0.008, 0.42, 8), m.metal, [0.2, 1.0, 0.92]);
+    const lampOn = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffe2ae, emissiveIntensity: 2 }); this.mesh(t, new THREE.CylinderGeometry(0.03, 0.08, 0.1, 18, 1, true), std(0xc8553d, 0.5), [0.1, 1.2, 0.88], [0, 0, -0.5]); this.mesh(t, new THREE.SphereGeometry(0.028, 10, 8), lampOn, [0.085, 1.175, 0.88]);
+    const glow = new THREE.PointLight(0xffdca0, 1.6, 2.2, 1.8); glow.position.set(-0.05, 1.1, 0.8); t.add(glow);
+    const stool = new THREE.Group(); stool.position.set(W / 2 - 1.05, 0, -2.4); g.add(stool);
+    this.mesh(stool, new THREE.CylinderGeometry(0.17, 0.17, 0.04, 20), std(0xf2c14e, 0.5), [0, 0.46, 0]); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78; this.mesh(stool, new THREE.CylinderGeometry(0.014, 0.018, 0.46, 8), m.metal, [Math.cos(a) * 0.12, 0.23, Math.sin(a) * 0.12]); }
+    // rug, and a string of small lights over the desk
+    this.mesh(g, new THREE.CircleGeometry(0.95, 40), new THREE.MeshStandardMaterial({ map: rugTex(), roughness: 1 }), [0.35, 0.006, 0.55], [-Math.PI / 2, 0, 0]);
+    const bulb = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffc56b, emissiveIntensity: 2.4 }), pts: THREE.Vector3[] = [];
+    for (let i = 0; i <= 14; i++) { const f = i / 14; pts.push(new THREE.Vector3(W / 2 - 0.04, 2.55 - Math.sin(((f * 2) % 1) * Math.PI) * 0.16, -D / 2 + 0.15 + f * 3.2)); }
+    this.mesh(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.004, 5), m.dark, [0, 0, 0]);
+    for (const p of pts) { const b = this.mesh(g, new THREE.SphereGeometry(0.016, 8, 6), bulb, [p.x - 0.01, p.y - 0.02, p.z]); b.castShadow = false; }
+  }
+
   dispose() {
     for (const b of this.bodies) this.physics.world.removeRigidBody(b);
     this.bodies = [];
@@ -271,16 +342,18 @@ export class HostelRoom {
 // --- materials & textures ------------------------------------------------------------------------
 
 type Mats = ReturnType<typeof mats>;
-let cached: any;
-function mats() {
-  if (cached) return cached as typeof m;
+const cached: Record<string, any> = {};
+/** Materials for one lead's room; each keeps its own paint, curtain and bed colours. */
+function mats(female: boolean) {
+  const key = female ? 'f' : 'm';
+  if (cached[key]) return cached[key] as typeof m;
   const std = (color: number, roughness = 0.8, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   const m = {
     floor: new THREE.MeshStandardMaterial({ map: floorTex(), roughness: 0.35 }),
-    wall: new THREE.MeshStandardMaterial({ map: wallTex(), roughness: 0.92 }),
+    wall: new THREE.MeshStandardMaterial({ map: female ? wallTex('#efe3d3', '#5d8f93', '#3d6468', ['JESUS IS LORD', 'WiFi: ask Amaka']) : wallTex('#e6dcc3', '#5f7f6c', '#3f574a', ['0803 ••• 4417', 'Tobi was here']), roughness: 0.92 }),
     ceiling: new THREE.MeshStandardMaterial({ map: ceilingTex(), roughness: 0.95 }),
-    skirt: std(0x3c4a40, 0.7),
-    frame: std(0x2e4a6b, 0.45, 0.6),
+    skirt: std(female ? 0x3d6468 : 0x3c4a40, 0.7),
+    frame: std(female ? 0xd8d4cc : 0x2e4a6b, 0.45, 0.6),
     frameWhite: std(0xe8e6df, 0.6),
     foam: std(0xd8c27a, 0.95),
     pillow: std(0xf3efe6, 0.95),
@@ -293,14 +366,14 @@ function mats() {
     plastic: std(0xf4f4f0, 0.4),
     plasticGrey: std(0x6b6f74, 0.5),
     glass: new THREE.MeshStandardMaterial({ color: 0xcfe3ea, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.45 }),
-    curtain: std(0x7b2d26, 0.95),
+    curtain: std(female ? 0xe0a030 : 0x7b2d26, 0.95),
     paper: std(0xf5f1e6, 0.9),
-    bucket: new THREE.MeshStandardMaterial({ color: 0x2c7be5, roughness: 0.45, side: THREE.DoubleSide }),
-    slipper: std(0x1d3557, 0.8),
+    bucket: new THREE.MeshStandardMaterial({ color: female ? 0xd96c8a : 0x2c7be5, roughness: 0.45, side: THREE.DoubleSide }),
+    slipper: std(female ? 0xc8553d : 0x1d3557, 0.8),
     bag: new THREE.MeshStandardMaterial({ map: plaidTex(), roughness: 0.75 }),
     blanket: (a: number, b: number) => new THREE.MeshStandardMaterial({ map: blanketTex(a, b), roughness: 0.95 }),
   };
-  cached = m;
+  cached[key] = m;
   return m;
 }
 
@@ -332,15 +405,15 @@ function floorTex() {
   for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, 512); g.stroke(); g.beginPath(); g.moveTo(0, i * 128); g.lineTo(512, i * 128); g.stroke(); }
   return tex(c, W / 2, D / 2);
 }
-function wallTex() {
+function wallTex(paint: string, dado: string, line: string, writing: string[]) {
   const { c, g } = canvas(512, 512);
-  g.fillStyle = '#e6dcc3'; g.fillRect(0, 0, 512, 512);
-  g.fillStyle = '#5f7f6c'; g.fillRect(0, 512 * 0.62, 512, 512 * 0.38); // gloss-painted dado
-  g.fillStyle = '#3f574a'; g.fillRect(0, 512 * 0.62 - 4, 512, 6);
+  g.fillStyle = paint; g.fillRect(0, 0, 512, 512);
+  g.fillStyle = dado; g.fillRect(0, 512 * 0.62, 512, 512 * 0.38); // gloss-painted dado
+  g.fillStyle = line; g.fillRect(0, 512 * 0.62 - 4, 512, 6);
   grime(g, 512, 512, 140, 0.07);
   // scuffs and the inevitable phone numbers in biro
   g.fillStyle = 'rgba(30,40,90,0.35)'; g.font = '16px sans-serif';
-  g.fillText('0803 ••• 4417', 300, 250); g.fillText('Tobi was here', 60, 210);
+  g.fillText(writing[0], 300, 250); g.fillText(writing[1], 60, 210);
   return tex(c);
 }
 function ceilingTex() {
@@ -388,6 +461,31 @@ function textTex(text: string, fg: string, bg: string, w: number, h: number, siz
   lines.forEach((l, i) => g.fillText(l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size * 1.15, w - 16));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+/** Newspaper columns: grey blocks, no readable words. */
+function newsTex() {
+  const { c, g } = canvas(256, 192); g.fillStyle = '#d9d3c2'; g.fillRect(0, 0, 256, 192);
+  g.fillStyle = '#2b2a28'; g.fillRect(12, 10, 232, 20); g.fillStyle = 'rgba(40,38,34,0.55)';
+  for (let k = 0; k < 4; k++) for (let y = 40; y < 184; y += 6) g.fillRect(12 + k * 60, y, 40 + Math.random() * 12, 2.5);
+  g.fillStyle = '#8a857a'; g.fillRect(72, 60, 112, 60); return tex(c);
+}
+function ballTex() {
+  const { c, g } = canvas(256, 128); g.fillStyle = '#eeeeea'; g.fillRect(0, 0, 256, 128); g.fillStyle = '#1b1b1d';
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) { g.beginPath(); for (let k = 0; k < 5; k++) { const a = k * 1.2566; g.lineTo(i * 51 + (j % 2) * 25 + 14 + Math.cos(a) * 11, 24 + j * 40 + Math.sin(a) * 11); } g.fill(); }
+  return tex(c);
+}
+function codeTex() {
+  const { c, g } = canvas(320, 200); g.fillStyle = '#10141d'; g.fillRect(0, 0, 320, 200); g.fillStyle = '#1b2230'; g.fillRect(0, 0, 54, 200);
+  const cols = ['#7fe0c8', '#f2c14e', '#d98cb3', '#8fa3bf'];
+  for (let i = 0; i < 17; i++) { let x = 66 + [0, 12, 24, 24, 12][i % 5]; for (let k = 0; k < 3; k++) { const w = 14 + ((i * 37 + k * 53) % 46); g.fillStyle = cols[(i + k) % 4]; g.fillRect(x, 10 + i * 11, w, 5); x += w + 6; } }
+  return tex(c);
+}
+function rugTex() {
+  const { c, g } = canvas(256, 256); const cols = ['#a9698a', '#f6ead0', '#1f7f7a', '#f6ead0', '#e0a030', '#7c4766'];
+  cols.forEach((col, i) => { g.fillStyle = col; g.beginPath(); g.arc(128, 128, 128 - i * 20, 0, Math.PI * 2); g.fill(); });
+  g.strokeStyle = 'rgba(0,0,0,0.10)'; for (let r = 4; r < 128; r += 4) { g.beginPath(); g.arc(128, 128, r, 0, Math.PI * 2); g.stroke(); }
+  return tex(c);
 }
 
 /** The white monobloc plastic chair found in every Nigerian room, party and office. */
