@@ -17,6 +17,7 @@ import { OSMWorld } from '../world/OSMWorld';
 import { Input } from './Input';
 import { HUD } from '../ui/HUD';
 import { Audio } from './Audio';
+import { Soundscape } from './Soundscape';
 import { Player } from '../actors/Player';
 import { NPC, LINES_BEG_NO, LINES_BEG_YES, LINES_FLEE, LINES_HIT } from '../actors/NPC';
 import { Vehicle, type VehicleKind } from '../vehicles/Vehicle';
@@ -44,6 +45,8 @@ export class Game {
   cam!: FollowCamera;
   hud = new HUD();
   audio = new Audio();
+  soundscape = new Soundscape(this.audio);
+  private ssTimer = 0;
   player!: Player;
   vehicles: Vehicle[] = [];
   traffic!: TrafficManager;
@@ -174,12 +177,27 @@ export class Game {
   private shotKick = 0;
   /** run fn after `sec` seconds of simulated time */
   private later(sec: number, fn: () => void) { this.timers.push({ t: this.simTime + sec, fn }); }
+  /** Feed the soundscape: people within 25 m, the nearest generator, and which way the camera faces. */
+  private updateSoundscape(dt: number) {
+    this.ssTimer -= dt;
+    if (this.ssTimer > 0) return;
+    const step = 0.25; this.ssTimer = step;
+    const cam = this.r.camera.position;
+    let crowd = 0;
+    if (!this.inRoom) for (const n of this.npcs) { const q = n.position; if ((q.x - cam.x) ** 2 + (q.z - cam.z) ** 2 < 625) crowd++; }
+    let gen: [number, number] | null = null, best = Infinity;
+    if (!this.inRoom) for (const [x, z] of this.world.gensets) { const d = (x - cam.x) ** 2 + (z - cam.z) ** 2; if (d < best) { best = d; gen = [x - cam.x, z - cam.z]; } }
+    const fwd = this.r.camera.getWorldDirection(new THREE.Vector3());
+    this.soundscape.update(step, this.env.time, crowd, gen, Math.atan2(-fwd.x, -fwd.z));
+  }
+
   paused = false;
   private wasLocked = false;
 
   pause(on: boolean) {
     if (on === this.paused) return;
     this.paused = on;
+    this.audio.setPaused(on);
     if (on) { this.audio.setEngine(null); this.audio.horn(false); }
     this.hud.showPause(on, (a) => {
       if (a === 'resume') { this.r.renderer.domElement.requestPointerLock?.(); this.pause(false); }
@@ -211,10 +229,11 @@ export class Game {
     });
     window.addEventListener('blur', () => { if (this.wasLocked) this.pause(true); });
     this.setupMission();
-    if (this.resumed) { this.hud.notify(`Welcome back. You get ₦${this.money.toLocaleString()}.`, 5000); this.audio.startAmbience(); this.loop(); return; }
+    if (this.resumed) { this.hud.notify(`Welcome back. You get ₦${this.money.toLocaleString()}.`, 5000); this.audio.startAmbience(); this.soundscape.start(); this.loop(); return; }
     this.hud.notify(`<b>Welcome to LASUSTECH.</b> You be 100-level Jambite with ₦${this.money.toLocaleString()} for pocket. Sapa dey wait you.`, 7000);
     this.hud.notify('Find a <b>keke</b> and press <kbd>F</kbd> to drive. Press <kbd>P</kbd> to hide the controls.', 9000);
     this.audio.startAmbience();
+    this.soundscape.start();
     this.loop();
   }
 
@@ -432,7 +451,7 @@ export class Game {
     }
     if (v.horn) for (const n of this.npcs) if (n.upright && n.position.distanceTo(v.position) < 8 && Math.random() < 0.02) n.panic(v.position);
     if (v.impact > 4) {
-      this.audio.play('impact', clamp(v.impact / 12, 0.3, 1));
+      this.audio.play('impact', clamp(v.impact / 12, 0.3, 1), 1, 'vehicles');
       this.cam.shake = Math.min(0.6, v.impact * 0.04);
     }
     if (i.wasPressed('KeyF')) { i.consume('KeyF'); this.player.exitVehicle(this.scene); this.audio.setEngine(null); }
@@ -1099,8 +1118,9 @@ export class Game {
       this.headlight.intensity = 0;
     }
     // AI horns
-    for (const d of this.traffic.drivers) if (d.honk && d.vehicle.position.distanceTo(p.position) < 25 && Math.random() < 0.02) this.audio.play('skid', 0.05, 2.5);
+    for (const d of this.traffic.drivers) if (d.honk && d.vehicle.position.distanceTo(p.position) < 25 && Math.random() < 0.02) this.audio.play('skid', 0.05, 2.5, 'vehicles');
 
+    this.updateSoundscape(dt);
     this.fx.update(dt);
     this.updateRoom(dt);
     this.env.update(dt, p.position);

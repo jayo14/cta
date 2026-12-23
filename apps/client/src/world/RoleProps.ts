@@ -85,6 +85,8 @@ export function buildRoleProps(ctx: PropContext, buildings: PropBuilding[]) {
   const M = mats();
   const body = ctx.physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   const counts: Record<string, number> = {};
+  /** world positions of generator houses (the soundscape hums near them) */
+  const gensets: V2[] = [];
 
   for (const b of buildings) {
     const role = b.role ?? '';
@@ -211,6 +213,7 @@ export function buildRoleProps(ctx: PropContext, buildings: PropBuilding[]) {
         add(new THREE.BoxGeometry(2.9, 0.14, 1.6), M.block, x, 0.07, z);
         collide(x, 0.8, z, 1.3, 0.8, 0.65);
         counts.gensets = (counts.gensets ?? 0) + 1;
+        gensets.push(local(x, z));
       }
     }
 
@@ -300,5 +303,5 @@ export function buildRoleProps(ctx: PropContext, buildings: PropBuilding[]) {
     }
   }
   mergeByMaterial(root);
-  return { root, counts };
+  return { root, counts, gensets };
 }
