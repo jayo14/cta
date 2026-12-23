@@ -48,7 +48,10 @@ def quat(R):
     return (q / np.linalg.norm(q)).tolist()
 
 
-def write_glb(path, parts, J, generator='cta build_characters.py', rights='CC0 1.0 (MakeHuman data)'):
+def write_glb(path, parts, J, generator='cta build_characters.py', rights='CC0 1.0 (MakeHuman data)', extra=()):
+    """`extra`: (name, parent, position) of loose-cloth bones; their weights are the columns of W after the 22 body bones."""
+    bones = BONES + [(n, p, None) for n, p, _ in extra]; bi = {b[0]: i for i, b in enumerate(bones)}
+    if extra: J = np.vstack([J, [p for _, _, p in extra]])
     bin_ = bytearray(); views, acc, images, textures, mats, prims = [], [], [], [], [], []
     def view(b, target=None):
         while len(bin_) % 4: bin_.append(0)
@@ -60,9 +63,9 @@ def write_glb(path, parts, J, generator='cta build_characters.py', rights='CC0 1
         if mm: d['min'], d['max'] = a.min(0).tolist(), a.max(0).tolist()
         acc.append(d); return len(acc) - 1
     shared = {}  # parts may share one atlas
-    def tex(im, q=86):
+    def tex(im, q=86, lossless=False):
         if id(im) in shared: return shared[id(im)]
-        b = io.BytesIO(); im.save(b, 'WEBP', quality=q, method=6)
+        b = io.BytesIO(); im.save(b, 'WEBP', quality=q, method=6, lossless=lossless)
         images.append({'bufferView': view(b.getvalue()), 'mimeType': 'image/webp'})
         textures.append({'sampler': 0, 'extensions': {'EXT_texture_webp': {'source': len(images) - 1}}})
         shared[id(im)] = len(textures) - 1; return shared[id(im)]
@@ -82,21 +85,23 @@ def write_glb(path, parts, J, generator='cta build_characters.py', rights='CC0 1
         idx = accessor(p.tri.reshape(-1).astype('<u2' if n < 65536 else '<u4'), 5123 if n < 65536 else 5125, 'SCALAR', 34963)
         m = {'name': p.name, 'pbrMetallicRoughness': {'baseColorTexture': {'index': tex(p.tex)}, 'metallicFactor': 0, 'roughnessFactor': p.rough}}
         if p.normal_tex is not None: m['normalTexture'] = {'index': tex(p.normal_tex, 80)}
+        # the glTF occlusion slot carries the clothing mask; the game takes it out again (see Dye.ts)
+        if getattr(p, 'mask_tex', None) is not None: m['occlusionTexture'] = {'index': tex(p.mask_tex, 100, True)}
         if p.alpha == 'mask': m['alphaMode'] = 'MASK'; m['alphaCutoff'] = 0.45
         if p.double: m['doubleSided'] = True
         mats.append(m); prims.append({'attributes': at, 'indices': idx, 'material': len(mats) - 1})
-    R = rest_rotations(J)
+    R = rest_rotations(J) + [np.eye(3)] * len(extra)
     # rest (T-pose) world positions, walking down the chain
     P = np.zeros_like(J); nodes = []
-    for i, (name, par, _) in enumerate(BONES):
-        pi = BI[par] if par else None
+    for i, (name, par, _) in enumerate(bones):
+        pi = bi[par] if par else None
         P[i] = J[i] if pi is None else P[pi] + R[pi] @ (J[i] - J[pi])
         t = P[i] if pi is None else R[pi].T @ (P[i] - P[pi])
         r = R[i] if pi is None else R[pi].T @ R[i]
         nodes.append({'name': name, 'translation': t.tolist(), 'rotation': quat(r)})
         if pi is not None: nodes[pi].setdefault('children', []).append(i)
-    ibm = np.tile(np.eye(4), (len(BONES), 1, 1)); ibm[:, 3, :3] = -J  # column-major: translation in the last row
-    skin = {'joints': list(range(len(BONES))), 'skeleton': 0, 'inverseBindMatrices': accessor(ibm.reshape(-1, 16).astype('<f4'), 5126, 'MAT4')}
+    ibm = np.tile(np.eye(4), (len(bones), 1, 1)); ibm[:, 3, :3] = -J  # column-major: translation in the last row
+    skin = {'joints': list(range(len(bones))), 'skeleton': 0, 'inverseBindMatrices': accessor(ibm.reshape(-1, 16).astype('<f4'), 5126, 'MAT4')}
     n0 = len(nodes)
     for k, p in enumerate(parts): nodes.append({'name': p.name, 'mesh': k, 'skin': 0})
     nodes.append({'name': 'person', 'children': [0] + list(range(n0, n0 + len(parts)))})
