@@ -4,6 +4,7 @@ import type { Quality } from './render/Renderer';
 import { clearSave, loadSave, type SaveData } from './gameplay/Save';
 import { Settings } from './core/Settings';
 import { SettingsPanel } from './ui/SettingsPanel';
+import { startTips } from './ui/LoadingTips';
 
 const settings = new Settings();
 const urlQ = new URLSearchParams(location.search).get('q') as Quality | null;
@@ -58,6 +59,7 @@ async function start() {
     ? { gender: (params.get('gender') as 'male' | 'female') || 'male', quality: validQ ?? settings.get('quality') }
     : await showMenu();
   document.getElementById('loading')!.style.display = 'flex';
+  const tips = startTips(document.getElementById('loading-tip')!);
   const game = new Game(document.getElementById('app')!, choice.quality, settings);
   game.urlQuality = validQ;
   (window as any).game = game;
@@ -71,6 +73,7 @@ async function start() {
   }
   if (choice.save) game.applySave(choice.save);
   fill.style.width = '100%';
+  tips.stop();
   document.getElementById('loading')!.style.display = 'none';
   game.start();
   if (params.has('bench')) game.startBenchmark();

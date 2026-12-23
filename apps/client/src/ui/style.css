@@ -156,3 +156,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
   background: rgba(0,0,0,.5); color: #fff; cursor: pointer; min-width: 180px; }
 .settings-panel button:hover, .settings-panel button.primary { background: var(--gold); color: #000; }
 #fps { position: absolute; top: 8px; left: 10px; font: 700 13px monospace; color: #9f9; text-shadow: 0 1px 2px #000; }
+#loading-tip { margin-top: 34px; max-width: 560px; min-height: 44px; text-align: center; font-size: 16px; line-height: 1.5; opacity: 0; transition: opacity .25s; }
+#loading-tip b { color: var(--gold); }
+#loading-tip .tip-label { display: inline-block; margin-right: 8px; padding: 1px 7px; border-radius: 4px; background: var(--gold); color: #000; font: 800 12px Arial; letter-spacing: 1px; vertical-align: 2px; }
