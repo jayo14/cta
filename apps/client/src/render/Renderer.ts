@@ -16,14 +16,18 @@ export class Renderer {
   quality: Quality;
   private ao?: N8AOPostPass;
   private aoDisabled = false;
+  private bloomDisabled = false;
+  private hasBloom = false;
   private frameNo = 0;
+  /** frame at which to sample for a black frame next (soon after a chain is (re)built) */
+  private nextCheck = 20;
   /** totals for the last frame, summed over every post-processing pass */
   counters: RenderCounters = { calls: 0, triangles: 0, points: 0, lines: 0, geometries: 0, textures: 0, programs: 0 };
 
   constructor(container: HTMLElement, quality: Quality) {
     this.quality = quality;
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, depth: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality === 'high' ? 1.5 : quality === 'medium' ? 1 : 0.75));
+    this.renderer.setPixelRatio(this.pixelRatioFor(quality));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap; // r18x: PCFSoftShadowMap is gone; PCF is now soft
@@ -35,6 +39,25 @@ export class Renderer {
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 3500);
     this.buildComposer();
     window.addEventListener('resize', () => this.resize());
+  }
+
+  /** multiplies the quality tier's pixel ratio (0.5–1); set from the render-scale setting */
+  renderScale = 1;
+  private pixelRatioFor(q: Quality) {
+    return Math.min(window.devicePixelRatio, q === 'high' ? 1.5 : q === 'medium' ? 1 : 0.75) * this.renderScale;
+  }
+
+  /** Switch tier and/or render scale without a reload: new pixel ratio and post-processing chain. */
+  setQuality(q: Quality, renderScale = this.renderScale) {
+    const tierChanged = q !== this.quality;
+    this.quality = q; this.renderScale = renderScale;
+    this.renderer.setPixelRatio(this.pixelRatioFor(q));
+    if (tierChanged) {
+      this.composer.dispose();
+      this.ao = undefined; this.aoDisabled = false; this.bloomDisabled = false; this.frameNo = 0; this.nextCheck = 20; // re-run the black-frame check for the new chain
+      this.buildComposer();
+    }
+    this.resize();
   }
 
   private buildComposer() {
@@ -57,14 +80,15 @@ export class Renderer {
     const grade = new HueSaturationEffect({ saturation: 0.18 });
     const contrast = new BrightnessContrastEffect({ contrast: 0.1 });
     const vignette = new VignetteEffect({ darkness: 0.45, offset: 0.3 });
-    const effects: any[] = quality === 'low' ? [tone, grade, contrast, vignette] : [bloom, tone, grade, contrast, vignette];
+    this.hasBloom = quality !== 'low' && !this.bloomDisabled;
+    const effects: any[] = this.hasBloom ? [bloom, tone, grade, contrast, vignette] : [tone, grade, contrast, vignette];
     this.composer.addPass(new EffectPass(camera, ...effects));
     this.composer.addPass(new EffectPass(camera, new SMAAEffect()));
   }
 
   /**
-   * Safety net: some GPU/driver combos render N8AO's output as pure black. Sample the canvas a few
-   * frames in; if the AO path is black, fall back to a plain render pass for the rest of the session.
+   * Safety net: some GPU/driver combos (SwiftShader among them) render N8AO's or bloom's output as pure
+   * black. Sample the canvas a few frames in; if it is black, drop AO, and if it is still black, bloom.
    */
   private checkOutput() {
     const gl = this.renderer.getContext();
@@ -76,10 +100,11 @@ export class Renderer {
       sum += px[0] + px[1] + px[2];
     }
     if (sum === 0) {
-      console.warn('[renderer] post-processing produced a black frame; disabling ambient occlusion');
-      this.aoDisabled = true; this.ao = undefined;
+      if (this.ao) { console.warn('[renderer] post-processing produced a black frame; disabling ambient occlusion'); this.aoDisabled = true; this.ao = undefined; }
+      else { console.warn('[renderer] still black without ambient occlusion; disabling bloom'); this.bloomDisabled = true; }
       this.composer.dispose();
       this.buildComposer();
+      this.frameNo = 0; this.nextCheck = 3; // check the new chain again, soon
     }
   }
 
@@ -96,6 +121,9 @@ export class Renderer {
     this.composer.render(dt);
     this.counters = readCounters(this.renderer);
     this.frameNo++;
-    if (this.ao && (this.frameNo === 20 || this.frameNo === 120 || this.frameNo % 900 === 0)) this.checkOutput();
+    if ((this.ao || this.hasBloom) && this.frameNo >= this.nextCheck) {
+      this.nextCheck = this.frameNo < 120 ? 120 : this.frameNo + 900;
+      this.checkOutput();
+    }
   }
 }
