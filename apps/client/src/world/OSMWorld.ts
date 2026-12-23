@@ -718,6 +718,7 @@ export class OSMWorld {
     const ctx = {
       physics: this.physics, group: this.group, roads: this.roads, campus: this.campus, gates: this.gates, mainGate: this.mainGate,
       isRoad: (x: number, z: number) => this.grid.get(x, z) === 2,
+      isBuilding: (x: number, z: number) => this.grid.get(x, z) === 3,
       reserve: (x: number, z: number, r: number) => {
         for (let dx = -r; dx <= r; dx += 1.5) for (let dz = -r; dz <= r; dz += 1.5) if (dx * dx + dz * dz <= r * r) this.grid.mark(x + dx, z + dz, 4);
       },
