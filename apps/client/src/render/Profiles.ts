@@ -15,10 +15,12 @@ export interface GraphicsProfile {
   foliageShadow: number;
   /** people and vehicles cast shadows only within this distance of the camera (m) */
   actorShadow: number;
+  /** building tiles further than this (m, to the tile's bounds) draw as one flat-coloured mesh */
+  buildingFar: number;
 }
 
 export const PROFILES: Record<Quality, GraphicsProfile> = {
-  low: { foliageNear: 110, foliageFar: 550, groundCover: 90, foliageShadow: 60, actorShadow: 30 },
-  medium: { foliageNear: 180, foliageFar: 850, groundCover: 140, foliageShadow: 110, actorShadow: 55 },
-  high: { foliageNear: 280, foliageFar: 1300, groundCover: 220, foliageShadow: 180, actorShadow: 90 },
+  low: { foliageNear: 110, foliageFar: 550, groundCover: 90, foliageShadow: 60, actorShadow: 30, buildingFar: 350 },
+  medium: { foliageNear: 180, foliageFar: 850, groundCover: 140, foliageShadow: 110, actorShadow: 55, buildingFar: 550 },
+  high: { foliageNear: 280, foliageFar: 1300, groundCover: 220, foliageShadow: 180, actorShadow: 90, buildingFar: 800 },
 };
