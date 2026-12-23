@@ -52,7 +52,8 @@ export function makeWheel(radius: number, width: number, rimColor = 0xb8b8b8) {
   const spokes = new THREE.Mesh(new THREE.BoxGeometry(width * 1.08, radius * 1.1, radius * 0.12), new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 0.7, roughness: 0.4 }));
   const spokes2 = spokes.clone(); spokes2.rotation.x = Math.PI / 2;
   g.add(tyre, tread, rim, spokes, spokes2);
-  g.traverse((o) => { o.castShadow = true; });
+  // wheels sit inside the body's shadow; letting them cast too costs a shadow draw each for nothing visible
+  g.traverse((o) => { o.castShadow = false; });
   return g;
 }
 

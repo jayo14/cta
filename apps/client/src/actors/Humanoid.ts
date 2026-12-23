@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { enableSkinnedCulling } from '../render/Batching';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { loadGLTF, cloneScene, normalizeHeight } from '../core/Assets';
 import { clipsFor, type ClipName } from '../anim/AnimLibrary';
@@ -73,6 +74,7 @@ export class Humanoid {
       });
     }
     this.root.add(this.model);
+    enableSkinnedCulling(this.model, height);
     // map the clone through the template's slots (it was mapped with the original glTF bone names, which three sanitises)
     const byName = new Map<string, THREE.Bone>();
     this.model.traverse((o) => { if ((o as THREE.Bone).isBone) byName.set(o.name, o as THREE.Bone); });

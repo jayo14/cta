@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { CampusLife } from '../gameplay/Missions';
 import { ShotFX } from '../render/ShotFX';
 import { PerfOverlay, FrameStats } from '../ui/PerfOverlay';
+import { PROFILES } from '../render/Profiles';
+import { setCastShadow } from '../render/Batching';
 import { HostelRoom } from '../world/HostelRoom';
 import { OUTFITS, sleepUntil, sapaAfterSleep, deposit, withdraw, canTakeAmmo } from '../gameplay/Hostel';
 import type { Building } from '../world/OSMWorld';
@@ -78,7 +80,7 @@ export class Game {
     progress('Starting physics…');
     await this.physics.init();
     this.env = new Environment(this.scene, this.r.renderer, this.quality === 'high' ? 4096 : this.quality === 'medium' ? 2048 : 1024);
-    this.world = new OSMWorld(this.physics, this.scene);
+    this.world = new OSMWorld(this.physics, this.scene, PROFILES[this.quality]);
     await this.world.load(progress);
     this.cam = new FollowCamera(this.r.camera, this.physics);
     this.cam.yaw = this.world.spawnYaw;
@@ -588,6 +590,15 @@ export class Game {
     }
   }
 
+  private shadowT = 0;
+  /** Only actors near the camera cast shadows; the shadow map can't resolve distant ones anyway. */
+  private updateActorShadows(dt: number) {
+    this.shadowT -= dt; if (this.shadowT > 0) return; this.shadowT = 0.25;
+    const cam = this.r.camera.position, max = PROFILES[this.quality].actorShadow ** 2;
+    for (const n of [...this.npcs, ...this.guards]) setCastShadow(n.humanoid.root, n.humanoid.root.position.distanceToSquared(cam) < max);
+    for (const v of this.vehicles) setCastShadow(v.root, v.root.position.distanceToSquared(cam) < max);
+  }
+
   // ------------------------------------------------------------------ benchmark
   /**
    * ?bench: stand at fixed campus spots and turn the camera a full circle at each, recording frame times
@@ -1086,12 +1097,13 @@ export class Game {
     this.fx.update(dt);
     this.updateRoom(dt);
     this.env.update(dt, p.position);
-    this.world.updateLights(this.env.daylight, this.r.camera.position);
+    this.world.updateLights(this.env.daylight, this.r.camera.position, dt);
+    this.updateActorShadows(dt);
     this.updateHUD(dt);
     this.r.render(dt);
     this.perf.update(dt, { frame: this.frameStats, sim: this.simStats, render: this.r.counters, quality: this.quality,
       pixelRatio: this.r.renderer.getPixelRatio(), npcs: this.npcs.length, vehicles: this.vehicles.length,
-      extra: this.bench ? `bench    ${this.bench.stops[this.bench.i]?.label ?? 'done'}` : undefined });
+      extra: `foliage  ${this.world.foliage.stats.cellsNear} near / ${this.world.foliage.stats.cellsFar} far cells` + (this.bench ? `\nbench    ${this.bench.stops[this.bench.i]?.label ?? 'done'}` : '') });
     this.input.endRender();
   }
 

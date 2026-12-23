@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeByMaterial } from '../render/Batching';
 import { Physics, RAPIER, L, groups } from '../physics/Physics';
 import { clamp } from '../core/math';
 
@@ -140,6 +141,9 @@ export class Vehicle {
     });
 
     this.mesh = kind === 'keke' ? makeKeke() : kind === 'danfo' ? makeDanfo() : makeSaloon(color ?? SALOON_COLOURS[(Math.random() * SALOON_COLOURS.length) | 0]);
+    const lights = new Set([...this.mesh.headlights, ...this.mesh.taillights].map((m) => m.material as THREE.Material));
+    mergeByMaterial(this.mesh.body, lights);
+    for (const wm of this.mesh.wheels) mergeByMaterial(wm);
     this.root.add(this.mesh.body);
     for (const wm of this.mesh.wheels) this.root.add(wm);
   }
