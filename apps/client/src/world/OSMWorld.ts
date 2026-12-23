@@ -5,6 +5,7 @@ import { buildCampusFence } from './CampusGate';
 import { BuildingLOD } from './BuildingLOD';
 import { gapFill } from './Footprints';
 import { buildSignage } from './Signage';
+import { buildRoleProps } from './RoleProps';
 import { applyOverrides, loadOverrides } from '../ui/PlaceEditor';
 import { buildLibrary, type Landmark } from './Library';
 import { buildMainGate, type MainGate } from './MainGate';
@@ -180,6 +181,7 @@ export class OSMWorld {
   library?: Landmark;
   signage?: { monuments: number; posts: number; arms: number; spots: { kind: string; x: number; z: number; yaw: number; name: string }[] };
   private buildSignageLater?: () => void;
+  roleProps?: Record<string, number>;
   buildingLOD?: BuildingLOD;
   /** distance-LODed vegetation (see Foliage.ts) */
   foliage = new Foliage();
@@ -707,7 +709,7 @@ export class OSMWorld {
     }
     const p = b.pts[bi], q = b.pts[(bi + 1) % b.pts.length];
     const len = best; const width = Math.min(len * 0.8, 18);
-    const tex = signTexture(b.name);
+    const tex = signTexture(b.name, '#1f4f9a');
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.15 });
     const g = new THREE.PlaneGeometry(width, width * (160 / 1024));
     const m = new THREE.Mesh(g, mat);
@@ -738,6 +740,12 @@ export class OSMWorld {
         isFree: (x, z) => { const v = this.grid.get(x, z); return v === 0 || v === 1; },
         claim: (x, z) => { for (const [dx, dz] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) this.grid.mark(x + dx, z + dz, 4); },
       }, this.named.filter((b) => b.name && b.inCampus).map((b) => ({ id: b.id, name: b.name!, role: b.role, center: b.center, pts: b.pts })));
+      const props = buildRoleProps({
+        physics: this.physics, group: this.group, roads: this.roads,
+        isFree: (x, z) => { const v = this.grid.get(x, z); return v === 0 || v === 1; },
+        claim: (x, z, r) => { for (let dx = -r; dx <= r; dx += 1.5) for (let dz = -r; dz <= r; dz += 1.5) this.grid.mark(x + dx, z + dz, 4); },
+      }, this.named.filter((b) => b.role && b.inCampus && b.role !== 'library'));
+      this.roleProps = props.counts;
       this.signage = { monuments: sig.monuments, posts: sig.posts, arms: sig.arms, spots: sig.spots };
     };
     if (lib) {
