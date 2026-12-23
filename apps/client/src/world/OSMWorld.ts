@@ -783,7 +783,7 @@ export class OSMWorld {
   /** Apply another graphics profile live (draw distances only; geometry is shared by every tier). */
   setProfile(P: GraphicsProfile) {
     this.profile = P;
-    this.ground.setTufts(P.grassTufts, P.grassReach);
+    this.ground.setTufts(P.grassTufts, P.grassReach); this.ground.setSimple(P.simpleGround);
     this.foliage.setRanges({ near: P.foliageNear, far: P.foliageFar, shadow: P.foliageShadow }, P.groundCover);
     if (this.buildingLOD) this.buildingLOD.farDist = P.buildingFar;
   }
@@ -847,7 +847,7 @@ export class OSMWorld {
       for (const a of areas) if (x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1 && pointInPolygon(x, z, a.ring)) return a.wear;
       return this.isInCampus(x, z) ? 0 : 0.3;
     });
-    this.ground.setTufts(P.grassTufts, P.grassReach);
+    this.ground.setTufts(P.grassTufts, P.grassReach); this.ground.setSimple(P.simpleGround);
   }
 
   // ---------------------------------------------------------------- street lights

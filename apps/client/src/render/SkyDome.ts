@@ -91,7 +91,8 @@ export class SkyDome {
     });
     const geo = new THREE.SphereGeometry(1, 48, 24);
     this.mesh = new THREE.Mesh(geo, make(false)); this.envMesh = new THREE.Mesh(geo, make(true));
-    this.mesh.renderOrder = -2; this.mesh.frustumCulled = this.envMesh.frustumCulled = false;
+    this.mesh.renderOrder = 6; // after all solid geometry: only visible sky is shaded
+    this.mesh.frustumCulled = this.envMesh.frustumCulled = false;
   }
 
   /** `ground`: light coming back off the ground, for the lower half of the environment map. */
