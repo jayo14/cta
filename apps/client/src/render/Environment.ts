@@ -160,8 +160,11 @@ export class Environment {
     // Night sky: darken the dome
     (this.sky.material as THREE.ShaderMaterial).uniforms.rayleigh.value = lerp(0.3, lerp(1.6, 3.2, golden), this.daylight);
     u.turbidity.value = lerp(3.2, 10, golden);
-    // 0.12 at midday: the sun-side haze stays under the ACES shoulder (0.25 clipped 10% of a midday player frame)
-    u.skyExposure.value = lerp(0.12, 0.3, golden) * this.tune.sky;
+    // 0.12 at midday: the sun-side haze stays under the ACES shoulder (0.25 clipped 10% of a midday player frame).
+    // Before noon, with the sun low, the dome has nothing to clip, so it gets its exposure back (a dawn dome at 0.26
+    // read as dim; the original build used about 0.9 there). Afternoon and evening keep the glare cut.
+    const morning = clamp((12 - this.time) / 4, 0, 1);
+    u.skyExposure.value = (lerp(0.12, 0.3, golden) + 0.7 * morning * golden) * this.tune.sky;
     // Eyes and cameras adapt to the dark: exposure lifts smoothly from dusk into night
     const dark = clamp((0.5 - this.daylight) / 0.45, 0, 1);
     this.exposure = lerp(1, 2.1, dark * dark * (3 - 2 * dark)) * this.tune.exp;
