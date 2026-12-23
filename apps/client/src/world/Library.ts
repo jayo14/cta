@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RAPIER, L, groups, ALL } from '../physics/Physics';
 import type { Physics } from '../physics/Physics';
 import type { RoadGraph } from './RoadGraph';
-import { plasterTexture } from './Textures';
+import { paverTexture, plasterTexture } from './Textures';
 import { mergeByMaterial } from '../render/Batching';
 
 type V2 = [number, number];
@@ -10,6 +10,7 @@ type V2 = [number, number];
 export interface LibraryContext {
   physics: Physics; group: THREE.Group; roads: RoadGraph;
   reserve: (x: number, z: number, r: number) => void;
+  isRoad?: (x: number, z: number) => boolean;
 }
 
 export interface Landmark {
@@ -171,6 +172,35 @@ export function buildLibrary(ctx: LibraryContext, pts: V2[], height: number): La
     cap(0.32, 0.065, sx * 0.2, 0.78, 0.12, -1.0, sx * -0.25);                                // forearms to the book
   }
   const book = add(new THREE.BoxGeometry(0.36, 0.04, 0.26), bronze, 0, 0.72, 0.36, fig); book.rotation.x = -0.6;
+
+  // interlocking-paver forecourt, and a paved walk out to the nearest road
+  root.updateMatrixWorld(true);
+  const pav = paverTexture(); pav.wrapS = pav.wrapT = THREE.RepeatWrapping;
+  const pavMat = new THREE.MeshStandardMaterial({ map: pav, color: 0xb9b3a8, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const slab = (w: number, z0: number, z1: number) => {
+    const g = new THREE.PlaneGeometry(w, z1 - z0); g.rotateX(-Math.PI / 2); g.translate(0, 0.03, (z0 + z1) / 2);
+    const uv = g.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - 0.5) * w / 2, uv.getY(i) * (z1 - z0) / 2);
+    const m = add(g, pavMat, 0, 0, 0); m.castShadow = false;
+  };
+  slab(Math.max(CW + 10, 18), 0.2, SZ + 5);
+  // paved walk from the forecourt to the nearest road, laid straight to the kerb
+  const endW = new THREE.Vector3(0, 0, SZ + 4).applyMatrix4(root.matrixWorld);
+  const np = ctx.roads.nearestPoint(endW.x, endW.z, 8);
+  if (np && np.d > 3 && np.d < 140) {
+    const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+    const a = new THREE.Vector3(0, 0, SZ + 4), b = new THREE.Vector3(np.p[0], 0, np.p[1]).applyMatrix4(inv);
+    const dir = b.clone().sub(a); const L = dir.length() - np.width / 2;
+    if (L > 2) {
+      const g = new THREE.PlaneGeometry(3.5, L); g.rotateX(-Math.PI / 2);
+      const uv = g.attributes.uv as THREE.BufferAttribute;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - 0.5) * 1.75, uv.getY(i) * L / 2);
+      g.translate(0, 0.035, L / 2);
+      const m = add(g, pavMat, a.x, 0, a.z); m.castShadow = false;
+      m.rotation.y = Math.atan2(dir.x, dir.z);
+      for (let t = 0; t <= L; t += 4) { const w = a.clone().addScaledVector(dir.clone().normalize(), t).applyMatrix4(root.matrixWorld); ctx.reserve(w.x, w.z, 2.5); }
+    }
+  }
 
   // palms flanking the forecourt
   const palmsLocal: V2[] = [[-7, SZ - 2], [7, SZ - 2], [-CW / 2 - 2.5, front + 2], [CW / 2 + 2.5, front + 2]];
