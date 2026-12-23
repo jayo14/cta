@@ -24,7 +24,10 @@ Triangle counts were measured from the GLB files in this repo. Texture "—" mea
 | 8 sound effects | Engines, footsteps, impacts, ambience | Kenney | CC0 | OGG | `public/assets/audio/` | — | — | None | integrated |
 | Keke, danfo, saloon meshes | Vehicles | Procedural (`vehicles/VehicleModels.ts`) | own | code | — | — | <2k | — | custom, placeholder |
 | Facade, asphalt, road, ground, zinc, concrete and sign textures | Buildings and roads | Procedural canvas (`world/Textures.ts`) | own | runtime canvas | — | 256–1024 px | — | — | custom, placeholder (to be replaced by PBR sets) |
-| Main gate kit, campus fence | Landmark | Procedural (`world/CampusGate.ts`) | own | code | — | canvas | — | — | custom (being rebuilt from the real photo in M1) |
+| Main gate complex: piers and fascia, gatehouse, tower with spire and mast, kiosk, statue-and-flags island, laterite shoulders | Landmark | Procedural, modelled from the user's gate photo (`world/MainGate.ts`) | own | code | — | canvas (fascia, flags, plaster, laterite) | ~6k | Merged by material at load | custom (M1) |
+| Perimeter wall, white posts and blue coping | Campus edge | Procedural (`world/CampusGate.ts`) | own | code | — | canvas | per segment | — | custom (M1) |
+| Library Complex: clock tower with live hands, canopy sign, seated-reader statue, hedges, palms | Landmark | Procedural, modelled from the user's library photo (`world/Library.ts`) | own | code | — | canvas (clock face, sign, plaster) | ~4k | Merged by material; the clock hands are kept separate | custom (M1) |
+| LASUSTECH facade and roof set: red face-brick with ribbon windows, grey with blue fins, long-span roofing | Academic blocks | Procedural canvas (`world/Textures.ts`: `brickFacade`, `longSpanTexture`, `libraryGrey`) | own | runtime canvas | — | 256 px | — | Roof sheet tinted per style | custom (M1) |
 | Hostel room | Interior | Procedural (`world/HostelRoom.ts`) | own | code | — | canvas | ~3k | — | custom |
 | Club and pistol meshes | Weapons | Procedural (`gameplay/WeaponMeshes.ts`, `actors/Player.ts`) | own | code | — | — | <500 | — | custom |
 

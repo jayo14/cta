@@ -71,9 +71,23 @@ Baseline from the first session at the main-gate spawn, before the counter fix:
 
 \* The High run sampled `renderer.info.memory` before textures had uploaded, so treat it as unreliable. The draw-call and triangle figures per stop are in §3.1, captured with the fixed counters.
 
-### 3.1 Benchmark run (`?bench`, SwiftShader, 1280×720)
+### 3.1 Draw calls and triangles per view (SwiftShader, 1280×720)
 
-See `docs/benchmarks/` once the run completes. The `?bench` route stands at four campus spots, turns the camera 360° at each, and writes `window.benchResult`.
+Each cell is the worst of four views, one per compass direction, with the camera 14 m from the spot at eye height. Counters are summed across every composer pass (shadow map included).
+
+| Step | Low: gate | Low: library | High: gate | High: library |
+|---|---|---|---|---|
+| Baseline (first counter-fixed run) | 1,420 draws / ~8.0M tris | — | — | — |
+| + chunked foliage LOD, far-proxy bake | 958 / 0.71M | — | 1,339 / 1.0M | — |
+| + new gate and library (unbatched) | 1,199 / 0.84M | 598 / 0.79M | 1,709 / 1.18M | 762 / 0.97M |
+| + gate and library batched | 982 / 0.81M | 470 / 0.80M | — | — |
+| + distant building tiles as one mesh each | **736 / 0.79M** | **398 / 0.80M** | **1,436 / 1.19M** | **514 / 0.99M** |
+
+Budgets (`TECHNICAL_ARCHITECTURE.md`): Low ≤500 draws and ≤1.5M tris; High ≤1500 and ≤6M. Triangles are now within budget on every tier. **Draws are within budget everywhere except Low at the gate (736 vs 500).** In that view, ~170 draws are the 14 skinned NPCs (about 10 submeshes each) and ~167 are parked and moving vehicles (about 18 meshes each after batching). Next steps: an NPC impostor or merged-submesh LOD beyond ~40 m, and vehicle LOD.
+
+Notes:
+- On SwiftShader, N8AO renders black for its first frames. The renderer's output check (frames 20, 120, then every 900) falls back to a plain render pass. This is why High sometimes reports a 40-draw black frame in scripted captures; ignore those samples. Whether the same happens on real GPUs is unknown.
+- The `?bench` route stands at four campus spots, turns the camera 360° at each and writes `window.benchResult`. Real-GPU FPS still has to be measured on the target hardware.
 
 ## 4. Biggest weaknesses, ranked
 

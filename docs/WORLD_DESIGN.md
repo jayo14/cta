@@ -24,6 +24,8 @@ The Commons photos above are **CC BY-SA 4.0**. We may use them as *reference*, s
 
 ## 2. Unverified, and needing a local's correction
 
+**Style mix:** campus academic blocks are assigned red-brick (55%), cream/brown (25%) or white/blue (20%) by a stable hash of the OSM id. This mix comes from the one aerial photo. The style of any particular building is not known.
+
 `public/data/campus-places.json` assigns names to large footprints (Senate, University Library, Multipurpose Hall, hostels, colleges and so on). **These are guesses based on size and position, not facts.** Before Milestone 1 can claim authenticity, someone who knows the campus should mark the real buildings on the map.
 
 **Tooling plan:**
@@ -54,8 +56,8 @@ Concrete bollards, street lamps (single and double arm), a blue-and-white perime
 
 | # | Landmark | Reference | Build method | Status |
 |---|---|---|---|---|
-| 1 | **Main gate complex**: gatehouse, tower with blue mast, kiosk, roundabout with statue and flags, perimeter wall | User photo + Commons "Main Gate" | Procedural modular kit in code (`CampusGate.ts`) | Rebuilding in M1 |
-| 2 | **Library Complex**: blue louvres, clock tower, sign and canopy, statue | User photo + Commons "LASPOTECH LIBRARY COMPLEX" | Procedural kit in code, then a Blender pass later | M1 |
+| 1 | **Main gate complex**: gatehouse, tower with blue mast, kiosk, roundabout with statue and flags, perimeter wall | User photo + Commons "Main Gate" | Procedural modular kit in code (`MainGate.ts`) | **Built (M1)**; placed at the OSM gate node; the island sits in the real one-way fork |
+| 2 | **Library Complex**: blue louvres, clock tower, sign and canopy, statue | User photo + Commons "LASPOTECH LIBRARY COMPLEX" | Procedural kit in code (`Library.ts`), then a Blender pass later | **Built (M1)**, on the footprint `campus-places.json` labels as the library. **That location is a guess**: if the real Library Complex is a different footprint, change the label and the landmark moves with it |
 | 3 | School of Technology admin block | Commons photo | Modular `brickBlock` + sign | M1/M2 |
 | 4 | ICT Centre (Huawei Centre) | Commons photo | Modular | M2 |
 | 5 | Hostels (exteriors) | Needs reference | Modular | M2 |
