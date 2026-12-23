@@ -139,3 +139,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #wwheel .wslot small { position: absolute; right: 6px; bottom: 3px; font: 700 11px Arial; color: #bbb; }
 #wwheel .wname { position: absolute; left: -80px; top: -18px; width: 160px; text-align: center; font: 400 22px Impact, sans-serif; text-shadow: 0 2px 0 #000; }
 #wwheel .wname small { display: block; font: 600 13px Arial; color: #ccc; }
+
+/* settings panel (pause menu and main menu) */
+.settings-panel { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: rgba(6,8,10,.88); backdrop-filter: blur(6px); pointer-events: auto; color: #fff; font: 15px Arial, sans-serif; }
+.settings-panel .st-title { font: 900 52px Impact, 'Arial Black', sans-serif; letter-spacing: 4px; color: var(--gold); margin-bottom: 14px; }
+.settings-panel .st-body { display: grid; grid-template-columns: repeat(2, minmax(300px, 380px)); gap: 14px 34px; max-height: 70vh; overflow: auto; padding: 4px 8px; }
+.settings-panel section h3 { margin: 6px 0 8px; font: 800 14px Arial; letter-spacing: 2px; text-transform: uppercase; color: var(--gold); border-bottom: 1px solid rgba(255,255,255,.15); padding-bottom: 4px; }
+.settings-panel .st-row { display: grid; grid-template-columns: 1fr 150px 52px; align-items: center; gap: 10px; padding: 6px 0; cursor: pointer; }
+.settings-panel .st-row output { text-align: right; font-variant-numeric: tabular-nums; opacity: .85; font-size: 13px; }
+.settings-panel input[type=range] { width: 150px; accent-color: var(--gold); }
+.settings-panel input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--gold); justify-self: start; }
+.settings-panel select { font: inherit; background: #111; color: #fff; border: 1px solid #555; border-radius: 6px; padding: 4px 8px; }
+.settings-panel .st-foot { margin-top: 20px; display: flex; gap: 16px; }
+.settings-panel button { font: inherit; font-weight: 800; font-size: 16px; padding: 11px 22px; border-radius: 10px; border: 2px solid var(--gold);
+  background: rgba(0,0,0,.5); color: #fff; cursor: pointer; min-width: 180px; }
+.settings-panel button:hover, .settings-panel button.primary { background: var(--gold); color: #000; }
+#fps { position: absolute; top: 8px; left: 10px; font: 700 13px monospace; color: #9f9; text-shadow: 0 1px 2px #000; }

@@ -18,6 +18,8 @@ import { Input } from './Input';
 import { HUD } from '../ui/HUD';
 import { Audio } from './Audio';
 import { Soundscape } from './Soundscape';
+import { Settings, type SettingsData } from './Settings';
+import { SettingsPanel } from '../ui/SettingsPanel';
 import { Player } from '../actors/Player';
 import { NPC, LINES_BEG_NO, LINES_BEG_YES, LINES_FLEE, LINES_HIT } from '../actors/NPC';
 import { Vehicle, type VehicleKind } from '../vehicles/Vehicle';
@@ -72,8 +74,9 @@ export class Game {
   stats = { hustles: 0, earned: 0 };
   gender: 'male' | 'female' = 'male';
 
-  constructor(container: HTMLElement, public quality: Quality) {
+  constructor(container: HTMLElement, public quality: Quality, readonly settings = new Settings()) {
     this.r = new Renderer(container, quality);
+    this.r.setQuality(quality, settings.get('renderScale'));
     this.input = new Input(this.r.renderer.domElement);
   }
 
@@ -194,8 +197,51 @@ export class Game {
   paused = false;
   private wasLocked = false;
 
+  private settingsBound = false;
+  /** Apply settings live. Called once the world exists; then on every change. */
+  bindSettings() {
+    if (this.settingsBound) return;
+    this.settingsBound = true;
+    let first = true;
+    this.settings.subscribe((s: SettingsData, changed) => {
+      const has = (k: keyof SettingsData) => changed.includes(k);
+      if (!first && has('quality')) this.urlQuality = null; // the player picked a quality: the URL override ends
+      first = false;
+      if (has('quality') || has('renderScale')) {
+        const q = this.urlQuality ?? s.quality;
+        if (q !== this.quality || has('renderScale')) {
+          this.quality = q;
+          this.r.setQuality(q, s.renderScale);
+          this.env.setShadowRes(q === 'high' ? 4096 : q === 'medium' ? 2048 : 1024);
+          this.world.setProfile(PROFILES[q]);
+          this.world.foliage.update(0, this.r.camera.position, true);
+        }
+      }
+      if (has('fov')) this.cam.baseFov = s.fov;
+      if (has('mouse')) this.cam.sensitivity = 0.0022 * s.mouse;
+      if (has('invertY')) this.cam.invertY = s.invertY;
+      if (has('volMaster')) this.audio.setVolume('master', s.volMaster);
+      if (has('volSfx')) this.audio.setVolume('sfx', s.volSfx);
+      if (has('volVehicles')) this.audio.setVolume('vehicles', s.volVehicles);
+      if (has('volAmbience')) this.audio.setVolume('ambience', s.volAmbience);
+      if (has('volUI')) this.audio.setVolume('ui', s.volUI);
+      if (has('subtitles')) this.hud.subtitlesOn = s.subtitles;
+      if (has('showFps')) this.hud.showFps(s.showFps);
+    });
+  }
+  /** a ?q= URL override wins over the saved quality (for testing), without being saved */
+  urlQuality: Quality | null = null;
+
+  private settingsPanel?: SettingsPanel;
+  openSettings() {
+    if (this.settingsPanel) return;
+    this.settingsPanel = new SettingsPanel(this.settings, () => { this.settingsPanel = undefined; }, (h) => this.audio.uiTick(h));
+    this.settingsPanel.open(this.hud.root);
+  }
+
   pause(on: boolean) {
     if (on === this.paused) return;
+    if (!on) this.settingsPanel?.close();
     this.paused = on;
     this.audio.setPaused(on);
     if (on) { this.audio.setEngine(null); this.audio.horn(false); }
@@ -203,6 +249,8 @@ export class Game {
       if (a === 'resume') { this.r.renderer.domElement.requestPointerLock?.(); this.pause(false); }
       if (a === 'save') this.hud.pauseNote(this.wanted.level > 0 ? 'You can\'t save while security dey find you.' : this.save() ? 'Game saved.' : 'Could not save.');
       if (a === 'help') this.hud.helpVisible = !this.hud.helpVisible;
+      if (a === 'settings') this.openSettings();
+      if (a) this.audio.uiTick(a === 'resume');
       if (a === 'quit') { if (this.wanted.level === 0) this.save(); location.href = location.pathname; }
     });
   }
@@ -220,6 +268,7 @@ export class Game {
   }
 
   start() {
+    this.bindSettings();
     this.hud.show();
     window.addEventListener('beforeunload', () => { if (this.wanted.level === 0) this.save(); });
     // Esc releases the mouse: treat that as "pause"
@@ -1128,6 +1177,7 @@ export class Game {
     this.updateActorShadows(dt);
     this.updateHUD(dt);
     this.r.render(dt);
+    this.hud.updateFps(dt, this.frameStats.fps);
     this.perf.update(dt, { frame: this.frameStats, sim: this.simStats, render: this.r.counters, quality: this.quality,
       pixelRatio: this.r.renderer.getPixelRatio(), npcs: this.npcs.length, vehicles: this.vehicles.length,
       extra: `foliage  ${this.world.foliage.stats.cellsNear} near / ${this.world.foliage.stats.cellsFar} far cells` + (this.bench ? `\nbench    ${this.bench.stops[this.bench.i]?.label ?? 'done'}` : '') });

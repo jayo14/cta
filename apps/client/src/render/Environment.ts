@@ -94,6 +94,14 @@ export class Environment {
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   }
 
+  /** Change the sun's shadow-map resolution at runtime (the map is recreated on the next render). */
+  setShadowRes(res: number) {
+    if (this.sun.shadow.mapSize.x === res) return;
+    this.sun.shadow.mapSize.set(res, res);
+    this.sun.shadow.map?.dispose();
+    (this.sun.shadow as { map: unknown }).map = null;
+  }
+
   update(dt: number, focus: THREE.Vector3) {
     this.time = (this.time + dt / this.secondsPerHour) % 24;
 

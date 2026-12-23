@@ -26,6 +26,24 @@ export class HUD {
   }
   pauseNote(t: string) { this.el.pnote.textContent = t; }
 
+  /** subtitles setting: when off, subtitle() does nothing */
+  subtitlesOn = true;
+  private fpsEl?: HTMLDivElement;
+  private fpsT = 0;
+  showFps(on: boolean) {
+    if (on && !this.fpsEl) {
+      this.fpsEl = document.createElement('div'); this.fpsEl.id = 'fps';
+      this.root.appendChild(this.fpsEl);
+    }
+    if (this.fpsEl) this.fpsEl.style.display = on ? 'block' : 'none';
+  }
+  /** call every frame with the rolling average fps; the readout refreshes twice a second */
+  updateFps(dt: number, fps: number) {
+    if (!this.fpsEl || this.fpsEl.style.display === 'none') return;
+    this.fpsT -= dt; if (this.fpsT > 0) return; this.fpsT = 0.5;
+    this.fpsEl.textContent = `${Math.round(fps)} FPS`;
+  }
+
   constructor() {
     this.root = document.createElement('div');
     this.root.id = 'hud';
@@ -67,6 +85,7 @@ export class HUD {
       <div id="pause"><div class="ptitle">PAUSED</div>
         <button data-a="resume" class="primary">Resume</button>
         <button data-a="save">Save game</button>
+        <button data-a="settings">Settings</button>
         <button data-a="help">Show / hide controls</button>
         <button data-a="quit">Quit to menu</button>
         <div class="pnote" id="pnote"></div></div>`;
@@ -92,6 +111,7 @@ export class HUD {
   private subT?: ReturnType<typeof setTimeout>;
   /** GTA-style subtitle at the bottom of the screen. */
   subtitle(speaker: string | null, text: string, ms = 3500, color = '#ffd34d') {
+    if (!this.subtitlesOn) return;
     clearTimeout(this.subT);
     this.el.subtitle.innerHTML = speaker ? `<b style="color:${color}">${speaker}:</b> ${text}` : text;
     this.el.subtitle.style.opacity = '1';

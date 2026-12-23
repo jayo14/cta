@@ -79,6 +79,19 @@ export class Foliage {
     this.layers.push({ cells: layerCells, ranges, cast });
   }
 
+  /**
+   * Change draw distances after load (graphics settings). Layers added with near === far and no shadow
+   * are ground cover; the rest are trees.
+   */
+  setRanges(trees: FoliageRanges, groundCover: number) {
+    for (const L of this.layers) {
+      const ground = L.ranges.near === L.ranges.far && L.ranges.shadow === 0;
+      L.ranges = ground ? { near: groundCover, far: groundCover, shadow: 0 } : { ...trees };
+    }
+    for (const c of this.farCells) { c.near = trees.near; c.far = trees.far; }
+    this.t = 0;
+  }
+
   /** Build the baked far meshes; call once after every add(). */
   finalize() {
     const R = this.farRanges; if (!R) return;
