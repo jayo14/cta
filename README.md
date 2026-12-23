@@ -27,7 +27,7 @@ Add `?autostart&gender=female&q=low` to the URL to skip the menu.
 | X | walk toggle | | |
 | Shift + LMB, bare hands | your lead's own move: Tobi barges, Amaka sidesteps and shoves | | |
 
-A new game opens with a short scene; Enter skips it.
+A new game opens with a short scene; Enter skips it. To swap in your own banners, title picture or opening film, see [docs/art](docs/art/README.md).
 
 T skips an hour; P hides the controls.
 
