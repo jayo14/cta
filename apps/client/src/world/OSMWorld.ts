@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { GeoBuf } from './GeoBuf';
 import { buildStreetDressing, type Street } from './StreetDressing';
-import { buildCampusFence, buildMainGate } from './CampusGate';
+import { buildCampusFence } from './CampusGate';
+import { buildMainGate, type MainGate } from './MainGate';
 import { buildShadeTrees } from './Trees';
 import { Foliage, proxyFor } from './Foliage';
 import { PROFILES, type GraphicsProfile } from '../render/Profiles';
@@ -109,6 +110,9 @@ export class OSMWorld {
   /** Named, role-tagged buildings (gameplay uses these). */
   named: Building[] = [];
 
+  /** one-way carriageways (the slip roads around the gate island use these) */
+  private onewayLines: V2[][] = [];
+  gate?: MainGate;
   /** distance-LODed vegetation (see Foliage.ts) */
   foliage = new Foliage();
 
@@ -215,6 +219,7 @@ export class OSMWorld {
         // graph (vehicles don't use footpaths)
         if (hw !== 'path' && hw !== 'footway') this.roads.addPolyline(line, width, hw, f.tags.oneway === 'yes');
         if (dressed) streets.push({ pts: line, width, oneway: f.tags.oneway === 'yes' });
+        if (f.tags.oneway === 'yes') this.onewayLines.push(line);
         const buf = unpaved ? dirt : asphalt;
         let vAcc = 0;
         const y = 0.02;
@@ -554,9 +559,13 @@ export class OSMWorld {
     const ctx = {
       physics: this.physics, group: this.group, roads: this.roads, campus: this.campus, gates: this.gates, mainGate: this.mainGate,
       isRoad: (x: number, z: number) => this.grid.get(x, z) === 2,
+      reserve: (x: number, z: number, r: number) => {
+        for (let dx = -r; dx <= r; dx += 1.5) for (let dz = -r; dz <= r; dz += 1.5) if (dx * dx + dz * dz <= r * r) this.grid.mark(x + dx, z + dz, 4);
+      },
     };
     buildCampusFence(ctx);
-    const gate = buildMainGate(ctx);
+    const gate = buildMainGate(ctx, { oneway: this.onewayLines });
+    this.gate = gate;
     this.glowMats.push(...gate.glowMats);
   }
 
@@ -679,6 +688,7 @@ export class OSMWorld {
   /** Light up lamps at night; real point lights follow the nearest lamps to the camera. */
   updateLights(daylight: number, focus: THREE.Vector3, dt = 0) {
     this.foliage.update(dt, focus);
+    this.gate?.update(dt);
     const night = 1 - Math.min(1, daylight * 2.5);
     if (this.lampMat) this.lampMat.emissiveIntensity = night * 6;
     for (const m of this.glowMats) m.emissiveIntensity = night * (m.userData.nightGlow ?? 1);

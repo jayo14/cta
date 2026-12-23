@@ -216,3 +216,27 @@ export function windowGlowTexture(seed: number, litShare = 0.55) {
   t.repeat.set(1 / N, 1 / N);
   return t;
 }
+
+/** Smooth painted render (no slab joints): faint mottling and a darker, rain-stained base. */
+export function plasterTexture(base = '#f1efe9', seed = 61) {
+  const [c, g] = canvas(256, 256);
+  g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+  blotches(g, 256, 256, '#8a8478', 18, 30, seed, 0.06);
+  const grad = g.createLinearGradient(0, 200, 0, 256);
+  grad.addColorStop(0, 'rgba(90,80,60,0)'); grad.addColorStop(1, 'rgba(90,80,60,0.18)');
+  g.fillStyle = grad; g.fillRect(0, 200, 256, 56);
+  noise(g, 256, 256, 10, seed + 1);
+  return toTexture(c);
+}
+
+/** Laterite: the orange-red dirt of Lagos road shoulders, with tyre-packed darker streaks. */
+export function lateriteTexture() {
+  const [c, g] = canvas(512, 512);
+  g.fillStyle = '#b5653a'; g.fillRect(0, 0, 512, 512);
+  blotches(g, 512, 512, '#8f4a28', 60, 40, 71, 0.3);
+  blotches(g, 512, 512, '#c9824f', 60, 30, 72, 0.25);
+  const r = rng(73);
+  for (let i = 0; i < 2500; i++) { g.fillStyle = r() < 0.5 ? 'rgba(70,35,18,0.35)' : 'rgba(220,170,120,0.3)'; g.fillRect(r() * 512, r() * 512, 1 + r() * 2, 1 + r() * 2); }
+  noise(g, 512, 512, 20, 74);
+  return toTexture(c);
+}
