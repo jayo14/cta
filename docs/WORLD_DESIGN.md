@@ -69,8 +69,9 @@ Concrete bollards, street lamps (single and double arm), a blue-and-white perime
 | 2 | **Library Complex**: blue louvres, clock tower, sign and canopy, statue | User photo + Commons "LASPOTECH LIBRARY COMPLEX" | Procedural kit in code (`Library.ts`), then a Blender pass later | **Built (M1)**, on the footprint `campus-places.json` labels as the library. **That location is a guess**: if the real Library Complex is a different footprint, change the label and the landmark moves with it |
 | 3 | School of Technology admin block | Commons photo | Modular `brickBlock` + sign | M1/M2 |
 | 4 | ICT Centre (Huawei Centre) | Commons photo | Modular | M2 |
-| 5 | Hostels (exteriors) | Needs reference | Modular | M2 |
-| 6 | Cafeteria / student union | Needs reference | Modular | M2 |
+| 5 | Hostels (exteriors) | Needs reference | Modular + `RoleProps.ts` | **Generic (M2)**: polytanks on a steel tower, laundry lines, generator house. These are common Nigerian campus features, not copied from the real hostels |
+| 6 | Cafeteria / student union | Needs reference | Modular + `RoleProps.ts` | **Generic (M2)**: red awning on posts, plastic tables and chairs, two food kiosks, generator. Same caveat |
+| 7 | Signage | Generic | `Signage.ts` | **Built (M2)**: a blue monument sign (crest + name) at the road side of each labelled building, and fingerposts at the 10 busiest junctions. Arms point along the road that actually leads there, with walking distance. Text is drawn into one atlas, so all signs cost about 4 draws. Signs follow the names in `campus-places.json`, so corrections made with `?placeedit` update them |
 
 **Photogrammetry:** worthwhile only for the two statues and perhaps the gate tower. It needs ~60–150 overlapping phone photos per object, processed in RealityScan/Meshroom, retopologised to ≤10k tris, with 1–2k textures. This is a manual task for the user on site; see `ASSET_RESEARCH.md` §4.
 
