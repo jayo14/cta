@@ -13,7 +13,7 @@ export class Environment {
   sun = new THREE.DirectionalLight(0xffffff, 3);
   hemi = new THREE.HemisphereLight(0xbfd8ff, 0x6b5a45, 0.6);
   /** Hours, 0–24 */
-  time = 18.05; // golden hour
+  time = 17.3; // late afternoon: the sun is behind the player and full on West Gate 1
   /** QA multipliers on the lighting terms (1 = as designed). Used for controlled lighting experiments. */
   tune = { sun: 1, hemi: 1, ibl: 1, sky: 1, exp: 1 };
   /** Scene exposure for the renderer's ExposureEffect (1 = midday). Rises at dusk and at night. */
@@ -69,7 +69,7 @@ export class Environment {
     const s = 70;
     Object.assign(this.sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 600 });
     this.sun.shadow.camera.updateProjectionMatrix();
-    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.bias = -0.00008; // of a 600 m range: 5 cm. More than that and shadows come loose from people's feet
     this.sun.shadow.normalBias = 0.04;
     scene.add(this.sun, this.sun.target, this.hemi);
 
@@ -126,7 +126,6 @@ export class Environment {
     const bounce = new THREE.Color(0.2, 0.165, 0.11).multiply(sunColor).multiplyScalar(sunUp * (0.35 + 0.65 * clamp(elev / 0.6, 0, 1)));
     bounce.r += 0.07 * this.daylight; bounce.g += 0.065 * this.daylight; bounce.b += 0.055 * this.daylight;
     this.sky.update(this.sunDir, this.time, bounce, this.tune.sky);
-    this.sky.mesh.position.copy(focus);
 
     // Fog is the sky's own horizon colour, so distance melts into the sky instead of greying out
     this.fog.color.copy(new THREE.Color(0x0b0f18)).lerp(this.sky.horizon, clamp(this.daylight * 1.4, 0, 1));
@@ -138,7 +137,9 @@ export class Environment {
 
     // Eyes and cameras adapt to the dark: exposure lifts smoothly from dusk into night
     const dark = clamp((0.5 - this.daylight) / 0.45, 0, 1);
-    this.exposure = lerp(1, 2.1, dark * dark * (3 - 2 * dark)) * this.tune.exp;
+    // and a little when the sun is low, as a camera set for the scene and not for the sky would
+    const low = isDay ? 1 - THREE.MathUtils.smoothstep(elev, 0.12, 0.45) : 0;
+    this.exposure = Math.max(1 + 0.45 * low, lerp(1, 2.1, dark * dark * (3 - 2 * dark))) * this.tune.exp;
 
     // Refresh image-based lighting every ~10 in-game minutes
     if (Math.abs(this.time - this.lastEnvTime) > 0.16) {
