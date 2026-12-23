@@ -2,26 +2,22 @@
 
 Everything here is rendered from the game, so art made from it matches what the player sees next.
 
-- `people/`: one sheet per character (front, three-quarter, side, back, face) on plain grey.
+- `people/`: one sheet per character (front, three-quarter, side, back, face) on plain grey. `tobi-ankara` and `amaka-ankara` show the clothes of the banners.
+- `places/`: thirteen campus spots with nobody posed in them, for the backgrounds.
 - `frames/`: clean 16:9 stills of every shot in the opening, without captions or black bars.
 
 ## Loading banners and title page
 
-Save over the file of the same name in `apps/client/public/assets/title/`. Names, captions and positions are in `apps/client/src/ui/titleArt.ts`.
+**The prompts are in [BANNER_PROMPTS.md](BANNER_PROMPTS.md)**: a character prompt and a banner prompt for each of twelve people, group pictures, and how to add the results to the game.
 
-| File | What | Size |
-| --- | --- | --- |
-| `tobi-back`, `amaka-back`, `agent-back`, `bello-back` | place behind each person, nobody in it | 1600×900 or larger, `.webp` |
-| `tobi`, `amaka`, `agent`, `bello` | the person, cut out on transparency, cropped tight, legs running off the bottom edge | about 1100 px high, `.webp` |
-| `air-back`, `gate-back`, `run` | extra title page tiles | as above |
+The game takes two kinds of banner, listed in `apps/client/src/ui/titleArt.ts`, with the pictures in `apps/client/public/assets/title/`:
 
-Keep person and place as separate files: the loading screen moves them at different speeds. For one finished title picture in place of the tiles, save it as `cover.webp` (16:9, middle kept quiet for the logo) and set `COVER = 'cover'`.
+- **One finished picture**: 1920×1080 `.webp`, person and place together. List it as `{ back: 'banner-tobi' }`.
+- **Two layers** that move at different speeds: a place (`tobi-back`, 1600×900 or larger) and a person cut out on transparency (`tobi`, about 1100 px high, cropped tight, legs running off the bottom edge). The banners there now are this kind. The character-select screen needs `tobi`, `tobi-back`, `amaka` and `amaka-back` in this form.
 
-Banner prompt, with the person's sheet attached as the reference:
+For one finished title picture in place of the tiles, save it as `cover.webp` (16:9, middle kept quiet for the logo) and set `COVER = 'cover'`.
 
-> Illustrated poster of the person in the reference image, same face, hair, build and clothes. Bold ink outlines, hard-edged cel shading in three tones, warm key light from one side. Waist up, plain flat background. No text, no logo.
-
-Say "in the style of a hand-inked crime comic", not the name of another game: copies of its artwork or logo are the one thing here that could get the page taken down.
+The logo is live text, not a picture: `apps/client/src/ui/logo.ts`, set in Shrikhand and Danfo (both SIL OFL 1.1, free for commercial use).
 
 ## Opening film
 
