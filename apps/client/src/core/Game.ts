@@ -26,6 +26,7 @@ import { Vendors, WARES, okadaFare, OKADA_LINES } from '../gameplay/Vendors';
 import type { Post } from '../world/GateLife';
 import { Settings, type SettingsData } from './Settings';
 import { SettingsPanel } from '../ui/SettingsPanel';
+import { loadTemplate } from '../actors/Humanoid';
 import { Player } from '../actors/Player';
 import { NPC, LINES_BEG_NO, LINES_BEG_YES, LINES_FLEE, LINES_HIT } from '../actors/NPC';
 import { Vehicle, type VehicleKind } from '../vehicles/Vehicle';
@@ -41,6 +42,9 @@ type Flow = 'scene' | 'play' | 'busted' | 'wasted';
 /** pedestrians around the player at the busiest moment (a class change); the schedule scales this down */
 const NPC_TARGET: Record<Quality, number> = { low: 18, medium: 32, high: 44 };
 const TRAFFIC_TARGET: Record<Quality, number> = { low: 7, medium: 12, high: 16 };
+
+const LEAD_HEIGHT = { male: 1.78, female: 1.68 };
+const leadModel = (g: 'male' | 'female') => `/assets/characters/protagonist/${g}.glb`;
 
 export class Game {
   r: Renderer;
@@ -88,8 +92,8 @@ export class Game {
 
   get scene() { return this.r.scene; }
 
-  async load(gender: 'male' | 'female', progress: (t: string) => void) {
-    this.gender = gender;
+  /** Everything that does not depend on who is played. Follow with `loadLead`. */
+  async loadWorld(progress: (t: string) => void) {
     progress('Starting physics…');
     await this.physics.init();
     this.env = new Environment(this.scene, this.r.renderer, this.quality === 'high' ? 4096 : this.quality === 'medium' ? 2048 : 1024);
@@ -107,22 +111,7 @@ export class Game {
 
     progress('Loading animations…');
     await loadAnimSource();
-    progress('Loading your character…');
     this.player = new Player(this.physics, this.world.spawn);
-    const custom = `/assets/characters/protagonist/${gender}.glb`;
-    const fallback = `/assets/characters/npc/${gender === 'male' ? 'man_Casual2' : 'woman_Casual'}.glb`;
-    await this.player.init(custom, fallback, gender === 'male' ? 1.78 : 1.68, MOVE_SETS[gender]);
-    this.applyOutfit();
-    this.scene.add(this.player.humanoid.root);
-    this.player.humanoid.root.position.copy(this.world.spawn);
-    this.player.humanoid.yaw = this.world.spawnYaw + Math.PI;
-    this.player.onPunch = (o, d, m) => this.playerPunch(o, d, m);
-    this.player.onUse = () => this.tryEnterVehicle();
-    this.player.onSignature = () => this.audio.play('jump', 0.4, 0.8);
-    this.player.onShoot = () => this.playerShoot();
-    this.scene.add(this.player.gun);
-    this.fx = new ShotFX(this.scene);
-
     progress('Parking kekes…');
     this.spawnParked();
     progress('Students resuming…');
@@ -138,7 +127,27 @@ export class Game {
     this.wanted.onChange = (lvl, prev) => this.onWantedChange(lvl, prev);
   }
 
-  /** Restore a saved game (called after load, before start). */
+  /** Fetch both leads and bake their moves, so that either is ready the moment it is chosen. */
+  async preloadLeads() { for (const g of ['male', 'female'] as const) await loadTemplate(leadModel(g), LEAD_HEIGHT[g], MOVE_SETS[g]); }
+
+  async loadLead(gender: 'male' | 'female') {
+    this.gender = gender;
+    const custom = leadModel(gender);
+    const fallback = `/assets/characters/npc/${gender === 'male' ? 'man_Casual2' : 'woman_Casual'}.glb`;
+    await this.player.init(custom, fallback, LEAD_HEIGHT[gender], MOVE_SETS[gender]);
+    this.applyOutfit();
+    this.scene.add(this.player.humanoid.root);
+    this.player.humanoid.root.position.copy(this.world.spawn);
+    this.player.humanoid.yaw = this.world.spawnYaw + Math.PI;
+    this.player.onPunch = (o, d, m) => this.playerPunch(o, d, m);
+    this.player.onUse = () => this.tryEnterVehicle();
+    this.player.onSignature = () => this.audio.play('jump', 0.4, 0.8);
+    this.player.onShoot = () => this.playerShoot();
+    this.scene.add(this.player.gun);
+    this.fx = new ShotFX(this.scene);
+  }
+
+  /** Restore a saved game (called after loading, before start). */
   applySave(d: SaveData) {
     this.money = d.money; this.sapa = d.sapa; this.env.time = d.time; this.stats = { ...d.stats }; this.doneMissions = d.missions ?? [];
     this.player.health = d.health;
@@ -278,6 +287,7 @@ export class Game {
   }
 
   start() {
+    this.input.endFrame(); // forget keys pressed on the title page: Enter there must not skip the opening
     this.bindSettings();
     this.hud.show();
     window.addEventListener('beforeunload', () => { if (this.wanted.level === 0) this.save(); });
