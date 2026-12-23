@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { enableSkinnedCulling } from '../render/Batching';
+import { enableSkinnedCulling, mergeSkinned } from '../render/Batching';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { loadGLTF, cloneScene, normalizeHeight } from '../core/Assets';
 import { clipsFor, type ClipName } from '../anim/AnimLibrary';
@@ -54,7 +54,8 @@ export class Humanoid {
 
   constructor(private physics: Physics) {}
 
-  async init(url: string, height = 1.75, tint?: THREE.Color, skin?: THREE.Color) {
+  /** `merge`: fold the body parts into one skinned mesh (NPCs; the player keeps parts for outfits). */
+  async init(url: string, height = 1.75, tint?: THREE.Color, skin?: THREE.Color, merge = false) {
     const t = await loadTemplate(url, height);
     if (!t) return false;
     this.model = cloneScene(t.scene);
@@ -74,6 +75,7 @@ export class Humanoid {
       });
     }
     this.root.add(this.model);
+    if (merge) mergeSkinned(this.model);
     enableSkinnedCulling(this.model, height);
     // map the clone through the template's slots (it was mapped with the original glTF bone names, which three sanitises)
     const byName = new Map<string, THREE.Bone>();

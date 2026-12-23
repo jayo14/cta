@@ -58,7 +58,7 @@ export class NPC {
   async init() {
     const model = this.security ? 'man_Swat' : pick(this.female ? FEMALE_MODELS : MALE_MODELS);
     const tint = this.security ? new THREE.Color(0x3b4a2a) : new THREE.Color(pick(SHIRTS));
-    const ok = await this.humanoid.init(`/assets/characters/npc/${model}.glb`, this.female ? rand(1.6, 1.72) : rand(1.68, 1.85), tint, skinTone());
+    const ok = await this.humanoid.init(`/assets/characters/npc/${model}.glb`, this.female ? rand(1.6, 1.72) : rand(1.68, 1.85), tint, skinTone(), true);
     this.ready = ok;
     // most students carry a bag
     if (ok && !this.security && Math.random() < 0.72) this.humanoid.addBackpack(pick(BAG_COLOURS));
