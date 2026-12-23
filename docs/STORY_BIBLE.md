@@ -28,6 +28,13 @@ It is the first semester after LASPOTECH became LASUSTECH. Everything has a new 
 | 4. Clearance | 300L–400L | Expose Mr. Bello without getting expelled; choose between Chairman and Chief Ojo | Convocation-ground standoff; a final exam during a power cut |
 | 5. Sign-out | Final | Graduation day: a "white shirt" signing ceremony, with an ending shaped by your choices | Sign-out run across campus; gate finale |
 
+## Opening scenes
+Each new game opens with a scene of under a minute at West Gate 1 in the late afternoon (`src/gameplay/Openings.ts`; Enter or Space skips it).
+- **Tobi:** his mother warns him off the okada boys. Security wants a fees receipt; the portal shows "no record" for him and two hundred others, and nobody has seen the money.
+- **Amaka:** eleven hours by night bus, three copies of everything, and "payment not found". An agent offers to make the payment show for five thousand naira, so she learns that someone inside decides whose money shows.
+
+Both end on the title at the gate, and Tunde's call follows.
+
 ## Missions written so far
 - **Campus Life** (implemented): Tunde calls → check the orientation list at the Library → eat at the cafeteria.
 

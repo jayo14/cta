@@ -18,8 +18,11 @@
 | Background | From Ikorodu; first in his family at university; runs errands for everyone | From Enugu; moved to Lagos for Computer Science; sharp, ambitious, no patience for nonsense |
 | Department | Mechanical Engineering | Computer Science |
 | Hustle | Okada and keke runs, fixing generators | Phone repairs, typing and printing business, "data plug" |
-| Silhouette | Tall; department T-shirt, joggers, slides; backpack on one strap | Braids; ankara jacket over a tee, jeans, white sneakers; crossbody bag |
-| Signature move | Shoulder barge (melee) | Quick sidestep and push (melee) |
+| Silhouette (as built) | Tall; white tee, dark jeans, clogs; backpack | Braids; cream tee, denim skirt, pale clogs; crossbody bag |
+| Movement | Rolling walk with loose arms, long strides | Upright, narrower walk with a light sway; short, quick running steps, elbows in |
+| Fists | Heavy cross and hook: slower, more damage | Open-hand strikes from a guard: faster, less damage |
+| Signature move | Shoulder barge: Shift + attack while sprinting; knocks people down | Sidestep and shove: Shift + attack while sprinting; punches miss her while she slips aside |
+| Room | B12: a generator in pieces, tools, okada tyre and helmet, football | F07: laptop, printer, paper, phone-repair bench, string lights |
 | Tone | Laid-back, talks his way out | Fast-talking, plans ahead |
 
 The two share the world and the main story, but each has **3 exclusive side chains** and their own hostel room. Names are **working names**; the owner can rename them. The protagonist GLBs come from the owner (see `ASSET_MANIFEST.md`).
