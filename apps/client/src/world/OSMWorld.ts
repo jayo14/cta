@@ -4,6 +4,7 @@ import { buildStreetDressing, type Street } from './StreetDressing';
 import { buildCampusFence } from './CampusGate';
 import { BuildingLOD } from './BuildingLOD';
 import { gapFill } from './Footprints';
+import { buildSignage } from './Signage';
 import { applyOverrides, loadOverrides } from '../ui/PlaceEditor';
 import { buildLibrary, type Landmark } from './Library';
 import { buildMainGate, type MainGate } from './MainGate';
@@ -177,6 +178,8 @@ export class OSMWorld {
   private onewayLines: V2[][] = [];
   gate?: MainGate;
   library?: Landmark;
+  signage?: { monuments: number; posts: number; arms: number; spots: { kind: string; x: number; z: number; yaw: number; name: string }[] };
+  private buildSignageLater?: () => void;
   buildingLOD?: BuildingLOD;
   /** distance-LODed vegetation (see Foliage.ts) */
   foliage = new Foliage();
@@ -213,6 +216,7 @@ export class OSMWorld {
     onProgress('Zoning areas…'); this.buildAreas(data.features.filter((f) => f.t === 'area'));
     onProgress('Raising buildings…'); this.buildBuildings(data.features.filter((f) => f.t === 'building'));
     onProgress('Building campus fence…'); this.buildFence();
+    onProgress('Putting up signs…'); this.buildSignageLater?.();
     onProgress('Planting trees…'); await this.buildVegetation();
     onProgress('Street lights…'); await this.buildStreetLights();
     this.pickSpawn();
@@ -728,6 +732,14 @@ export class OSMWorld {
     this.gate = gate;
     this.glowMats.push(...gate.glowMats);
     const lib = this.named.find((b) => b.role === 'library');
+    this.buildSignageLater = () => {
+      const sig = buildSignage({
+        group: this.group, roads: this.roads, inCampus: (x, z) => this.isInCampus(x, z),
+        isFree: (x, z) => { const v = this.grid.get(x, z); return v === 0 || v === 1; },
+        claim: (x, z) => { for (const [dx, dz] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) this.grid.mark(x + dx, z + dz, 4); },
+      }, this.named.filter((b) => b.name && b.inCampus).map((b) => ({ id: b.id, name: b.name!, role: b.role, center: b.center, pts: b.pts })));
+      this.signage = { monuments: sig.monuments, posts: sig.posts, arms: sig.arms, spots: sig.spots };
+    };
     if (lib) {
       this.library = buildLibrary(ctx, lib.pts, lib.height);
       this.glowMats.push(...this.library.glowMats);
