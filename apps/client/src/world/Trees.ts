@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rng } from '../core/math';
+import type { Foliage, FoliageRanges } from './Foliage';
 
 /** Leaf-cluster card texture: many small leaves in varied greens on transparent background. */
 function leafTexture(seed: number) {
@@ -96,19 +97,22 @@ export function treeMaterials() {
   };
 }
 
-/** Instanced shade trees: three shape variants spread over the given transforms. */
-export function buildShadeTrees(mats4: THREE.Matrix4[], group: THREE.Group) {
+/** Instanced shade trees: three shape variants spread over the given transforms, distance-LODed. */
+export function buildShadeTrees(mats4: THREE.Matrix4[], foliage: Foliage, ranges: FoliageRanges) {
   const M = treeMaterials();
   const variants = [11, 23, 37].map(shadeTreeGeometry);
+  const crownMat = new THREE.MeshStandardMaterial({ color: 0x2e4a22, roughness: 1, flatShading: true });
   variants.forEach((v, vi) => {
     const mine = mats4.filter((_, i) => i % variants.length === vi);
     if (!mine.length) return;
-    for (const [geo, mat, cast] of [[v.woodGeo, M.wood, true], [v.leafGeo, M.leaves, true], [v.coreGeo, M.core, false]] as const) {
-      const im = new THREE.InstancedMesh(geo, mat, mine.length);
-      mine.forEach((m, i) => im.setMatrixAt(i, m));
-      im.castShadow = cast; im.receiveShadow = true;
-      im.computeBoundingSphere();
-      group.add(im);
-    }
+    v.leafGeo.computeBoundingBox();
+    const b = v.leafGeo.boundingBox!, size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+    const crown = new THREE.IcosahedronGeometry(0.5, 0); crown.scale(size.x * 0.9, size.y * 0.85, size.z * 0.9); crown.translate(c.x, c.y, c.z);
+    const trunk = new THREE.CylinderGeometry(0.22, 0.3, b.min.y + 0.5, 5, 1, true); trunk.translate(0, (b.min.y + 0.5) / 2, 0);
+    foliage.add(
+      [{ geo: v.woodGeo, mat: M.wood }, { geo: v.leafGeo, mat: M.leaves }, { geo: v.coreGeo, mat: M.core, cast: false }],
+      [{ geo: crown, mat: crownMat }, { geo: trunk, mat: M.wood }],
+      mine, ranges,
+    );
   });
 }
