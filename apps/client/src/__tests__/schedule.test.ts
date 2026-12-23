@@ -12,7 +12,7 @@ describe('campus schedule', () => {
 
   it('density follows the clock: night < mid-lecture < class change', () => {
     const night = crowdDensity(2), lecture = crowdDensity(10.5), change = crowdDensity(11);
-    expect(night).toBeLessThan(0.2);
+    expect(night).toBeLessThan(0.25);
     expect(lecture).toBeGreaterThan(0.6);
     expect(change).toBe(1);
     expect(crowdDensity(21)).toBeLessThan(lecture);

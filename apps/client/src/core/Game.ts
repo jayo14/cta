@@ -18,6 +18,7 @@ import { Input } from './Input';
 import { HUD } from '../ui/HUD';
 import { Audio } from './Audio';
 import { Soundscape } from './Soundscape';
+import { CampusCrowd } from '../gameplay/CampusCrowd';
 import { Settings, type SettingsData } from './Settings';
 import { SettingsPanel } from '../ui/SettingsPanel';
 import { Player } from '../actors/Player';
@@ -35,7 +36,8 @@ type Flow = 'play' | 'busted' | 'wasted';
 const ROOMMATE_HELLO = ['Ehen, you don come back. Shey you buy anything?', 'Guy, close that door. Mosquito don dey enter.', 'You see the course rep? Dem say test na tomorrow.', 'Welcome back. NEPA never bring light since morning o.'];
 const ROOMMATE_CHAT = ['Who take my bucket? I go curse am.', 'Abeg if you dey go out, buy me gala.', 'Exam na next week and I never open book. God dey.', 'Porter talk say if him catch anybody with cooker again...', 'This fan no dey even do anything. Na hot air e dey blow.', 'My data don finish. Abeg share hotspot.'];
 const ROOMMATE_WAKE = ['You snore like generator, you know?', 'Good morning. You fit lend me ₦200 till my alert land?', 'Rise and shine. Sapa no dey sleep.'];
-const NPC_TARGET: Record<Quality, number> = { low: 14, medium: 26, high: 38 };
+/** pedestrians around the player at the busiest moment (a class change); the schedule scales this down */
+const NPC_TARGET: Record<Quality, number> = { low: 18, medium: 32, high: 44 };
 const TRAFFIC_TARGET: Record<Quality, number> = { low: 7, medium: 12, high: 16 };
 
 export class Game {
@@ -63,6 +65,7 @@ export class Game {
   private flowTimer = 0;
   private bustT = 0;
   private spawnT = 0;
+  crowd!: CampusCrowd;
   private locT = 0;
   private location = '';
   private clock = new THREE.Clock();
@@ -89,6 +92,7 @@ export class Game {
     this.env = new Environment(this.scene, this.r.renderer, this.quality === 'high' ? 4096 : this.quality === 'medium' ? 2048 : 1024);
     this.world = new OSMWorld(this.physics, this.scene, PROFILES[this.quality]);
     await this.world.load(progress);
+    this.crowd = new CampusCrowd(this.world.roads, this.world.named);
     if (new URLSearchParams(location.search).has('placeedit')) {
       const { buildings, ...extras } = this.world.places;
       this.placeEditor = new PlaceEditor(this.scene, this.r.camera, this.world.group, this.world.buildings, buildings, extras);
@@ -374,13 +378,23 @@ export class Game {
   private async spawnNPC(minR: number, maxR: number, center: THREE.Vector3, security = false) {
     const roads = this.world.roads;
     const inCampus = this.world.isInCampus(center.x, center.z);
+    const hour = this.env.time;
     for (let i = 0; i < 6; i++) {
-      const rp = roads.randomPointNear(center.x, center.z, minR, maxR, (e) => e.hw !== 'trunk');
+      // most students come out of a building the timetable is emptying; the rest are already about
+      const origin = !security && inCampus && i === 0 && Math.random() < 0.6 ? this.crowd.spawnOrigin(hour, center.x, center.z, minR, maxR) : null;
+      const rp = origin ? { edge: origin.edge, t: origin.t } : roads.randomPointNear(center.x, center.z, minR, maxR, (e) => e.hw !== 'trunk');
       if (!rp) continue;
-      const { edge: ei, t, x, z } = rp;
+      const { edge: ei, t } = rp;
+      const ea = roads.nodes[roads.edges[ei].a], eb = roads.nodes[roads.edges[ei].b];
+      const x = ea.x + (eb.x - ea.x) * t, z = ea.z + (eb.z - ea.z) * t;
       if (inCampus && !this.world.isInCampus(x, z) && Math.random() < 0.7) continue;
       const npc = new NPC(this.physics, new THREE.Vector3(x, 0, z), undefined, security);
       npc.placeOnRoad(roads, ei, t);
+      if (!security && inCampus) {
+        if (origin) npc.toNode = roads.other(ei, origin.from.node); // walk away from the door
+        this.crowd.assignGoal(npc, hour);
+        npc.onArrive = (n) => this.crowd.arrived(n, this.env.time, this.pedestrians, NPC_TARGET[this.quality]);
+      }
       npc.onPunchPlayer = (n) => this.npcPunchPlayer(n);
       (security ? this.guards : this.npcs).push(npc);
       const ok = await npc.init();
@@ -394,7 +408,8 @@ export class Game {
   private async spawnStartingCrowd() {
     const s = this.world.spawn;
     const jobs: Promise<unknown>[] = [];
-    for (let i = 0; i < Math.min(NPC_TARGET[this.quality], 20); i++) jobs.push(this.spawnNPC(8, i < 8 ? 40 : 90, s));
+    const n = Math.min(this.crowd.target(NPC_TARGET[this.quality], this.env.time), 20);
+    for (let i = 0; i < n; i++) jobs.push(this.spawnNPC(8, i < 8 ? 40 : 90, s));
     await Promise.all(jobs);
     // a gist group standing near the spawn
     this.npcs.slice(0, 3).forEach((n, i) => {
@@ -404,16 +419,34 @@ export class Game {
     });
   }
 
+  /** pedestrians that count toward the schedule's crowd (vendors and riders at posts don't) */
+  get pedestrians() { let n = 0; for (const x of this.npcs) if (!x.post && !x.leaving) n++; return n; }
+
+  private frustum = new THREE.Frustum();
   private manageSpawns() {
     const p = this.player.position;
     this.world.parked?.updateLOD(p.x, p.z);
-    // pedestrians
+    // pedestrians: the campus timetable sets how many are about (see CampusSchedule)
+    const cam = this.r.camera;
+    this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const unseen = (n: NPC) => { const q = n.position; q.y += 1; return !this.frustum.containsPoint(q); };
     for (const n of [...this.npcs]) {
       const d = n.position.distanceTo(p);
-      if (d > 160 || (n.state === 'down' && d > 70)) { n.dispose(); this.npcs.splice(this.npcs.indexOf(n), 1); }
+      // people heading home slip away once nobody is watching
+      const gone = n.leaving && n.upright && n.state !== 'fight' && n.state !== 'chase' && (d > 90 || (d > 30 && unseen(n)));
+      if (d > 160 || (n.state === 'down' && d > 70) || gone) { n.dispose(); this.npcs.splice(this.npcs.indexOf(n), 1); }
     }
-    const night = this.env.isNight ? 0.45 : 1;
-    if (this.npcs.length < NPC_TARGET[this.quality] * night) this.spawnNPC(45, 130, p);
+    const peak = NPC_TARGET[this.quality];
+    const want = this.world.isInCampus(p.x, p.z) ? this.crowd.target(peak, this.env.time) : Math.round(peak * (this.env.isNight ? 0.3 : 0.6));
+    const have = this.pedestrians;
+    this.crowd.refreshPlans(this.npcs, this.env.time);
+    // a class change empties the halls fast: catch up several at a time
+    for (let k = 0; k < Math.min(3, Math.ceil((want - have) / 4)); k++) this.spawnNPC(45, 130, p);
+    if (have > want + 2) {
+      // too many for the hour: send the farthest wanderers home
+      const extra = this.npcs.filter((n) => !n.post && !n.leaving && n.upright).sort((a, b) => b.position.distanceTo(p) - a.position.distanceTo(p));
+      for (const n of extra.slice(0, Math.min(2, have - want))) n.leaving = true;
+    }
     // traffic
     const aiCount = this.traffic.drivers.filter((d) => d.mode === 'cruise').length;
     if (aiCount < TRAFFIC_TARGET[this.quality] * (this.env.isNight ? 0.6 : 1)) this.traffic.spawnNear(p, 90, 260);

@@ -36,7 +36,7 @@ export function baseDensity(hour: number) {
   const h = wrap24(hour);
   const rise = smooth(5.5, 8, h);       // campus wakes up
   const fall = 1 - smooth(18, 22.5, h); // and empties after dark
-  return 0.12 + 0.56 * rise * fall;     // 0.12 at night, 0.68 by day
+  return 0.2 + 0.48 * rise * fall;      // 0.2 at night (readers, night owls), 0.68 by day
 }
 
 /** Share (0..1) of the peak pedestrian count to keep alive at this hour. Peak = 1 at a class change. */
@@ -64,7 +64,7 @@ export function goalWeights(hour: number): Record<Goal, number> {
 /** Where new people come out of: at a class change mostly lecture halls; in the morning the hostels. */
 export function originWeights(hour: number): Record<Goal, number> {
   const h = wrap24(hour), cc = classChange(hour);
-  const morning = smooth(6, 7.5, h) * (1 - smooth(9.5, 11, h));
+  const morning = smooth(6, 7.5, h) * (1 - smooth(8.5, 9.5, h)); // hostels empty before the 8:00 lectures
   const lunchEnd = smooth(13, 14, h) * (1 - smooth(14.5, 15.5, h));
   return {
     lecture: 0.8 + cc * 4 + smooth(16, 17.5, h) * 1.5,

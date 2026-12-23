@@ -44,6 +44,18 @@ export class NPC {
   threat = new THREE.Vector3();
   walkSpeed = rand(1.1, 1.6);
   ready = false;
+  /** walking directions to a destination (RoadGraph.towards); null = wander */
+  goal: Int32Array | null = null;
+  goalNode = -1;
+  goalLabel = '';
+  /** game hour when the current goal was chosen (plans go stale as the day moves on) */
+  goalHour = 0;
+  /** called on reaching goalNode; the game gives a new goal or sends them off */
+  onArrive?: (npc: NPC) => void;
+  /** heading out of the simulation: the game removes them once out of sight */
+  leaving = false;
+  /** vendors and okada riders keep to a fixed spot and return to it after any fuss */
+  post: { x: number; z: number; yaw: number } | null = null;
   /** Set by game: callback when this NPC lands a punch on the player */
   onPunchPlayer?: (npc: NPC) => void;
 
@@ -71,6 +83,17 @@ export class NPC {
   }
   get alive() { return this.state !== 'down' && this.state !== 'gone'; }
   get upright() { return this.state !== 'ragdoll' && this.state !== 'down' && this.state !== 'gone'; }
+
+  setGoal(field: Int32Array | null, node = -1, label = '') { this.goal = field; this.goalNode = node; this.goalLabel = label; }
+
+  /** Stand at a fixed post (vendor, okada rider). */
+  placeAtPost(x: number, z: number, yaw: number) {
+    this.post = { x, z, yaw };
+    this.body.teleport(new THREE.Vector3(x, 0.25, z));
+    this.humanoid.root.position.copy(this.body.feet);
+    this.humanoid.yaw = yaw;
+    this.state = 'idle'; this.timer = Infinity;
+  }
 
   placeOnRoad(roads: RoadGraph, edge: number, t: number) {
     const e = roads.edges[edge];
@@ -113,19 +136,33 @@ export class NPC {
 
     switch (this.state) {
       case 'walk': {
+        if (this.post) {
+          this.target.set(this.post.x, 0, this.post.z);
+          if (this.target.distanceTo(pos) < 0.6) { this.state = 'idle'; this.timer = Infinity; }
+          speed = this.walkSpeed; anim = 'walk';
+          break;
+        }
         const node = roads.nodes[this.toNode];
         this.target.copy(this.sidewalkPoint(roads, node.x, node.z));
         if (this.target.distanceTo(pos) < 1.4) {
-          const ne = roads.nextEdge(this.toNode, this.edge, Math.random, false);
           const from = this.toNode;
+          if (this.goal && from === this.goalNode) {
+            this.goal = null; this.goalLabel = ''; this.state = 'idle'; this.timer = rand(3, 8);
+            this.onArrive?.(this);
+            break;
+          }
+          const toward = this.goal ? this.goal[from] : -1;
+          // mostly the shortest way; now and then a different turn, as people do
+          const ne = toward >= 0 && Math.random() > 0.06 ? toward : roads.nextEdge(from, this.edge, Math.random, false);
           this.edge = ne; this.toNode = roads.other(ne, from);
-          if (Math.random() < 0.04) { this.state = 'idle'; this.timer = rand(3, 9); }
+          if (!this.goal && Math.random() < 0.04) { this.state = 'idle'; this.timer = rand(3, 9); }
         }
         speed = this.walkSpeed; anim = 'walk';
         break;
       }
       case 'idle':
         this.timer -= dt; anim = this.timer > 2 && Math.random() < 0.002 ? 'talk' : 'idle';
+        if (this.post) { anim = Math.random() < 0.004 ? 'talk' : anim; this.face(new THREE.Vector3(pos.x + Math.sin(this.post.yaw), 0, pos.z + Math.cos(this.post.yaw)), dt); }
         if (this.timer <= 0) this.state = 'walk';
         break;
       case 'flee': {
@@ -195,6 +232,7 @@ export class NPC {
   }
 
   resumeWalking(roads: RoadGraph) {
+    if (this.post) { this.state = 'walk'; return; }
     const near = roads.nearestPoint(this.body.feet.x, this.body.feet.z);
     if (near) {
       this.edge = near.edge;
