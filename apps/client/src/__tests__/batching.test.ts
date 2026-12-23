@@ -32,6 +32,23 @@ describe('clear-coat paint folding', () => {
 });
 
 describe('material dedupe', () => {
+  it('keeps per-vertex colours of vertex-coloured parts', () => {
+    const root = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    for (const c of [[1, 0, 0], [0, 0, 1]]) {
+      const g = new THREE.PlaneGeometry(1, 1), n = g.attributes.position.count;
+      g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(Array.from({ length: n }, () => c).flat()), 3));
+      root.add(new THREE.Mesh(g, mat));
+    }
+    mergeByMaterial(root);
+    const meshes = root.children.filter((o) => (o as THREE.Mesh).isMesh) as THREE.Mesh[];
+    expect(meshes.length).toBe(1);
+    const col = meshes[0].geometry.attributes.color;
+    const seen = new Set<string>();
+    for (let i = 0; i < col.count; i++) seen.add(`${col.getX(i)},${col.getZ(i)}`);
+    expect([...seen].sort()).toEqual(['0,1', '1,0']);
+  });
+
   it('merges look-alike materials but keeps protected ones apart', () => {
     const root = new THREE.Group();
     const light = new THREE.MeshStandardMaterial({ color: 0xff0000 });
