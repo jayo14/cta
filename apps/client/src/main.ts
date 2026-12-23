@@ -5,6 +5,13 @@ import { clearSave, loadSave, type SaveData } from './gameplay/Save';
 import { Settings } from './core/Settings';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { startTips } from './ui/LoadingTips';
+// One type system for the whole UI: Barlow Condensed for display text and numbers, Inter for everything else.
+// Both are self-hosted (OFL-1.1) so the HUD looks the same on every machine.
+import '@fontsource/barlow-condensed/600.css';
+import '@fontsource/barlow-condensed/800.css';
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
 
 const settings = new Settings();
 const urlQ = new URLSearchParams(location.search).get('q') as Quality | null;
