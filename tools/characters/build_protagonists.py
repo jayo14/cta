@@ -10,10 +10,11 @@ An STL is bare triangles: no skeleton, colours, materials or UVs. This script ma
 
   1. weld the triangles, stand the figure on the ground facing +Z, in metres
   2. split it into skin, hair, shirt, lower garment and shoes; borders settle into the sculpted hems and hairline
-  3. cut the arms free where the sculpt fuses them to the waist, and cap the holes
+  3. cut the arms free where the sculpt fuses them to the waist, and the legs from the skirt's lining; close the holes
   4. simplify to a game mesh and unwrap it
-  5. bake the sculpt's folds into a normal map, and paint colour, eyes, brows and lips
-  6. skin it to the game's 22 bones from the landmarks in FIGURES
+  5. bake the sculpt's folds into a normal map, and paint skin, hair, eyes, brows and lips; clothes are left
+     pale, with a mask of what is shirt, lower garment and shoe, so the game's wardrobe can colour them
+  6. skin it to the game's 22 bones from the landmarks in FIGURES, plus spring bones for loose cloth and braids
 
 FIGURES holds positions measured on these two sculpts. Another sculpt needs its own numbers.
 """
@@ -38,7 +39,8 @@ FIGURES = {
                     head=(0, 1.575, 0), shoulder=(.035, 1.435, -.03), upperarm=(.178, 1.405, -.045), forearm=(.226, 1.115, -.035),
                     hand=(.240, .885, .022), thigh=(.095, .93, -.015), shin=(.115, .505, -.005), foot=(.14, .095, -.05), toe=(.163, .03, .075)),
         armpit=1.21, crotch=.74, skirt=False,
-        skin=rgb('6e4735'), lips=rgb('6b403a'), hair=rgb('17130f'), shirt=rgb('e6e3dc'), lower=rgb('272a31'), shoe=rgb('1d1e20'),
+        skin=rgb('6e4735'), lips=rgb('6b403a'), hair=rgb('17130f'), 
+        loose=[('hem', 'hips', (0, 1.02, -.02))],
         eye=dict(inner=(.0172, 1.637), top=1.6396, bottom=1.6280, outer=(.0503, 1.6365)),
         brow=[(.0145, 1.6475), (.024, 1.6545), (.036, 1.6595), (.048, 1.660), (.0585, 1.655)], brow_w=.0034,
         mouth=dict(y=1.5648, half=.0355, top=1.5712, bottom=1.5478)),
@@ -48,7 +50,8 @@ FIGURES = {
                     head=(0, 1.49, -.005), shoulder=(.033, 1.355, -.03), upperarm=(.158, 1.325, -.045), forearm=(.212, 1.055, -.03),
                     hand=(.240, .855, .012), thigh=(.09, .88, -.02), shin=(.088, .475, -.015), foot=(.093, .09, -.045), toe=(.105, .03, .07)),
         armpit=1.14, crotch=.72, skirt=True,
-        skin=rgb('7d5240'), lips=rgb('7c4642'), hair=rgb('15110f'), shirt=rgb('e8e2d6'), lower=rgb('46566f'), shoe=rgb('d9d2c4'),
+        skin=rgb('7d5240'), lips=rgb('7c4642'), hair=rgb('15110f'), 
+        loose=[('hem', 'hips', (0, .98, -.01)), ('skirt_front', 'hips', (0, .88, -.02)), ('skirt_back', 'hips', (0, .88, -.02)), ('braids', 'head', (0, 1.535, -.07))],
         eye=dict(inner=(.0183, 1.558), top=1.5620, bottom=1.5512, outer=(.049, 1.5592)),
         brow=[(.0165, 1.5835), (.025, 1.5872), (.036, 1.589), (.047, 1.5868), (.0572, 1.580)], brow_w=.0022,
         mouth=dict(y=1.4925, half=.0265, top=1.4992, bottom=1.4778)),
@@ -58,6 +61,7 @@ WAIST = ([.55, .68, .78, .85, .88, .92, .95, .98, 1.05, 1.10, 1.16], [.215, .213
 ARM_CUT_TOP = 1.10
 
 TRIS, SIZE = 26000, 2048
+CLOTH = .85  # sRGB grey the clothes are painted, for the wardrobe to colour (Dye.ts divides it out)
 smooth = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
 T0 = time.time()
 say = lambda *a: print(f'{time.time() - T0:5.1f}s', *a, flush=True)
@@ -129,11 +133,12 @@ def regions(name, p, t, N):
     return P
 
 
-# ------------------------------------------------------------------ 3. arms fused to the waist
+# ------------------------------------------------------------------ 3. arms fused to the waist, legs to the skirt
 def free_arms(p, t, P):
     lab = P.argmax(1); q = p[t]; c = q.mean(1); l = lab[t]
     near = (np.abs(c[:, 0]) > .13) & (c[:, 1] > .6) & (c[:, 1] < ARM_CUT_TOP)
     mixed = near & (l == SKIN).any(1) & ((l == SHIRT) | (l == LOWER)).any(1)
+    hem = (np.abs(c[:, 0]) < .2) & (c[:, 1] < .66) & (l == SKIN).any(1) & (l == LOWER).any(1); mixed |= hem
     t = t[~mixed]
     # drop crumbs the cut leaves behind
     k, comp = connected_components(graph(edges(t), np.ones(len(edges(t))), len(p)), False); size = np.bincount(comp)
@@ -155,6 +160,15 @@ def free_arms(p, t, P):
             if b == a0: break
             loop.append(b); a = b
         if len(loop) < 3: continue
+        if p[loop, 1].mean() < .66 and (lab[loop] == SKIN).mean() > .5:  # a leg: carry it on up inside the skirt
+            for step in range(4):
+                q = p[loop] if step == 0 else np.array(newp[-len(loop):]); at = q.mean(0); up = at + (q - at) * .985 + [0, .045, 0]; up[:, 1] += (at[1] - q[:, 1]) * .5
+                k0 = len(p) + len(newp); ring = list(range(k0, k0 + len(loop))); n = len(loop); newp += list(up); newP += [np.eye(5)[SKIN]] * n
+                prev = loop if step == 0 else ring0
+                for j in range(n): m = (j + 1) % n; newt += [(prev[j], prev[m], ring[m]), (prev[j], ring[m], ring[j])]
+                ring0 = ring
+            i = len(p) + len(newp); newp.append(up.mean(0)); newP.append(np.eye(5)[SKIN]); loops += 1
+            newt += [(ring0[j], ring0[(j + 1) % n], i) for j in range(n)]; continue
         i = len(p) + len(newp); newp.append(p[loop].mean(0)); newP.append(P[loop].mean(0)); loops += 1
         newt += [(loop[j], loop[(j + 1) % len(loop)], i) for j in range(len(loop))]
     say(f'freed the arms: removed {mixed.sum()} triangles, capped {loops} holes')
@@ -162,14 +176,17 @@ def free_arms(p, t, P):
 
 
 # ------------------------------------------------------------------ shading cues from the sculpt
-def occlusion(p, t, N, rays=40):
-    """How open each vertex is to the sky around it (voxel ray march)."""
+def occlusion(p, t, N, arm, pit, rays=40):
+    """How open each vertex is to the sky around it (voxel ray march). Arms and body do not shade each
+    other below the armpit: that shadow would stay behind on the clothes when an arm moves."""
     vs = .005; lo = p.min(0) - 4 * vs; dim = np.ceil((p.max(0) - lo) / vs).astype(int) + 5
     shell = np.zeros(dim, bool)
     for w in np.random.default_rng(1).dirichlet((1, 1, 1), 14):
         i = ((np.einsum('k,nkj->nj', w, p[t]) - lo) / vs).astype(int); shell[tuple(i.T)] = True
     i = ((p - lo) / vs).astype(int); shell[tuple(i.T)] = True
     out = nd.label(~shell)[0]; solid = out != out[0, 0, 0]
+    v = np.argwhere(solid); near = cKDTree(p).query((v + .5) * vs + lo, workers=-1)[1]; ofarm = np.zeros(dim, bool); ofarm[tuple(v.T)] = arm[near]
+    apart = p[:, 1] < pit - .02
     k = np.arange(rays) + .5; ph = np.arccos(1 - 2 * k / rays); th = np.pi * (1 + 5 ** .5) * k
     D = np.stack([np.cos(th) * np.sin(ph), np.cos(ph), np.sin(th) * np.sin(ph)], 1)
     hit = np.zeros(len(p)); tot = np.zeros(len(p))
@@ -177,7 +194,8 @@ def occlusion(p, t, N, rays=40):
         c = N @ d; f = np.where(c > .1)[0]; blocked = np.zeros(len(f), bool)
         for s in (.014, .022, .032, .045, .06, .08, .105, .135, .17):
             q = ((p[f] + N[f] * .006 + d * s - lo) / vs).astype(int); ok = ((q >= 0) & (q < dim)).all(1)
-            blocked[ok] |= solid[tuple(q[ok].T)]
+            i = tuple(q[ok].T); fo = f[ok]
+            blocked[ok] |= solid[i] & ((ofarm[i] == arm[fo]) | ~apart[fo] & (s < .04))
         hit[f] += c[f] * blocked; tot[f] += c[f]
     return 1 - hit / np.maximum(tot, 1e-6)
 
@@ -231,7 +249,7 @@ def weights(fig, p, P, arm):
     # legs: a hip crease that rises outwards, and a soft split across cloth that spans both legs
     hip = J['thigh'][1]; line = fig['crotch'] + .02 + (hip + .03 - fig['crotch']) * np.clip(ax / .16, 0, 1)
     leg = 1 - smooth(-.075, .075, y - line); split = .085 if fig['skirt'] else .03
-    skin_leg = (lab == SKIN) & (y < .6) | (lab == SHOE)
+    skin_leg = (lab == SKIN) & (y < .78) | (lab == SHOE)
     right = smooth(-split, split, x); right = np.where(skin_leg | (y < .5), (x > 0) * 1.0, right)
     if fig['skirt']: leg = np.where(lab == LOWER, leg * (1 - .12 * smooth(.09, 0, ax)), leg)
     leg = np.where(lab == SHIRT, leg * .4, leg)  # a shirt hangs from the waist; it only half follows a lifted thigh
@@ -251,7 +269,20 @@ def weights(fig, p, P, arm):
     W = np.maximum(W, 0); return W / W.sum(1, keepdims=True)
 
 
-# ------------------------------------------------------------------ 5. baking and paint
+def loosen(fig, p, P, W):
+    """Give part of the loose cloth and the hanging braids to spring bones, which the game swings."""
+    x, y, z = p.T; lab = P.argmax(1); out = np.hstack([W, np.zeros((len(p), len(fig['loose'])))])
+    drape = smooth(.87, .72, y) * (lab == LOWER)  # front and back panels, which the leading and trailing leg push
+    for k, (name, _, at) in enumerate(fig['loose']):
+        w = {'hem': lambda: .55 * smooth(at[1] - .01, at[1] - .13, y) * (lab == SHIRT),
+             'skirt_front': lambda: .82 * drape * smooth(-.06, .06, z - at[2]),
+             'skirt_back': lambda: .82 * drape * smooth(.06, -.06, z - at[2]) / (1 - .82 * drape * smooth(-.06, .06, z - at[2])),
+             'braids': lambda: .95 * smooth(at[1], at[1] - .05, y) * smooth(-.05, -.07, z) * (lab == HAIR)}[name]()
+        out *= (1 - w)[:, None]; out[:, len(BONES) + k] = w; say(f'{name}: {(w > .05).sum()} vertices swing')
+    return out
+
+
+# ------------------------------------------------------------------ 5. textures
 def noise3(q, freq, seed=0):
     """Value noise, -1..1."""
     g = np.random.default_rng(seed).uniform(-1, 1, (32, 32, 32)); f = q * freq; i = np.floor(f).astype(int); u = f - i; u = u * u * (3 - 2 * u); r = 0
@@ -310,22 +341,22 @@ def paint(fig, q, n, P, ao, cav, shirt):
     ix, iy = e['inner']; ox, oy = e['outer']; k = np.clip((ax - ix) / (ox - ix), 0, 1); base = iy + (oy - iy) * k
     upper = base + (e['top'] - (iy + oy) / 2) * np.sin(np.pi * k ** .9) ** .75; lower = base + (e['bottom'] - (iy + oy) / 2) * np.sin(np.pi * k ** .95) ** .8
     inside = soft(upper - y, .0005) * soft(y - lower, .0005) * (ax > ix) * (ax < ox) * (z > .05)
-    r = np.hypot(ax - ex, y - (ey + .0016)); white = np.array([.66, .615, .57]) * (1 - .35 * np.abs(k - .5) ** 1.5 * 2)[:, None]
-    white = white * (.62 + .38 * smooth(0, .0045, upper - y))[:, None]  # shadow of the lid
-    iris = mix(np.tile(np.array([.20, .115, .07]), (len(q), 1)), np.array([.07, .045, .035]), smooth(.0040, .0060, r) + 0 * r)
+    r = np.hypot(ax - ex, y - (ey + .0016)); white = np.array([.86, .82, .78]) * (1 - .35 * np.abs(k - .5) ** 1.5 * 2)[:, None]
+    white = white * (.74 + .26 * smooth(0, .0035, upper - y))[:, None]  # shadow of the lid
+    iris = mix(np.tile(np.array([.27, .15, .085]), (len(q), 1)), np.array([.07, .045, .035]), smooth(.0040, .0060, r) + 0 * r)
     ball = mix(white, iris, smooth(.0068, .0060, r)); ball = mix(ball, np.array([.012, .01, .01]), smooth(.0030, .0024, r))
-    ball = mix(ball, np.array([.92, .92, .92]), smooth(.0011, .0006, np.hypot(x - np.sign(x) * ex + .0016, y - ey - .0036)))
+    ball = mix(ball, np.array([1.0, 1.0, 1.0]), smooth(.0016, .0010, np.hypot(x - np.sign(x) * ex + .0018, y - ey - .0036)))
     skin = mix(skin, ball, inside)
     lash = np.exp(-((y - upper - .0002) / .0008) ** 2) * (ax > ix + .001) * (ax < ox + .0015) * (z > .05)
     skin = mix(skin, np.array([.03, .02, .02]), lash * .92)
     skin = mix(skin, fig['skin'] * .42, np.exp(-((y - lower) / .0007) ** 2) * (ax > ix) * (ax < ox) * (z > .05) * .7)
 
     hair = fig['hair'] * (1 + .30 * noise3(q, 520, 7) + .25 * mid)[:, None]
-    shirt_c = fig['shirt'] * (1 + .012 * fine + .012 * big)[:, None]
+    shirt_c = np.full(3, CLOTH) * (1 + .012 * fine + .012 * big)[:, None]
     twill = np.sin((ax * .8 + y + z * .6) * 2 * np.pi / .0032)
     fade = smooth(.0, .9, cav) * .5 + .12 * big + .10 * np.exp(-((y - .62) / .13) ** 2) * smooth(.2, .9, n[:, 2])
-    lower_c = fig['lower'] * (1 + .05 * twill + .10 * fine + .55 * fade)[:, None]
-    shoe = fig['shoe'] * (1 + .03 * mid)[:, None]
+    lower_c = np.full(3, CLOTH) * (1 + .03 * twill + .05 * fine + .16 * fade)[:, None]
+    shoe = np.full(3, CLOTH) * (1 + .03 * mid)[:, None]
     # soft-edged regions; the hairline fades over a few millimetres like clipped stubble
     w = np.stack([P[:, k] for k in range(5)], 1); order = np.argsort(-w, 1); a, b = order[:, 0], order[:, 1]
     gap = w[np.arange(len(q)), a] - w[np.arange(len(q)), b]; layers = np.stack([skin, hair, shirt_c, lower_c, shoe], 1)
@@ -334,38 +365,51 @@ def paint(fig, q, n, P, ao, cav, shirt):
     col = ca + (cb - ca) * (.5 * smooth(1, 0, gap / reach))[:, None]
     # contact shading: enough to seat the folds, not enough to fight the game's own light
     shade = (.50 + .50 * np.clip(ao * 1.25, 0, 1)) * (1 + .16 * np.clip(cav, -1, .6))
-    lit = inside > .5; shade = np.where(lit, np.maximum(shade, .9), shade)
-    return np.clip(col * shade[:, None], 0, 1)
+    lit = inside > .5; shade = np.where(lit, np.maximum(shade, 1), shade)
+    # the armpit of a hanging arm is the deepest fold in the sculpt, and it opens when the arm lifts
+    pit = (P[:, SHIRT] > 0) * np.exp(-((y - fig['armpit'] - .02) / .07) ** 2) * smooth(.09, .13, ax); shade = shade + (np.maximum(shade, .9) - shade) * pit
+    # which wardrobe item each texel belongs to: red shirt, green lower garment, blue shoes; white marks the eyes
+    own = 1 - .5 * smooth(1, 0, gap / .12); item = lambda r: np.where(a == r, own, np.where(b == r, 1 - own, 0))
+    mask = np.stack([item(SHIRT), item(LOWER), item(SHOE)], 1); mask = np.where(inside[:, None] > .5, 1, mask)
+    return np.clip(col * shade[:, None], 0, 1), mask
 
 
-def bake(fig, hi, lo_p, lo_n, uv, tri, group, tri_group):
+def bake(fig, hi, lo_p, lo_n, uv, tri, group):
+    """`group` and hi's last entry: 1 for shirt, plus twice the number of the separate piece (body, each leg...) it is on."""
+    tri_group = group[tri[:, 0]]
     owner, bary = raster(uv, tri); yy, xx = np.where(owner >= 0); k = owner[yy, xx]; b = bary[yy, xx][:, :, None]
     pos = (lo_p[tri[k]] * b).sum(1); n = (lo_n[tri[k]] * b).sum(1); n /= np.linalg.norm(n, axis=1, keepdims=True); g = tri_group[k]
     p, N, P, ao, cav, hg = hi; F = np.c_[N, P, ao, cav]; out = np.zeros((len(pos), F.shape[1]))
-    for s in (0, 1):  # shirt samples only shirt, the rest only the rest
-        sel = np.where(g == s)[0]; ids = np.where(hg == s)[0]; d, i = cKDTree(p[ids]).query(pos[sel], k=6, workers=-1); i = ids[i]
+    for s in np.unique(g):  # shirt samples only shirt, a leg only that leg, and so on
+        sel = np.where(g == s)[0]; ids = np.where(hg == s)[0]; ids = ids if len(ids) >= 6 else np.where(hg % 2 == s % 2)[0]; d, i = cKDTree(p[ids]).query(pos[sel], k=6, workers=-1); i = ids[i]
         w = np.maximum((N[i] * n[sel][:, None]).sum(2), .02) ** 2 / (d ** 2 + 2e-7); w /= w.sum(1, keepdims=True); out[sel] = np.einsum('ij,ijk->ik', w, F[i])
     hn = out[:, :3] / np.maximum(np.linalg.norm(out[:, :3], axis=1, keepdims=True), 1e-9)
     # fine relief the sculpt lacks: curls in the hair, weave in the cloth
-    P5 = out[:, 3:8]; curl = np.where((P5.argmax(1) == HAIR) & (g == 0), 1, 0)
+    P5 = out[:, 3:8]; curl = np.where((P5.argmax(1) == HAIR) & (g % 2 == 0), 1, 0)
     grad = np.stack([noise3(pos + o, 330, 11) for o in np.eye(3) * .0008], 1) - noise3(pos, 330, 11)[:, None]; hn = hn - grad * curl[:, None] * 1.1
-    hn /= np.linalg.norm(hn, axis=1, keepdims=True)
+    hn /= np.maximum(np.linalg.norm(hn, axis=1, keepdims=True), 1e-9); hn = np.where(np.isfinite(hn), hn, n)
     # tangent frame as three.js derives it: along +u, and up the image
     q, t2 = lo_p[tri], uv[tri]; e1, e2 = q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]; d1, d2 = t2[:, 1] - t2[:, 0], t2[:, 2] - t2[:, 0]
     det = d1[:, 0] * d2[:, 1] - d2[:, 0] * d1[:, 1]; det = np.where(np.abs(det) < 1e-14, 1e-14, det)[:, None]
     T = ((e1 * d2[:, 1:] - e2 * d1[:, 1:]) / det)[k]; B = -((e2 * d1[:, :1] - e1 * d2[:, :1]) / det)[k]
     T -= n * (T * n).sum(1, keepdims=True); T /= np.linalg.norm(T, axis=1, keepdims=True); B -= n * (B * n).sum(1, keepdims=True); B /= np.linalg.norm(B, axis=1, keepdims=True)
     nm = np.stack([(hn * T).sum(1), (hn * B).sum(1), np.maximum((hn * n).sum(1), .15)], 1); nm /= np.linalg.norm(nm, axis=1, keepdims=True)
-    col = paint(fig, pos, hn, P5, out[:, 8], out[:, 9], g == 1)
+    col, mask = paint(fig, pos, hn, P5, out[:, 8], out[:, 9], g % 2 == 1)
     near = nd.distance_transform_edt(owner < 0, return_distances=False, return_indices=True)  # bleed past the seams
     def image(v):
         im = np.zeros((SIZE, SIZE, 3)); im[yy, xx] = v; return Image.fromarray((im[tuple(near)] * 255 + .5).clip(0, 255).astype(np.uint8))
     say(f'baked {SIZE}px, {len(pos) / SIZE ** 2:.0%} of the atlas used')
-    return image(col), image(nm * .5 + .5)
+    return image(col), image(nm * .5 + .5), image(mask).resize((SIZE // 2, SIZE // 2), Image.BOX)
 
 
 class Part:
     alpha, double = 'opaque', False
+
+
+def arm_skin(fig, p, P):
+    """Forearms and hands: skin between the hip and the armpit that is not a leg inside a skirt."""
+    x, y, z = p.T; leg = (np.hypot(np.abs(x) - .09, z + .015) < .115) & (y < .80)
+    return (P.argmax(1) == SKIN) & (y > .6) & (y < fig['armpit'] + .05) & ~leg
 
 
 def main(name, stl, out):
@@ -378,7 +422,8 @@ def main(name, stl, out):
     ue, inv = np.unique(e, axis=0, return_inverse=True); tot = np.bincount(inv); shirt = np.bincount(inv, eg); be = ue[(shirt > 0) & (shirt < tot)]
     A = averaging(be, np.ones(len(be)), len(p)); rim = np.unique(be)
     for _ in range(12): p[rim] = .5 * p[rim] + .5 * (A @ p)[rim]
-    N = normals(p, t); ao, cav = occlusion(p, t, N), cavity(p, t, N); say('occlusion')
+    N = normals(p, t); arm = arm_skin(fig, p, P); piece = connected_components(graph(edges(t), np.ones(len(edges(t))), len(p)), False)[1]
+    ao, cav = occlusion(p, t, N, arm, fig['armpit']), cavity(p, t, N); say('occlusion')
 
     # the head and hands get more triangles and more texels than their size would earn them
     neck = fig['joints']['neck'][1]; piv = np.array([0, neck + .04, 0]); wrist = fig['joints']['hand'][1]
@@ -386,21 +431,21 @@ def main(name, stl, out):
         return lambda q: piv + (q - piv) * (1 + (f - 1) * smooth(neck + .01, neck + .06, q[:, 1]))[:, None]
     src, g, tri = simplify(p, N, tg, t, grow(1.9)); lp, ln = p[src], N[src]; say(f'simplified to {len(tri)} triangles')
     import xatlas
-    big = grow(2.3)(lp); hands = (P[src].argmax(1) == SKIN) & (lp[:, 1] > .6) & (lp[:, 1] < wrist + .08)
+    big = grow(2.3)(lp); hands = arm_skin(fig, lp, P[src]) & (lp[:, 1] < wrist + .08)
     at = np.stack([np.sign(lp[:, 0]) * fig['joints']['hand'][0], np.full(len(lp), wrist), np.full(len(lp), fig['joints']['hand'][2])], 1)
     big += (lp - at) * (.35 * smooth(wrist + .07, wrist - .02, lp[:, 1]) * hands)[:, None]
     atlas = xatlas.Atlas(); atlas.add_mesh(big.astype('f4'), tri.astype('u4'), ln.astype('f4'))
     co, po = xatlas.ChartOptions(), xatlas.PackOptions(); co.max_iterations = 3; co.normal_seam_weight = 1; po.resolution = SIZE; po.padding = 5; po.bilinear = True
     atlas.generate(co, po); vm, tri, uv = atlas[0]; tri = tri.astype(int); vm = vm.astype(int); uv = uv.astype(float) * [atlas.width / max(atlas.width, atlas.height), atlas.height / max(atlas.width, atlas.height)]
     lp, ln, g, src = lp[vm], ln[vm], g[vm], src[vm]; say(f'unwrapped: {atlas.chart_count} charts, {len(lp)} vertices')
-    col, nm = bake(fig, (p, N, P, ao, cav, (P[:, SHIRT] > .45).astype(int)), lp, ln, uv, tri, g, g[tri[:, 0]])
+    col, nm, mask = bake(fig, (p, N, P, ao, cav, (P[:, SHIRT] > .45) + 2 * piece), lp, ln, uv, tri, g + 2 * piece[src])
 
     # skin on the welded game mesh, relaxed so joints bend softly
     _, first, weld = np.unique(np.round(lp, 6), axis=0, return_index=True, return_inverse=True); weld = weld.ravel(); wp, wP = lp[first], P[src[first]]
-    arm = (wP.argmax(1) == SKIN) & (wp[:, 1] < fig['armpit'] + .05) & (wp[:, 1] > .6)
+    arm = arm_skin(fig, wp, wP)
     W = weights(fig, wp, wP, arm); e = edges(weld[tri]); e = e[e[:, 0] != e[:, 1]]; A = averaging(e, 1 / (np.linalg.norm(wp[e[:, 0]] - wp[e[:, 1]], axis=1) + .003), len(wp))
     for _ in range(5): W = .5 * W + .5 * (A @ W)
-    W = W[weld]
+    W = loosen(fig, wp, wP, W)[weld]
 
     J = np.zeros((len(BONES), 3))
     for b, i in BI.items():
@@ -408,9 +453,9 @@ def main(name, stl, out):
     parts = []
     for s, nme in ((1, 'cloth'), (0, 'skin_body')):  # outfits dye `cloth` and leave anything named skin alone
         q = tri[g[tri[:, 0]] == s]; use, inv = np.unique(q, return_inverse=True); o = Part(); o.name, o.tri = nme, inv.reshape(-1, 3)
-        o.pos, o.nrm, o.uv, o.W, o.mask = lp[use], ln[use], uv[use], W[use], np.tile([1.0 * s, 0], (len(use), 1)); o.tex, o.normal_tex, o.rough = col, nm, .82
+        o.pos, o.nrm, o.uv, o.W, o.mask = lp[use], ln[use], uv[use], W[use], np.tile([1.0 * s, 0], (len(use), 1)); o.tex, o.normal_tex, o.mask_tex, o.rough = col, nm, mask, .82
         parts.append(o)
-    write_glb(Path(out), parts, J, 'cta build_protagonists.py', "Sculpt supplied by the project owner")
+    write_glb(Path(out), parts, J, 'cta build_protagonists.py', "Sculpt generated with Meshy by the project owner", fig['loose'])
     say('done'); return col, nm
 
 
