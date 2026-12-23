@@ -16,11 +16,12 @@ import { buildShadeTrees } from './Trees';
 import { Foliage, proxyFor } from './Foliage';
 import { PROFILES, type GraphicsProfile } from '../render/Profiles';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { materials } from '../render/MaterialLibrary';
 import { Physics, RAPIER, L, groups, ALL } from '../physics/Physics';
 import { loadGLTF, loadJSON } from '../core/Assets';
 import { pointInPolygon, rng } from '../core/math';
 import {
-  WALL_STYLES, windowGlowTexture, longSpanTexture, asphaltTexture, concreteTexture, groundTexture, roadTexture, signTexture, wallTexture, zincTexture,
+  WALL_STYLES, windowGlowTexture, longSpanTexture, concreteTexture, groundTexture, signTexture, wallTexture, zincTexture,
 } from './Textures';
 import { RoadGraph } from './RoadGraph';
 
@@ -285,20 +286,15 @@ export class OSMWorld {
   }
 
   private buildRoads(features: Feature[]) {
-    const tex = roadTexture();
-    const mat = new THREE.MeshStandardMaterial({
-      map: tex, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    });
+    // carriageway and junctions share the asphalt surface; their UVs are in metres (see the road quads below)
+    const mat = materials.get('asphalt', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'road');
     const dirtMat = new THREE.MeshStandardMaterial({
       color: 0x9b6b47, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
       map: groundTexture(),
     });
     this.roadMats.push(mat);
-    const junctionMat = new THREE.MeshStandardMaterial({
-      map: asphaltTexture(), color: 0xd8d4cf, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
-    });
+    const junctionMat = materials.get('asphalt', { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }, 'junction');
     this.roadMats.push(junctionMat);
-    (junctionMat.map as THREE.Texture).repeat.set(1 / 8, 1 / 8);
 
     const asphalt = new GeoBuf(), dirt = new GeoBuf();
     const streets: Street[] = [];
@@ -335,8 +331,8 @@ export class OSMWorld {
           const A2 = new THREE.Vector3(a[0] - offA[0] * hwid, y, a[1] - offA[1] * hwid);
           const B1 = new THREE.Vector3(b[0] + offB[0] * hwid, y, b[1] + offB[1] * hwid);
           const B2 = new THREE.Vector3(b[0] - offB[0] * hwid, y, b[1] - offB[1] * hwid);
-          const v0 = vAcc / 10, v1 = (vAcc + len) / 10;
-          buf.quad(A2, B2, B1, A1, up, [1, v0, 1, v1, 0, v1, 0, v0]);
+          const v0 = vAcc, v1 = vAcc + len;
+          buf.quad(A2, B2, B1, A1, up, [width, v0, width, v1, 0, v1, 0, v0]);
           vAcc += len;
           // occupancy
           for (let t = 0; t <= len; t += 1.5) {
