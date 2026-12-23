@@ -66,7 +66,7 @@ export class Dye {
         }`)
         // eyes are wet: a tight highlight, and a little light of their own so they do not sink into the sockets
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.22, dEye);')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * dEye * 0.10;');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * dEye * 0.2;');
     };
     mat.customProgramCacheKey = () => 'lead-dye';
     return mat;

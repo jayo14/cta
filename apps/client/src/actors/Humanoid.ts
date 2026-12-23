@@ -161,7 +161,7 @@ export class Humanoid {
     if (l.bag.kind === 'backpack') {
       const pack = backpackMesh(l.bag.color, false); pack.position.set(0, chest.y - 0.09, chest.z - 0.165); pack.rotation.x = 0.06;
       this.root.add(pack); this.root.updateMatrixWorld(true); spine3.attach(pack); parts.push(pack);
-      for (const x of [-0.105, 0.105]) { const s = strap(cloth, new THREE.Vector3(x, chest.y, 0), new THREE.Vector3(1, 0, 0), 0.045, strapMat, (p) => p.y > chest.y - 0.17 && p.z > -0.15); if (s) parts.push(s); }
+      for (const x of [-0.115, 0.115]) { const s = strap(cloth, new THREE.Vector3(x, chest.y, 0), new THREE.Vector3(1, 0.42 * Math.sign(x), 0), 0.042, strapMaterial(l.bag.color), (p) => p.y > chest.y - 0.4 && p.z > -0.15); if (s) parts.push(s); }
     } else {
       const from = new THREE.Vector3(-0.1, chest.y + 0.17, 0), to = new THREE.Vector3(0.2, hip.y - 0.02, 0), d = to.clone().sub(from);
       const s = strap(cloth, from, new THREE.Vector3(-d.y, d.x, 0), 0.026, strapMaterial(l.bag.color), (p) => p.y > hip.y - 0.02); if (s) parts.push(s);
