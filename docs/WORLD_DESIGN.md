@@ -29,6 +29,11 @@ The Commons photos above are **CC BY-SA 4.0**. We may use them as *reference*, s
 `public/data/campus-places.json` assigns names to large footprints (Senate, University Library, Multipurpose Hall, hostels, colleges and so on). **These are guesses based on size and position, not facts.** Before Milestone 1 can claim authenticity, someone who knows the campus should mark the real buildings on the map.
 
 **Labelling tool (built):** open the game with `?placeedit`, walk or drive to a building, aim the centre dot at it and press **B**. A form sets the name, role, floors and facade style. Edits are saved in the browser and applied on reload. **Export JSON** downloads a complete `campus-places.json` to copy into `apps/client/public/data/` and commit. Open Buildings footprints have ids like `ob:6FR4…` and can be labelled the same way.
+**Campus life (M4) assumptions, not verified:**
+- Lectures change on the hour from 08:00 to 17:00. The real LASUSTECH timetable is not known; adjust `src/gameplay/CampusSchedule.ts` if a student says otherwise.
+- The okada park sits just outside the main gate. Its position, and whether okadas still operate there under Lagos State's commercial motorcycle restrictions, needs a local's confirmation.
+- The cafeteria kiosks, gate traders (pure water, snacks) and prices (₦50 sachet water up to ₦500 suya) are typical of Lagos campuses, not observed at LASUSTECH.
+- Car-park contents are generated: the three OSM `amenity=parking` areas are filled to about half with bays laid along each lot's longest edge.
 - Until then, the in-game signage for unverified buildings is kept generic ("COLLEGE OF …" fascia only where confirmed).
 
 ### Building footprints: OSM + Google Open Buildings
