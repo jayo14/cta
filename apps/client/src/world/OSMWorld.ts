@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GeoBuf } from './GeoBuf';
 import { buildStreetDressing, type Street } from './StreetDressing';
 import { buildCampusFence } from './CampusGate';
+import { buildLibrary, type Landmark } from './Library';
 import { buildMainGate, type MainGate } from './MainGate';
 import { buildShadeTrees } from './Trees';
 import { Foliage, proxyFor } from './Foliage';
@@ -168,6 +169,7 @@ export class OSMWorld {
   /** one-way carriageways (the slip roads around the gate island use these) */
   private onewayLines: V2[][] = [];
   gate?: MainGate;
+  library?: Landmark;
   /** distance-LODed vegetation (see Foliage.ts) */
   foliage = new Foliage();
 
@@ -666,7 +668,7 @@ export class OSMWorld {
   }
 
   private addSign(b: Building) {
-    if (!b.name) return;
+    if (!b.name || b.role === 'library') return; // the library carries its own canopy sign
     // Put the sign on the longest wall, just above the top floor
     let best = 0, bi = 0;
     for (let i = 0; i < b.pts.length; i++) {
@@ -698,6 +700,11 @@ export class OSMWorld {
     const gate = buildMainGate(ctx, { oneway: this.onewayLines });
     this.gate = gate;
     this.glowMats.push(...gate.glowMats);
+    const lib = this.named.find((b) => b.role === 'library');
+    if (lib) {
+      this.library = buildLibrary(ctx, lib.pts, lib.height);
+      this.glowMats.push(...this.library.glowMats);
+    }
   }
 
 
@@ -765,6 +772,7 @@ export class OSMWorld {
     }
     const P = this.profile;
     buildShadeTrees(shade, this.foliage, { near: P.foliageNear, far: P.foliageFar, shadow: P.foliageShadow });
+    for (const [x, z] of this.library?.palms ?? []) { palms.push(tr(x, z, 1)); addTrunk(x, z, 0.25); }
     await Promise.all([
       this.instancedModel('/assets/nature/PalmTree_1.glb', palms.filter((_, i) => i % 2 === 0), 9),
       this.instancedModel('/assets/nature/PalmTree_3.glb', palms.filter((_, i) => i % 2 === 1), 8),
@@ -817,7 +825,8 @@ export class OSMWorld {
   }
 
   /** Light up lamps at night; real point lights follow the nearest lamps to the camera. */
-  updateLights(daylight: number, focus: THREE.Vector3, dt = 0) {
+  updateLights(daylight: number, focus: THREE.Vector3, dt = 0, hour = 12) {
+    this.library?.update(hour);
     this.foliage.update(dt, focus);
     this.gate?.update(dt);
     const night = 1 - Math.min(1, daylight * 2.5);
