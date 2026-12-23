@@ -57,10 +57,10 @@ export class Player {
     this.gun.visible = false;
   }
 
-  async init(modelUrl: string, fallbackUrl: string) {
-    const ok = await this.humanoid.init(modelUrl, 1.78);
+  async init(modelUrl: string, fallbackUrl: string, height = 1.78) {
+    const ok = await this.humanoid.init(modelUrl, height);
     // The stand-in model gets a fixed skin tone; the user's own protagonist keeps its materials.
-    if (!ok) await this.humanoid.init(fallbackUrl, 1.78, undefined, new THREE.Color(0x4a2c1a));
+    if (!ok) await this.humanoid.init(fallbackUrl, height, undefined, new THREE.Color(0x4a2c1a));
     this.attachWeapons();
   }
 

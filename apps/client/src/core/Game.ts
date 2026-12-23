@@ -111,7 +111,7 @@ export class Game {
     this.player = new Player(this.physics, this.world.spawn);
     const custom = `/assets/characters/protagonist/${gender}.glb`;
     const fallback = `/assets/characters/npc/${gender === 'male' ? 'man_Casual2' : 'woman_Casual'}.glb`;
-    await this.player.init(custom, fallback);
+    await this.player.init(custom, fallback, gender === 'male' ? 1.78 : 1.68);
     this.scene.add(this.player.humanoid.root);
     this.player.humanoid.root.position.copy(this.world.spawn);
     this.player.humanoid.yaw = this.world.spawnYaw + Math.PI;
