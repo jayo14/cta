@@ -51,6 +51,10 @@ export class Ground {
     focus: { value: new THREE.Vector2() }, reach: { value: 30 }, time: { value: 0 },
   };
 
+  private material: THREE.MeshStandardMaterial;
+  private relief: THREE.Texture | null = null;
+  private simple = false;
+
   constructor(private half: { x: number; z: number }) {
     this.uniforms.wearHalf.value.set(half.x, half.z);
     const blank = new THREE.DataTexture(new Uint8Array([90]), 1, 1, THREE.RedFormat); blank.needsUpdate = true;
@@ -60,7 +64,7 @@ export class Ground {
     const fallback = tile(groundTexture(), 45, true);
     const mat = new THREE.MeshStandardMaterial({ map: fallback, roughness: 1 });
     L.load('/assets/textures/grass/color.jpg', (t) => { mat.map = tile(t, 2.4, true); mat.needsUpdate = true; fallback.dispose(); });
-    L.load('/assets/textures/grass/normal.jpg', (t) => { mat.normalMap = tile(t, 2.4, false); mat.normalScale.setScalar(0.8); mat.needsUpdate = true; });
+    L.load('/assets/textures/grass/normal.jpg', (t) => { this.relief = tile(t, 2.4, false); mat.normalScale.setScalar(0.8); this.setSimple(this.simple); });
     L.load('/assets/textures/soil/color.jpg', (t) => { this.uniforms.soilMap.value = tile(t, 1, true); this.uniforms.soilReady.value = 1; });
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.uniforms);
@@ -68,7 +72,11 @@ export class Ground {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = (modelMatrix * vec4(position, 1.0)).xz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vGround; uniform sampler2D soilMap; uniform float soilReady;${BARE}`)
         .replace('#include <map_fragment>', /* glsl */`
-          vec3 grass = mix(texture2D(map, vMapUv).rgb, texture2D(map, vMapUv * 0.23 + 0.31).rgb, 0.45);
+          #ifdef SIMPLE
+            vec3 grass = texture2D(map, vMapUv * 0.7).rgb;
+          #else
+            vec3 grass = mix(texture2D(map, vMapUv).rgb, texture2D(map, vMapUv * 0.23 + 0.31).rgb, 0.45);
+          #endif
           float broad = texture2D(groundNoise, vGround / 173.0).r, mid = texture2D(groundNoise, vGround / 23.0 + 0.4).r;
           // lawns are never one green: dry yellow patches, lush hollows
           grass *= mix(vec3(0.95, 0.98, 0.78), vec3(1.62, 1.22, 0.85), smoothstep(0.35, 0.68, broad * 0.6 + mid * 0.4));
@@ -82,6 +90,15 @@ export class Ground {
     const pos = geo.attributes.position, uv = geo.attributes.uv;
     for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i), -pos.getZ(i));
     this.mesh = new THREE.Mesh(geo, mat); this.mesh.receiveShadow = true; this.mesh.name = 'ground';
+    this.mesh.renderOrder = 4; // after everything standing or lying on it, so hidden ground is never shaded
+    this.material = mat;
+  }
+
+  /** Low graphics: no relief map and fewer texture reads per pixel (the ground fills half the screen). */
+  setSimple(on: boolean) {
+    this.simple = on; const m = this.material;
+    m.normalMap = on ? null : this.relief; m.defines = { ...m.defines }; if (on) m.defines.SIMPLE = 1; else delete m.defines.SIMPLE;
+    m.needsUpdate = true;
   }
 
   /** Call once the map's occupancy is final. */
