@@ -534,7 +534,7 @@ export class Game {
       p.update(dt, input, this.cam);
     }
     if (this.placeEditor) this.placeEditor.update(input.wasPressed('KeyB'));
-    if (input.wasPressed('KeyP')) this.hud.helpVisible = !this.hud.helpVisible;
+    if (input.wasPressed('KeyP') || input.wasPressed('F1')) { input.consume('F1'); this.hud.helpVisible = !this.hud.helpVisible; }
     if (input.wasPressed('KeyT')) { this.env.time = (this.env.time + 1) % 24; this.hud.notify(`Time skipped to ${this.env.hourString}`, 1500); }
     if (this.mission.ringing) {
       if (input.wasPressed('KeyE')) { input.consume('KeyE'); this.mission.event('answer'); }
