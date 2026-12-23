@@ -2,6 +2,7 @@ import type { SaveData } from '../gameplay/Save';
 import type { Settings } from '../core/Settings';
 import { SettingsPanel } from './SettingsPanel';
 import { startTips } from './LoadingTips';
+import { LOGO } from './logo';
 import { BANNERS, COVER, TILES, art } from './titleArt';
 
 export interface Choice { gender: 'male' | 'female'; save?: SaveData }
@@ -13,7 +14,7 @@ const LEADS = [
 
 const FICTION = 'A work of fiction, not connected with the university or with Rockstar Games. Map data © OpenStreetMap contributors.';
 const CREDITS = 'Map data © OpenStreetMap contributors (ODbL); extra building footprints from Google Open Buildings (ODbL). Characters &amp; animations: Quaternius (CC0). Props &amp; sounds: Kenney (CC0). Lead models: created with Meshy (CC BY 4.0), rigged, coloured and textured for this game.';
-const logo = '<div class="f-logo"><b>CTA</b><span>Campus Theft Auto</span></div>';
+const logo = `<div class="f-logo">${LOGO}</div>`;
 /** seconds each banner is on screen */
 const HOLD = 11;
 
@@ -34,10 +35,9 @@ export class Front {
   loading() {
     const n = BANNERS.length;
     this.el.innerHTML = `<div class="f-banners" style="--n:${n}">${BANNERS.map((b, i) => `
-      <div class="f-banner" style="animation-duration:${n * HOLD}s;animation-delay:${i * HOLD}s">
+      <div class="f-banner${b.figure ? '' : ' whole'}" style="animation-duration:${n * HOLD}s;animation-delay:${i * HOLD}s">
         <div class="f-frame"><img src="${art(b.back)}" alt=""></div>
-        <img class="f-fig" style="left:${b.x}%" src="${art(b.figure)}" alt="">
-        <div class="f-who"><b>${b.name}</b><span>${b.line}</span></div>
+        ${b.figure ? `<img class="f-fig" style="left:${b.x ?? 50}%" src="${art(b.figure)}" alt="">` : ''}
       </div>`).join('')}</div>${logo}
       <div class="f-status"><div class="f-load"><i class="f-spin"></i><span id="f-pct"></span></div><div id="f-step"></div></div>
       <div id="loading-tip"></div>
@@ -81,9 +81,9 @@ export class Front {
   private title(saved: SaveData | null): Promise<boolean> {
     this.el.className = 'on-title';
     this.el.innerHTML = `${COVER ? `<img class="f-cover" src="${art(COVER)}" alt="">` : `<div class="f-tiles">${TILES.map((t, i) => `
-      <div class="f-tile" style="grid-column:${t.area[0]}/span ${t.area[1]};grid-row:${t.area[2]}/span ${t.area[3]};--i:${i}">
+      <div class="f-tile" style="grid-column:${t.area[0]}/span ${t.area[1]};grid-row:${t.area[2]}/span ${t.area[3]};--i:${i}"><div>
         <img class="f-back" style="object-position:${t.pos ?? 'center'}" src="${art(t.back)}" alt="">
-        ${t.figure ? `<img class="f-man" style="height:${t.size}%;left:${t.x}%;bottom:${-t.drop!}%;--flip:${t.flip ? -1 : 1}" src="${art(t.figure)}" alt="">` : ''}</div>`).join('')}</div>`}${logo}
+        ${t.figure ? `<img class="f-man" style="height:${t.size}%;left:${t.x}%;bottom:${-t.drop!}%;--flip:${t.flip ? -1 : 1}" src="${art(t.figure)}" alt="">` : ''}</div></div>`).join('')}</div>`}${logo}
       <nav class="f-menu">${saved ? `<button data-go="1">Continue · ₦${saved.money.toLocaleString()} <kbd>Enter</kbd></button><button data-new="1" class="alt">New game</button>` : '<button data-new="1">Play CTA <kbd>Enter</kbd></button>'}<button data-set="1" class="alt">Settings</button></nav>
       <div class="f-note">${FICTION}</div>`;
     this.q('.f-menu button').focus();

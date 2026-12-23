@@ -1,15 +1,15 @@
 /**
  * The pictures of the loading screen and the title page. Every name is a file in public/assets/title/, as .webp.
- * To use your own art, save it over the file of the same name: a `back` is 1600×900 or larger, a `figure` is a
- * person cut out on a transparent background, cropped tight, with the legs running off the bottom edge.
+ * A banner is either one finished 16:9 picture, `{ back: 'banner-tobi' }`, or a place with a person cut out on
+ * transparency in front of it, which then move at different speeds. Prompts for both: docs/art/BANNER_PROMPTS.md.
  */
-export interface Banner { back: string; figure: string; /** centre of the figure, % from the left */ x: number; name: string; line: string }
+export interface Banner { back: string; figure?: string; /** centre of the figure, % from the left */ x?: number }
 
 export const BANNERS: Banner[] = [
-  { back: 'tobi-back', figure: 'tobi', x: 66, name: 'Tobi Adeyemi', line: '100 level, Mechanical Engineering' },
-  { back: 'amaka-back', figure: 'amaka', x: 58, name: 'Amaka Okafor', line: '100 level, Computer Science' },
-  { back: 'agent-back', figure: 'agent', x: 68, name: 'The Plug', line: '"My guy dey ICT"' },
-  { back: 'bello-back', figure: 'bello', x: 60, name: 'Mr. Bello', line: 'Bursary. Not on seat' },
+  { back: 'tobi-back', figure: 'tobi', x: 66 },
+  { back: 'amaka-back', figure: 'amaka', x: 58 },
+  { back: 'agent-back', figure: 'agent', x: 68 },
+  { back: 'bello-back', figure: 'bello', x: 60 },
 ];
 
 /** Title page tiles: `area` is column start / span and row start / span on a 24 × 12 grid; `pos` is where the back is cropped. */
