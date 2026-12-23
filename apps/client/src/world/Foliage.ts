@@ -127,11 +127,20 @@ export function proxyFor(parts: { geo: THREE.BufferGeometry; mat: THREE.Material
   for (const p of parts) {
     p.geo.computeBoundingBox();
     const b = p.geo.boundingBox!, size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
-    const trunk = size.y > 2.5 * Math.max(size.x, size.z);
-    const g = trunk ? new THREE.CylinderGeometry(0.5, 0.5, 1, 5, 1, true) : new THREE.IcosahedronGeometry(0.5, 0);
-    g.scale(size.x * (trunk ? 1 : 0.95), size.y * (trunk ? 1 : 0.9), size.z * (trunk ? 1 : 0.95));
-    g.translate(c.x, c.y, c.z);
     const src = p.mat as THREE.MeshStandardMaterial;
+    // wood (brown: red channel above green) becomes a slim trunk even when its bounds include branches
+    const woody = !!src.color && src.color.r > src.color.g * 1.05 && !src.map;
+    const trunk = woody || size.y > 2.5 * Math.max(size.x, size.z);
+    let g: THREE.BufferGeometry;
+    if (trunk) {
+      const rad = Math.min(0.35, Math.min(size.x, size.z) * 0.2) + 0.08, tall = woody ? size.y * 0.65 : size.y;
+      g = new THREE.CylinderGeometry(rad * 0.8, rad, tall, 5, 1, true);
+      g.translate(c.x, b.min.y + tall / 2, c.z);
+    } else {
+      g = new THREE.IcosahedronGeometry(0.5, 0);
+      g.scale(size.x * 0.95, size.y * 0.9, size.z * 0.95);
+      g.translate(c.x, c.y, c.z);
+    }
     const colour = src.color ? src.color.clone() : new THREE.Color(0x3a5a2a);
     if (src.map) colour.multiplyScalar(0.55); // textured leaf cards average darker than their tint
     out.push({ geo: g, mat: new THREE.MeshStandardMaterial({ color: colour, roughness: 1, flatShading: true }) });
