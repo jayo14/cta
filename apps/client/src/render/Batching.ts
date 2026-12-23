@@ -59,18 +59,21 @@ export function mergeByMaterial(root: THREE.Object3D, keep: Set<THREE.Material> 
     // anything animated (flags, clock hands) is tagged userData.noMerge on itself or an ancestor
     for (let a: THREE.Object3D | null = m; a && a !== root; a = a.parent) if (a.userData.noMerge) return;
     let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    // vertex colours a vertex-coloured material already uses are kept (as RGB); anything else is dropped
+    const own = (m.material as THREE.MeshStandardMaterial).vertexColors ? g.attributes.color : undefined;
     for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
     // every merged geometry gets a colour attribute (white unless baked below) so the sets stay compatible
-    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
+    const base = new Float32Array(g.attributes.position.count * 3).fill(1);
+    if (own) for (let i = 0; i < own.count; i++) { base[i * 3] = own.getX(i); base[i * 3 + 1] = own.getY(i); base[i * 3 + 2] = own.getZ(i); }
+    g.setAttribute('color', new THREE.BufferAttribute(base, 3));
     if (!g.attributes.normal) g.computeVertexNormals();
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     g.morphAttributes = {};
     g = g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
     let mat = canonical(m.material);
     if (plain(mat)) {
-      const n = g.attributes.position.count, cols = new Float32Array(n * 3), c = mat.color;
-      for (let i = 0; i < n; i++) { cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b; }
-      g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      const cols = g.attributes.color.array as Float32Array, c = mat.color;
+      for (let i = 0; i < cols.length; i += 3) { cols[i] *= c.r; cols[i + 1] *= c.g; cols[i + 2] *= c.b; }
       mat = vcFor(mat);
     }
     let e = byMat.get(mat); if (!e) { e = { geos: [], cast: false, receive: false }; byMat.set(mat, e); }
