@@ -1,0 +1,61 @@
+# CTA — Asset Manifest
+
+**Status legend**
+- **integrated**: in the repo and used by the game
+- **researched**: source and licence verified, not downloaded yet
+- **manual-download**: needs a person to download it (the build container cannot reach the host)
+- **placeholder**: a stand-in in use; to be replaced
+- **custom**: made for this project (procedural code or owner-supplied)
+
+Triangle counts were measured from the GLB files in this repo. Texture "—" means the asset has vertex or flat material colours and no image texture.
+
+## Integrated
+
+| Asset | Purpose | Source | Licence | Format | Location | Texture | Tris | Modifications | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| Campus OSM extract | Roads, footprints, landuse, campus outline | OpenStreetMap via Overpass (`tools/fetch-osm.mjs`, `.github/workflows/fetch-osm.yml`) | ODbL 1.0, credited on the start menu | JSON (local metres) | `apps/client/public/data/campus-osm.json` | — | — | Projected to local metres around lat 6.6406, lon 3.5275 | integrated |
+| Building labels | Names and roles for footprints | Hand-authored | own | JSON | `apps/client/public/data/campus-places.json` | — | — | **Mostly unverified guesses**; see `docs/WORLD_DESIGN.md` §2 | placeholder |
+| 14 NPC characters (`man_*`, `woman_*`) | Students, staff, guards; current protagonist bodies | Quaternius, https://quaternius.com | CC0 | GLB, skinned | `public/assets/characters/npc/` | — | 5.2k–7.8k each | Tinted per instance; outfits via `Humanoid.setOutfit` | integrated |
+| Universal Animation Library | Every humanoid animation | Quaternius (glTF conversion by J-Ponzo) | CC0 | glTF + bin (3.9 MB) | `public/assets/anim/` | — | — | Retargeted at runtime (`anim/Retarget.ts`) | integrated |
+| Trees: CommonTree 1–3, PalmTree 1–4 | Shade trees, palms | Quaternius | CC0 | GLB | `public/assets/nature/` | — | 1.0k–2.95k each | Instanced | integrated (**over the triangle budget at scale; LOD needed**) |
+| Bushes, flowers, grass, plants, rocks | Ground cover | Quaternius | CC0 | GLB | `public/assets/nature/` | — | 70–600 | Instanced | integrated |
+| Street props: streetlights, signs, bins, crate, chair, table, fence, traffic light | Street dressing | Kenney, https://kenney.nl | CC0 | GLB | `public/assets/props/` | — | 216–2,486 | Instanced | integrated |
+| Okada, two trucks | Vehicles | Kenney | CC0 | GLB + `Textures/colormap.png` | `public/assets/vehicles/` | 1 palette PNG | 946–989 | Scaled | integrated |
+| 8 sound effects | Engines, footsteps, impacts, ambience | Kenney | CC0 | OGG | `public/assets/audio/` | — | — | None | integrated |
+| Keke, danfo, saloon meshes | Vehicles | Procedural (`vehicles/VehicleModels.ts`) | own | code | — | — | <2k | — | custom, placeholder |
+| Facade, asphalt, road, ground, zinc, concrete and sign textures | Buildings and roads | Procedural canvas (`world/Textures.ts`) | own | runtime canvas | — | 256–1024 px | — | — | custom, placeholder (to be replaced by PBR sets) |
+| Main gate kit, campus fence | Landmark | Procedural (`world/CampusGate.ts`) | own | code | — | canvas | — | — | custom (being rebuilt from the real photo in M1) |
+| Hostel room | Interior | Procedural (`world/HostelRoom.ts`) | own | code | — | canvas | ~3k | — | custom |
+| Club and pistol meshes | Weapons | Procedural (`gameplay/WeaponMeshes.ts`, `actors/Player.ts`) | own | code | — | — | <500 | — | custom |
+
+## Researched, waiting for download
+
+The build container's network proxy blocks these hosts. A person can download them, or the hosts can be allowed for this environment.
+
+| Asset | Purpose | Source | Licence | Download instructions | Target format and location | Texture budget | Status |
+|---|---|---|---|---|---|---|---|
+| Red brick PBR set | `brickBlock` walls | ambientCG (search "Bricks", red stretcher bond) | CC0 1.0 | Download the 2K-JPG zip; keep Color, NormalGL and Roughness | KTX2 1k → `public/assets/materials/brick_red/` | 1k | researched, manual-download |
+| Interlocking pavers PBR | Car parks, forecourts | ambientCG ("PavingStones") | CC0 1.0 | 2K-JPG; Color, NormalGL, Roughness | `public/assets/materials/pavers/` | 1k | researched, manual-download |
+| Corrugated metal PBR | Long-span roofs | ambientCG ("CorrugatedSteel") | CC0 1.0 | 2K-JPG; greyscale albedo tinted per style | `public/assets/materials/metal_sheet/` | 1k | researched, manual-download |
+| Plaster PBR | Rendered walls | ambientCG ("Plaster") | CC0 1.0 | 2K-JPG | `public/assets/materials/plaster/` | 1k | researched, manual-download |
+| Red soil / laterite | Road shoulders | ambientCG / Poly Haven ("red soil", "dirt") | CC0 | 2K | `public/assets/materials/laterite/` | 1k | researched, manual-download |
+| Sky HDRI (midday and sunset) | Environment lighting | Poly Haven | CC0 | 2k `.hdr` | `public/assets/hdri/` | 2k equirect | researched, manual-download |
+
+## Reference only (not shipped)
+
+| Asset | Use | Source | Licence |
+|---|---|---|---|
+| User photos: aerial view, main gate, library (supplied in chat) | Visual reference for modelling | Project owner | Owner's |
+| Commons: Main Gate (2 Jun 2023, by Ei'eke) | Reference | https://commons.wikimedia.org/wiki/File:Lagos_State_University_of_Science_and_Technology_Main_Gate.jpg | CC BY-SA 4.0 |
+| Commons: Library Complex (21 Dec 2021, by Abiolakintrunde) | Reference | https://commons.wikimedia.org/wiki/File:LASPOTECH_LIBRARY_COMPLEX.jpg | CC BY-SA 4.0 |
+| Commons: School of Technology admin block (22 Dec 2021, by Abiolakintrunde) | Reference | https://commons.wikimedia.org/wiki/File:School_of_technology,_Laspotech.jpg | CC BY-SA 4.0 |
+| Commons: ICT Centre (Nov 2021, by Official alade) | Reference | https://commons.wikimedia.org/wiki/File:ICT_center_of_LASPOTECH.jpg | CC BY-SA 4.0 |
+
+## Waiting on the project owner
+
+| Asset | Purpose | Requirements | Status |
+|---|---|---|---|
+| Male protagonist GLB | Player character | Humanoid rig (any bone names; retargeted), Y-up, metres, ≤25k tris, ≤2k textures | waiting; Quaternius placeholder in use |
+| Female protagonist GLB | Player character | same | waiting; Quaternius placeholder in use |
+| On-site photos for photogrammetry: gate statue, library statue | Landmark props | 60–150 photos each; see `docs/ASSET_RESEARCH.md` §4 | not started |
+| Building identification | Correct names for footprints | Mark them on the map, or use `?placeedit` once built | not started |
