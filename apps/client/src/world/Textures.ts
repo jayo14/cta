@@ -301,6 +301,32 @@ export function plasterTexture(base = '#f1efe9', seed = 61) {
 }
 
 /** Laterite: the orange-red dirt of Lagos road shoulders, with tyre-packed darker streaks. */
+/**
+ * Interlocking concrete pavers (grey with charcoal accents), the forecourt and walkway paving in the
+ * campus photos. One tile = 2 m × 2 m; repeat in metres / 2.
+ */
+export function paverTexture(seed = 83) {
+  const S = 256, [c, g] = canvas(S, S), r = rng(seed);
+  g.fillStyle = '#6f6a62'; g.fillRect(0, 0, S, S); // joints
+  const u = S / 8; // 0.25 m units: bricks are 2u × 1u in herringbone
+  const brick = (x: number, y: number, w: number, h: number) => {
+    const v = r(), base = v < 0.12 ? [92, 90, 88] : v < 0.2 ? [150, 118, 96] : [168 + r() * 18, 164 + r() * 16, 156 + r() * 14];
+    g.fillStyle = `rgb(${base[0] | 0},${base[1] | 0},${base[2] | 0})`;
+    g.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
+    g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(x + 1.5, y + 1.5, w - 3, 2);
+  };
+  for (let i = -2; i < 10; i++) for (let j = -2; j < 10; j++) {
+    const x = (i * 2 + j) * u, y = (j * 2 - i) * u;    // herringbone lattice
+    for (const [ox, oy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
+      brick(((x % S) + S) % S + ox - S * 0, ((y % S) + S) % S + oy, 2 * u, u);
+      brick(((x % S) + S) % S + ox + 2 * u - u, ((y % S) + S) % S + oy + u, u, 2 * u);
+    }
+  }
+  blotches(g, S, S, '#3a3228', 10, 30, seed + 1, 0.1);
+  noise(g, S, S, 10, seed + 2);
+  return toTexture(c);
+}
+
 export function lateriteTexture() {
   const [c, g] = canvas(512, 512);
   g.fillStyle = '#b5653a'; g.fillRect(0, 0, 512, 512);
