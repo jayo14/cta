@@ -42,14 +42,16 @@ function profileBody(profile: [number, number][], width: number, bevel = 0.06) {
 
 export function makeWheel(radius: number, width: number, rimColor = 0xb8b8b8) {
   const g = new THREE.Group();
-  const tyre = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 20, 1), matte(0x151515, 0.9));
+  // one finish for every wheel part (satin rubber, dull alloy) so a wheel merges into a single draw
+  const wm = (color: number) => new THREE.MeshStandardMaterial({ color, roughness: 0.65, metalness: 0.25 });
+  const tyre = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 20, 1), wm(0x151515));
   tyre.rotation.z = Math.PI / 2;
-  const tread = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.92, radius * 0.12, 6, 20), matte(0x1d1d1d, 0.95));
+  const tread = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.92, radius * 0.12, 6, 20), wm(0x1d1d1d));
   tread.rotation.y = Math.PI / 2;
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, width * 1.04, 10), new THREE.MeshStandardMaterial({ color: rimColor, metalness: 0.8, roughness: 0.3 }));
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, width * 1.04, 10), wm(rimColor));
   rim.rotation.z = Math.PI / 2;
   // spokes make rotation visible
-  const spokes = new THREE.Mesh(new THREE.BoxGeometry(width * 1.08, radius * 1.1, radius * 0.12), new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 0.7, roughness: 0.4 }));
+  const spokes = new THREE.Mesh(new THREE.BoxGeometry(width * 1.08, radius * 1.1, radius * 0.12), wm(0x777777));
   const spokes2 = spokes.clone(); spokes2.rotation.x = Math.PI / 2;
   g.add(tyre, tread, rim, spokes, spokes2);
   // wheels sit inside the body's shadow; letting them cast too costs a shadow draw each for nothing visible

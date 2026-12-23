@@ -5,7 +5,8 @@ import { mergeByMaterial, setCastShadow } from '../render/Batching';
 describe('mergeByMaterial', () => {
   it('collapses meshes sharing a material and keeps their world placement', () => {
     const root = new THREE.Group();
-    const a = new THREE.MeshPhysicalMaterial(), b = new THREE.MeshPhysicalMaterial();
+    // transmissive glass never folds into vertex colours, so the two materials stay apart
+    const a = new THREE.MeshPhysicalMaterial({ transmission: 0.5 }), b = new THREE.MeshPhysicalMaterial({ transmission: 0.5 });
     const sub = new THREE.Group(); sub.position.set(5, 0, 0); root.add(sub);
     for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), a); m.position.y = i * 2; sub.add(m); }
     root.add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1), b)); b.color.set(0x00ff00);
@@ -16,6 +17,17 @@ describe('mergeByMaterial', () => {
     expect(saved).toBe(3);
     const box = new THREE.Box3().setFromObject(meshes.find((m) => m.material === a)!);
     expect(box.min.x).toBeCloseTo(4.5); expect(box.max.y).toBeCloseTo(4.5);
+  });
+});
+
+describe('clear-coat paint folding', () => {
+  it('folds paints of the same finish into one physical vertex-colour material', () => {
+    const root = new THREE.Group();
+    for (const c of [0xf2b705, 0x1f7a3a]) root.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.5, clearcoat: 0.6 })));
+    mergeByMaterial(root);
+    expect(root.children.length).toBe(1);
+    const m = (root.children[0] as THREE.Mesh).material as THREE.MeshPhysicalMaterial;
+    expect(m.isMeshPhysicalMaterial).toBe(true); expect(m.vertexColors).toBe(true); expect(m.clearcoat).toBeCloseTo(0.5);
   });
 });
 
