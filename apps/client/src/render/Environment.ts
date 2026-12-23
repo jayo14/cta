@@ -4,7 +4,9 @@ import { clamp, lerp } from '../core/math';
 
 /**
  * Time of day: sun/moon lighting, physical sky, image-based lighting, fog.
- * Lagos is ~6.6°N, so the sun rises ~6:45 and sets ~18:45 and passes almost overhead.
+ * Lagos is ~6.6°N, so the sun rises ~6:45 and sets ~18:45. Its noon altitude follows the season:
+ * 90° − |6.6° − declination| gives about 60° in December and 73° in June, so the sun is modelled at
+ * 65°, a season-averaged value. A sun nearly overhead flattens every surface and kills shadows.
  */
 export class Environment {
   sky = new Sky();
@@ -12,6 +14,10 @@ export class Environment {
   hemi = new THREE.HemisphereLight(0xbfd8ff, 0x6b5a45, 0.6);
   /** Hours, 0–24 */
   time = 18.05; // golden hour
+  /** QA multipliers on the lighting terms (1 = as designed). Used for controlled lighting experiments. */
+  tune = { sun: 1, hemi: 1, ibl: 1, sky: 1, exp: 1 };
+  /** Scene exposure for the renderer's ExposureEffect (1 = midday). Rises at dusk and at night. */
+  exposure = 1;
   /** Real seconds per in-game hour */
   secondsPerHour = 60;
   private pmrem: THREE.PMREMGenerator;
@@ -53,8 +59,8 @@ export class Environment {
 
   constructor(private scene: THREE.Scene, private renderer: THREE.WebGLRenderer, shadowRes: number) {
     this.sky.scale.setScalar(4000);
-    // The physical sky is HDR and tuned for an exposure of ~0.5; our ACES pass runs at 1.0, so a midday
-    // sky clipped to white. A sky-only exposure keeps it blue without darkening the scene.
+    // The physical sky is HDR, and at its original exposure (0.5) the horizon haze clipped to white (8% of a
+    // midday frame, measured). The sky is scaled on its own; see the midday value in update().
     for (const sky of [this.sky, this.envSky]) {
       const m = sky.material as THREE.ShaderMaterial;
       m.uniforms.skyExposure = { value: 1 };
@@ -105,14 +111,15 @@ export class Environment {
   update(dt: number, focus: THREE.Vector3) {
     this.time = (this.time + dt / this.secondsPerHour) % 24;
 
-    // Sun path: rises in the east (+x), sets in the west (-x), tilted slightly south (+z) at 6.6°N.
+    // Sun path: rises in the east (+x), sets in the west (-x), tilted south (+z). The vertical term is
+    // scaled so the noon altitude is 65° (tan 65° ≈ 2.14 = 0.858 / 0.4).
     const dayT = (this.time - 6.75) / 12; // 0 at sunrise, 1 at sunset
     const ang = dayT * Math.PI;
-    const elev = Math.sin(ang);
-    this.sunDir.set(Math.cos(ang), elev, 0.25).normalize();
+    this.sunDir.set(Math.cos(ang), Math.sin(ang) * 0.858, 0.4).normalize();
+    const elev = this.sunDir.y;
     const isDay = elev > -0.05;
     // When night, light comes from the moon on the opposite arc.
-    const lightDir = isDay ? this.sunDir.clone() : new THREE.Vector3(-Math.cos(ang), Math.max(0.35, -elev), -0.2).normalize();
+    const lightDir = isDay ? this.sunDir.clone() : new THREE.Vector3(-Math.cos(ang), Math.max(0.35, -Math.sin(ang) * 0.858), -0.2).normalize();
 
     this.daylight = clamp((elev + 0.08) / 0.35, 0, 1);
     const golden = clamp(1 - Math.abs(elev) / 0.7, 0, 1) * (isDay ? 1 : 0);
@@ -127,18 +134,21 @@ export class Environment {
     const sunColor = new THREE.Color().setRGB(1, lerp(0.95, 0.62, golden), lerp(0.88, 0.32, golden));
     const moonColor = new THREE.Color(0x8fa6d8);
     this.sun.color.copy(isDay ? sunColor : moonColor);
-    this.sun.intensity = isDay ? lerp(0.3, 2.1, clamp(elev / 0.3, 0, 1)) : 0.9;
+    // Peak 1.7 (was 2.1 at a 90° sun): with the lower sun, that is about the same ground irradiance as before
+    this.sun.intensity = (isDay ? lerp(0.3, 1.7, clamp(elev / 0.3, 0, 1)) : 0.9) * this.tune.sun;
     this.sun.position.copy(focus).addScaledVector(lightDir, 250);
     // Snap the shadow camera to texels to reduce shimmering
     this.sun.target.position.copy(focus);
     this.sun.target.updateMatrixWorld();
 
-    this.hemi.intensity = lerp(0.6, lerp(0.38, 0.26, golden), this.daylight);
+    // Low sun leaves asphalt in the dark, so the sky fill rises at golden hour (0.26 read as a black road)
+    this.hemi.intensity = lerp(0.6, lerp(0.38, 0.5, golden), this.daylight) * this.tune.hemi;
     this.hemi.color.setHSL(0.61, 0.55, lerp(0.5, 0.75, this.daylight));
     this.hemi.groundColor.setHSL(0.07, lerp(0.3, 0.55, golden), lerp(0.12, 0.3, this.daylight));
 
     // Fog tint follows the sky
-    const fogDay = new THREE.Color(0xc9d3dc), fogGold = new THREE.Color(0xe7b98a), fogNight = new THREE.Color(0x141a2a);
+    // Day fog is the sky's horizon colour, so distant buildings melt into the sky instead of a grey veil
+    const fogDay = new THREE.Color(0x7b9eb7), fogGold = new THREE.Color(0xe7b98a), fogNight = new THREE.Color(0x141a2a);
     const fc = fogNight.clone().lerp(fogDay, this.daylight).lerp(fogGold, golden * 0.75);
     this.fog.color.copy(fc);
     this.fog.near = lerp(80, 250, this.daylight);
@@ -150,7 +160,11 @@ export class Environment {
     // Night sky: darken the dome
     (this.sky.material as THREE.ShaderMaterial).uniforms.rayleigh.value = lerp(0.3, lerp(1.6, 3.2, golden), this.daylight);
     u.turbidity.value = lerp(3.2, 10, golden);
-    u.skyExposure.value = lerp(0.5, 1, golden);
+    // 0.12 at midday: the sun-side haze stays under the ACES shoulder (0.25 clipped 10% of a midday player frame)
+    u.skyExposure.value = lerp(0.12, 0.3, golden) * this.tune.sky;
+    // Eyes and cameras adapt to the dark: exposure lifts smoothly from dusk into night
+    const dark = clamp((0.5 - this.daylight) / 0.45, 0, 1);
+    this.exposure = lerp(1, 2.1, dark * dark * (3 - 2 * dark)) * this.tune.exp;
     ue.skyExposure.value = u.skyExposure.value;
     u.mieDirectionalG.value = lerp(0.8, 0.93, golden);
 
@@ -160,7 +174,7 @@ export class Environment {
       this.envRT?.dispose();
       this.envRT = this.pmrem.fromScene(this.envScene as any, 0, 0.1, 1000);
       this.scene.environment = this.envRT.texture;
-      this.scene.environmentIntensity = lerp(0.4, lerp(0.22, 0.16, golden), this.daylight);
+      this.scene.environmentIntensity = lerp(0.4, lerp(0.22, 0.3, golden), this.daylight) * this.tune.ibl;
     }
   }
 

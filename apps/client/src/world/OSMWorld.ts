@@ -906,7 +906,8 @@ export class OSMWorld {
     mats.forEach((m, i) => bulbs.setMatrixAt(i, m)); bulbs.frustumCulled = false;
     this.group.add(posts, bulbs);
     for (let i = 0; i < 6; i++) {
-      const l = new THREE.PointLight(0xffc27a, 0, 28, 1.6);
+      // softer, wider pools than before: a tight hot spot read as a glowing blob on the wet road
+      const l = new THREE.PointLight(0xffc27a, 0, 24, 2);
       this.lampLights.push(l); this.scene.add(l);
     }
   }
@@ -927,7 +928,7 @@ export class OSMWorld {
       .sort((a, b) => a.d - b.d).slice(0, this.lampLights.length);
     this.lampLights.forEach((l, i) => {
       const n = near[i]; if (!n) { l.intensity = 0; return; }
-      l.position.copy(n.p).y -= 0.3; l.intensity = night * 40;
+      l.position.copy(n.p).y -= 0.3; l.intensity = night * 30;
     });
   }
 

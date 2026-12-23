@@ -1285,6 +1285,7 @@ export class Game {
     this.fx.update(dt);
     this.updateRoom(dt);
     this.env.update(dt, p.position);
+    this.r.exposure = this.env.exposure;
     this.world.updateLights(this.env.daylight, this.r.camera.position, dt, this.env.time);
     this.updateActorShadows(dt);
     this.updateHUD(dt);
