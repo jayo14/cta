@@ -8,7 +8,7 @@ import { setCastShadow } from '../render/Batching';
 import { HostelRoom } from '../world/HostelRoom';
 import { MOVE_SETS } from '../anim/MoveSets';
 import { WARDROBE, look } from '../gameplay/Wardrobe';
-import { sleepUntil, sapaAfterSleep, deposit, withdraw, canTakeAmmo } from '../gameplay/Hostel';
+import { ROOMMATES, sleepUntil, sapaAfterSleep, deposit, withdraw, canTakeAmmo } from '../gameplay/Hostel';
 import type { Building } from '../world/OSMWorld';
 import { Inventory, ORDER, WEAPONS, type WeaponId, type WeaponSpec } from '../gameplay/Inventory';
 import { Renderer, type Quality } from '../render/Renderer';
@@ -37,9 +37,6 @@ import { clamp, pick, rand } from './math';
 interface Pickup { mesh: THREE.Object3D; value: number; t: number }
 type Flow = 'play' | 'busted' | 'wasted';
 
-const ROOMMATE_HELLO = ['Ehen, you don come back. Shey you buy anything?', 'Guy, close that door. Mosquito don dey enter.', 'You see the course rep? Dem say test na tomorrow.', 'Welcome back. NEPA never bring light since morning o.'];
-const ROOMMATE_CHAT = ['Who take my bucket? I go curse am.', 'Abeg if you dey go out, buy me gala.', 'Exam na next week and I never open book. God dey.', 'Porter talk say if him catch anybody with cooker again...', 'This fan no dey even do anything. Na hot air e dey blow.', 'My data don finish. Abeg share hotspot.'];
-const ROOMMATE_WAKE = ['You snore like generator, you know?', 'Good morning. You fit lend me ₦200 till my alert land?', 'Rise and shine. Sapa no dey sleep.'];
 /** pedestrians around the player at the busiest moment (a class change); the schedule scales this down */
 const NPC_TARGET: Record<Quality, number> = { low: 18, medium: 32, high: 44 };
 const TRAFFIC_TARGET: Record<Quality, number> = { low: 7, medium: 12, high: 16 };
@@ -905,7 +902,7 @@ export class Game {
     this.inRoom = true; this.roomBusy = false; this.roomTalkT = rand(18, 30);
     this.player.noWeapons = true; this.cam.maxDist = 2.6; this.world.group.visible = false; this.room.setActive(true); this.cam.floorY = this.room.origin.y;
     this.hud.fade(false);
-    this.later(1.2, () => this.inRoom && this.hud.subtitle('Roommate', pick(ROOMMATE_HELLO)));
+    this.later(1.2, () => this.inRoom && this.hud.subtitle('Roommate', pick(ROOMMATES[this.gender].hello)));
   }
 
   private leaveRoom() {
@@ -923,7 +920,7 @@ export class Game {
   }
 
   private openRoomMenu() {
-    this.roomMenu = { title: 'Hostel Room', sub: 'Options', sel: 0, items: [
+    this.roomMenu = { title: this.gender === 'male' ? 'Room B12' : 'Room F07', sub: 'Options', sel: 0, items: [
       { label: 'Sleep', desc: 'Sleep until morning (or nap 4 hours). Restores health and saves your game.', fn: () => this.sleep() },
       { label: 'Change Clothes', desc: 'Pick an outfit from your bag.', right: '›', fn: () => this.outfitMenu() },
       { label: 'Use Wardrobe', desc: 'Hide money where security and thieves can\'t reach it. Spare ammo is in here too.', right: '›', fn: () => this.wardrobeMenu() },
@@ -973,7 +970,7 @@ export class Game {
       this.roomBusy = false;
       this.hud.fade(false);
       this.hud.notify(`You slept ${Math.round(slept)} hours. It's ${this.env.hourString}.${saved ? ' Game saved.' : ''}`, 4000);
-      this.later(1.5, () => this.inRoom && this.hud.subtitle('Roommate', pick(ROOMMATE_WAKE)));
+      this.later(1.5, () => this.inRoom && this.hud.subtitle('Roommate', pick(ROOMMATES[this.gender].wake)));
     });
   }
 
@@ -994,7 +991,7 @@ export class Game {
     if (this.inRoom) {
       this.room.update(dt, this.env.time);
       this.roomTalkT -= dt;
-      if (this.roomTalkT <= 0) { this.roomTalkT = rand(25, 45); this.hud.subtitle('Roommate', pick(ROOMMATE_CHAT)); }
+      if (this.roomTalkT <= 0) { this.roomTalkT = rand(25, 45); this.hud.subtitle('Roommate', pick(ROOMMATES[this.gender].chat)); }
     }
     if (this.roomMenu) this.hud.menu(this.roomMenu);
   }
