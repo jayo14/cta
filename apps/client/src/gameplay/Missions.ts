@@ -18,14 +18,20 @@ export type MissionEvent = 'answer' | 'decline' | 'boughtFood';
 
 type Line = [speaker: string | null, text: string, ms: number];
 
+/** What each lead answers on the phone, and what the notice board says about them. */
+const LEADS = {
+  male: { answer: 'I dey gate now. Wetin dey happen?', entry: 'MEE 100L · Group B' },
+  female: { answer: 'I am at the gate. What is it?', entry: 'CSC 100L · Group A' },
+};
+
 const CALL: Line[] = [
   ['Tunde (Course Rep)', 'Jambite! Na Tunde, your course rep. You don land for school abi?', 3400],
-  ['You', 'I dey gate now. Wetin dey happen?', 2600],
+  ['You', '', 2600],
   ['Tunde (Course Rep)', 'Orientation list dey for Library notice board. If your name no dey there, you no be student o.', 4200],
   ['Tunde (Course Rep)', 'Go check am sharp sharp, then go chop. Campus life no easy on empty belle.', 3800],
 ];
 const AT_LIBRARY: Line[] = [
-  [null, 'You find your name on the orientation list: <b>CSC 100L · Group B</b>.', 3400],
+  [null, 'You find your name on the orientation list: <b>{entry}</b>.', 3400],
   ['Librarian', 'No noise for here. Next person!', 2600],
 ];
 
@@ -36,7 +42,7 @@ export class CampusLife {
   private line = 0;
   private rings = 0;
 
-  constructor(private host: MissionHost, done = false) {
+  constructor(private host: MissionHost, done = false, private lead: keyof typeof LEADS = 'male') {
     if (done) this.state = 'done';
   }
 
@@ -73,7 +79,7 @@ export class CampusLife {
         if (this.t <= 0) {
           if (this.line < CALL.length) {
             const [who, text, ms] = CALL[this.line++];
-            h.subtitle(who, text, ms);
+            h.subtitle(who, text || LEADS[this.lead].answer, ms);
             h.phone({ caller: 'Tunde (Course Rep)', initials: 'TR', status: `Connected · 00:${String(this.line * 4).padStart(2, '0')}`, ringing: false });
             this.t = ms / 1000;
           } else {
@@ -93,7 +99,7 @@ export class CampusLife {
       }
       case 'libraryTalk':
         if (this.t <= 0) {
-          if (this.line < AT_LIBRARY.length) { const [w, x, ms] = AT_LIBRARY[this.line++]; h.subtitle(w, x, ms); this.t = ms / 1000; }
+          if (this.line < AT_LIBRARY.length) { const [w, x, ms] = AT_LIBRARY[this.line++]; h.subtitle(w, x.replace('{entry}', LEADS[this.lead].entry), ms); this.t = ms / 1000; }
           else this.toEat();
         }
         break;

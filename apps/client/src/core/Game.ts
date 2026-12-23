@@ -6,6 +6,7 @@ import { PerfOverlay, FrameStats } from '../ui/PerfOverlay';
 import { PROFILES } from '../render/Profiles';
 import { setCastShadow } from '../render/Batching';
 import { HostelRoom } from '../world/HostelRoom';
+import { Opening } from './Opening';
 import { MOVE_SETS } from '../anim/MoveSets';
 import { WARDROBE, look } from '../gameplay/Wardrobe';
 import { ROOMMATES, sleepUntil, sapaAfterSleep, deposit, withdraw, canTakeAmmo } from '../gameplay/Hostel';
@@ -35,7 +36,7 @@ import { writeSave, type SaveData } from '../gameplay/Save';
 import { clamp, pick, rand } from './math';
 
 interface Pickup { mesh: THREE.Object3D; value: number; t: number }
-type Flow = 'play' | 'busted' | 'wasted';
+type Flow = 'scene' | 'play' | 'busted' | 'wasted';
 
 /** pedestrians around the player at the busiest moment (a class change); the schedule scales this down */
 const NPC_TARGET: Record<Quality, number> = { low: 18, medium: 32, high: 44 };
@@ -288,11 +289,33 @@ export class Game {
     window.addEventListener('blur', () => { if (this.wasLocked) this.pause(true); });
     this.setupMission();
     if (this.resumed) { this.hud.notify(`Welcome back. You get ₦${this.money.toLocaleString()}.`, 5000); this.audio.startAmbience(); this.soundscape.start(); this.loop(); return; }
-    this.hud.notify(`<b>Welcome to LASUSTECH.</b> You be 100-level Jambite with ₦${this.money.toLocaleString()} for pocket. Sapa dey wait you.`, 7000);
-    this.hud.notify('Find a <b>keke</b> and press <kbd>F</kbd> to drive. Press <kbd>P</kbd> to hide the controls.', 9000);
     this.audio.startAmbience();
     this.soundscape.start();
+    if (this.playOpening && this.world.gate) {
+      const g = this.world.gate;
+      this.flow = 'scene';
+      this.opening = new Opening(this.physics, this.scene, g.root, Math.sign(g.start[0]) || 1, this.player, this.cam, this.gender);
+    } else this.welcome();
     this.loop();
+  }
+
+  /** play the lead's opening scene on a new game (scripted test runs turn it off) */
+  playOpening = true;
+  private opening: Opening | null = null;
+  private updateOpening(dt: number) {
+    const o = this.opening; if (!o) return;
+    const skip = ['Enter', 'NumpadEnter', 'Space'].some((k) => this.input.wasPressed(k));
+    // the renderer's first frames are black while it warms up: hold the scene until there is a picture
+    if (!skip && o.update(this.frames > 24 ? dt : 0)) return;
+    o.end(); this.opening = null; this.flow = 'play';
+    this.player.teleport(this.world.spawn, this.world.spawnYaw + Math.PI);
+    this.cam.yaw = this.world.spawnYaw; this.cam.pitch = -0.04;
+    this.welcome();
+  }
+
+  private welcome() {
+    this.hud.notify(`<b>Welcome to LASUSTECH.</b> You be 100-level Jambite with ₦${this.money.toLocaleString()} for pocket. Sapa dey wait you.`, 7000);
+    this.hud.notify('Find a <b>keke</b> and press <kbd>F</kbd> to drive. Press <kbd>P</kbd> to hide the controls.', 9000);
   }
 
   private setupMission() {
@@ -310,7 +333,7 @@ export class Game {
         const b = this.world.named.find((x) => x.role === role);
         return b ? { x: b.center[0], z: b.center[1], name: b.name!, r: Math.sqrt(b.area) * 0.75 + 8 } : null;
       },
-    }, this.doneMissions.includes('campus-life'));
+    }, this.doneMissions.includes('campus-life'), this.gender);
   }
 
   private toggleMap(on = !this.mapOpen) {
@@ -499,6 +522,7 @@ export class Game {
     if (!this.player) return;
     this.simTime += dt;
     const input = this.input;
+    if (this.flow === 'scene') input.endFrame(); // a scene takes no orders but Skip
     const p = this.player;
 
     if (this.flow === 'play') {
@@ -1166,6 +1190,7 @@ export class Game {
 
   private updateFlow(dt: number) {
     const p = this.player;
+    if (this.flow === 'scene') return;
     if (this.flow === 'play' && p.state === 'down') this.startFlow('wasted');
     if (this.flow === 'play' && p.health <= 0 && p.state === 'foot') { p.ragdoll(new THREE.Vector3(), new THREE.Vector3(0, 20, 0)); }
     if (this.flow === 'play') return;
@@ -1222,6 +1247,7 @@ export class Game {
       return;
     }
     if (this.paused) { this.r.render(0); this.input.endRender(); return; }
+    this.updateOpening(dt);
     this.updateWheel(dt);
     const simT0 = performance.now();
     this.physics.step(this.wheelOpen ? dt * 0.25 : dt);

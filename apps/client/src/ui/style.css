@@ -229,3 +229,19 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px 2px; border-radi
 #loading-tip { margin-top: 34px; max-width: 560px; min-height: 44px; text-align: center; font: 400 16px/1.5 var(--ui); opacity: 0; transition: opacity .25s; }
 #loading-tip b { color: var(--gold); }
 #loading-tip .tip-label { display: inline-block; margin-right: 8px; padding: 1px 7px; border-radius: 4px; background: var(--gold); color: #000; font: 800 12px var(--display); letter-spacing: 1px; vertical-align: 2px; }
+
+/* ---------- cutscenes: letterbox, captions, title ---------- */
+body.in-scene #hud > *:not(#pause) { visibility: hidden; }
+#scene { position: fixed; inset: 0; pointer-events: none; z-index: 9; }
+#scene .bar { position: absolute; left: 0; right: 0; height: 13vh; background: #000; transition: transform .6s ease-out; }
+#scene .top { top: 0; transform: translateY(-100%); }
+#scene .bottom { bottom: 0; transform: translateY(100%); display: flex; align-items: center; justify-content: center; }
+#scene.on .bar { transform: none; }
+#scene .cap { max-width: 68%; text-align: center; font: 500 clamp(15px, 2.5vh, 24px)/1.35 var(--ui); color: var(--text); opacity: 0; }
+#scene .cap.on { opacity: 1; }
+#scene .cap b { margin-right: .6em; font-weight: 700; color: var(--gold); }
+#scene .skip { position: absolute; right: var(--s4); font: 500 12px var(--ui); color: var(--muted); }
+#scene .title { position: absolute; top: 50%; left: 8%; transform: translateY(-50%); opacity: 0; transition: opacity .7s; text-shadow: 0 4px 24px rgba(0,0,0,.65); }
+#scene.on .title.on { opacity: 1; }
+#scene .title b { display: block; font: 800 clamp(72px, 17vh, 170px)/.9 var(--display); color: var(--gold); letter-spacing: 4px; }
+#scene .title span { font: 600 clamp(20px, 4vh, 38px)/1.2 var(--display); color: #fff; letter-spacing: 1px; }
