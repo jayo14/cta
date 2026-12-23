@@ -81,9 +81,12 @@ Each cell is the worst of four views, one per compass direction, with the camera
 | + chunked foliage LOD, far-proxy bake | 958 / 0.71M | — | 1,339 / 1.0M | — |
 | + new gate and library (unbatched) | 1,199 / 0.84M | 598 / 0.79M | 1,709 / 1.18M | 762 / 0.97M |
 | + gate and library batched | 982 / 0.81M | 470 / 0.80M | — | — |
-| + distant building tiles as one mesh each | **736 / 0.79M** | **398 / 0.80M** | **1,436 / 1.19M** | **514 / 0.99M** |
+| + distant building tiles as one mesh each | 736 / 0.79M | 398 / 0.80M | 1,436 / 1.19M | 514 / 0.99M |
+| + Open Buildings infill (+2,743 footprints) | 751 / 0.83M | 400 / 0.82M | — | — |
+| + NPC parts merged (1 skinned mesh each) | 642 / 0.85M | 345 / 0.80M | — | — |
+| + vehicle paint and wheels folded | **543 / 0.86M** | **394 / 0.86M** | **936 / 1.16M** | **502 / 0.97M** |
 
-Budgets (`TECHNICAL_ARCHITECTURE.md`): Low ≤500 draws and ≤1.5M tris; High ≤1500 and ≤6M. Triangles are now within budget on every tier. **Draws are within budget everywhere except Low at the gate (736 vs 500).** In that view, ~170 draws are the 14 skinned NPCs (about 10 submeshes each) and ~167 are parked and moving vehicles (about 18 meshes each after batching). Next steps: an NPC impostor or merged-submesh LOD beyond ~40 m, and vehicle LOD.
+Budgets (`TECHNICAL_ARCHITECTURE.md`): Low ≤500 draws and ≤1.5M tris; High ≤1500 and ≤6M. Triangles are within budget on every tier. Draws are within budget everywhere except one view: Low, looking out from the gate, at **543 vs 500** (9% over). The rest of that view is the parked keke rank and the near buildings. Next steps: instance the parked kekes, and a distance LOD for vehicles.
 
 Notes:
 - On SwiftShader, N8AO renders black for its first frames. The renderer's output check (frames 20, 120, then every 900) falls back to a plain render pass. This is why High sometimes reports a 40-draw black frame in scripted captures; ignore those samples. Whether the same happens on real GPUs is unknown.
