@@ -110,7 +110,7 @@ export function buildSchoolOfTech(ctx: LibraryContext, pts: V2[], center: V2, he
 
   // ---- red-brown interlocking-paver forecourt across the front, with black-and-white kerbs
   const FW = THREE.MathUtils.clamp(fw.len + 6, 30, 70), FD = 26;
-  const pav = materials.get('pavers', { color: 0xb07a5e, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'tech');
+  const pav = materials.get('pavers', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'tech');
   const fg = new THREE.PlaneGeometry(FW, FD).rotateX(-Math.PI / 2);
   const uv = fg.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * FW, uv.getY(i) * FD); // metres
