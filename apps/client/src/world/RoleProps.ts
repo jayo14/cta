@@ -87,6 +87,8 @@ export function buildRoleProps(ctx: PropContext, buildings: PropBuilding[]) {
   const counts: Record<string, number> = {};
   /** world positions of generator houses (the soundscape hums near them) */
   const gensets: V2[] = [];
+  /** where kiosk vendors stand (world x, z and facing yaw) */
+  const posts: { x: number; z: number; yaw: number; kind: 'food' }[] = [];
 
   for (const b of buildings) {
     const role = b.role ?? '';
@@ -199,6 +201,9 @@ export function buildRoleProps(ctx: PropContext, buildings: PropBuilding[]) {
         add(tint(new THREE.BoxGeometry(2.0, 0.08, 0.5), 0xd9d3c4), M.kiosk, x, 1.05, 2.95);
         add(tint(new THREE.BoxGeometry(1.9, 1.0, 0.04), 0x1c1c1c), M.kiosk, x, 1.6, 2.81);
         collide(x, 1.1, 2, 1.1, 1.1, 0.8);
+        // the seller stands at the counter, facing out
+        const [px, pz] = local(x, 3.25);
+        posts.push({ x: px, z: pz, yaw: g.rotation.y, kind: 'food' });
       }
       counts.kiosks = (counts.kiosks ?? 0) + k;
     }
@@ -303,5 +308,5 @@ export function buildRoleProps(ctx: PropContext, buildings: PropBuilding[]) {
     }
   }
   mergeByMaterial(root);
-  return { root, counts, gensets };
+  return { root, counts, gensets, posts };
 }
