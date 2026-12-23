@@ -385,13 +385,15 @@ export class Game {
     const hour = this.env.time;
     for (let i = 0; i < 6; i++) {
       // most students come out of a building the timetable is emptying; the rest are already about
-      const origin = !security && inCampus && i === 0 && Math.random() < 0.6 ? this.crowd.spawnOrigin(hour, center.x, center.z, minR, maxR) : null;
+      // (they step out of a doorway, so they may appear close by, as long as the camera can't see the spot)
+      const origin = !security && inCampus && i < 2 && Math.random() < 0.6 ? this.crowd.spawnOrigin(hour, center.x, center.z, Math.min(minR, 4), maxR) : null;
       const rp = origin ? { edge: origin.edge, t: origin.t } : roads.randomPointNear(center.x, center.z, minR, maxR, (e) => e.hw !== 'trunk');
       if (!rp) continue;
       const { edge: ei, t } = rp;
       const ea = roads.nodes[roads.edges[ei].a], eb = roads.nodes[roads.edges[ei].b];
       const x = ea.x + (eb.x - ea.x) * t, z = ea.z + (eb.z - ea.z) * t;
       if (inCampus && !this.world.isInCampus(x, z) && Math.random() < 0.7) continue;
+      if (Math.hypot(x - center.x, z - center.z) < 45 && this.frustum.containsPoint(new THREE.Vector3(x, 1, z)) && this.frames > 30) continue; // no popping in view
       const npc = new NPC(this.physics, new THREE.Vector3(x, 0, z), undefined, security);
       npc.placeOnRoad(roads, ei, t);
       if (!security && inCampus) {
@@ -492,7 +494,8 @@ export class Game {
     const have = this.pedestrians;
     this.crowd.refreshPlans(this.npcs, this.env.time);
     // a class change empties the halls fast: catch up several at a time
-    for (let k = 0; k < Math.min(3, Math.ceil((want - have) / 4)); k++) this.spawnNPC(45, 130, p);
+    const ring: [number, number] = this.world.isInCampus(p.x, p.z) ? [30, 100] : [45, 130];
+    for (let k = 0; k < Math.min(3, Math.ceil((want - have) / 4)); k++) this.spawnNPC(ring[0], ring[1], p);
     if (have > want + 2) {
       // too many for the hour: send the farthest wanderers home
       const extra = this.npcs.filter((n) => !n.post && !n.leaving && n.upright).sort((a, b) => b.position.distanceTo(p) - a.position.distanceTo(p));
