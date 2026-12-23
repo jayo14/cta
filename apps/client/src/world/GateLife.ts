@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { InstancedProp, poseMatrix } from '../render/Instancing';
+import { mergeByMaterial } from '../render/Batching';
 import { RAPIER, groups, L, ALL } from '../physics/Physics';
 import type { Physics } from '../physics/Physics';
 
@@ -124,5 +125,7 @@ export function buildGateLife(physics: Physics, frame: GateFrame, isFree: (x: nu
     posts.push({ x: px, z: pz, yaw: frame.yaw - stallSide * Math.PI / 2, kind });
     stalls++;
   }
+  // the stalls and shade are a few dozen small parts: one draw per material instead
+  mergeByMaterial(local);
   return { root, posts, bikes, stalls };
 }
