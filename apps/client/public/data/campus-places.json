@@ -21,5 +21,6 @@
     "1101224477": { "name": "STAFF QUARTERS", "role": "staff", "floors": 1 }
   },
   "spawn": { "near": "746264218" },
-  "mainGate": [-1063, -630]
+  "mainGate": [-1063, -630],
+  "eastGate": [1055.6, 611.4]
 }

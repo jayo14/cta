@@ -7,7 +7,7 @@ import { plasterTexture } from './Textures';
 type V2 = [number, number];
 export interface GateContext {
   physics: Physics; group: THREE.Group; roads: RoadGraph;
-  campus: V2[]; gates: V2[]; mainGate: V2;
+  campus: V2[]; gates: V2[]; mainGate: V2; eastGate?: V2;
   isRoad: (x: number, z: number) => boolean;
   /** keep trees and props out of a disc (e.g. the gate island) */
   reserve?: (x: number, z: number, r: number) => void;
@@ -28,20 +28,6 @@ export function drawCrest(g: CanvasRenderingContext2D, x: number, y: number, s: 
   g.fillStyle = '#d4a72c'; g.fillRect(-3, -22, 6, 34); // torch
   g.fillStyle = '#e8562a'; g.beginPath(); g.moveTo(0, -42); g.quadraticCurveTo(12, -28, 0, -20); g.quadraticCurveTo(-12, -28, 0, -42); g.fill();
   g.restore();
-}
-
-
-
-
-
-export function gateLeafTexture() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-  const g = c.getContext('2d')!;
-  g.strokeStyle = '#141618'; g.lineWidth = 10; g.strokeRect(5, 5, 246, 246);
-  g.fillStyle = '#141618';
-  for (let x = 20; x < 250; x += 22) g.fillRect(x, 0, 6, 256);
-  g.fillRect(0, 120, 256, 10);
-  return tex(c);
 }
 
 /** Box helper appending to a GeoBuf (5 faces, no bottom). */
@@ -69,7 +55,8 @@ export function buildCampusFence(ctx: GateContext) {
   const H = 2.4, PANEL = 3, DWARF = 0.75;
   const body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   const nearGate = (x: number, z: number) => ctx.gates.some((g) => Math.hypot(g[0] - x, g[1] - z) < 8) ||
-    Math.hypot(ctx.mainGate[0] - x, ctx.mainGate[1] - z) < 13;
+    Math.hypot(ctx.mainGate[0] - x, ctx.mainGate[1] - z) < 36 ||
+    (!!ctx.eastGate && Math.hypot(ctx.eastGate[0] - x, ctx.eastGate[1] - z) < 33);
   for (let i = 0; i < ring.length; i++) {
     const p = ring[i], q = ring[(i + 1) % ring.length];
     const len = Math.hypot(q[0] - p[0], q[1] - p[1]); if (len < 0.5) continue;
