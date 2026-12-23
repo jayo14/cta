@@ -185,7 +185,7 @@ export function buildLibrary(ctx: LibraryContext, pts: V2[], height: number): La
 
   // interlocking-paver forecourt, and a paved walk out to the nearest road
   root.updateMatrixWorld(true);
-  const pavMat = materials.get('pavers', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'decal');
+  const pavMat = materials.get('paversGrey', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'decal');
   const slab = (w: number, z0: number, z1: number) => {
     const g = new THREE.PlaneGeometry(w, z1 - z0); g.rotateX(-Math.PI / 2); g.translate(0, 0.03, (z0 + z1) / 2);
     const uv = g.attributes.uv as THREE.BufferAttribute;

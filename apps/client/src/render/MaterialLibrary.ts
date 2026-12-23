@@ -26,11 +26,16 @@ export interface SurfaceDef {
   roughness: number;
   metalness?: number;
   color?: THREE.ColorRepresentation;
+  /** colour multiplied into a downloaded set (to shift its hue towards the local look) */
+  upgradeTint?: THREE.ColorRepresentation;
 }
 
 export const SURFACES: Record<string, SurfaceDef> = {
-  pavers: { fallback: () => paverTexture(), fallbackMetres: 2, metresPerTile: 2, roughness: 0.9, color: 0xb9b3a8 },
-  laterite: { fallback: () => lateriteTexture(), fallbackMetres: 4, metresPerTile: 3, roughness: 1 },
+  /** red-and-buff brick pavers (School of Technology forecourt; ambientCG PavingStones152 when installed) */
+  pavers: { fallback: () => paverTexture(), fallbackMetres: 2, metresPerTile: 2, roughness: 0.9, color: 0xb07a5e, upgradeTint: 0xffcfae },
+  /** grey interlocking pavers (library forecourt); procedural only */
+  paversGrey: { fallback: () => paverTexture(), fallbackMetres: 2, metresPerTile: 2, roughness: 0.9, color: 0xb9b3a8 },
+  laterite: { fallback: () => lateriteTexture(), fallbackMetres: 4, metresPerTile: 3, roughness: 1, upgradeTint: 0xf0a078 },
   plaster: { fallback: () => plasterTexture('#eeeeea', 72), fallbackMetres: 4, metresPerTile: 2, roughness: 0.88 },
   asphalt: { fallback: () => asphaltTexture(), fallbackMetres: 8, metresPerTile: 3, roughness: 0.92 },
 };
@@ -81,7 +86,7 @@ export class MaterialLibrary {
     for (const t of [color, normal, rough]) if (t) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; }
     color.colorSpace = THREE.SRGBColorSpace;
     m.map?.dispose();
-    m.map = color; m.color.set(0xffffff);
+    m.map = color; m.color.set(def.upgradeTint ?? 0xffffff);
     if (normal) m.normalMap = normal;
     if (rough) { m.roughnessMap = rough; m.roughness = 1; }
     m.needsUpdate = true;
