@@ -4,6 +4,7 @@ import {
   VignetteEffect, BrightnessContrastEffect, HueSaturationEffect,
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
+import { readCounters, type RenderCounters } from '../ui/PerfOverlay';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -16,6 +17,8 @@ export class Renderer {
   private ao?: N8AOPostPass;
   private aoDisabled = false;
   private frameNo = 0;
+  /** totals for the last frame, summed over every post-processing pass */
+  counters: RenderCounters = { calls: 0, triangles: 0, points: 0, lines: 0, geometries: 0, textures: 0, programs: 0 };
 
   constructor(container: HTMLElement, quality: Quality) {
     this.quality = quality;
@@ -26,6 +29,7 @@ export class Renderer {
     this.renderer.shadowMap.type = THREE.PCFShadowMap; // r18x: PCFSoftShadowMap is gone; PCF is now soft
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping; // done in post
+    this.renderer.info.autoReset = false; // counters are summed across composer passes, reset per frame
     container.appendChild(this.renderer.domElement);
 
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 3500);
@@ -88,7 +92,9 @@ export class Renderer {
   }
 
   render(dt: number) {
+    this.renderer.info.reset();
     this.composer.render(dt);
+    this.counters = readCounters(this.renderer);
     this.frameNo++;
     if (this.ao && (this.frameNo === 20 || this.frameNo === 120)) this.checkOutput();
   }
