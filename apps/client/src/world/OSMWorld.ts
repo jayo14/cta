@@ -6,6 +6,7 @@ import { BuildingLOD } from './BuildingLOD';
 import { gapFill } from './Footprints';
 import { buildSignage } from './Signage';
 import { buildRoleProps } from './RoleProps';
+import { buildSchoolOfTech } from './SchoolOfTech';
 import { applyOverrides, loadOverrides } from '../ui/PlaceEditor';
 import { buildLibrary, type Landmark } from './Library';
 import { buildMainGate, type MainGate } from './MainGate';
@@ -748,6 +749,8 @@ export class OSMWorld {
       this.roleProps = props.counts;
       this.signage = { monuments: sig.monuments, posts: sig.posts, arms: sig.arms, spots: sig.spots };
     };
+    const sot = this.named.find((b) => b.name === 'SCHOOL OF TECHNOLOGY');
+    if (sot) buildSchoolOfTech(ctx, sot.pts, sot.center, sot.height);
     if (lib) {
       this.library = buildLibrary(ctx, lib.pts, lib.height);
       this.glowMats.push(...this.library.glowMats);

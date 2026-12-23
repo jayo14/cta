@@ -16,7 +16,7 @@
     "1100976968": { "name": "MALE HOSTEL", "role": "hostel", "floors": 3, "style": "campusCream" },
     "1093017917": { "name": "FEMALE HOSTEL", "role": "hostel", "floors": 3, "style": "campusCream" },
     "778619004": { "name": "BURSARY & ADMIN", "role": "admin", "floors": 2 },
-    "778598780": { "name": "SCHOOL OF TECHNOLOGY", "role": "faculty", "floors": 2 },
+    "778598780": { "name": "SCHOOL OF TECHNOLOGY", "role": "faculty", "floors": 3, "style": "techGrey" },
     "778598791": { "name": "PTDF BUILDING", "role": "faculty", "floors": 2 },
     "1101224477": { "name": "STAFF QUARTERS", "role": "staff", "floors": 1 }
   },
