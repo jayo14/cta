@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GeoBuf } from './GeoBuf';
+import { GeoBuf, quadNormal } from './GeoBuf';
 import { buildStreetDressing, type Street } from './StreetDressing';
 import { buildCampusFence } from './CampusGate';
 import { BuildingLOD } from './BuildingLOD';
@@ -649,7 +649,7 @@ export class OSMWorld {
     const centre = new THREE.Vector3(o.cx, h, o.cz);
     const face = (buf: GeoBuf, q: THREE.Vector3[], uv: number[], collide = true, outward = false) => {
       // q: quad corners in order; fix winding so the normal faces up (roofs) or away from the centre (walls)
-      let n = new THREE.Vector3().subVectors(q[1], q[0]).cross(new THREE.Vector3().subVectors(q[2], q[0])).normalize();
+      let n = quadNormal(q);
       const mid = q.reduce((m, v) => m.add(v), new THREE.Vector3()).multiplyScalar(1 / q.length);
       const flip = outward ? n.dot(mid.clone().sub(centre).setY(0)) < 0 : n.y < 0;
       if (flip) { q = [q[0], q[3], q[2], q[1]]; uv = [uv[0], uv[1], uv[6], uv[7], uv[4], uv[5], uv[2], uv[3]]; n = n.negate(); }
