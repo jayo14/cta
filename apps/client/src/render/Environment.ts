@@ -53,6 +53,15 @@ export class Environment {
 
   constructor(private scene: THREE.Scene, private renderer: THREE.WebGLRenderer, shadowRes: number) {
     this.sky.scale.setScalar(4000);
+    // The physical sky is HDR and tuned for an exposure of ~0.5; our ACES pass runs at 1.0, so a midday
+    // sky clipped to white. A sky-only exposure keeps it blue without darkening the scene.
+    for (const sky of [this.sky, this.envSky]) {
+      const m = sky.material as THREE.ShaderMaterial;
+      m.uniforms.skyExposure = { value: 1 };
+      m.fragmentShader = m.fragmentShader
+        .replace('void main() {', 'uniform float skyExposure;\nvoid main() {')
+        .replace('gl_FragColor = vec4( texColor, 1.0 );', 'gl_FragColor = vec4( texColor * skyExposure, 1.0 );');
+    }
     const u = this.sky.material.uniforms;
     u.turbidity.value = 4.5; // light dusty haze
     u.rayleigh.value = 1.6;
@@ -132,7 +141,9 @@ export class Environment {
 
     // Night sky: darken the dome
     (this.sky.material as THREE.ShaderMaterial).uniforms.rayleigh.value = lerp(0.3, lerp(1.6, 3.2, golden), this.daylight);
-    u.turbidity.value = lerp(4.5, 10, golden);
+    u.turbidity.value = lerp(3.2, 10, golden);
+    u.skyExposure.value = lerp(0.5, 1, golden);
+    ue.skyExposure.value = u.skyExposure.value;
     u.mieDirectionalG.value = lerp(0.8, 0.93, golden);
 
     // Refresh image-based lighting every ~10 in-game minutes

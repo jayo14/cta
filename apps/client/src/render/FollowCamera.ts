@@ -22,10 +22,19 @@ export class FollowCamera {
   floorY = 0;
   mode: 'foot' | 'vehicle' = 'foot';
   sensitivity = 0.0022;
+  /** Photo mode for scripted visual QA: when set, the camera sits at `pos` looking at `look`. */
+  photo: { pos: THREE.Vector3; look: THREE.Vector3; fov?: number } | null = null;
 
   constructor(public camera: THREE.PerspectiveCamera, private physics: Physics) {}
 
   update(dt: number, input: Input, focus: THREE.Vector3, opts: { vehicleYaw?: number; vehicleSpeed?: number; vehicleSize?: number; excludeBody?: any }) {
+    if (this.photo) {
+      this.camera.position.copy(this.photo.pos);
+      this.camera.lookAt(this.photo.look);
+      const f = this.photo.fov ?? 60;
+      if (this.camera.fov !== f) { this.camera.fov = f; this.camera.updateProjectionMatrix(); }
+      return;
+    }
     const moved = Math.abs(input.mouseDX) + Math.abs(input.mouseDY) > 0;
     this.yaw -= input.mouseDX * this.sensitivity;
     this.pitch = clamp(this.pitch - input.mouseDY * this.sensitivity, -1.2, 0.6);
