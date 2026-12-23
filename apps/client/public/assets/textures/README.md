@@ -11,5 +11,6 @@ textures/
   pavers/roughness.jpg
 ```
 
-Surfaces: `pavers`, `laterite`, `plaster`, `asphalt`. Suggested CC0 sources and search terms are in
+Surfaces: `pavers`, `laterite`, `plaster`, `asphalt`, `paint`, `granite`, `bark`. `grass` and `soil` are read by
+`src/world/Ground.ts` and `foliage/` by `src/world/Trees.ts` and `Ground.ts`; `tools/textures/build_textures.py` builds all but the first three. Suggested CC0 sources and search terms are in
 `docs/ASSET_RESEARCH.md`; record whatever you add in `ASSET_MANIFEST.md`. Use 1k JPGs to keep the build small.
