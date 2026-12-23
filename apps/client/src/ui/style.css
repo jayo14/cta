@@ -98,7 +98,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px 2px; border-radi
 .f-card span { display: block; max-width: 34em; font: 400 15px/1.45 var(--ui); }
 .f-foot { display: flex; gap: 26px; align-items: center; font: 400 14px var(--ui); color: var(--muted); }
 .f-text { border: 0; background: none; color: #fff; font: 600 15px var(--ui); padding: 6px; }
-@media (max-width: 900px) { .f-note { display: none; } #loading-tip { display: none; } }
+@media (max-width: 900px) { .f-note { left: 12px; width: auto; bottom: 6px; font-size: 10px; line-height: 1.2; text-align: center; } .f-menu { bottom: 36px; } #loading-tip { display: none; } }
 @media (prefers-reduced-motion: reduce) { .f-frame img, .f-tile .f-back { animation: none; } .f-fig { animation: none; transform: translateX(-50%); } }
 
 /* ---------- in-game HUD ---------- */
