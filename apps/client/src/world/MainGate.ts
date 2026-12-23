@@ -3,6 +3,7 @@ import { RAPIER, L, groups, ALL } from '../physics/Physics';
 import { pointInPolygon } from '../core/math';
 import { drawCrest, gateLeafTexture, type GateContext } from './CampusGate';
 import { lateriteTexture, plasterTexture } from './Textures';
+import { mergeByMaterial } from '../render/Batching';
 
 /**
  * The LASUSTECH main gate, rebuilt from the reference photo (see docs/WORLD_DESIGN.md §4):
@@ -241,10 +242,11 @@ export function buildMainGate(ctx: GateContext, features?: { oneway: V2[][] }): 
       add(new THREE.SphereGeometry(0.1, 8, 6), poleMat, px, 8.85, pz, isl);
       const geo = new THREE.PlaneGeometry(2.2, 1.3, 10, 4); geo.translate(1.1, 0, 0);
       const flag = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: flagTex(k), side: THREE.DoubleSide, roughness: 0.8 }));
-      flag.position.set(px, 8.0, pz); flag.rotation.y = root.rotation.y + 0.6; flag.castShadow = true;
+      flag.position.set(px, 8.0, pz); flag.rotation.y = root.rotation.y + 0.6; flag.castShadow = true; flag.userData.noMerge = true;
       isl.add(flag);
       flags.push({ geo, base: Float32Array.from(geo.attributes.position.array as Float32Array), phase: i * 1.7 });
     });
+    mergeByMaterial(isl, new Set(glowMats));
     ctx.physics.world.createCollider(RAPIER.ColliderDesc.cylinder(0.15, R).setTranslation(ix, 0.15, iz).setCollisionGroups(groups(L.WORLD, ALL)), body);
     ctx.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(1.5, 1.4, 1.5).setTranslation(ix, 1.4, iz).setCollisionGroups(groups(L.WORLD, ALL)), body);
   }
@@ -278,6 +280,7 @@ export function buildMainGate(ctx: GateContext, features?: { oneway: V2[][] }): 
   }
 
   let t = 0;
+  mergeByMaterial(root, new Set(glowMats));
   return {
     root, glowMats, island,
     update(dt: number) {

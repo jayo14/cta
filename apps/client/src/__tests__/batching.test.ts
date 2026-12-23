@@ -51,3 +51,19 @@ describe('setCastShadow', () => {
     setCastShadow(root, true); expect(c.castShadow).toBe(true); expect(n.castShadow).toBe(false);
   });
 });
+
+describe('mergeByMaterial noMerge', () => {
+  it('leaves tagged (animated) meshes alone', async () => {
+    const THREE = await import('three');
+    const { mergeByMaterial } = await import('../render/Batching');
+    const root = new THREE.Group();
+    const m = new THREE.MeshStandardMaterial({ color: 0xff0000 });
+    for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m); b.position.x = i * 2; root.add(b); }
+    const hand = new THREE.Group(); hand.userData.noMerge = true;
+    const hm = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m); hand.add(hm); root.add(hand);
+    mergeByMaterial(root);
+    expect(hm.parent).toBe(hand);
+    expect(hand.parent).toBe(root);
+    expect(root.children.filter((c) => (c as THREE.Mesh).isMesh).length).toBe(1);
+  });
+});

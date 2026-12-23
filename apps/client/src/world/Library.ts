@@ -3,6 +3,7 @@ import { RAPIER, L, groups, ALL } from '../physics/Physics';
 import type { Physics } from '../physics/Physics';
 import type { RoadGraph } from './RoadGraph';
 import { plasterTexture } from './Textures';
+import { mergeByMaterial } from '../render/Batching';
 
 type V2 = [number, number];
 
@@ -121,6 +122,7 @@ export function buildLibrary(ctx: LibraryContext, pts: V2[], height: number): La
     const hour = new THREE.Group(), min = new THREE.Group();
     const hm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.75, 0.03), handMat); hm.position.set(0, 0.3, 0.04); hour.add(hm);
     const mm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.1, 0.03), handMat); mm.position.set(0, 0.47, 0.07); min.add(mm);
+    hour.userData.noMerge = min.userData.noMerge = true;
     holder.add(hour, min);
     hands.push({ hour, min });
   }
@@ -186,6 +188,8 @@ export function buildLibrary(ctx: LibraryContext, pts: V2[], height: number): La
     ctx.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(c.hx, c.hy, c.hz).setTranslation(w.x, c.y, w.z)
       .setRotation({ x: qr.x, y: qr.y, z: qr.z, w: qr.w }).setCollisionGroups(groups(L.WORLD, ALL)), body);
   }
+
+  mergeByMaterial(root, new Set(glowMats));
 
   return {
     root, glowMats, palms,
