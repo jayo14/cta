@@ -31,7 +31,7 @@ export interface Shot {
 export interface Scene { shots: Shot[] }
 
 /** The name on the "presents" card. */
-export const STUDIO = 'jayo14';
+export const STUDIO = 'CodeGallantX';
 /** A finished film to play in place of a lead's scene, e.g. '/assets/video/opening-tobi.mp4'. Null: play the scene below. */
 export const FILMS: Record<'male' | 'female', string | null> = { male: null, female: null };
 

@@ -54,7 +54,7 @@ The night part is the same for both leads. Times are those of the in-game scene.
 | Card | 3.4 | make in the edit | | "West Gate 1 / One month ago, 11:48 PM" |
 | The bag | 6 | `night-1-bag-*` | suit | Camera near the ground. A man in a black suit walks toward us out of the gate carrying a red and blue plaid woven bag. His head leaves the top of the frame as he nears. |
 | The deal | 8 | `night-2-deal-*` | suit, plug-night | Over the shoulder of a young man in a grey T-shirt. The man in the suit faces him, bag in hand, and speaks quietly. Slow push in. |
-| Card | 3.6 | make in the edit | | "jayo14 presents", talk carries on underneath |
+| Card | 3.6 | make in the edit | | "CodeGallantX presents", talk carries on underneath |
 | The portal | 5.4 | `night-3-portal-*` | suit, plug-night | Two men in profile, close together, almost silhouettes. The one in the suit speaks. The other now holds the bag. |
 | The torch | 3.4 | `night-4-torch` | suit, plug-night, guard | From behind the two men. A guard walks out of the gate and his torch swings onto them. Both freeze. |
 | Getaway | 4.4 | `night-5-getaway-*` | guard | Low camera on the wet road. A dark saloon speeds toward and past us, headlights flaring. The guard runs after it and falls behind. |
