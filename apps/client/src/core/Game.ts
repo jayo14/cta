@@ -102,7 +102,7 @@ export class Game {
       this.placeEditor = new PlaceEditor(this.scene, this.r.camera, this.world.group, this.world.buildings, buildings, extras);
     }
     this.cam = new FollowCamera(this.r.camera, this.physics);
-    this.cam.yaw = this.world.spawnYaw;
+    this.cam.yaw = this.world.spawnYaw; this.cam.pitch = -0.04; // level enough to take in the whole gate
     this.traffic = new TrafficManager(this.physics, this.world.roads, this.scene, this.vehicles);
 
     progress('Loading animations…');
@@ -786,7 +786,7 @@ export class Game {
       return;
     }
     this.player.teleport(new THREE.Vector3(s.x, 0.1, s.z), 0);
-    this.cam.pitch = 0.03; // the whole gate and some sky in the first frame
+    this.cam.pitch = -0.08;
   }
 
   private updateBench(dt: number) {

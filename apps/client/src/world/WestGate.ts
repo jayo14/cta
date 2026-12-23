@@ -215,7 +215,7 @@ export function buildWestGate(ctx: GateContext): GateModel {
   const stripe = (s: number, z: number) => { for (let k = 0; k < 5; k++) put(new THREE.CylinderGeometry(0.085, 0.085, 0.22, 10), k % 2 ? whiteP : black, s, 0.13 + k * 0.22, z); solid.push({ s, z, hx: 0.09, hy: 0.6, hz: 0.09 }); };
   for (const z of [-3.0, -4.4, -5.8]) stripe(0, z);
   block(-0.32, 0.32, 0, 0.16, -6.6, -1.2, pale); solid.push({ s: 0, z: -3.9, hx: 0.32, hy: 0.08, hz: 2.7 });
-  put(new THREE.CylinderGeometry(0.1, 0.15, 9.5, 10), new THREE.MeshStandardMaterial({ color: 0x77726a, roughness: 0.9 }), 7.4, 4.75, -4.2); solid.push({ s: 7.4, z: -4.2, hx: 0.13, hy: 3, hz: 0.13 });
+  put(new THREE.CylinderGeometry(0.1, 0.15, 9.5, 10), new THREE.MeshStandardMaterial({ color: 0x77726a, roughness: 0.9 }), 10.6, 4.75, -4.2); solid.push({ s: 10.6, z: -4.2, hx: 0.13, hy: 3, hz: 0.13 });
   put(new THREE.CylinderGeometry(0.27, 0.22, 0.85, 12), black, -9.0, 0.43, 0.3);
 
   // ---- forecourt: tarmac apron, painted kerbs, planting beds in front of the ribs
