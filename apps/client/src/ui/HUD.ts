@@ -12,9 +12,10 @@ type Blip = { x: number; z: number; color: string; size?: number };
 export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
   { title: 'On foot', rows: [
     ['W A S D', 'Move'], ['Shift', 'Sprint'], ['Space', 'Jump'], ['X', 'Walk'],
-    ['LMB', 'Attack or shoot'], ['RMB  /  R', 'Aim'], ['Q', 'Reload'],
+    ['LMB', 'Attack or shoot'], ['RMB  /  R', 'Aim'], ['Q', 'Reload pistol, or strike with fist or club'],
     ['1  2  3', 'Fist, club, Glock'], ['Tab (hold)', 'Weapon wheel'],
-    ['F', 'Enter or jack a vehicle'], ['E', 'Talk, buy, use a stall'],
+    ['F', 'Enter a vehicle'], ['E', 'Talk, buy, use a stall'],
+    ['RMB or R, then E', 'Carjack at gunpoint'],
   ] },
   { title: 'Driving', rows: [
     ['W  /  S', 'Accelerate, brake'], ['A  D', 'Steer'], ['Space', 'Handbrake'],
