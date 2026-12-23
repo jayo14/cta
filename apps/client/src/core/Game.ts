@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CampusLife } from '../gameplay/Missions';
 import { ShotFX } from '../render/ShotFX';
+import { PlaceEditor } from '../ui/PlaceEditor';
 import { PerfOverlay, FrameStats } from '../ui/PerfOverlay';
 import { PROFILES } from '../render/Profiles';
 import { setCastShadow } from '../render/Batching';
@@ -82,6 +83,10 @@ export class Game {
     this.env = new Environment(this.scene, this.r.renderer, this.quality === 'high' ? 4096 : this.quality === 'medium' ? 2048 : 1024);
     this.world = new OSMWorld(this.physics, this.scene, PROFILES[this.quality]);
     await this.world.load(progress);
+    if (new URLSearchParams(location.search).has('placeedit')) {
+      const { buildings, ...extras } = this.world.places;
+      this.placeEditor = new PlaceEditor(this.scene, this.r.camera, this.world.group, this.world.buildings, buildings, extras);
+    }
     this.cam = new FollowCamera(this.r.camera, this.physics);
     this.cam.yaw = this.world.spawnYaw;
     this.traffic = new TrafficManager(this.physics, this.world.roads, this.scene, this.vehicles);
@@ -154,6 +159,7 @@ export class Game {
   private timers: { t: number; fn: () => void }[] = [];
   private stealTarget: Vehicle | null = null;
   /** developer overlay (F3 / ?dev) and the stats behind it */
+  private placeEditor?: PlaceEditor;
   private perf = new PerfOverlay(new URLSearchParams(location.search).has('dev'));
   frameStats = new FrameStats(1200);
   simStats = new FrameStats(120);
@@ -371,6 +377,7 @@ export class Game {
     } else {
       p.update(dt, input, this.cam);
     }
+    if (this.placeEditor) this.placeEditor.update(input.wasPressed('KeyB'));
     if (input.wasPressed('KeyP')) this.hud.helpVisible = !this.hud.helpVisible;
     if (input.wasPressed('KeyT')) { this.env.time = (this.env.time + 1) % 24; this.hud.notify(`Time skipped to ${this.env.hourString}`, 1500); }
     if (this.mission.ringing) {
