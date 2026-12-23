@@ -96,6 +96,6 @@ export class Renderer {
     this.composer.render(dt);
     this.counters = readCounters(this.renderer);
     this.frameNo++;
-    if (this.ao && (this.frameNo === 20 || this.frameNo === 120)) this.checkOutput();
+    if (this.ao && (this.frameNo === 20 || this.frameNo === 120 || this.frameNo % 900 === 0)) this.checkOutput();
   }
 }
