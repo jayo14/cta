@@ -1,0 +1,87 @@
+# CTA — World Design: Recreating LASUSTECH Ikorodu
+
+**Goal:** a student who has walked the campus should recognise where they are within seconds. Fidelity matters more than size.
+
+## 1. Verified facts (with sources)
+
+| Fact | Source |
+|---|---|
+| Official name: Lagos State University of Science and Technology (LASUSTECH). Formerly Lagos State College of Science and Technology (LACOSTECH), then Lagos State Polytechnic (LASPOTECH); it became a university in February 2022. | [Wikipedia](https://en.wikipedia.org/wiki/Lagos_State_University_of_Science_and_Technology) |
+| Main campus at Ikorodu. Address on the official site: "Km 4, Itokin Road, Ikorodu"; on the library site: "KM 4, Ishagamu Road, Ikorodu". Other campuses at Isolo and Surulere. | [lasustech.edu.ng/academics.php](https://www.lasustech.edu.ng/academics.php), [library.lasustech.edu.ng](https://library.lasustech.edu.ng/) |
+| School colours: **red and blue**. | Wikipedia infobox |
+| Five colleges: Agriculture; Applied Social Sciences; Basic Sciences; Engineering and Technology; Environmental Design and Technology. | [lasustech.edu.ng/academics.php](https://www.lasustech.edu.ng/academics.php) |
+| Named structures with Commons photos: Main Gate; Laspotech Library Complex; School of Technology (administrative block); Department of Computer Engineering; School of Environmental Studies; ICT Centre; Estate Management Department; Departments of Civil, Mechanical and Mechatronics Engineering; "Adminblocks". | [Commons category](https://commons.wikimedia.org/wiki/Category:Lagos_State_University_of_Science_and_Technology) |
+| An "ICT Building, LASUSTECH Huawei Centre" exists. It is named as an event venue. | [lasustech.edu.ng](https://lasustech.edu.ng/) |
+| The OSM campus outline (way 746264215) is still tagged "Lagos State Polytechnic". It covers about 2.3 × 1.9 km. | `public/data/campus-osm.json` |
+| OSM building names on campus: only "School of Technology" (way 778598780) and "Petroleum Technology Development Fund" (way 778598791). | same |
+| OSM campus content: 230 building footprints (53 tagged `house`), 51 road ways totalling 34 km (34 service, 8 residential, 5 unclassified), and 10 gate nodes in the area. | same |
+
+### Primary visual references
+
+Three photos supplied by the user in this session (aerial, main gate and library) are the primary references for the look of the campus. A photo carries more authority than any web text.
+
+The Commons photos above are **CC BY-SA 4.0**. We may use them as *reference*, since looking at a photo while modelling is not redistribution. We must **not** ship them as textures unless we accept ShareAlike for the derived texture and credit the author.
+
+## 2. Unverified, and needing a local's correction
+
+`public/data/campus-places.json` assigns names to large footprints (Senate, University Library, Multipurpose Hall, hostels, colleges and so on). **These are guesses based on size and position, not facts.** Before Milestone 1 can claim authenticity, someone who knows the campus should mark the real buildings on the map.
+
+**Tooling plan:**
+- A `?placeedit` dev mode: click a footprint, type a name, export JSON. This lets the user correct the labels in minutes.
+- Until then, the in-game signage for unverified buildings is kept generic ("COLLEGE OF …" fascia only where confirmed).
+
+## 3. Architectural language, from the photos
+
+| Style ID | Where seen | Walls | Roof | Openings | Notes |
+|---|---|---|---|---|---|
+| `brickBlock` | Aerial: the majority of academic blocks | Red face-brick, with exposed concrete slab bands at each floor | Long-span khaki/beige metal sheet, low pitch, with a **raised clerestory ridge** | Ribbon windows with aluminium frames, horizontal | 2–3 storeys; long, rectangular plans |
+| `creamBlock` | Aerial | Cream/yellow render | Brown long-span sheet, hip or gable | Louvre windows with burglar bars | Older 1–2 storey blocks |
+| `whiteBlue` | Aerial | White render | **Blue** long-span sheet | Aluminium sliding windows | Newer blocks |
+| `redRoof` | Aerial: a single building | – | Red tile or sheet | – | Use once, as a landmark |
+| `libraryComplex` | Library photo | Grey render | Flat with parapet | **Blue vertical louvre fins** in bays | Central tower with a clock; "LIBRARY COMPLEX" lettering over the canopy; a bronze reading-figure on a plinth in front; hedges, palms and a pine |
+| `gateBlue` | Gate photo | Light blue and white | Flat | – | Fascia: "LAGOS STATE UNIVERSITY OF SCIENCE AND TECHNOLOGY" |
+
+### Ground materials
+- **Interlocking concrete pavers** (grey and red, herringbone or zig-zag) in car parks and forecourts.
+- **Laterite**: orange-red dirt on road shoulders and unpaved paths.
+- Asphalt with worn edges; no kerbs on many service roads.
+- Mown grass, with bare patches along desire paths.
+
+### Furniture
+Concrete bollards, street lamps (single and double arm), a blue-and-white perimeter wall with dark infill panels, sign posts, overhead power lines, generator houses and water tanks (polytanks on steel stands).
+
+## 4. Landmarks, in priority order
+
+| # | Landmark | Reference | Build method | Status |
+|---|---|---|---|---|
+| 1 | **Main gate complex**: gatehouse, tower with blue mast, kiosk, roundabout with statue and flags, perimeter wall | User photo + Commons "Main Gate" | Procedural modular kit in code (`CampusGate.ts`) | Rebuilding in M1 |
+| 2 | **Library Complex**: blue louvres, clock tower, sign and canopy, statue | User photo + Commons "LASPOTECH LIBRARY COMPLEX" | Procedural kit in code, then a Blender pass later | M1 |
+| 3 | School of Technology admin block | Commons photo | Modular `brickBlock` + sign | M1/M2 |
+| 4 | ICT Centre (Huawei Centre) | Commons photo | Modular | M2 |
+| 5 | Hostels (exteriors) | Needs reference | Modular | M2 |
+| 6 | Cafeteria / student union | Needs reference | Modular | M2 |
+
+**Photogrammetry:** worthwhile only for the two statues and perhaps the gate tower. It needs ~60–150 overlapping phone photos per object, processed in RealityScan/Meshroom, retopologised to ≤10k tris, with 1–2k textures. This is a manual task for the user on site; see `ASSET_RESEARCH.md` §4.
+
+## 5. Reconstruction pipeline (the hybrid approach)
+
+1. **Geographic foundation (done):** OSM footprints, roads, landuse and the campus outline. Future: a DEM for terrain, from SRTM 30 m. Ikorodu is fairly flat, so this is low priority.
+2. **Modular buildings (M1):**
+   - Replace "extrude + flat roof + one texture" with a **style-driven building generator**: the wall material chosen by style, slab bands per floor, ribbon or louvre windows, and a **long-span roof with clerestory** fitted to the footprint's oriented bounding box.
+   - Assign styles per building with a style map (`campus-places.json` → `style`), with a deterministic default drawn from the aerial-photo mix (≈55 % brick, 25 % cream/brown, 20 % white/blue).
+3. **Landmarks (M1–M2):** hand-built procedural kits matched to the photos; later swapped for Blender GLBs where the code-built version falls short.
+4. **Environmental detailing (M1–M3):** pavers, laterite, wall, lamps, hedges, palms, vendors, parked cars, generators.
+5. **Optimisation (continuous):**
+   - merged static batches per style and tile (existing)
+   - instanced furniture
+   - a per-building LOD0 (detailed) / LOD1 (box + roof) swap at 250 m
+   - tile streaming if the build grows past budget
+   - one trimesh collider for all buildings (existing)
+
+## 6. Production loop
+
+Each landmark goes through **Research → Build → Render → Evaluate → Improve**:
+- **Render:** a scripted Playwright camera shot from the same viewpoint as the reference photo (`tools/shots/*.cjs`), saved side by side.
+- **Evaluate:** list the visible mismatches (proportion, colour, missing elements).
+- **Improve:** fix the top three mismatches, then re-render.
+- Stop when the remaining mismatches are details that a student would not notice.
