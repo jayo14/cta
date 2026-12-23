@@ -40,7 +40,7 @@ Download each at 2k and convert to 1k KTX2 for the web build. Use the search ter
 
 | Need | Candidate | Status |
 |---|---|---|
-| Male and female protagonists | **The user's own GLBs** | Waiting on files. Drop them into `public/assets/characters/protagonist/` (rig: humanoid, Y-up, ≤25k tris, ≤2k textures) |
+| Male and female protagonists | **The user's own sculpts** | In use. Delivered as STL; rigged and textured by `tools/characters/build_protagonists.py` |
 | Danfo (yellow minibus) | Custom (Blender) or Sketchfab CC0/CC-BY | Procedural placeholder in use |
 | Keke Napep | Custom (Blender) | Procedural placeholder in use |
 | Statues (gate, library) | Photogrammetry on site, or Blender sculpt | Procedural placeholder |
