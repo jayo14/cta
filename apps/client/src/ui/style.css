@@ -37,16 +37,18 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px 2px; border-radi
 #front img { -webkit-user-drag: none; }
 .f-banner { position: absolute; inset: 0; opacity: 0; animation: f-turn 1s linear infinite; }
 .f-frame { position: absolute; left: -2%; right: -2%; top: 8.5%; bottom: 13%; overflow: hidden; clip-path: polygon(0 4.5%, 100% 0, 100% 95.5%, 0 100%); }
+.f-banner.whole .f-frame { top: 0; bottom: 12%; clip-path: polygon(0 0, 100% 0, 100% 96%, 0 100%); }
 .f-frame img { position: absolute; inset: -4%; width: 108%; height: 108%; object-fit: cover; animation: f-drift-back 11s linear infinite alternate; will-change: transform; }
 .f-fig { position: absolute; bottom: 10.5%; height: 86%; animation: f-drift-fig 11s linear infinite alternate; will-change: transform; clip-path: inset(-10% -10% 1.6% -10%); filter: drop-shadow(-14px 6px 0 rgba(10, 12, 16, .22)); }
 @keyframes f-drift-back { from { transform: translateX(-1.6%) scale(1.02); } to { transform: translateX(1.6%) scale(1.06); } }
 @keyframes f-drift-fig { from { transform: translateX(calc(-50% + 1.6vw)); } to { transform: translateX(calc(-50% - 1.6vw)) scale(1.015); } }
-.f-who { position: absolute; left: 3.2vw; bottom: 17.5%; color: #fff; text-shadow: 0 2px 14px rgba(8, 10, 14, .75); }
-.f-who b { display: block; font: 800 clamp(34px, 7.4vh, 76px)/.95 var(--display); letter-spacing: .5px; }
-.f-who span { font: 600 clamp(15px, 2.5vh, 24px)/1.4 var(--display); letter-spacing: .4px; }
 .f-logo { position: absolute; left: 3.2vw; top: 3.4vh; z-index: 2; transform-origin: 0 0; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .45)); }
-.f-logo b { display: block; font: 800 clamp(58px, 12vh, 128px)/.8 var(--display); letter-spacing: 1px; color: var(--gold); -webkit-text-stroke: .16em #14181a; paint-order: stroke fill; }
-.f-logo span { display: inline-block; margin-top: .7em; padding: .12em .5em .16em; background: #14181a; color: #fff; font: 600 clamp(13px, 2.3vh, 24px)/1.1 var(--display); letter-spacing: .6px; }
+.f-logo { font-size: clamp(34px, 7.6vh, 84px); }
+.cta-logo { display: inline-block; color: #fff; text-align: left; line-height: .84; }
+.cta-logo b { display: block; font-family: Shrikhand, var(--display); font-weight: 400; -webkit-text-stroke: .19em #101314; paint-order: stroke fill; }
+.cta-logo b:nth-child(2) { margin-left: .42em; }
+.cta-logo i { display: inline-block; margin: .3em 0 0 -.06em; padding: .27em .4em .22em; transform: rotate(-3deg); font: 400 .56em/1 Danfo, var(--display); letter-spacing: .02em; color: #101314; text-shadow: none; border: .1em solid #101314;
+  background: linear-gradient(#f2c200 0 .06em, #101314 .06em .12em, #f2c200 .12em calc(100% - .12em), #101314 calc(100% - .12em) calc(100% - .06em), #f2c200 0); }
 .f-status { position: absolute; left: 3.2vw; bottom: 3.6vh; }
 .f-load { font: 600 clamp(18px, 3vh, 28px)/1 var(--display); color: #fff; display: flex; align-items: center; gap: .45em; }
 .f-load span { font-variant-numeric: tabular-nums; }
@@ -66,15 +68,17 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px 2px; border-radi
 
 .f-tiles, .f-cover { position: absolute; left: 0; right: 0; top: 0; bottom: 11.5vh; }
 .f-cover { width: 100%; height: 88.5vh; object-fit: cover; }
-.f-tiles { padding: 10px 10px 0; display: grid; gap: 10px; grid-template: repeat(12, 1fr) / repeat(24, 1fr); }
+/* the grid is sheared and each tile's content sheared back, so the gutters slant and the pictures stand straight */
+.f-tiles { left: -7%; right: -7%; top: -3vh; bottom: 13vh; transform: skew(-7deg, -1.6deg); display: grid; gap: 11px; grid-template: repeat(12, 1fr) / repeat(24, 1fr); }
 .f-tile { position: relative; overflow: hidden; min-width: 0; min-height: 0; animation: f-in .5s ease-out backwards; animation-delay: calc(var(--i) * 45ms); }
 .f-back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.f-tile > div { position: absolute; inset: 0; transform: matrix(1.0034, .0280, .1232, 1.0034, 0, 0); }
+.f-tile .f-back { inset: -14%; width: 128%; height: 128%; }
 .f-tile .f-back { animation: f-breathe 14s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -3s); }
 @keyframes f-breathe { from { transform: scale(1.02); } to { transform: scale(1.1); } }
 .f-man { position: absolute; transform: translateX(-50%) scaleX(var(--flip, 1)); }
 #front.on-title .f-logo { left: 50%; top: 47vh; transform: translate(-50%, -50%); text-align: center; animation: f-pop .55s .25s cubic-bezier(.2, .9, .3, 1) backwards; }
-#front.on-title .f-logo b { font-size: clamp(110px, 31vh, 330px); }
-#front.on-title .f-logo span { font-size: clamp(20px, 4.4vh, 46px); margin-top: .5em; }
+#front.on-title .f-logo { font-size: clamp(54px, 13.4vh, 150px); }
 @keyframes f-pop { from { opacity: 0; transform: translate(-50%, -50%) scale(1.12); } }
 .f-menu { position: absolute; left: 0; right: 0; bottom: 3vh; display: flex; justify-content: center; gap: 12px; }
 .f-menu button.alt { background: rgba(255, 255, 255, .1); color: #fff; }
@@ -306,5 +310,4 @@ body.in-scene #hud > *:not(#pause) { visibility: hidden; }
 #scene .skip { position: absolute; right: var(--s4); font: 500 12px var(--ui); color: var(--muted); }
 #scene .title { position: absolute; top: 50%; left: 8%; transform: translateY(-50%); opacity: 0; transition: opacity .7s; text-shadow: 0 4px 24px rgba(0,0,0,.65); }
 #scene.on .title.on { opacity: 1; }
-#scene .title b { display: block; font: 800 clamp(72px, 17vh, 170px)/.9 var(--display); color: var(--gold); letter-spacing: 4px; }
-#scene .title span { font: 600 clamp(20px, 4vh, 38px)/1.2 var(--display); color: #fff; letter-spacing: 1px; }
+#scene .title { font-size: clamp(46px, 12vh, 128px); }

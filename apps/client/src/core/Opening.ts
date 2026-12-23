@@ -1,3 +1,4 @@
+import { LOGO } from '../ui/logo';
 import * as THREE from 'three';
 import { Humanoid } from '../actors/Humanoid';
 import type { Player } from '../actors/Player';
@@ -60,7 +61,7 @@ export class Opening {
     this.buildNight();
     s.player.scripted = true;
     this.el.id = 'scene';
-    this.el.innerHTML = '<div class="card"><div><b></b><span></span></div></div><div class="bar top"></div><div class="bar bottom"><div class="cap"></div><div class="skip"><kbd>Enter</kbd> Skip</div></div><div class="title"><b>CTA</b><span>Campus Theft Auto</span></div>';
+    this.el.innerHTML = `<div class="card"><div><b></b><span></span></div></div><div class="bar top"></div><div class="bar bottom"><div class="cap"></div><div class="skip"><kbd>Enter</kbd> Skip</div></div><div class="title">${LOGO}</div>`;
     document.body.append(this.el); document.body.classList.add('in-scene');
     requestAnimationFrame(() => this.el.classList.add('on'));
   }
