@@ -8,7 +8,7 @@ export const PLACES_STORAGE_KEY = 'cta.places.overrides';
 
 export interface PlaceOverride { name?: string; role?: string; floors?: number; style?: string; delete?: boolean }
 
-const ROLES = ['', 'senate', 'library', 'faculty', 'lecture', 'hall', 'cafeteria', 'health', 'hostel', 'admin', 'staff', 'construction', 'shop', 'worship', 'other'];
+const ROLES = ['', 'senate', 'library', 'faculty', 'ict', 'lecture', 'hall', 'cafeteria', 'health', 'hostel', 'admin', 'staff', 'construction', 'shop', 'worship', 'other'];
 
 export function loadOverrides(): Record<string, PlaceOverride> {
   try { return JSON.parse(localStorage.getItem(PLACES_STORAGE_KEY) || '{}'); } catch { return {}; }
