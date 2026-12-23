@@ -23,7 +23,7 @@ export class Foliage {
   /** far proxies of every plant kind, baked per cell into one vertex-coloured mesh (one draw per cell) */
   private farBake = new Map<string, THREE.BufferGeometry[]>();
   private farCells: { center: THREE.Vector3; radius: number; mesh: THREE.Mesh; near: number; far: number }[] = [];
-  private farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
+  private farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   private farRanges: FoliageRanges | null = null;
   stats = { cellsNear: 0, cellsFar: 0 };
 
@@ -63,9 +63,10 @@ export class Foliage {
         for (const part of proxy) {
           const col = ((part.mat as THREE.MeshStandardMaterial).color ?? new THREE.Color(0x3a5a2a));
           const base = part.geo.index ? part.geo.toNonIndexed() : part.geo.clone();
-          for (const name of Object.keys(base.attributes)) if (name !== 'position' && name !== 'normal') base.deleteAttribute(name);
+          for (const name of Object.keys(base.attributes)) if (!['position', 'normal', 'color'].includes(name)) base.deleteAttribute(name);
           const n = base.attributes.position.count, cols = new Float32Array(n * 3);
-          for (let i = 0; i < n; i++) { cols[i * 3] = col.r; cols[i * 3 + 1] = col.g; cols[i * 3 + 2] = col.b; }
+          const own = base.getAttribute('color');
+          for (let i = 0; i < n; i++) { cols[i * 3] = col.r * (own ? own.getX(i) : 1); cols[i * 3 + 1] = col.g * (own ? own.getY(i) : 1); cols[i * 3 + 2] = col.b * (own ? own.getZ(i) : 1); }
           base.setAttribute('color', new THREE.BufferAttribute(cols, 3));
           for (const t of list) bake.push(base.clone().applyMatrix4(t));
         }
@@ -129,34 +130,4 @@ export class Foliage {
     }
     this.stats.cellsNear = n; this.stats.cellsFar = f;
   }
-}
-
-/**
- * Build a low-poly stand-in for a plant model: one 20-triangle ellipsoid per mesh part, fitted to the
- * part's bounds and given a flat material in the part's colour. Reads well beyond ~150 m.
- */
-export function proxyFor(parts: { geo: THREE.BufferGeometry; mat: THREE.Material }[]) {
-  const out: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [];
-  for (const p of parts) {
-    p.geo.computeBoundingBox();
-    const b = p.geo.boundingBox!, size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
-    const src = p.mat as THREE.MeshStandardMaterial;
-    // wood (brown: red channel above green) becomes a slim trunk even when its bounds include branches
-    const woody = !!src.color && src.color.r > src.color.g * 1.05 && !src.map;
-    const trunk = woody || size.y > 2.5 * Math.max(size.x, size.z);
-    let g: THREE.BufferGeometry;
-    if (trunk) {
-      const rad = Math.min(0.35, Math.min(size.x, size.z) * 0.2) + 0.08, tall = woody ? size.y * 0.65 : size.y;
-      g = new THREE.CylinderGeometry(rad * 0.8, rad, tall, 5, 1, true);
-      g.translate(c.x, b.min.y + tall / 2, c.z);
-    } else {
-      g = new THREE.IcosahedronGeometry(0.5, 0);
-      g.scale(size.x * 0.95, size.y * 0.9, size.z * 0.95);
-      g.translate(c.x, c.y, c.z);
-    }
-    const colour = src.color ? src.color.clone() : new THREE.Color(0x3a5a2a);
-    if (src.map) colour.multiplyScalar(0.55); // textured leaf cards average darker than their tint
-    out.push({ geo: g, mat: new THREE.MeshStandardMaterial({ color: colour, roughness: 1, flatShading: true }) });
-  }
-  return out;
 }

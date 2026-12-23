@@ -17,10 +17,13 @@ export interface GraphicsProfile {
   actorShadow: number;
   /** building tiles further than this (m, to the tile's bounds) draw as one flat-coloured mesh */
   buildingFar: number;
+  /** live grass: number of tufts in one draw call, and how far from the camera they reach (m) */
+  grassTufts: number;
+  grassReach: number;
 }
 
 export const PROFILES: Record<Quality, GraphicsProfile> = {
-  low: { foliageNear: 110, foliageFar: 550, groundCover: 90, foliageShadow: 60, actorShadow: 30, buildingFar: 350 },
-  medium: { foliageNear: 180, foliageFar: 850, groundCover: 140, foliageShadow: 110, actorShadow: 55, buildingFar: 550 },
-  high: { foliageNear: 280, foliageFar: 1300, groundCover: 220, foliageShadow: 180, actorShadow: 90, buildingFar: 800 },
+  low: { foliageNear: 110, foliageFar: 550, groundCover: 90, foliageShadow: 60, actorShadow: 30, buildingFar: 350, grassTufts: 3000, grassReach: 18 },
+  medium: { foliageNear: 180, foliageFar: 850, groundCover: 140, foliageShadow: 110, actorShadow: 55, buildingFar: 550, grassTufts: 11000, grassReach: 32 },
+  high: { foliageNear: 280, foliageFar: 1300, groundCover: 220, foliageShadow: 180, actorShadow: 90, buildingFar: 800, grassTufts: 24000, grassReach: 46 },
 };
