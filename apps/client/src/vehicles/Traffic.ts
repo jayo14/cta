@@ -4,7 +4,7 @@ import { Humanoid } from '../actors/Humanoid';
 import { Physics, L, groups, RAPIER } from '../physics/Physics';
 import type { RoadGraph } from '../world/RoadGraph';
 import { clamp, pick } from '../core/math';
-import { MALE_MODELS, FEMALE_MODELS } from '../actors/NPC';
+import { MALE_MODELS, FEMALE_MODELS, SHIRTS, skinTone } from '../actors/NPC';
 
 export type DriverMode = 'cruise' | 'chase' | 'parked';
 
@@ -24,7 +24,7 @@ export class AIDriver {
   async seat(scene: THREE.Scene, security = false) {
     const h = new Humanoid(this.physics);
     const model = security ? 'man_Swat' : pick(this.female ? FEMALE_MODELS : MALE_MODELS);
-    if (!(await h.init(`/assets/characters/npc/${model}.glb`, 1.75))) return;
+    if (!(await h.init(`/assets/characters/npc/${model}.glb`, 1.75, new THREE.Color(security ? 0x232a33 : pick(SHIRTS)), skinTone()))) return;
     this.humanoid = h;
     this.vehicle.root.add(h.root);
     h.root.position.copy(this.vehicle.spec.seat); h.root.position.y -= 0.55;

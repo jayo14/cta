@@ -10,7 +10,7 @@ export type NPCState = 'walk' | 'idle' | 'flee' | 'fight' | 'chase' | 'hit' | 'r
 
 export const MALE_MODELS = ['man_Casual', 'man_Casual2', 'man_Worker', 'man_Punk', 'man_Beach', 'man_Farmer', 'man_Suit'];
 export const FEMALE_MODELS = ['woman_Casual', 'woman_Formal', 'woman_Worker', 'woman_Punk', 'woman_Adventurer', 'woman_Suit'];
-const SHIRTS = [0x1d5e33, 0x9b2226, 0x264653, 0xe9c46a, 0x6a4c93, 0x2a9d8f, 0xd62828, 0xf77f00, 0x3a86ff, 0x8338ec, 0xffbe0b];
+export const SHIRTS = [0xf2f0ea, 0xe4e1d8, 0x1f2d4a, 0x2b2d31, 0x7f8a93, 0x9fb7cf, 0x1d5e33, 0x7a1f26, 0x264653, 0xd9a441, 0x2f6f74, 0x4a3a5e, 0xb9552f, 0xc9c2ae];
 
 export const LINES_BEG_YES = ['Take ₦{n}, go buy pure water.', 'Ehen, small thing. ₦{n}.', 'You dey owe me o! ₦{n}.', 'God dey. Take ₦{n}.'];
 export const LINES_BEG_NO = ['Abeg comot for my front!', 'Na me be your papa?', 'I no get change.', 'Sapa dey hold me too, my guy.', 'Go and meet your course rep.'];
@@ -19,9 +19,9 @@ export const LINES_FLEE = ['Wahala dey o!', 'Run o!', 'Jesus!', 'Who dey drive l
 
 /** A campus pedestrian (students, staff, traders) or security guard. */
 const UP = new THREE.Vector3(0, 1, 0);
-const SKIN_TONES = [0x3b2416, 0x4a2c1a, 0x5a3520, 0x2e1c12, 0x6b4128, 0x51301d];
 const BAG_COLOURS = [0x1b1d22, 0x1f2c4d, 0x7a1f24, 0x3c4a34, 0x4a4f57, 0x9a6b2f, 0x2d5f8a];
-export function skinTone() { return new THREE.Color(pick(SKIN_TONES)).offsetHSL(0, 0, rand(-0.02, 0.02)); }
+/** Multiplies the photographed skin: from the texture's own tone down to a deep brown. */
+export function skinTone() { const v = rand(0.5, 1); return new THREE.Color().setRGB(v, v * rand(0.94, 1), v * rand(0.9, 1)); }
 
 export class NPC {
   humanoid: Humanoid;
@@ -69,7 +69,7 @@ export class NPC {
 
   async init() {
     const model = this.security ? 'man_Swat' : pick(this.female ? FEMALE_MODELS : MALE_MODELS);
-    const tint = this.security ? new THREE.Color(0x3b4a2a) : new THREE.Color(pick(SHIRTS));
+    const tint = this.security ? new THREE.Color(0x232a33) : new THREE.Color(pick(SHIRTS));
     const ok = await this.humanoid.init(`/assets/characters/npc/${model}.glb`, this.female ? rand(1.6, 1.72) : rand(1.68, 1.85), tint, skinTone(), true);
     this.ready = ok;
     // most students carry a bag

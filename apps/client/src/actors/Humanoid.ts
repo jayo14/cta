@@ -25,7 +25,7 @@ export function loadTemplate(url: string, height = 1.75): Promise<Template | nul
           // skinned meshes move far from their bind-pose bounds; avoid incorrect culling
           m.frustumCulled = false;
           const mat = m.material as THREE.MeshStandardMaterial;
-          if (mat && 'roughness' in mat) { mat.roughness = Math.max(mat.roughness, 0.6); mat.metalness = Math.min(mat.metalness, 0.1); }
+          if (mat && 'roughness' in mat) { mat.roughness = Math.max(mat.roughness, 0.55); mat.metalness = Math.min(mat.metalness, 0.1); }
         }
       });
       const map = mapSkeleton(scene, gltf);
@@ -36,6 +36,37 @@ export function loadTemplate(url: string, height = 1.75): Promise<Template | nul
     templates.set(url, p);
   }
   return p;
+}
+
+/** Geometry already copied for one person, so a second dye reuses the copy. */
+const dyed = new WeakSet<THREE.BufferGeometry>();
+
+/**
+ * Per-person colours for our MakeHuman-based models: their `_mask` attribute says how much of each
+ * vertex is dyeable shirt (x) and skin (y). Only a small vertex-colour buffer is unique to each
+ * person; positions, skinning, texture and material stay shared by everyone using the model.
+ * Returns false for models without a mask.
+ */
+function dye(m: THREE.Mesh, shirt: THREE.Color | null, skin: THREE.Color | null) {
+  const mask = m.geometry.getAttribute('_mask'); if (!mask) return false;
+  if (!dyed.has(m.geometry)) {
+    const own = new THREE.BufferGeometry();
+    own.index = m.geometry.index;
+    for (const k of Object.keys(m.geometry.attributes)) own.setAttribute(k, m.geometry.attributes[k]);
+    own.boundingBox = m.geometry.boundingBox; own.boundingSphere = m.geometry.boundingSphere;
+    m.geometry = own; dyed.add(own);
+    const mat = m.material as THREE.MeshStandardMaterial;
+    if (!mat.vertexColors) { mat.vertexColors = true; mat.needsUpdate = true; }
+  }
+  const n = mask.count, col = new Uint8Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const s = shirt ? mask.getX(i) : 0, k = skin ? mask.getY(i) : 0;
+    col[i * 3] = 255 * (1 + s * ((shirt?.r ?? 1) - 1)) * (1 + k * ((skin?.r ?? 1) - 1));
+    col[i * 3 + 1] = 255 * (1 + s * ((shirt?.g ?? 1) - 1)) * (1 + k * ((skin?.g ?? 1) - 1));
+    col[i * 3 + 2] = 255 * (1 + s * ((shirt?.b ?? 1) - 1)) * (1 + k * ((skin?.b ?? 1) - 1));
+  }
+  m.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
+  return true;
 }
 
 /** A skinned, animated, ragdoll-capable person. Gameplay (player / NPC) drives it. */
@@ -59,16 +90,17 @@ export class Humanoid {
     const t = await loadTemplate(url, height);
     if (!t) return false;
     this.model = cloneScene(t.scene);
-    if (tint || skin) {
+    if (tint || skin || this.model.getObjectByName('person')) {
       // Per-clone variation: skin tone on the skin material, a new colour on the clothes.
       this.model.traverse((o) => {
         const m = o as THREE.Mesh; if (!m.isMesh) return;
+        if (dye(m, tint ?? null, skin ?? null)) return;
         const mats = Array.isArray(m.material) ? m.material : [m.material];
         m.material = mats.map((mm) => {
           const c = (mm as THREE.MeshStandardMaterial).clone();
           const n = mm.name.toLowerCase();
           if (/skin/.test(n)) { if (skin) c.color.copy(skin); }
-          else if (tint && !/eye|hair|brow|black|grey|white|beard|mouth|teeth/.test(n)) c.color.lerp(tint, 0.7);
+          else if (tint && !/eye|hair|brow|black|grey|white|beard|mouth|teeth|shoe/.test(n)) c.color.lerp(tint, 0.7);
           return c;
         }) as any;
         if ((m.material as THREE.Material[]).length === 1) m.material = (m.material as THREE.Material[])[0];
@@ -96,6 +128,7 @@ export class Humanoid {
     if (!this.ready) return;
     this.model.traverse((o) => {
       const m = o as THREE.Mesh; if (!m.isMesh) return;
+      if (dye(m, tint, null)) return;
       const list = Array.isArray(m.material) ? m.material : [m.material];
       const fresh = list.map((mm) => {
         const own = mm.userData.ownedBy === this ? mm : (mm as THREE.MeshStandardMaterial).clone();
@@ -105,7 +138,7 @@ export class Humanoid {
       });
       for (const mm of fresh) {
         const c = mm as THREE.MeshStandardMaterial;
-        if (/skin|eye|hair|brow|beard|mouth|teeth/i.test(mm.name)) continue;
+        if (/skin|eye|hair|brow|beard|mouth|teeth|shoe/i.test(mm.name)) continue;
         c.color.copy(mm.userData.base);
         if (tint) c.color.lerp(tint, 0.75);
       }
