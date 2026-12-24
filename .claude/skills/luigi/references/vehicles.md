@@ -5,6 +5,8 @@ Car nicknames were reported by transportday.com.ng, BBC News Pidgin and Zikoko. 
 | Vehicle | Nickname | State |
 |---|---|---|
 | Toyota Camry 2002-06 | Big Daddy, Big for Nothing | Built, in the game |
+| Toyota Highlander 2004-07 | none found | Built, in the game |
+| Toyota Highlander 2008-10 | none found | Built, in the game; half as common as the 2004-07 |
 | Toyota Camry 2007-11 | Muscle (also Spider) | Needs photos |
 | Toyota Corolla | none found; year needed | Needs photos |
 | Keke (tricycle) | Keke, Marwa | Needs photos; the game uses a hand-coded one |
@@ -16,6 +18,10 @@ Car nicknames were reported by transportday.com.ng, BBC News Pidgin and Zikoko. 
 | Honda Accord 2006-07 | Discussion Continues | Later |
 | Honda Accord 1998-2002 | Baby Boy | Later |
 | Mercedes-Benz W124 | V-Boot | Later |
+
+## Highlander 2008-10 (XU40): numbers used
+
+Length 4.800 m, width at the B post 1.886 m, wheelbase 2.790 m, 245/65 R17 tyres. Main source: NHTSA test 6192, report NCAPSIDE-MGA-2008-005 (a 2008 Highlander 4X2). Track and wheel radius were solved from its photos.
 
 ## Camry 2002-06 (XV30): numbers used
 
