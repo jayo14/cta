@@ -130,11 +130,13 @@ export class StoryStage {
     const a = await this.make(who); if (!a) return;
     const r = this.world.roads.route(from.spot.x, from.spot.z, to.spot.x, to.spot.z) ?? [];
     const raw = [[from.spot.x, from.spot.z], ...r, [to.spot.x, to.spot.z]] as [number, number][];
-    // keep to the verge: every road point moves to the right of the way he is going
+    // keep to the pavement: every road point moves off the right-hand edge of the road he is on
     const path = raw.map(([x, z], i) => {
       if (i === 0 || i === raw.length - 1) return new THREE.Vector3(x, 0, z);
-      const [nx, nz] = raw[i + 1], [bx, bz] = raw[i - 1], dx = nx - bx, dz = nz - bz, d = Math.hypot(dx, dz) || 1, off = 3.2;
-      return new THREE.Vector3(x - (dz / d) * off, 0, z + (dx / d) * off);
+      const [nx, nz] = raw[i + 1], [bx, bz] = raw[i - 1], dx = nx - bx, dz = nz - bz, d = Math.hypot(dx, dz) || 1, edge = (this.world.roads.nearestPoint(x, z, 8)?.width ?? 6) / 2;
+      const at = (off: number) => new THREE.Vector3(x - (dz / d) * off, 0, z + (dx / d) * off);
+      // round a signboard or a tree by stepping along the kerb instead
+      return [1.3, 0.4, -0.8].map((k) => at(edge + k)).find((p) => this.world.grid.get(p.x, p.z) < 3) ?? at(edge - 1.5);
     }).filter((p, i, l) => i === 0 || i === l.length - 1 || p.distanceTo(l[i - 1]) > 1.5);
     this.unseat(a); a.ref = 'walk'; a.at.copy(path[0]); a.yaw = from.spot.yaw; this.put(a); this.solid(a, false);
     this.tail = { who, path, i: 1, pause: 0, walk: WALK_FOR[1], started: false, done: false };

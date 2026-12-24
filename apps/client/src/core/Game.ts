@@ -716,6 +716,7 @@ export class Game {
       }
       if (story && !this.hallBusy) {
         story.update(dt, p.position.x, p.position.z);
+        if (this.stage.walking && this.waypoint && this.waypoint === this.storyMark) { this.waypoint = null; this.route = null; }
         const s = story.step, kerb = s?.do === 'drop' || s?.do === 'drive', who = s && 'who' in s && s.do !== 'call' ? s.who : null;
         this.stage.update(dt, p.position, { at: this.stage.walking ? null : this.storyMark, wide: kerb, keep: who, speaking: this.simTime < this.speakT ? this.speaking : null, hidden: this.inRoom });
       }
