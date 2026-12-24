@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeByMaterial } from '../render/Batching';
 import { Physics, RAPIER, L, groups } from '../physics/Physics';
+import { PLATES } from './Plates';
 import { clamp } from '../core/math';
 
 const _v = new THREE.Vector3();
@@ -97,7 +98,7 @@ export class Vehicle {
   wheelbase: number;
   smoke?: THREE.Points;
 
-  constructor(private physics: Physics, kind: VehicleKind, pos: THREE.Vector3, yaw: number, color?: number) {
+  constructor(private physics: Physics, kind: VehicleKind, pos: THREE.Vector3, yaw: number, color?: number, plate = Math.floor(Math.random() * PLATES)) {
     this.id = Vehicle.nextId++;
     const s = (this.spec = SPECS[kind]);
     const zs = s.wheels.map((w) => w.z);
@@ -140,7 +141,7 @@ export class Vehicle {
       this.ctrl.setWheelSideFrictionStiffness(i, 1);
     });
 
-    this.mesh = kind === 'keke' ? makeKeke() : kind === 'danfo' ? makeDanfo() : makeSaloon(color ?? SALOON_COLOURS[(Math.random() * SALOON_COLOURS.length) | 0]);
+    this.mesh = kind === 'keke' ? makeKeke() : kind === 'danfo' ? makeDanfo() : makeSaloon(color ?? SALOON_COLOURS[(Math.random() * SALOON_COLOURS.length) | 0], 'full', plate);
     const lights = new Set([...this.mesh.headlights, ...this.mesh.taillights].map((m) => m.material as THREE.Material));
     mergeByMaterial(this.mesh.body, lights);
     for (const wm of this.mesh.wheels) mergeByMaterial(wm);

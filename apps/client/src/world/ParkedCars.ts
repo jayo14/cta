@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { makeSaloon } from '../vehicles/VehicleModels';
+import { makeSaloon, type VehicleMesh } from '../vehicles/VehicleModels';
+import { carPlates, makeCar } from '../vehicles/CarModels';
+import { parkedPlates } from '../vehicles/Plates';
 import { InstancedProp, poseMatrix } from '../render/Instancing';
 import { RAPIER, groups, L, ALL } from '../physics/Physics';
 import type { Physics } from '../physics/Physics';
@@ -60,7 +62,7 @@ export function layoutBays(ring: V2[], isFree: (x: number, z: number) => boolean
 const CHASSIS_Y = 0.66;
 
 const LOW_PAINT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.3 });
-/** A ~150-triangle saloon for parked cars beyond NEAR metres: body, glasshouse, four wheels. */
+/** A ~150-triangle box saloon for parked cars beyond MID metres. */
 function lowCar() {
   const g = new THREE.Group();
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
@@ -71,16 +73,30 @@ function lowCar() {
   return g;
 }
 
+/** A car put together on its wheels, and the paint its copies recolour. */
+function standing(car: VehicleMesh) {
+  const template = new THREE.Group(); template.add(car.body);
+  [[0.78, 1.36], [-0.78, 1.36], [0.78, -1.36], [-0.78, -1.36]].forEach(([x, z], i) => { const w = car.wheels[i]; w.position.set(x, -0.335, z); template.add(w); });
+  const coat = car.body.children.map((o) => (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial).find((m) => m?.clearcoat > 0 && !m.transparent);
+  return { template, paint: coat as THREE.Material };
+}
+
+/** Which copy stands in for a parked car `d` metres away: 0 detailed, 1 shell (if its model loaded), 2 box. */
+export const parkedTier = (d: number, hasShell: boolean) => (d < ParkedCars.NEAR ? 0 : hasShell && d < ParkedCars.MID ? 1 : 2);
+
 /** Static parked cars for every car park: instanced, with a collider each, and painted bay lines. */
 export class ParkedCars {
   readonly root = new THREE.Group();
   readonly bays: Bay[];
   readonly occupied: Bay[];
-  /** full-detail copies (near the player) and box copies (everywhere else) */
+  /** detailed copies within NEAR metres of the player, thousand-triangle shells to MID, boxes beyond */
   readonly prop?: InstancedProp;
+  readonly mid?: InstancedProp;
   readonly far?: InstancedProp;
-  private near: boolean[] = [];
-  static NEAR = 45;
+  private plates: ReturnType<typeof parkedPlates> = null;
+  private tier: number[] = [];
+  static NEAR = 32;
+  static MID = 130;
   private colliders: (RAPIER.Collider | null)[] = [];
 
   constructor(private physics: Physics, lots: V2[][], isFree: (x: number, z: number) => boolean, seed = 7) {
@@ -90,16 +106,16 @@ export class ParkedCars {
     this.occupied = this.bays.filter((b) => b.occupied);
     this.paintLines();
     if (!this.occupied.length) return;
-    const car = makeSaloon(0xffffff, true);
-    const template = new THREE.Group();
-    template.add(car.body);
-    [[0.78, 1.36], [-0.78, 1.36], [0.78, -1.36], [-0.78, -1.36]].forEach(([x, z], i) => { const w = car.wheels[i]; w.position.set(x, -0.335, z); template.add(w); });
-    const paint = (car.body.children.find((o) => (o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.MeshPhysicalMaterial).clearcoat > 0 && !((o as THREE.Mesh).material as THREE.Material).transparent) as THREE.Mesh).material as THREE.Material;
+    const car = makeSaloon(0xffffff, 'parked');
+    const { template, paint } = standing(car);
     const poses = this.occupied.map((b) => poseMatrix(b.x, b.z, b.yaw, CHASSIS_Y)), colors = this.occupied.map((b) => b.color);
     this.prop = new InstancedProp(template, poses, { paint, colors, collapse: true });
     this.far = new InstancedProp(lowCar(), poses, { paint: LOW_PAINT, colors, collapse: true, castShadow: false });
     this.root.add(this.prop.root, this.far.root);
-    this.near = this.occupied.map(() => true);
+    const shell = makeCar('saloon', 0xffffff, 'far');
+    if (shell) { const m = standing(shell); this.mid = new InstancedProp(m.template, poses, { paint: m.paint, colors, collapse: true, castShadow: false }); this.root.add(this.mid.root); }
+    this.plates = parkedPlates(carPlates('saloon'), poses); if (this.plates) this.root.add(this.plates.mesh);
+    this.tier = this.occupied.map(() => -1);
     this.updateLOD(Infinity, Infinity);
     const body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     for (const b of this.occupied) {
@@ -127,17 +143,15 @@ export class ParkedCars {
     m.receiveShadow = true; this.root.add(m);
   }
 
-  /** Swap copies between the detailed and box sets by distance from (x, z). Cheap: call a few times a second. */
+  /** Swap copies between the three sets by distance from (x, z). Cheap: call a few times a second. */
   updateLOD(x: number, z: number) {
-    if (!this.prop || !this.far) return;
-    const r2 = ParkedCars.NEAR ** 2;
+    const sets = [this.prop, this.mid, this.far];
     this.occupied.forEach((b, i) => {
-      const near = (b.x - x) ** 2 + (b.z - z) ** 2 < r2;
-      if (near === this.near[i]) return;
-      this.near[i] = near;
-      this.prop!.setVisible(i, near); this.far!.setVisible(i, !near);
+      const t = parkedTier(Math.hypot(b.x - x, b.z - z), !!this.mid);
+      if (t === this.tier[i]) return;
+      this.tier[i] = t; sets.forEach((p, k) => p?.setVisible(i, k === t));
     });
-    this.prop.flush(); this.far.flush();
+    for (const p of sets) p?.flush();
   }
 
   /** The nearest occupied bay within `r` of (x, z), as an index into `occupied`, or -1. */
@@ -153,7 +167,7 @@ export class ParkedCars {
   /** Hand a parked car over to the game as a real vehicle: hide its copy and remove its collider. */
   take(i: number) {
     const b = this.occupied[i]; if (!b || !this.prop) return null;
-    this.prop.hide(i); this.far?.hide(i);
+    this.prop.hide(i); this.mid?.hide(i); this.far?.hide(i); this.plates?.remove(i);
     const c = this.colliders[i]; if (c) { this.physics.world.removeCollider(c, false); this.colliders[i] = null; }
     return b;
   }

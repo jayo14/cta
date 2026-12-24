@@ -792,7 +792,7 @@ export class Game {
       const b = parked.occupied[pi];
       if (Math.hypot(b.x - pp.x, b.z - pp.z) - 1.35 < bd) {
         parked.take(pi);
-        const v = new Vehicle(this.physics, 'saloon', new THREE.Vector3(b.x, 0.9, b.z), b.yaw, b.color);
+        const v = new Vehicle(this.physics, 'saloon', new THREE.Vector3(b.x, 0.9, b.z), b.yaw, b.color, pi); // same car, same number plate
         this.scene.add(v.root); this.vehicles.push(v);
         best = v;
         this.crime('theft', v.position);
