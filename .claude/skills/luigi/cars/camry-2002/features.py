@@ -32,22 +32,24 @@ def regions(R,b):
     yb=lambda y:float(np.interp(y,b['plan'](np.linspace(0,1.3,200))[:,1],np.linspace(0,1.3,200)))
     z0=.715; low.append(('seam',Polygon([(0,z0),(sx(-1.70),z0+.016),(sx(-1.70),z0+.0225),(0,z0+.0065)]),.004))
     tl=Polygon(b['smoothpoly']([(yb(.47),.955),(yb(.50),.80),(yb(.56),.748),(yb(.66),.742),(sx(-2.18),.762),(sx(-2.07),.83),(sx(-2.0),.965),(sx(-2.03),.985),(yb(.64),.985),(yb(.52),.978)],4)).buffer(0)
-    low.append(('seam',tl.buffer(.006),.004)); low.append(('tail',tl,.002))
-    low.append(('tail2',tl.buffer(-.012).intersection(Polygon([(0,0),(0,.815),(yb(.60),.815),(yb(.68),.74),(yb(.68),0)])),.004))
+    # lamp: dark gasket, deep red lens, and inside it two lit red cells above and below a clear reverse strip
+    low.append(('seam',tl.buffer(.007),.005)); low.append(('tailin',tl,.002)); ti=tl.buffer(-.013).buffer(-.008).buffer(.008); u0,u1=yb(.60),sx(-2.3)
+    low.append(('tail',ti.intersection(box(0,.884,9,2)),.009)); low.append(('tail',ti.intersection(box(0,0,9,.812)),.009)); low.append(('tail',ti.intersection(box(yb(.655),.826,9,.870)),.009))
+    low.append(('tail2',ti.intersection(box(0,.826,yb(.645),.870)),.009))
     low.append(('paint',box(-1,.755,yb(.33),.90),.022)); low.append(('chrome',box(-1,.902,yb(.38),.925),-.012))      # plate recess, garnish
     low.append(('trim',Polygon([(-1,0),(-1,.395),(sx(-2.3),.39),(sx(-1.95),.33),(sx(-1.95),0)]),0)); low.append(('tail',box(yb(.50),.505,yb(.66),.53),.003))
     # nose: grille, lamps, intakes
     g=[Cl(p) for p in [(270,641),(350,657),(415,670),(395,687),(350,725),(325,737),(262,732)]]; g=[np.array([LEN+.02,g[0][1]+.003])]+g+[np.array([LEN+.02,g[-1][1]-.004])]
     gr=Polygon(b['smoothpoly'](g,4)).buffer(0); b['GRILLE']=gr
-    low.append(('chrome',gr.buffer(.008),-.004)); low.append(('trim',gr,.03))
+    low.append(('chrome',gr.buffer(.0035),-.003)); low.append(('trim',gr,.03))
     lamp=poly(Cl,[(361,742),(405,707),(460,680),(520,657),(590,640),(670,630),(755,626),(787,631),(791,642),(770,665),(735,690),(690,721),(650,735),(600,747),(505,752),(400,750)],4)
-    b['LAMP']=lamp; low.append(('seam',lamp.buffer(.006),.004)); low.append(('lampback',lamp,.055))
+    b['LAMP']=lamp; low.append(('seam',lamp.buffer(.006),.004)); low.append(('lampback',lamp,.078))
     up=[Cl(p) for p in [(300,890),(350,898),(370,905),(362,916),(300,908)]]; lo=[Cl(p) for p in [(250,913),(300,924),(350,930),(357,940),(345,951),(300,946),(250,934)]]
     zu=(up[0][1],up[-1][1]); zl=(lo[0][1],lo[-1][1]); E=LEN+.02
     low.append(('trim',Polygon(b['smoothpoly']([(E,zu[0])]+up+[(E,zu[1])],3)).buffer(0),.045)); low.append(('trim',Polygon(b['smoothpoly']([(E,zl[0])]+lo+[(E,zl[1])],3)).buffer(0),.045))
     fog=poly(Cl,[(395,968),(430,938),(470,922),(530,922),(605,923),(623,932),(618,947),(595,964),(560,975),(500,980),(440,977)],3)
     low.append(('paint',fog,.012)); 
-    for q in ([(452,942),(530,940),(612,936)],[(420,962),(520,960),(600,953)]): low.append(('paint',line(Cl,q,.007),.002))
+    for q in ([(452,942),(530,940),(612,936)],[(420,962),(520,960),(600,953)]): low.append(('paint',line(Cl,q,.007),.007))
     # ---- glasshouse
     H=lambda px,n=3:poly(Cg,px,n)
     fr=H([(1234,492),(1300,398),(1380,302),(1420,262),(1455,234),(1500,207),(1560,189),(1630,179),(1700,174),(1760,176),(1810,183),(1850,199),(1900,227),(1960,272),(2010,317),(2052,358),(1900,384),(1690,418),(1440,460)])
@@ -56,7 +58,8 @@ def regions(R,b):
     rw=H([(1660,191),(1700,189),(1760,189),(1800,197),(1850,219),(1906,252),(1922,300),(1938,369),(1830,385),(1713,405),(1705,350),(1690,290),(1675,235)]); qw=H([(1927,264),(1960,291),(2000,326),(2026,356),(1990,363),(1946,369),(1937,320)])
     for w in (fw,rw,qw): gls.append(('glass',w,.010))
     ws=[Cg(p) for p in [(1205,440),(1250,375),(1330,285),(1395,219)]]; gm=[min(max(p[0],0),GN*KG) for p in ws]; e=GN*KG+.02
-    scr=Polygon([(gm[0],.03*KT),(gm[1],ws[1][1]),(gm[2],ws[2][1]),(gm[3],.985*KT),(e,.985*KT),(e,.03*KT)]).buffer(-.004).buffer(.004)
+    tc=b['smoothpoly']([(gm[2],ws[2][1]),(gm[3]+.02,.80*KT),(8.12*KG,.895*KT),(8.55*KG,.955*KT),(9.15*KG,.982*KT),(9.9*KG,.985*KT)],5,False)  # rounded top corner: the edge turns down the pillar before the header sweeps back
+    scr=Polygon([(gm[0],.03*KT),(gm[1],ws[1][1]),*map(tuple,tc),(e,.985*KT),(e,.03*KT)]).buffer(-.004).buffer(.004)
     gls.append(('trim',box(gm[0]-.01,-.01,e,.05*KT),.004)); gls.append(('trim',scr.buffer(.009),.004)); gls.append(('glass',scr.difference(box(0,-1,e,.09*KT)),.006))
     rs=Polygon(b['smoothpoly']([(-.4,.10*KT),(2.2*KG,.10*KT),(2.62*KG,.16*KT),(2.75*KG,.5*KT),(2.68*KG,.88*KT),(2.3*KG,.955*KT),(-.4,.965*KT)],4)).buffer(0)
     gls.append(('trim',rs,.005)); gls.append(('glass',rs.buffer(-.022),.008))
@@ -64,8 +67,8 @@ def regions(R,b):
     cw=[Cd(p) for p in [(960,457),(1050,470),(1095,473),(1150,462)]]; dck.append(('trim',Polygon([(cw[0][0]+.075,-1)]+[(cw[0][0]+.055,0),(cw[0][0]+.03,.3)]+[tuple(c) for c in cw]+[(.95,.72),(.95,-1)]).buffer(0),.012))
     YE=b['YE']; X=np.linspace(1.02,2.0,24); dck.append(('seam',LineString([(x,YE(x)-.012-.02*max(0,(1.2-x)/.2)) for x in X]).buffer(G),0))
     dck.append(('seam',LineString([(-1.70,YE(-1.70)-.075),(-1.9,YE(-1.9)-.075),(-2.12,YE(-2.12)-.06),(-2.23,YE(-2.23)-.07)]).buffer(G),0)); dck.append(('seam',LineString([(-1.70,YE(-1.7)-.075),(-1.80,.45),(-1.83,0),(-1.83,-1)]).buffer(G),0))
-MAT=dict(paint=((.66,.66,.64),.30,0),seam=((.012,.012,.013),.8,0),trim=((.018,.018,.02),.62,0),chrome=((.78,.79,.80),.16,1),glass=((.035,.05,.05),.04,0),tail=((.42,.008,.012),.12,0),tail2=((.72,.52,.50),.12,0),lampback=((.55,.56,.58),.22,.9),
-  bowl=((.82,.83,.85),.12,1),amber=((.85,.23,.02),.2,0),lens=((.9,.93,.95),.03,0),rubber=((.022,.022,.023),.85,0),alloy=((.52,.53,.54),.34,.65),dark=((.006,.006,.007),.9,0),cloth=((.17,.165,.155),.95,0),plate=((.85,.85,.82),.4,0),ink=((.02,.06,.28),.5,0))
+MAT=dict(paint=((.66,.66,.64),.30,0),seam=((.012,.012,.013),.8,0),trim=((.018,.018,.02),.62,0),chrome=((.78,.79,.80),.16,1),glass=((.035,.05,.05),.04,0),tail=((.42,.008,.012),.12,0),tail2=((.80,.80,.78),.18,0),tailin=((.13,.004,.006),.10,0),slat=((.045,.046,.050),.42,0),lampback=((.55,.56,.58),.22,.9),
+  bowl=((.82,.83,.85),.12,1),amber=((.85,.23,.02),.2,0),lens=((.9,.93,.95),.03,0),rubber=((.072,.071,.070),.95,0),alloy=((.50,.51,.53),.46,.55),dark=((.006,.006,.007),.9,0),cloth=((.050,.049,.047),.95,0),plate=((.85,.85,.82),.4,0),ink=((.02,.06,.28),.5,0))
 def material(n):
     if n in bpy.data.materials: return bpy.data.materials[n]
     c,r,m=MAT[n]; k=bpy.data.materials.new(n); k.use_nodes=True; p=k.node_tree.nodes['Principled BSDF']; p.inputs['Base Color'].default_value=(*c,1); p.inputs['Roughness'].default_value=r; p.inputs['Metallic'].default_value=m
@@ -110,17 +113,17 @@ def parts(b):
     k=Kit(); am=b['poly'](Cl,[(750,653),(720,657),(690,663),(682,680),(675,706),(690,710),(715,697),(740,676)],3); patch(k,am,'amber',.05,-.010); k.join('indicator',True)
     # ---- grille slats
     k=Kit(); g=b['GRILLE']
-    for t in(.30,.62):
+    for t in(.12,.29,.46,.63,.80):
         L=[]
         for s in np.linspace(g.bounds[0]+.01,LEN,16):
             q=g.intersection(LineString([(s,0),(s,2)])); 
             if q.is_empty: continue
             z0,z1=q.bounds[1],q.bounds[3]; L.append((s,z0+(z1-z0)*t))
-        U=np.array(L); Q=f(U)-nl(U)*.010; W=nl(U); a=Q+[0,0,.0045]; c=Q-[0,0,.0045]; n=len(U); k.raw(np.r_[a,c,a-W*.02,c-W*.02],[(i,i+1,n+i+1,n+i) for i in range(n-1)]+[(2*n+i,2*n+i+1,i+1,i) for i in range(n-1)]+[(n+i,n+i+1,3*n+i+1,3*n+i) for i in range(n-1)],'chrome')
+        U=np.array(L); Q=f(U)-nl(U)*.010; W=nl(U); a=Q+[0,0,.0050]; c=Q-[0,0,.0050]; n=len(U); k.raw(np.r_[a,c,a-W*.02,c-W*.02],[(i,i+1,n+i+1,n+i) for i in range(n-1)]+[(2*n+i,2*n+i+1,i+1,i) for i in range(n-1)]+[(n+i,n+i+1,3*n+i+1,3*n+i) for i in range(n-1)],'slat')
     k.join('slats',True)
     # ---- mirrors, handles, exhaust, wheel wells, floor
     k=Kit(); import mathutils
-    o=k.box((.115,.20,.135),(.835,.945,1.085),'paint',.045,(0,0,math.radians(-14)),4); k.box((.006,.165,.105),(.774,.935,1.085),'bowl',.002,(0,0,math.radians(-14))); k.box((.06,.12,.03),(.85,.845,1.045),'trim',.012)
+    o=k.box((.115,.20,.135),(.835,.945,1.085),'paint',.045,(0,0,math.radians(-14)),4); k.box((.006,.165,.105),(.774,.935,1.085),'chrome',.002,(0,0,math.radians(-14))); k.box((.06,.12,.03),(.85,.845,1.045),'trim',.012)
     for x0,x1,z in((.155,-.045,.900),(-.845,-1.035,.945)):
         xm=(x0+x1)/2; s=sx(xm); p=P1(s,z); k.box((.19,.026,.026),(xm,p[1]+.020,z+.004),'paint',.0115,(0,math.radians(3),0),3)
     k.join('trimparts',True)
@@ -143,21 +146,30 @@ def parts(b):
     for y0,y1 in((.62,.02),(.02,-.52)):
         gx=lambda y:b['glass'](np.array([np.interp(abs(y),[0,.25,.50,.70],[12,11,10,9])]),np.array([.10]))[0]
         A,B=gx(y0)+[.018,0,.012],gx(y1)+[.018,0,.030]; A[1],B[1]=y0,y1; d=B-A; o=k.box((np.linalg.norm(d),.012,.014),tuple((A+B)/2),'trim'); o.rotation_mode='QUATERNION'; o.rotation_quaternion=mathutils.Vector((1,0,0)).rotation_difference(mathutils.Vector(d))
-    q=P1(LEN-.001,b['GRILLE'].centroid.y+.012); bpy.ops.mesh.primitive_cylinder_add(radius=.045,depth=.012,vertices=28,location=(q[0]+.004,0,q[2]),rotation=(0,math.radians(72),0)); o=bpy.context.object; o.scale=(.75,1,1); k.add(o,'chrome')
+    q=P1(LEN-.001,b['GRILLE'].centroid.y+.012); rot=(0,math.radians(72),0); at=(q[0]+.004,0,q[2])
+    bpy.ops.mesh.primitive_cylinder_add(radius=.040,depth=.008,vertices=24,location=at,rotation=rot); o=bpy.context.object; o.scale=(.75,1,1); k.add(o,'slat')
+    bpy.ops.mesh.primitive_torus_add(major_radius=.041,minor_radius=.0048,major_segments=24,minor_segments=6,location=(at[0]+.003,0,at[2]),rotation=rot); o=bpy.context.object; o.scale=(.75,1,1); k.add(o,'chrome')
     k.join('details')
-    # ---- wheel: tyre, seven-spoke cover (outer face +y)
-    k=Kit(); w=.1025
-    k.lathe([(.198,-w*.8),(.27,-w),(.308,-w*.9),(.3205,-w*.62),(.323,-w*.3),(.323,w*.3),(.3205,w*.62),(.308,w*.9),(.27,w*1.02),(.212,w*.86),(.204,w*.7)],(0,0,0),'rubber',40)
-    dome=lambda r:w*.62+.026*(1-(r/.204)**2)-.018*np.exp(-((r-.10)/.05)**2)*0
-    from mathutils.geometry import delaunay_2d_cdt; from mathutils import Vector; from shapely import contains_xy
-    disc=Point(0,0).buffer(.204,quad_segs=14); win=[]
+    # ---- wheel: tyre with rim guard and two tread grooves, dished seven-spoke cover (outer face +y)
+    k=Kit(); w=.1025; g=.018; dg=.007
+    k.lathe([(.198,-w*.8),(.27,-w),(.308,-w*.9),(.3205,-w*.62),(.323,-w*.36),(.323-dg,-w*.36+g/2),(.323,-w*.36+g),(.323,w*.36-g),(.323-dg,w*.36-g/2),(.323,w*.36),(.3205,w*.62),(.308,w*.9),(.292,w*.985),(.270,w*1.02),(.246,w*1.0),(.236,w*1.03),(.224,w*1.02),(.214,w*.90),(.205,w*.66)],(0,0,0),'rubber',40)
+    from mathutils.geometry import delaunay_2d_cdt; from mathutils import Vector; from shapely import contains_xy,distance,points; from scipy.interpolate import PchipInterpolator
+    prof=PchipInterpolator([0,.030,.036,.044,.050,.075,.120,.160,.186,.194,.204],np.array([26,25,24,17,15,14,21,19,8,7,11])/1000+w*.60); BV=.0075; R0=.204
+    disc=Point(0,0).buffer(R0,quad_segs=14); win=[]
     for i in range(7):
-        a=math.radians(90+i*360/7); w0=Polygon(b['smoothpoly']([(.078,0),(.092,.022),(.135,.031),(.172,.041),(.187,.032),(.191,0),(.187,-.032),(.172,-.041),(.135,-.031),(.092,-.022)],3)); win.append(affinity.rotate(w0,math.degrees(a),origin=(0,0)))
-    face=disc.difference(unary_union(win)); pts=[];E=[]
-    for r in [face.exterior]+list(face.interiors)+[Point(0,0).buffer(.045,quad_segs=6).exterior]: c=list(r.coords)[:-1]; n0=len(pts); pts+=c; E+=[(n0+i,n0+(i+1)%len(c)) for i in range(len(c))]
-    r=delaunay_2d_cdt([Vector(p) for p in pts],E,[],0,1e-6); U=np.array([tuple(v) for v in r[0]]); T=[t for t in r[2] if contains_xy(face,*U[list(t)].mean(0))]; rr=np.hypot(*U.T); Q=np.c_[U[:,0],dome(rr)+np.where(rr<.046,.006,0),U[:,1]]
+        a=math.radians(90+i*360/7); w0=Polygon(b['smoothpoly']([(.076,0),(.090,.020),(.135,.029),(.168,.037),(.183,.029),(.187,0),(.183,-.029),(.168,-.037),(.135,-.029),(.090,-.020)],2)); win.append(affinity.rotate(w0,math.degrees(a),origin=(0,0)))
+    W=unary_union(win); face=disc.difference(W); lip=unary_union([q.buffer(BV,quad_segs=2).simplify(.0006) for q in win])
+    def height(U):                                                       # dish along the radius, a soft bevel at every opening, a crown across each spoke
+        d=distance(points(U),W); e=np.clip(1-d/BV,0,1); return prof(np.minimum(np.hypot(*U.T),R0))-.0065*e**1.6+.0028*np.clip((d-BV)/.014,0,1)**.7
+    pts=[];E=[]
+    circ=lambda r,n:[(r*math.cos(t),r*math.sin(t)) for t in np.linspace(0,math.tau,n,endpoint=False)]
+    rings=[list(face.exterior.coords)[:-1]]+[list(q.exterior.coords)[:-1] for q in win]+[list(q.exterior.coords)[:-1] for q in getattr(lip,'geoms',[lip])]+[circ(.036,20),circ(.047,20),circ(.062,28)]
+    for c in rings: n0=len(pts); pts+=c; E+=[(n0+i,n0+(i+1)%len(c)) for i in range(len(c))]
+    mid=[(r*math.cos(a+o),r*math.sin(a+o)) for i in range(7) for a in[math.radians(90+(i+.5)*360/7)] for r,os_ in((.095,(0,)),(.120,(-.09,.09)),(.142,(0,)),(.162,(-.14,.14)),(.180,(-.11,.11))) for o in os_]
+    free=Point(0,0).buffer(.2).difference(lip.buffer(.003)); pts+=[p for p in mid if free.contains(Point(p))]
+    r=delaunay_2d_cdt([Vector(p) for p in pts],E,[],0,1e-6); U=np.array([tuple(v) for v in r[0]]); T=[t for t in r[2] if contains_xy(face,*U[list(t)].mean(0))]; Q=np.c_[U[:,0],height(U),U[:,1]]
     k.raw(Q,[t[::-1] for t in T],'alloy')
-    for ww in win:                                                       # spoke edges give the cover its depth
-        c=np.array(ww.exterior.coords)[:-1]; n=len(c); rq=np.hypot(*c.T); A=np.c_[c[:,0],dome(rq),c[:,1]]; k.raw(np.r_[A,A-[0,.022,0]],[(n+i,n+(i+1)%n,(i+1)%n,i) for i in range(n)],'alloy')
-    k.lathe([(.206,w*.80),(.200,w*.66),(.196,w*.30),(.0001,w*.30)],(0,0,0),'trim',32); wh=k.join('wheel')
+    for ww in win:                                                       # spoke sides, running back into the dark
+        c=np.array(ww.exterior.coords)[:-1]; n=len(c); A=np.c_[c[:,0],height(c),c[:,1]]; k.raw(np.r_[A,A-[0,.030,0]],[(n+i,n+(i+1)%n,(i+1)%n,i) for i in range(n)],'alloy')
+    k.lathe([(.206,w*.72),(.200,w*.40),(.150,w*.10),(.060,w*.16),(.0001,w*.16)],(0,0,0),'trim',28); wh=k.join('wheel')
     bpy.context.view_layer.update()

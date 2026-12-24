@@ -37,10 +37,10 @@ Work in `cars/<name>/`. Start a saloon by copying `cars/camry-2002/`. Put the ma
 1. **Trace.** `luigi.sh grid X0 Y0 X1 Y1 ZOOM STEP` draws pixel rulers on a crop. Read off wheel hubs, cover edges, tyre bottoms, left/right pairs (lamp tips, grille ends, screen corners), wheel openings and the outline. Look at every crop; do not guess pixels.
    - `cam.py`: hubs, cover edges, pairs, sizes. `outline.json`: outline points, clockwise. `features.py`: windows, lamps, shut lines, openings, trim.
 2. **Fit.** `luigi.sh fit` solves the camera and adjusts the body to the outline (about 10 s). Aim for under 4 px on the calibration line.
-3. **Build and look.** `luigi.sh build`, then `luigi.sh look photo side rl front` and **open `out/look.png`**. Fix what is wrong and repeat.
+3. **Build and look.** `luigi.sh build`, then `luigi.sh look photo side rl front` and **open `out/look.png`**. Then `PAINT=black luigi.sh look bonnet boot screen nose tail wheel`: dents hide on white and show on black. Fix what is wrong and repeat.
 4. **Check.** `luigi.sh check` prints the error in millimetres; open `out/check.jpg`.
-5. **Game files.** `luigi.sh game <name>` writes the full car (aim for 35,000 triangles or fewer) and a parked one (8,000 or fewer). It also turns inside-out faces round.
-6. **In the game.** Copy both files to `apps/client/public/assets/vehicles/`, add the car to `CARS` in `apps/client/src/vehicles/CarModels.ts`, match wheel positions and radius in `Vehicle.ts`. Run the tests. Then take close screenshots at wheel height, in day and at night, of a moving and a parked car.
+5. **Game files.** `luigi.sh game <name>` writes the full car (aim for 45,000 triangles or fewer), a parked one (9,500 or fewer) and a far one for the middle distance (about 1,200). It also turns inside-out faces round.
+6. **In the game.** Copy all three files to `apps/client/public/assets/vehicles/`, add the car to `CARS` in `apps/client/src/vehicles/CarModels.ts`, match wheel positions and radius in `Vehicle.ts`. Run the tests. Then take close screenshots at wheel height, in day and at night, of a moving and a parked car.
 7. **Show the user** the photo and the model from the same camera, one above the other, and list what is guessed or still wrong.
 
 ## Rules learned the hard way
@@ -50,9 +50,14 @@ Work in `cars/<name>/`. Start a saloon by copying `cars/camry-2002/`. Put the ma
 - When a fit is off, drop its assumptions one at a time and see which one the error follows. A guessed nose position once cost 78 px.
 - A low error number does not mean a good car. The best-fitting version had folded corners and wheels outside their arches. Always look at it.
 - Whatever no photo shows is a guess. The Camry's tail lamps, boot and rear bumper are from memory.
+- Where two surfaces meet, take the shading from one smooth field over both (`field` in `build.py`), not from each side. Otherwise the join shows saw teeth in low sun.
+- A windscreen has rounded top corners. If the top edge runs round the bend, it looks pinched.
+- Never make the far version with the simplifier: it crumples the body like foil. Cut the same surfaces coarsely instead.
+- Lamp bowls need both sides drawn. Door mirrors must not share the headlamps' material, or they light up at night.
+- Before blaming the renderer, look at the normals in the game itself.
 - Glass does not block daylight when testing which way faces point.
 - Weld seams before simplifying, or panels tear apart.
-- Use plain badges and the game's own plates (`CTA 101`), not maker logos or real plates.
+- Use plain badges, not maker logos. The game letters each car's plate itself (`Plates.ts`) on the model's blank ones, with made-up numbers.
 - When a site answers 429, wait as long as it asks. If it still refuses, use another source or ask the user.
 
 ## Everything else
