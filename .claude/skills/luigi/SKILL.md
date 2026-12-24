@@ -73,6 +73,7 @@ This gives a much better car than one photo. Start by copying `cars/highlander-2
 - `raw()` in the keke's `build.py` takes `ref`, a point the faces must turn away from. The game draws front faces only, so a part that looks fine in Blender can vanish there.
 - For open vehicles, seat the driver with `driverFit` in `Vehicle.ts` (hips, feet, hand grip, measured from the model). Check a male and a female lead.
 - Use plain badges, not maker logos. The game letters each car's plate itself (`Plates.ts`) on the model's blank ones, with made-up numbers.
+- Seat people by their hip joints (midway between the thigh bones), not by the `hips` bone, which sits up to 9 cm further back. Measure the back's angle and set it; never add a lean on top of a clip. Seat every model, and read off roof gap, knee room and elbows (`fitSeat` in `apps/client/src/actors/Seating.ts`).
 - When a site answers 429, wait as long as it asks. If it still refuses, use another source or ask the user.
 
 ## Everything else
