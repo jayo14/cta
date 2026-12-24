@@ -80,7 +80,7 @@ export class ParkedCars {
   readonly prop?: InstancedProp;
   readonly far?: InstancedProp;
   private near: boolean[] = [];
-  static NEAR = 70;
+  static NEAR = 45;
   private colliders: (RAPIER.Collider | null)[] = [];
 
   constructor(private physics: Physics, lots: V2[][], isFree: (x: number, z: number) => boolean, seed = 7) {
@@ -90,11 +90,11 @@ export class ParkedCars {
     this.occupied = this.bays.filter((b) => b.occupied);
     this.paintLines();
     if (!this.occupied.length) return;
-    const car = makeSaloon(0xffffff);
+    const car = makeSaloon(0xffffff, true);
     const template = new THREE.Group();
     template.add(car.body);
-    [[0.78, 1.35], [-0.78, 1.35], [0.78, -1.35], [-0.78, -1.35]].forEach(([x, z], i) => { const w = car.wheels[i]; w.position.set(x, -0.33, z); template.add(w); });
-    const paint = (car.body.children.find((o) => (o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.MeshPhysicalMaterial).clearcoat > 0) as THREE.Mesh).material as THREE.Material;
+    [[0.78, 1.36], [-0.78, 1.36], [0.78, -1.36], [-0.78, -1.36]].forEach(([x, z], i) => { const w = car.wheels[i]; w.position.set(x, -0.335, z); template.add(w); });
+    const paint = (car.body.children.find((o) => (o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.MeshPhysicalMaterial).clearcoat > 0 && !((o as THREE.Mesh).material as THREE.Material).transparent) as THREE.Mesh).material as THREE.Material;
     const poses = this.occupied.map((b) => poseMatrix(b.x, b.z, b.yaw, CHASSIS_Y)), colors = this.occupied.map((b) => b.color);
     this.prop = new InstancedProp(template, poses, { paint, colors, collapse: true });
     this.far = new InstancedProp(lowCar(), poses, { paint: LOW_PAINT, colors, collapse: true, castShadow: false });
