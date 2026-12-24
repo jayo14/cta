@@ -5,6 +5,7 @@ import { loadGLTF, cloneScene, normalizeHeight } from '../core/Assets';
 import { clipsFor, leadClips, type ClipName, type Pace } from '../anim/AnimLibrary';
 import type { MoveSet } from '../anim/MoveSets';
 import { mapSkeleton, type SlotMap } from '../anim/Retarget';
+import { holdPose } from './Seating';
 import { SWAY, Sway, drapeSkirt } from '../anim/Sway';
 import type { Look } from '../gameplay/Wardrobe';
 import { crossbodyMesh, strap, strapMaterial } from './Bags';
@@ -89,6 +90,8 @@ export class Humanoid {
   model!: THREE.Object3D;
   mixer!: THREE.AnimationMixer;
   map: SlotMap = {};
+  /** correction for a vehicle seat, run after the animation while `clip` plays (see Vehicle.sit) */
+  seated?: { clip: string; fit: () => void; undo?: () => void };
   ragdoll!: Ragdoll;
   private actions = new Map<string, THREE.AnimationAction>();
   current?: THREE.AnimationAction;
@@ -278,7 +281,9 @@ export class Humanoid {
     if (this.ragdoll.active) {
       this.ragdoll.sync();
     } else {
+      const seat = this.seated; seat?.undo?.();
       this.mixer.update(dt);
+      if (seat) { if (this.currentName === seat.clip) { seat.undo = holdPose(this.map); seat.fit(); } else this.seated = undefined; }
     }
     if (this.skirt) drapeSkirt(...this.skirt);
     for (const s of this.sways) s.update(dt);

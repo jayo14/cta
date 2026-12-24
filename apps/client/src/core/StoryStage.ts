@@ -117,8 +117,7 @@ export class StoryStage {
   async board(who: string, v: Vehicle) {
     const a = await this.make(who); if (!a) return;
     this.solid(a, false); a.vehicle = v; a.ref = '';
-    const s = v.spec.passengerSeats[0]; v.root.add(a.h.root);
-    a.h.root.position.copy(s); a.h.root.position.y -= 0.55; a.h.yaw = 0; a.h.root.rotation.set(0, 0, 0); a.h.play('Sitting_Idle_Loop', 0);
+    v.sit(a.h, 0);
   }
   /** the vehicle a passenger is waiting in */
   get boarded(): Vehicle | null { for (const a of this.actors.values()) if (a?.vehicle) return a.vehicle; return null; }

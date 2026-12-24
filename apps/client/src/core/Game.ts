@@ -37,6 +37,7 @@ import { loadTemplate } from '../actors/Humanoid';
 import { Player } from '../actors/Player';
 import { NPC, LINES_BEG_NO, LINES_BEG_YES, LINES_FLEE, LINES_HIT } from '../actors/NPC';
 import { loadCars } from '../vehicles/CarModels';
+import { loadKeke } from '../vehicles/KekeModel';
 import { Vehicle, passengerCar, type VehicleKind } from '../vehicles/Vehicle';
 import { TrafficManager, type AIDriver } from '../vehicles/Traffic';
 import { Wanted, type Crime } from '../gameplay/Wanted';
@@ -105,7 +106,7 @@ export class Game {
     progress('Starting physics…');
     await this.physics.init();
     this.env = new Environment(this.scene, this.r.renderer, this.quality === 'high' ? 4096 : this.quality === 'medium' ? 2048 : 1024);
-    await loadCars();
+    await Promise.all([loadCars(), loadKeke()]);
     this.world = new OSMWorld(this.physics, this.scene, PROFILES[this.quality]);
     await this.world.load(progress);
     this.crowd = new CampusCrowd(this.world.roads, this.world.named);
@@ -541,7 +542,7 @@ export class Game {
     for (const b of this.world.named.slice(0, 10)) {
       const rp = roads.nearestPoint(b.center[0], b.center[1]); if (!rp) continue;
       const [dx, dz] = rp.dir, rx = -dz, rz = dx;
-      this.spawnVehicle(Math.random() < 0.5 ? passengerCar() : 'keke', rp.p[0] + rx * (rp.width / 2 + 2.2), rp.p[1] + rz * (rp.width / 2 + 2.2), Math.atan2(dx, dz));
+      this.spawnVehicle(Math.random() < 0.4 ? passengerCar() : 'keke', rp.p[0] + rx * (rp.width / 2 + 2.2), rp.p[1] + rz * (rp.width / 2 + 2.2), Math.atan2(dx, dz));
     }
   }
 
