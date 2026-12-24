@@ -30,8 +30,11 @@ def regions(R,b):
     low.append(('paint',poly(Cl,F2((428,952),(600,916),(825,866),(1000,838),(1138,818),(1128,872),(1000,898),(840,928),(600,968),(432,1000)),2),-.013))      # side moulding
     # ---- tail: lamps, tailgate edge, step pad, garnish, plate recess
     tl=poly(Cl,B1((975,613),(940,618),(900,623),(866,632),(850,652),(834,695),(820,770),(802,830),(786,872),(870,874),(1040,872),(1048,800),(1055,700),(1051,655),(1030,628),(1002,615)),3); z0=Cl(*B1((900,762))[0])[1]; z1=Cl(*B1((900,708))[0])[1]
-    low.append(('seam',tl.buffer(.006),.004)); low.append(('tailin',tl,.002)); ti=tl.buffer(-.012).buffer(-.008).buffer(.008)
-    low.append(('tail',ti.intersection(box(0,z1+.004,9,2)),.008)); low.append(('tail',ti.intersection(box(0,0,9,z0-.004)),.008)); xs=ti.bounds; low.append(('tail2',ti.intersection(box(xs[0],z0,xs[0]+(xs[2]-xs[0])*.86,z1)),.008))
+    low.append(('seam',tl.buffer(.004),.004)); low.append(('tail',tl.buffer(-.001),.003)); xs=tl.bounds; w=xs[2]-xs[0]; band=tl.buffer(-.001).intersection(box(xs[0]+0*w,z0,xs[2],z1)); W=lambda a,c:band.intersection(box(xs[2]-w*c,0,xs[2]-w*a,2))
+    b['TL']=(xs,z0,z1); inner=tl.buffer(-.001).intersection(box(xs[0],0,xs[0]+w*.52,2))
+    low.append(('tailin',inner,.003)); low.append(('tail',tl.buffer(-.030).intersection(box(xs[0]+w*.10,z1+.02,xs[0]+w*.44,z1+.05)),.004)); low.append(('tail',tl.buffer(-.030).intersection(box(xs[0]+w*.10,(z0+xs[1])/2-.018,xs[0]+w*.44,(z0+xs[1])/2+.018)),.004))
+    in_=lambda a,c:tl.buffer(-.001).intersection(box(xs[0]+w*a,z0,xs[0]+w*c,z1))
+    low.append(('seam',in_(0,.86).buffer(.002).intersection(tl),.004)); low.append(('slat',in_(0,.86),.010)); low.append(('tail2',in_(.60,.84),.008)); low.append(('tail2',in_(.24,.29),.008))
     pad=[Cl(*p) for p in T((400,992),(432,1034),(600,1036),(850,1036))]; top=[Cl(*p) for p in T((850,1001),(600,997),(408,990))]; low.append(('trim',Polygon([(-1,pad[-1][1]-.004)]+[tuple(p) for p in pad[::-1]]+[tuple(p) for p in top[::-1]]+[(-1,top[0][1]+.004)]).buffer(0),-.004))
     low.append(('seam',line(Cl,T((327,915),(338,938),(362,968),(402,992)),G),0)); low.append(('seam',Polygon([(-1,top[0][1]+.003),(top[-1][0],top[-1][1]+.003),(top[-1][0],top[-1][1]+.009),(-1,top[0][1]+.009)]).buffer(0),0))
     rec=[Cl(*p) for p in T((533,694),(538,760),(556,825),(580,868),(620,893),(700,904))]; low.append(('paint',Polygon(rnd([(-1,rec[0][1])]+[tuple(p) for p in rec]+[(-1,rec[-1][1])],3)).buffer(0),.016))
@@ -51,9 +54,9 @@ def regions(R,b):
     # ---- glasshouse: one black band with four windows in it, then both screens
     H=lambda px,n=3:poly(Cg,px,n)
     fr=H(B2((1046,506),(1015,425),(985,376))+S((722,150),(765,118),(820,96),(872,85),(1000,79),(1200,78),(1400,83),(1550,90),(1608,97),(1632,110),(1652,142),(1672,200),(1686,243),(1680,259),(1500,264),(1200,270),(1000,276),(820,283))+B2((850,502)))
-    gls.append(('trim',fr,.005))
     fw=H(B2((1026,496),(1006,440),(982,392))+S((742,160),(785,132),(838,112),(920,98),(1008,93),(1006,150),(1000,210),(990,266),(900,272),(820,276))+B2((850,494)))
     rw=H(S((1058,91),(1200,89),(1318,91),(1320,180),(1325,260),(1200,264),(1052,269),(1056,180))); fx=H(S((1333,92),(1402,94),(1420,160),(1440,256),(1380,258),(1339,260),(1335,180))); qw=H(S((1424,96),(1540,98),(1602,104),(1624,115),(1645,150),(1664,205),(1677,247),(1664,256),(1560,258),(1462,260),(1445,190)))
+    fr=unary_union([fr.intersection(fw.buffer(.032)),fr.intersection(unary_union([rw,fx,qw]).buffer(.05))]).buffer(.03).buffer(-.03); gls.append(('trim',fr,.005))
     for w in(fw,rw,fx,qw): gls.append(('glass',w,.009))
     ws=[Cg(*p) for p in F2((272,560),(320,440),(362,335),(400,240))]; gm=[p[0] for p in ws]; e=GN*KG+.02
     tc=rnd([(gm[2],ws[2][1]),(gm[3]+.01,.86*KT),(gm[3]+.07,.915*KT),(gm[3]+.17,.935*KT),(9.9*KG,.94*KT)],5,False)          # rounded top corner
@@ -64,8 +67,8 @@ def regions(R,b):
     # ---- bonnet shut lines, black panel at the foot of the windscreen
     ug=under_glass(b); dck.append(('trim',ug.buffer(.050).intersection(box(.86,-1,1.6,.70)),.010))
     dck.append(('seam',line(Cd,F2((0,637),(100,607),(170,586),(222,567)),G),0)); dck.append(('seam',line(Cd,F1((1240,742),(1300,702),(1400,661),(1500,632),(1562,614)),G),0))
-MAT=dict(paint=((.66,.66,.64),.30,0),seam=((.012,.012,.013),.8,0),trim=((.018,.018,.02),.62,0),chrome=((.78,.79,.80),.16,1),glass=((.035,.05,.05),.04,0),tail=((.42,.008,.012),.12,0),tail2=((.80,.80,.78),.18,0),tailin=((.13,.004,.006),.10,0),slat=((.045,.046,.050),.42,0),lampback=((.55,.56,.58),.22,.9),
-  bowl=((.82,.83,.85),.12,1),amber=((.72,.13,.008),.2,0),lens=((.9,.93,.95),.03,0),rubber=((.072,.071,.070),.95,0),alloy=((.50,.51,.53),.46,.55),dark=((.006,.006,.007),.9,0),cloth=((.050,.049,.047),.95,0),plate=((.85,.85,.82),.4,0),ink=((.02,.06,.28),.5,0))
+MAT=dict(paint=((.66,.66,.64),.30,0),seam=((.012,.012,.013),.8,0),trim=((.018,.018,.02),.62,0),chrome=((.78,.79,.80),.16,1),glass=((.035,.05,.05),.04,0),tail=((.36,.006,.014),.10,0),tail2=((.62,.63,.62),.18,0),tailin=((.15,.003,.007),.10,0),slat=((.045,.046,.050),.42,0),lampback=((.55,.56,.58),.22,.9),
+  bowl=((.82,.83,.85),.12,1),amber=((.72,.13,.008),.2,0),lens=((.9,.93,.95),.03,0),rubber=((.045,.044,.043),.95,0),alloy=((.50,.51,.53),.46,.55),dark=((.006,.006,.007),.9,0),cloth=((.050,.049,.047),.95,0),plate=((.85,.85,.82),.4,0),ink=((.02,.06,.28),.5,0))
 def material(n):
     if n in bpy.data.materials: return bpy.data.materials[n]
     c,r,m=MAT[n]; k=bpy.data.materials.new(n); k.use_nodes=True; p=k.node_tree.nodes['Principled BSDF']; p.inputs['Base Color'].default_value=(*c,1); p.inputs['Roughness'].default_value=r; p.inputs['Metallic'].default_value=m
@@ -104,15 +107,17 @@ def parts(b):
     # ---- headlamp: clear cover, two bowls, amber wedge
     k=Kit(); patch(k,b['LAMP'],'lens',.05,.001); k.join('lens',True)
     k=Kit()
-    for px,r in((F1((1015,895))[0],.050),(F1((1145,875))[0],.074)):
+    for px,r in((F1((1015,895))[0],.050),(F1((1150,868))[0],.082)):
         s,z=Cl(*px); p=P1(s,z)-N1(s,z)*.050; n=np.array([.95,.30,.02]); n/=np.linalg.norm(n); o=k.lathe([(r,.045),(r*.93,.02),(r*.75,.006),(r*.45,0),(.0001,-.002)],(0,0,0),'bowl',22)
         o.matrix_world=mathutils.Matrix.Translation(p)@Vector((0,1,0)).rotation_difference(Vector(n)).to_matrix().to_4x4(); bpy.ops.mesh.primitive_uv_sphere_add(radius=r*.3,segments=12,ring_count=8,location=tuple(p+n*.022)); k.add(bpy.context.object,'bowl')
     k.join('headlight',True)
-    k=Kit(); patch(k,b['poly'](Cl,F1((1250,806),(1310,812),(1370,826),(1364,880),(1348,936),(1300,941),(1245,945),(1262,875)),3),'amber',.05,-.012); k.join('indicator',True)
+    F=lambda *L:[((480+x/2.933,580+y/2.933),'front') for x,y in L]; k=Kit()
+    for px in (F((528,138),(570,132),(606,160),(622,220),(612,280),(580,308),(520,300),(530,225)),F((636,186),(703,160),(700,230),(690,284),(636,302),(642,240))): patch(k,b['poly'](Cl,px,3),'amber',.05,-.020)
+    k.join('indicator',True)
     # ---- mirrors, handles, mud flaps
     k=Kit(); at=(.645,.925,1.243); k.box((.125,.185,.165),at,'paint',.050,(0,0,math.radians(-12)),4); k.box((.006,.150,.128),(at[0]-.064,at[1]-.012,at[2]),'chrome',.002,(0,0,math.radians(-12))); k.box((.080,.14,.040),(.665,.845,1.180),'paint',.016)
     for xm,z in((-.073,1.064),(-1.004,1.092)):
-        p=P1(sx(xm),z); k.box((.205,.026,.030),(xm,p[1]+.020,z),'paint',.0115,(0,math.radians(2),0),3)
+        p=[0,max(P1(sx(xm+dx),z+dz)[1] for dx in(-.09,0,.09) for dz in(-.015,.015))]; k.box((.205,.026,.030),(xm,p[1]+.016,z),'paint',.0115,(0,math.radians(2),0),3)
     for x,z0,z1,l,th in((.872,.285,.52,.095,.12),(-1.798,.335,.55,.095,.14)): y=float(P1(sx(x),z0+.12)[1]); k.box((l,.026,z1-z0),(x,y-.004,(z0+z1)/2),'paint',.010,(math.radians(-4),th,0))
     k.join('trimparts',True)
     # ---- wheel wells, floor, cabin
@@ -140,8 +145,8 @@ def parts(b):
     def bar(A,B,w,h,m): d=B-A; o=k.box((np.linalg.norm(d),w,h),tuple((A+B)/2),m); o.rotation_mode='QUATERNION'; o.rotation_quaternion=Vector((1,0,0)).rotation_difference(Vector(d))
     gx=lambda y,t:np.array([*(lambda v:(v[0],y,v[2]))(gl(np.interp(abs(y),[0,.25,.50,.70],[12,11,10,9]),t))])
     for y0,y1 in((.60,-.02),(.00,-.56)): bar(gx(y0,.05)+[.020,0,.010],gx(y1,.10)+[.020,0,.022],.012,.014,'trim')
-    gr=lambda y,t:np.array([*(lambda v:(v[0],y,v[2]))(gl(np.interp(abs(y),[0,.30,.54],[0,1,2]),t))]); bar(gr(.06,.02)+[-.022,0,-.02],gr(.0,.13)+[-.020,0,0],.020,.018,'trim'); bar(gr(.0,.13)+[-.020,0,0],gr(-.37,.15)+[-.020,0,0],.013,.018,'trim')
-    c=gl(0,.965); a=gl(0,.99)-gl(0,.93); k.box((.020,.34,.032),(c[0]-.004,0,c[2]),'tail',.006,(0,math.atan2(a[0],a[2]),0))
+    gr=lambda y,t,o:np.array([*(lambda v:(v[0]-o,y,v[2]))(gl(np.interp(abs(y),[0,.30,.54],[0,1,2]),t))]); p0,p1,p2=gr(.085,.0,.020)-[0,0,.045],gr(-.02,.11,.040),gr(-.40,.12,.034); bar(p0,p1,.022,.018,'trim'); bar(p1,p2,.014,.020,'trim'); bpy.ops.mesh.primitive_cylinder_add(radius=.020,depth=.045,vertices=14,location=tuple(p0+[.012,0,0]),rotation=(0,math.radians(90),0)); k.add(bpy.context.object,'trim')
+    c=gl(0,.985); xr=c[0]+.030; h=roof(xr,0.); k.box((.050,.28,.034),(c[0]+.012,0,h+.004),'tail',.008)
     for at,s in((P1(LEN-.001,Cl(*N((773,872))[0])[1])+[.012,0,0],1),(P1(.001,Cl(*T((850,655))[0])[1])-[.016,0,0],-1)):         # plain oval badges, no maker's mark
         bpy.ops.mesh.primitive_cylinder_add(radius=.046,depth=.010,vertices=28,location=at,rotation=(0,math.radians(80*s),0)); o=bpy.context.object; o.scale=(.70,1.35,1); k.add(o,'slat'); bpy.ops.mesh.primitive_torus_add(major_radius=.047,minor_radius=.0050,major_segments=28,minor_segments=6,location=at+[.004*s,0,0],rotation=(0,math.radians(80*s),0)); o=bpy.context.object; o.scale=(.70,1.35,1); k.add(o,'chrome')
     o=k.lathe([(.034,.0),(.034,-.16),(.028,-.16),(.028,-.02),(.0001,-.02)],(0,0,0),'trim',16); o.rotation_euler=(0,0,math.radians(90)); o.location=(-2.17,-.44,.355)
