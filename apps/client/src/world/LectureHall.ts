@@ -61,7 +61,7 @@ export class LectureHall {
       if (r) box([W, HALL.rise, deep], [0, y - HALL.rise / 2, D / 2 - deep / 2], r % 2 ? riser : floor);
       for (const s of [-1, 1]) {
         const x = s * 3.35, len = 5.0;
-        box([len, 0.05, 0.36], [x, y + BENCH - 0.025, z + 0.05], wood); box([len, 0.3, 0.035], [x, y + 0.78, z + 0.27], wood);
+        box([len, 0.05, 0.44], [x, y + BENCH - 0.025, z + 0.12], wood); box([len, 0.3, 0.035], [x, y + 0.78, z + 0.47], wood); // room for elbows
         box([len, 0.045, 0.42], [x, y + 0.77, z - 0.52], wood); box([len, 0.4, 0.03], [x, y + 0.52, z - 0.7], dark);
         for (const k of [-1, 0, 1]) { box([0.05, 0.75, 0.4], [x + k * (len / 2 - 0.1), y + 0.375, z - 0.52], dark); box([0.05, BENCH, 0.3], [x + k * (len / 2 - 0.1), y + BENCH / 2, z + 0.05], dark); }
       }
@@ -90,7 +90,7 @@ export class LectureHall {
     });
     this.cases.castShadow = true; this.cases.frustumCulled = this.screens.frustumCulled = false; g.add(this.cases, this.screens);
     // light: windows on the left, bounce for the faces, the tubes overhead
-    const day = new THREE.SpotLight(0xfff0d6, 105, 26, 1.05, 0.9, 1.5); day.position.set(-W / 2 + 0.4, 4.8, 1); day.target.position.set(2.5, 0.8, -2); g.add(day, day.target);
+    const day = new THREE.SpotLight(0xfff0d6, 78, 26, 1.05, 0.9, 1.5); day.position.set(-W / 2 + 0.4, 4.8, 1); day.target.position.set(2.5, 0.8, -2); g.add(day, day.target);
     const front = new THREE.PointLight(0xf4f8ff, 9, 13, 1.5); front.position.set(0.5, H - 0.7, -4.6); g.add(front);
     const back = new THREE.PointLight(0xf4f8ff, 10, 14, 1.5); back.position.set(0.5, H - 0.5, 3); g.add(back);
     g.add(new THREE.HemisphereLight(0xfff4e0, 0xb8a588, 0.62));
@@ -105,7 +105,7 @@ export class LectureHall {
 
   /** Seat a figure in the hall's own space, facing the board. */
   sit(h: Humanoid, row: number, x: number) {
-    h.root.position.set(x, rowY(row), rowZ(row) + 0.02); h.yaw = Math.PI; h.root.rotation.set(0, Math.PI, 0); h.play('Sitting_Idle_Loop', 0);
+    h.root.position.set(x, rowY(row), rowZ(row) - 0.04); h.yaw = Math.PI; h.root.rotation.set(0, Math.PI, 0); h.play('Sitting_Idle_Loop', 0);
   }
 
   /** Write on the board: a heading and up to four lines. */
