@@ -1,8 +1,37 @@
 import type { OSMWorld } from '../world/OSMWorld';
 import { WORLD_HALF } from '../world/OSMWorld';
 
-/** DOM heads-up display: money, wahala stars, clock, minimap, bars, prompts, notifications. */
+/**
+ * DOM heads-up display. Hierarchy, most important first: the road and the player, then the radar and the
+ * vehicle readout, then the status panel (money, wanted level, clock). Prompts appear only when they apply;
+ * the full control list lives on a screen (F1), not on the play field.
+ */
 type Blip = { x: number; z: number; color: string; size?: number };
+
+/** Controls, grouped for the F1 screen and the pause menu. */
+export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
+  { title: 'On foot', rows: [
+    ['W A S D', 'Move'], ['Shift', 'Sprint'], ['Space', 'Jump'], ['X', 'Walk'],
+    ['LMB', 'Attack or shoot'], ['RMB  /  R', 'Aim'], ['Q', 'Reload pistol, or strike with fist or club'],
+    ['Shift + LMB', 'Bare hands, sprinting: your own move (Tobi barges, Amaka sidesteps and shoves)'],
+    ['1  2  3', 'Fist, club, Glock'], ['Tab (hold)', 'Weapon wheel'],
+    ['F', 'Enter a vehicle'], ['E', 'Talk, buy, use a stall'],
+    ['RMB or R, then E', 'Carjack at gunpoint'],
+  ] },
+  { title: 'Driving', rows: [
+    ['W  /  S', 'Accelerate, brake'], ['A  D', 'Steer'], ['Space', 'Handbrake'],
+    ['H', 'Horn'], ['F', 'Get out (bail out at speed)'], ['R', 'Flip upright'],
+  ] },
+  { title: 'Everywhere', rows: [
+    ['M', 'Map (click to set a waypoint)'], ['T', 'Skip one hour'],
+    ['F1', 'This screen'], ['Esc', 'Pause menu'], ['F3', 'Performance readout'],
+  ] },
+];
+
+/** How long the "F1 · Controls" reminder stays on screen after a game starts (ms). */
+const HINT_MS = 9000;
+/** How long the area name stays on screen after entering an area (ms). */
+const ZONE_MS = 3800;
 
 export class HUD {
   root: HTMLDivElement;
@@ -10,12 +39,14 @@ export class HUD {
   private map!: HTMLCanvasElement;
   private mapCtx!: CanvasRenderingContext2D;
   private base!: HTMLCanvasElement;
-  private readonly PX = 0.6; // base map pixels per metre
+  /** base map pixels per metre */
+  private readonly PX = 0.6;
   private shownMoney = 0;
-  helpVisible = true;
+  /** F1 controls screen; closed by default so the view is clean */
+  helpVisible = false;
   paused = false;
 
-  /** Show or hide the pause menu; onAction receives resume | save | help | quit. */
+  /** Show or hide the pause menu; onAction receives resume | save | settings | help | quit. */
   showPause(on: boolean, onAction?: (a: string) => void) {
     this.paused = on;
     this.el.pause.style.display = on ? 'flex' : 'none';
@@ -26,53 +57,69 @@ export class HUD {
   }
   pauseNote(t: string) { this.el.pnote.textContent = t; }
 
+  /** subtitles setting: when off, subtitle() does nothing */
+  subtitlesOn = true;
+  private fpsEl?: HTMLDivElement;
+  private fpsT = 0;
+  showFps(on: boolean) {
+    if (on && !this.fpsEl) {
+      this.fpsEl = document.createElement('div'); this.fpsEl.id = 'fps';
+      this.root.appendChild(this.fpsEl);
+    }
+    if (this.fpsEl) this.fpsEl.style.display = on ? 'block' : 'none';
+  }
+  /** call every frame with the rolling average fps; the readout refreshes twice a second */
+  updateFps(dt: number, fps: number) {
+    if (!this.fpsEl || this.fpsEl.style.display === 'none') return;
+    this.fpsT -= dt; if (this.fpsT > 0) return; this.fpsT = 0.5;
+    this.fpsEl.textContent = `${Math.round(fps)} FPS`;
+  }
+
   constructor() {
     this.root = document.createElement('div');
     this.root.id = 'hud';
     this.root.innerHTML = `
       <div id="feed"></div>
-      <div class="tr">
-        <div class="money" id="money">₦0</div>
-        <div class="stars" id="stars"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
-        <div class="wahala">WAHALA LEVEL</div>
-        <div class="time" id="time">00:00</div>
-        <div class="weapon" id="weapon"><span id="wicon"></span><span id="ammo">12 / 36</span></div>
+      <div id="loc"></div>
+      <div id="objective"></div>
+      <div class="status">
+        <div class="cash" id="money">₦0</div>
+        <div class="srow"><span class="stars" id="stars" title="Wahala level"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></span><span class="clock" id="time">00:00</span></div>
+        <div class="weapon" id="weapon"><span id="wicon"></span><span id="ammo"></span></div>
       </div>
+      <div id="hint"><kbd>F1</kbd> Controls</div>
       <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b></b></div>
       <div id="wwheel"><div class="wring" id="wring"></div><div class="wname" id="wname"></div></div>
-      <div class="help" id="help">
-        <b>ON FOOT</b><br/><kbd>W A S D</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump · <kbd>X</kbd> walk<br/>
-        <kbd>LMB</kbd> attack / shoot · <kbd>RMB</kbd>/<kbd>R</kbd> aim · <kbd>Q</kbd> reload<br/><kbd>1</kbd> fist <kbd>2</kbd> club <kbd>3</kbd> Glock · hold <kbd>Tab</kbd> weapon wheel<br/><kbd>F</kbd> enter / jack vehicle · <kbd>E</kbd> talk / buy<br/>
-        <b>DRIVING</b><br/><kbd>W</kbd>/<kbd>S</kbd> gas / brake · <kbd>A D</kbd> steer · <kbd>Space</kbd> handbrake<br/>
-        <kbd>H</kbd> horn · <kbd>F</kbd> exit (bail out at speed) · <kbd>R</kbd> flip upright<br/>
-        <kbd>M</kbd> map · <kbd>T</kbd> time skip · <kbd>P</kbd> hide help
-      </div>
-      <div class="bl">
-        <canvas id="minimap" width="300" height="190"></canvas>
+      <div class="radar">
+        <canvas id="minimap" width="440" height="440"></canvas>
         <div class="bars"><div id="hp"><i></i></div><div id="sapa"><i></i></div><div id="stam"><i></i></div></div>
       </div>
-      <div class="br"><div class="loc" id="loc"></div><div id="speedo"></div><div id="vname"></div><div id="vhealth"><i></i></div></div>
-      <div id="objective"></div>
+      <div class="vehicle" id="vehicle"><div id="speedo"></div><div id="vname"></div><div id="vhealth"><i></i></div></div>
+      <div id="prompt"></div>
       <div id="subtitle"></div>
       <div id="mcard"></div>
-      <div id="phone"><div class="pscreen"><div class="pbar"><span id="pclock">18:00</span><span>▮▮▮ 4G</span></div>
+      <div id="phone"><div class="pscreen"><div class="pbar"><span id="pclock">18:00</span><span>4G</span></div>
         <div class="pavatar" id="pavatar">CR</div><div class="pname" id="pname"></div><div class="pstatus" id="pstatus"></div>
         <div class="pbtns" id="pbtns"><span class="ans"><kbd>E</kbd> Answer</span><span class="dec"><kbd>⌫</kbd> Decline</span></div></div></div>
       <div id="bigmap"><canvas id="bigcanvas"></canvas><div class="mhint"><b>LASUSTECH · IKORODU</b> &nbsp; <kbd>LMB</kbd> set waypoint · <kbd>RMB</kbd> clear · <kbd>M</kbd> close</div></div>
       <div id="rmenu"><div class="rhead" id="rhead"></div><div class="rsub"><span id="rsub"></span><span id="rcount"></span></div><div id="ritems"></div><div class="rdesc" id="rdesc"></div>
         <div class="rkeys"><kbd>↑</kbd><kbd>↓</kbd> select · <kbd>E</kbd> choose · <kbd>⌫</kbd> back</div></div>
-      <div id="prompt"></div>
       <div id="banner"></div>
+      <div id="controls" role="dialog" aria-label="Controls">
+        <div class="ctl-card"><div class="ctl-head"><span>Controls</span><kbd>F1</kbd> close</div>
+          <div class="ctl-groups">${CONTROL_GROUPS.map((g) => `<section><h4>${g.title}</h4>${g.rows.map(([k, v]) => `<div class="ctl-row"><kbd>${k}</kbd><span>${v}</span></div>`).join('')}</section>`).join('')}</div>
+        </div></div>
       <div id="clicktoplay">Click to play</div>
-      <div id="pause"><div class="ptitle">PAUSED</div>
+      <div id="pause"><div class="ptitle">Paused</div>
         <button data-a="resume" class="primary">Resume</button>
         <button data-a="save">Save game</button>
-        <button data-a="help">Show / hide controls</button>
+        <button data-a="settings">Settings</button>
+        <button data-a="help">Controls</button>
         <button data-a="quit">Quit to menu</button>
         <div class="pnote" id="pnote"></div></div>`;
     document.body.appendChild(this.root);
     const fade = document.createElement('div'); fade.id = 'fade'; document.body.appendChild(fade);
-    for (const id of ['money', 'stars', 'time', 'loc', 'speedo', 'vname', 'vhealth', 'prompt', 'banner', 'feed', 'help', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote',
+    for (const id of ['money', 'stars', 'time', 'loc', 'speedo', 'vname', 'vhealth', 'vehicle', 'prompt', 'banner', 'feed', 'controls', 'hint', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote',
       'weapon', 'ammo', 'crosshair', 'objective', 'subtitle', 'mcard', 'phone', 'pname', 'pstatus', 'pavatar', 'pbtns', 'pclock', 'bigmap', 'rmenu', 'rhead', 'rsub', 'rcount', 'ritems', 'rdesc', 'wicon', 'wwheel', 'wring', 'wname'])
       this.el[id] = this.root.querySelector('#' + id)!;
     this.el.fade = fade;
@@ -88,10 +135,20 @@ export class HUD {
     this.big.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  /** Reminder for new players: shown for a few seconds, then gone for good. */
+  private hintT?: ReturnType<typeof setTimeout>;
+  show() {
+    this.root.style.display = 'block';
+    clearTimeout(this.hintT);
+    this.el.hint.classList.add('on');
+    this.hintT = setTimeout(() => this.el.hint.classList.remove('on'), HINT_MS);
+  }
+
   // ---------------------------------------------------------------- story UI
   private subT?: ReturnType<typeof setTimeout>;
   /** GTA-style subtitle at the bottom of the screen. */
   subtitle(speaker: string | null, text: string, ms = 3500, color = '#ffd34d') {
+    if (!this.subtitlesOn) return;
     clearTimeout(this.subT);
     this.el.subtitle.innerHTML = speaker ? `<b style="color:${color}">${speaker}:</b> ${text}` : text;
     this.el.subtitle.style.opacity = '1';
@@ -151,7 +208,7 @@ export class HUD {
     }
     for (const b of blips) { const [a, bb] = T(b.x, b.z); g.fillStyle = b.color; g.beginPath(); g.arc(a, bb, (b.size ?? 3) * 1.6 / s, 0, Math.PI * 2); g.fill(); }
     g.save(); g.scale(1 / s, 1 / s);
-    g.font = '600 12px Arial'; g.textAlign = 'center'; g.fillStyle = '#f3ead2'; g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineWidth = 3;
+    g.font = '600 12px Inter, Arial'; g.textAlign = 'center'; g.fillStyle = '#f3ead2'; g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineWidth = 3;
     for (const l of this.labels) { const [a, b] = T(l.x, l.z); g.strokeText(l.name, a * s, b * s - 10); g.fillText(l.name, a * s, b * s - 10); }
     g.restore();
     if (waypoint) { const [a, b] = T(waypoint.x, waypoint.z); this.pin(g, a, b, 1 / s, '#f5d742'); }
@@ -169,41 +226,44 @@ export class HUD {
     g.restore();
   }
 
-  show() { this.root.style.display = 'block'; }
-
   /** Pre-render the whole campus map once. */
   buildMap(world: OSMWorld) {
     const W = Math.ceil(WORLD_HALF.x * 2 * this.PX), H = Math.ceil(WORLD_HALF.z * 2 * this.PX);
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d')!;
     const tx = (x: number) => (x + WORLD_HALF.x) * this.PX, tz = (z: number) => (z + WORLD_HALF.z) * this.PX;
-    g.fillStyle = '#2c3a26'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#2f4a2d'; g.fillRect(0, 0, W, H);
     if (world.campus.length) {
-      g.fillStyle = '#34462c'; g.strokeStyle = '#c9b27a'; g.lineWidth = 2;
+      g.fillStyle = '#3b5a36'; g.strokeStyle = '#d8c28a'; g.lineWidth = 2;
       g.beginPath(); world.campus.forEach(([x, z], i) => (i ? g.lineTo(tx(x), tz(z)) : g.moveTo(tx(x), tz(z)))); g.closePath(); g.fill(); g.stroke();
     }
     for (const b of world.buildings) {
-      g.fillStyle = b.name ? '#d9c38a' : b.inCampus ? '#8a8676' : '#5b5d55';
+      g.fillStyle = b.name ? '#e0cc95' : b.inCampus ? '#9b9a8e' : '#6b6e66';
       g.beginPath(); b.pts.forEach(([x, z], i) => (i ? g.lineTo(tx(x), tz(z)) : g.moveTo(tx(x), tz(z)))); g.closePath(); g.fill();
     }
     g.lineCap = 'round';
     for (const e of world.roads.edges) {
       const a = world.roads.nodes[e.a], b = world.roads.nodes[e.b];
-      g.strokeStyle = e.width >= 8 ? '#e8d9a0' : '#c8c4b8'; g.lineWidth = Math.max(2, e.width * this.PX);
+      g.strokeStyle = e.width >= 8 ? '#f0e2b0' : '#8d9096'; g.lineWidth = Math.max(2, e.width * this.PX);
       g.beginPath(); g.moveTo(tx(a.x), tz(a.z)); g.lineTo(tx(b.x), tz(b.z)); g.stroke();
     }
     this.base = c;
     this.labels = world.named.map((b) => ({ x: b.center[0], z: b.center[1], name: b.name!.replace(/\s*\(.*\)/, '') }));
   }
 
+  /**
+   * Round radar, centred on the player and turned so the camera's forward is up. Off-map waypoints
+   * are pinned to the rim, so the player always knows which way to go.
+   */
   drawMap(px: number, pz: number, heading: number, camYaw: number, blips: Blip[], waypoint: { x: number; z: number } | null = null, route: [number, number][] | null = null) {
-    const g = this.mapCtx, W = this.map.width, H = this.map.height, zoom = 2.2; // screen px per base px
-    const cx = W / 2, cy = H * 0.62; // player sits a little low, like GTA
+    const g = this.mapCtx, W = this.map.width, H = this.map.height;
+    const zoom = (W / 300) * 2.2; // screen px per base px
+    const cx = W / 2, cy = H / 2, R = W / 2 - 18;
     g.save();
     g.clearRect(0, 0, W, H);
-    g.fillStyle = '#23301f'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#2f4a2d'; g.fillRect(0, 0, W, H);
     g.translate(cx, cy);
-    g.rotate(camYaw); // map rotates so the camera's forward is up
+    g.rotate(camYaw);
     g.scale(zoom, zoom);
     const bx = (px + WORLD_HALF.x) * this.PX, bz = (pz + WORLD_HALF.z) * this.PX;
     g.drawImage(this.base, -bx, -bz);
@@ -218,25 +278,26 @@ export class HUD {
       g.beginPath(); g.arc(a, bb, (b.size ?? 3) / zoom * 1.5, 0, Math.PI * 2); g.fill();
     }
     g.restore();
-    // waypoint: drawn in screen space, clamped to the frame edge when off-map
+    // waypoint: in screen space, pinned to the rim when it is off the radar
     if (waypoint) {
       const dx = (waypoint.x - px) * this.PX * zoom, dz = (waypoint.z - pz) * this.PX * zoom;
       const c = Math.cos(camYaw), sn = Math.sin(camYaw);
       let sx = dx * c - dz * sn, sy = dx * sn + dz * c;
-      const lim = Math.max(Math.abs(sx) / (W / 2 - 12), sy > 0 ? sy / (H - cy - 14) : -sy / (cy - 20), 1);
-      sx /= lim; sy /= lim;
-      this.pin(g, cx + sx, cy + sy + 7, 0.9, '#f5d742');
+      const d = Math.hypot(sx, sy);
+      if (d > R) { sx = (sx / d) * R; sy = (sy / d) * R; }
+      this.pin(g, cx + sx, cy + sy + 7, 0.8, '#f5d742');
     }
     // player arrow
     g.save(); g.translate(cx, cy); g.rotate(-(heading - camYaw) + Math.PI);
-    g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
-    g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(0, 3); g.lineTo(-6, 7); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke();
     g.restore();
-    // north marker on the frame edge
+    // north marker on the rim
     const ndx = Math.sin(camYaw), ndy = -Math.cos(camYaw);
-    const k = Math.min(Math.abs((W / 2 - 12) / (ndx || 1e-6)), ndy < 0 ? (cy - 12) / -ndy : (H - cy - 12) / (ndy || 1e-6));
-    g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 3; g.font = 'bold 13px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.strokeText('N', cx + ndx * k, cy + ndy * k); g.fillText('N', cx + ndx * k, cy + ndy * k);
+    const nx = cx + ndx * R, ny = cy + ndy * R;
+    g.fillStyle = 'rgba(0,0,0,.7)'; g.beginPath(); g.arc(nx, ny, 11, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff'; g.font = '700 13px Inter, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('N', nx, ny + 0.5);
   }
 
   update(s: {
@@ -248,7 +309,7 @@ export class HUD {
     this.el.weapon.style.display = s.weapon?.show ? 'flex' : 'none';
     if (s.weapon) {
       if (this.el.wicon.dataset.id !== s.weapon.id) { this.el.wicon.dataset.id = s.weapon.id; this.el.wicon.innerHTML = WEAPON_ICONS[s.weapon.id] ?? ''; }
-      this.el.ammo.textContent = s.weapon.id !== 'glock' ? '' : s.weapon.reloading ? 'RELOADING' : `${s.weapon.mag} / ${s.weapon.reserve}`;
+      this.el.ammo.textContent = s.weapon.id !== 'glock' ? '' : s.weapon.reloading ? 'Reloading' : `${s.weapon.mag} / ${s.weapon.reserve}`;
     }
     const r = s.reticle, ch = this.el.crosshair;
     ch.style.display = r ? 'block' : 'none';
@@ -259,23 +320,36 @@ export class HUD {
     }
     this.shownMoney += (s.money - this.shownMoney) * 0.2;
     if (Math.abs(this.shownMoney - s.money) < 1) this.shownMoney = s.money;
-    this.el.money.textContent = '₦' + String(Math.max(0, Math.round(this.shownMoney))).padStart(8, '0');
+    this.el.money.textContent = '₦' + Math.max(0, Math.round(this.shownMoney)).toLocaleString('en-US');
     const stars = this.el.stars.children;
     for (let i = 0; i < 5; i++) stars[i].className = i < s.stars ? 'on' : '';
     this.el.stars.classList.toggle('flash', s.flashing);
     this.el.time.textContent = s.time;
-    this.el.loc.textContent = s.location;
+    this.updateZone(s.location);
     (this.el.hp.firstElementChild as HTMLElement).style.width = s.health + '%';
     (this.el.sapa.firstElementChild as HTMLElement).style.width = s.sapa * 100 + '%';
     (this.el.stam.firstElementChild as HTMLElement).style.width = s.stamina * 100 + '%';
     if (s.vehicle) {
+      this.el.vehicle.style.display = 'flex';
       this.el.speedo.innerHTML = `${Math.round(s.vehicle.kmh)}<small>km/h</small>`;
       this.el.vname.textContent = s.vehicle.name;
-      this.el.vhealth.style.display = 'block';
       (this.el.vhealth.firstElementChild as HTMLElement).style.width = s.vehicle.health * 100 + '%';
-    } else { this.el.speedo.innerHTML = ''; this.el.vname.textContent = ''; this.el.vhealth.style.display = 'none'; }
+    } else { this.el.vehicle.style.display = 'none'; }
     this.el.clicktoplay.style.display = s.locked || this.paused ? 'none' : 'block';
-    this.el.help.style.display = this.helpVisible ? 'block' : 'none';
+    this.el.controls.style.display = this.helpVisible ? 'flex' : 'none';
+  }
+
+  /** The area name appears when the player enters an area, then fades; it is not permanent. */
+  private lastZone = '';
+  private zoneT?: ReturnType<typeof setTimeout>;
+  private updateZone(name: string) {
+    if (name === this.lastZone) return;
+    this.lastZone = name;
+    clearTimeout(this.zoneT);
+    if (!name) { this.el.loc.classList.remove('on'); return; }
+    this.el.loc.textContent = name;
+    this.el.loc.classList.add('on');
+    this.zoneT = setTimeout(() => this.el.loc.classList.remove('on'), ZONE_MS);
   }
 
   /** Weapon wheel (hold Tab); null hides it. */
@@ -307,6 +381,7 @@ export class HUD {
     this.el.rdesc.textContent = d ?? '';
   }
 
+  /** Contextual prompt: shown only when the player can act on something. */
   prompt(html: string | null) {
     this.el.prompt.style.display = html ? 'block' : 'none';
     if (html) this.el.prompt.innerHTML = html;
@@ -315,7 +390,7 @@ export class HUD {
   notify(html: string, ms = 4500) {
     const d = document.createElement('div'); d.className = 'msg'; d.innerHTML = html;
     this.el.feed.appendChild(d);
-    while (this.el.feed.children.length > 4) this.el.feed.firstChild!.remove();
+    while (this.el.feed.children.length > 3) this.el.feed.firstChild!.remove();
     setTimeout(() => d.remove(), ms);
   }
 

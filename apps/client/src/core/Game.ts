@@ -1,8 +1,16 @@
 import * as THREE from 'three';
 import { CampusLife } from '../gameplay/Missions';
 import { ShotFX } from '../render/ShotFX';
+import { PlaceEditor } from '../ui/PlaceEditor';
+import { PerfOverlay, FrameStats } from '../ui/PerfOverlay';
+import { PROFILES } from '../render/Profiles';
+import { setCastShadow } from '../render/Batching';
 import { HostelRoom } from '../world/HostelRoom';
-import { OUTFITS, sleepUntil, sapaAfterSleep, deposit, withdraw, canTakeAmmo } from '../gameplay/Hostel';
+import { Film, Opening } from './Opening';
+import { FILMS } from '../gameplay/Openings';
+import { MOVE_SETS } from '../anim/MoveSets';
+import { WARDROBE, look } from '../gameplay/Wardrobe';
+import { ROOMMATES, sleepUntil, sapaAfterSleep, deposit, withdraw, canTakeAmmo } from '../gameplay/Hostel';
 import type { Building } from '../world/OSMWorld';
 import { Inventory, ORDER, WEAPONS, type WeaponId, type WeaponSpec } from '../gameplay/Inventory';
 import { Renderer, type Quality } from '../render/Renderer';
@@ -13,6 +21,13 @@ import { OSMWorld } from '../world/OSMWorld';
 import { Input } from './Input';
 import { HUD } from '../ui/HUD';
 import { Audio } from './Audio';
+import { Soundscape } from './Soundscape';
+import { CampusCrowd } from '../gameplay/CampusCrowd';
+import { Vendors, WARES, okadaFare, OKADA_LINES } from '../gameplay/Vendors';
+import type { Post } from '../world/GateLife';
+import { Settings, type SettingsData } from './Settings';
+import { SettingsPanel } from '../ui/SettingsPanel';
+import { loadTemplate } from '../actors/Humanoid';
 import { Player } from '../actors/Player';
 import { NPC, LINES_BEG_NO, LINES_BEG_YES, LINES_FLEE, LINES_HIT } from '../actors/NPC';
 import { Vehicle, type VehicleKind } from '../vehicles/Vehicle';
@@ -23,13 +38,14 @@ import { writeSave, type SaveData } from '../gameplay/Save';
 import { clamp, pick, rand } from './math';
 
 interface Pickup { mesh: THREE.Object3D; value: number; t: number }
-type Flow = 'play' | 'busted' | 'wasted';
+type Flow = 'scene' | 'play' | 'busted' | 'wasted';
 
-const ROOMMATE_HELLO = ['Ehen, you don come back. Shey you buy anything?', 'Guy, close that door. Mosquito don dey enter.', 'You see the course rep? Dem say test na tomorrow.', 'Welcome back. NEPA never bring light since morning o.'];
-const ROOMMATE_CHAT = ['Who take my bucket? I go curse am.', 'Abeg if you dey go out, buy me gala.', 'Exam na next week and I never open book. God dey.', 'Porter talk say if him catch anybody with cooker again...', 'This fan no dey even do anything. Na hot air e dey blow.', 'My data don finish. Abeg share hotspot.'];
-const ROOMMATE_WAKE = ['You snore like generator, you know?', 'Good morning. You fit lend me ₦200 till my alert land?', 'Rise and shine. Sapa no dey sleep.'];
-const NPC_TARGET: Record<Quality, number> = { low: 14, medium: 26, high: 38 };
+/** pedestrians around the player at the busiest moment (a class change); the schedule scales this down */
+const NPC_TARGET: Record<Quality, number> = { low: 18, medium: 32, high: 44 };
 const TRAFFIC_TARGET: Record<Quality, number> = { low: 7, medium: 12, high: 16 };
+
+const LEAD_HEIGHT = { male: 1.78, female: 1.68 };
+const leadModel = (g: 'male' | 'female') => `/assets/characters/protagonist/${g}.glb`;
 
 export class Game {
   r: Renderer;
@@ -40,6 +56,8 @@ export class Game {
   cam!: FollowCamera;
   hud = new HUD();
   audio = new Audio();
+  soundscape = new Soundscape(this.audio);
+  private ssTimer = 0;
   player!: Player;
   vehicles: Vehicle[] = [];
   traffic!: TrafficManager;
@@ -54,6 +72,8 @@ export class Game {
   private flowTimer = 0;
   private bustT = 0;
   private spawnT = 0;
+  crowd!: CampusCrowd;
+  vendors!: Vendors;
   private locT = 0;
   private location = '';
   private clock = new THREE.Clock();
@@ -65,40 +85,34 @@ export class Game {
   stats = { hustles: 0, earned: 0 };
   gender: 'male' | 'female' = 'male';
 
-  constructor(container: HTMLElement, public quality: Quality) {
+  constructor(container: HTMLElement, public quality: Quality, readonly settings = new Settings()) {
     this.r = new Renderer(container, quality);
+    this.r.setQuality(quality, settings.get('renderScale'));
     this.input = new Input(this.r.renderer.domElement);
   }
 
   get scene() { return this.r.scene; }
 
-  async load(gender: 'male' | 'female', progress: (t: string) => void) {
-    this.gender = gender;
+  /** Everything that does not depend on who is played. Follow with `loadLead`. */
+  async loadWorld(progress: (t: string) => void) {
     progress('Starting physics…');
     await this.physics.init();
     this.env = new Environment(this.scene, this.r.renderer, this.quality === 'high' ? 4096 : this.quality === 'medium' ? 2048 : 1024);
-    this.world = new OSMWorld(this.physics, this.scene);
+    this.world = new OSMWorld(this.physics, this.scene, PROFILES[this.quality]);
     await this.world.load(progress);
+    this.crowd = new CampusCrowd(this.world.roads, this.world.named);
+    this.vendors = new Vendors(this.world.posts, (post) => this.spawnVendor(post));
+    if (new URLSearchParams(location.search).has('placeedit')) {
+      const { buildings, ...extras } = this.world.places;
+      this.placeEditor = new PlaceEditor(this.scene, this.r.camera, this.world.group, this.world.buildings, buildings, extras);
+    }
     this.cam = new FollowCamera(this.r.camera, this.physics);
-    this.cam.yaw = this.world.spawnYaw;
+    this.cam.yaw = this.world.spawnYaw; this.cam.pitch = -0.04; // level enough to take in the whole gate
     this.traffic = new TrafficManager(this.physics, this.world.roads, this.scene, this.vehicles);
 
     progress('Loading animations…');
     await loadAnimSource();
-    progress('Loading your character…');
     this.player = new Player(this.physics, this.world.spawn);
-    const custom = `/assets/characters/protagonist/${gender}.glb`;
-    const fallback = `/assets/characters/npc/${gender === 'male' ? 'man_Casual2' : 'woman_Casual'}.glb`;
-    await this.player.init(custom, fallback);
-    this.scene.add(this.player.humanoid.root);
-    this.player.humanoid.root.position.copy(this.world.spawn);
-    this.player.humanoid.yaw = this.world.spawnYaw + Math.PI;
-    this.player.onPunch = (o, d, m) => this.playerPunch(o, d, m);
-    this.player.onUse = () => this.tryEnterVehicle();
-    this.player.onShoot = () => this.playerShoot();
-    this.scene.add(this.player.gun);
-    this.fx = new ShotFX(this.scene);
-
     progress('Parking kekes…');
     this.spawnParked();
     progress('Students resuming…');
@@ -114,7 +128,27 @@ export class Game {
     this.wanted.onChange = (lvl, prev) => this.onWantedChange(lvl, prev);
   }
 
-  /** Restore a saved game (called after load, before start). */
+  /** Fetch both leads and bake their moves, so that either is ready the moment it is chosen. */
+  async preloadLeads() { for (const g of ['male', 'female'] as const) await loadTemplate(leadModel(g), LEAD_HEIGHT[g], MOVE_SETS[g]); }
+
+  async loadLead(gender: 'male' | 'female') {
+    this.gender = gender;
+    const custom = leadModel(gender);
+    const fallback = `/assets/characters/npc/${gender === 'male' ? 'man_Casual2' : 'woman_Casual'}.glb`;
+    await this.player.init(custom, fallback, LEAD_HEIGHT[gender], MOVE_SETS[gender]);
+    this.applyOutfit();
+    this.scene.add(this.player.humanoid.root);
+    this.player.humanoid.root.position.copy(this.world.spawn);
+    this.player.humanoid.yaw = this.world.spawnYaw + Math.PI;
+    this.player.onPunch = (o, d, m) => this.playerPunch(o, d, m);
+    this.player.onUse = () => this.tryEnterVehicle();
+    this.player.onSignature = () => this.audio.play('jump', 0.4, 0.8);
+    this.player.onShoot = () => this.playerShoot();
+    this.scene.add(this.player.gun);
+    this.fx = new ShotFX(this.scene);
+  }
+
+  /** Restore a saved game (called after loading, before start). */
   applySave(d: SaveData) {
     this.money = d.money; this.sapa = d.sapa; this.env.time = d.time; this.stats = { ...d.stats }; this.doneMissions = d.missions ?? [];
     this.player.health = d.health;
@@ -150,6 +184,12 @@ export class Game {
   private fx!: ShotFX;
   private timers: { t: number; fn: () => void }[] = [];
   private stealTarget: Vehicle | null = null;
+  /** developer overlay (F3 / ?dev) and the stats behind it */
+  private placeEditor?: PlaceEditor;
+  private perf = new PerfOverlay(new URLSearchParams(location.search).has('dev'));
+  frameStats = new FrameStats(1200);
+  simStats = new FrameStats(120);
+  private bench: { stops: { x: number; z: number; label: string }[]; i: number; t: number; out: Record<string, unknown>[] } | null = null;
   /** weapon wheel (hold Tab) */
   private wheelOpen = false;
   private wheelVec = new THREE.Vector2();
@@ -160,17 +200,78 @@ export class Game {
   private shotKick = 0;
   /** run fn after `sec` seconds of simulated time */
   private later(sec: number, fn: () => void) { this.timers.push({ t: this.simTime + sec, fn }); }
+  /** Feed the soundscape: people within 25 m, the nearest generator, and which way the camera faces. */
+  private updateSoundscape(dt: number) {
+    this.ssTimer -= dt;
+    if (this.ssTimer > 0) return;
+    const step = 0.25; this.ssTimer = step;
+    const cam = this.r.camera.position;
+    let crowd = 0;
+    if (!this.inRoom) for (const n of this.npcs) { const q = n.position; if ((q.x - cam.x) ** 2 + (q.z - cam.z) ** 2 < 625) crowd++; }
+    let gen: [number, number] | null = null, best = Infinity;
+    if (!this.inRoom) for (const [x, z] of this.world.gensets) { const d = (x - cam.x) ** 2 + (z - cam.z) ** 2; if (d < best) { best = d; gen = [x - cam.x, z - cam.z]; } }
+    const fwd = this.r.camera.getWorldDirection(new THREE.Vector3());
+    this.soundscape.update(step, this.env.time, crowd, gen, Math.atan2(-fwd.x, -fwd.z));
+  }
+
   paused = false;
   private wasLocked = false;
 
+  private settingsBound = false;
+  /** Apply settings live. Called once the world exists; then on every change. */
+  bindSettings() {
+    if (this.settingsBound) return;
+    this.settingsBound = true;
+    let first = true;
+    this.settings.subscribe((s: SettingsData, changed) => {
+      const has = (k: keyof SettingsData) => changed.includes(k);
+      if (!first && has('quality')) this.urlQuality = null; // the player picked a quality: the URL override ends
+      first = false;
+      if (has('quality') || has('renderScale')) {
+        const q = this.urlQuality ?? s.quality;
+        if (q !== this.quality || has('renderScale')) {
+          this.quality = q;
+          this.r.setQuality(q, s.renderScale);
+          this.env.setShadowRes(q === 'high' ? 4096 : q === 'medium' ? 2048 : 1024);
+          this.world.setProfile(PROFILES[q]);
+          this.world.foliage.update(0, this.r.camera.position, true);
+        }
+      }
+      if (has('fov')) this.cam.baseFov = s.fov;
+      if (has('mouse')) this.cam.sensitivity = 0.0022 * s.mouse;
+      if (has('invertY')) this.cam.invertY = s.invertY;
+      if (has('volMaster')) this.audio.setVolume('master', s.volMaster);
+      if (has('volSfx')) this.audio.setVolume('sfx', s.volSfx);
+      if (has('volVehicles')) this.audio.setVolume('vehicles', s.volVehicles);
+      if (has('volAmbience')) this.audio.setVolume('ambience', s.volAmbience);
+      if (has('volUI')) this.audio.setVolume('ui', s.volUI);
+      if (has('subtitles')) this.hud.subtitlesOn = s.subtitles;
+      if (has('showFps')) this.hud.showFps(s.showFps);
+    });
+  }
+  /** a ?q= URL override wins over the saved quality (for testing), without being saved */
+  urlQuality: Quality | null = null;
+
+  private settingsPanel?: SettingsPanel;
+  openSettings() {
+    if (this.settingsPanel) return;
+    this.settingsPanel = new SettingsPanel(this.settings, () => { this.settingsPanel = undefined; }, (h) => this.audio.uiTick(h));
+    this.settingsPanel.open(this.hud.root);
+  }
+
   pause(on: boolean) {
     if (on === this.paused) return;
+    if (!on) this.settingsPanel?.close();
     this.paused = on;
+    this.opening?.hold(on);
+    this.audio.setPaused(on || this.opening instanceof Film);
     if (on) { this.audio.setEngine(null); this.audio.horn(false); }
     this.hud.showPause(on, (a) => {
       if (a === 'resume') { this.r.renderer.domElement.requestPointerLock?.(); this.pause(false); }
       if (a === 'save') this.hud.pauseNote(this.wanted.level > 0 ? 'You can\'t save while security dey find you.' : this.save() ? 'Game saved.' : 'Could not save.');
       if (a === 'help') this.hud.helpVisible = !this.hud.helpVisible;
+      if (a === 'settings') this.openSettings();
+      if (a) this.audio.uiTick(a === 'resume');
       if (a === 'quit') { if (this.wanted.level === 0) this.save(); location.href = location.pathname; }
     });
   }
@@ -188,6 +289,8 @@ export class Game {
   }
 
   start() {
+    this.input.endFrame(); // forget keys pressed on the title page: Enter there must not skip the opening
+    this.bindSettings();
     this.hud.show();
     window.addEventListener('beforeunload', () => { if (this.wanted.level === 0) this.save(); });
     // Esc releases the mouse: treat that as "pause"
@@ -197,11 +300,44 @@ export class Game {
     });
     window.addEventListener('blur', () => { if (this.wasLocked) this.pause(true); });
     this.setupMission();
-    if (this.resumed) { this.hud.notify(`Welcome back. You get ₦${this.money.toLocaleString()}.`, 5000); this.audio.startAmbience(); this.loop(); return; }
+    if (this.resumed) { this.hud.notify(`Welcome back. You get ₦${this.money.toLocaleString()}.`, 5000); this.audio.startAmbience(); this.soundscape.start(); this.loop(); return; }
+    this.audio.startAmbience();
+    this.soundscape.start();
+    if (this.playOpening && this.world.gate) {
+      const film = FILMS[this.gender];
+      this.flow = 'scene';
+      if (film) { this.opening = new Film(film, this.audio.master.gain.value / 0.75); this.audio.setPaused(true); } // the film brings its own sound
+      else this.opening = this.newOpening();
+    } else this.welcome();
+    this.loop();
+  }
+  private newOpening() {
+    const g = this.world.gate!;
+    return new Opening({ physics: this.physics, scene: this.scene, gate: g.root, mirror: Math.sign(g.start[0]) || 1, player: this.player, cam: this.cam, env: this.env, audio: this.audio, gender: this.gender });
+  }
+
+  /** play the lead's opening scene on a new game (scripted test runs turn it off) */
+  playOpening = true;
+  private opening: Opening | Film | null = null;
+  private updateOpening(dt: number) {
+    const o = this.opening; if (!o) return;
+    const skip = ['Enter', 'NumpadEnter', 'Space'].some((k) => this.input.wasPressed(k));
+    // the renderer's first frames are black while it warms up: hold the scene until there is a picture
+    if (!skip && o.update(this.frames > 24 ? dt : 0)) { for (const n of this.npcs) n.humanoid.root.visible = !o.empty; return; }
+    for (const n of this.npcs) n.humanoid.root.visible = true;
+    if (o instanceof Film) {
+      this.audio.setPaused(false);
+      if (o.failed && !skip) { o.end(); this.opening = this.newOpening(); return; } // missing or unplayable file: play the scene
+    }
+    o.end(); this.opening = null; this.flow = 'play';
+    this.player.teleport(this.world.spawn, this.world.spawnYaw + Math.PI);
+    this.cam.yaw = this.world.spawnYaw; this.cam.pitch = -0.04;
+    this.welcome();
+  }
+
+  private welcome() {
     this.hud.notify(`<b>Welcome to LASUSTECH.</b> You be 100-level Jambite with ₦${this.money.toLocaleString()} for pocket. Sapa dey wait you.`, 7000);
     this.hud.notify('Find a <b>keke</b> and press <kbd>F</kbd> to drive. Press <kbd>P</kbd> to hide the controls.', 9000);
-    this.audio.startAmbience();
-    this.loop();
   }
 
   private setupMission() {
@@ -219,7 +355,7 @@ export class Game {
         const b = this.world.named.find((x) => x.role === role);
         return b ? { x: b.center[0], z: b.center[1], name: b.name!, r: Math.sqrt(b.area) * 0.75 + 8 } : null;
       },
-    }, this.doneMissions.includes('campus-life'));
+    }, this.doneMissions.includes('campus-life'), this.gender);
   }
 
   private toggleMap(on = !this.mapOpen) {
@@ -251,36 +387,9 @@ export class Game {
 
   private spawnParked() {
     const roads = this.world.roads;
-    const s = this.world.spawn;
-    // a couple of kekes and a car right by the spawn, on the roadside
-    const near = roads.nearestPoint(s.x, s.z);
-    if (near) {
-      const [dx, dz] = near.dir;
-      // park on the far side of the road from the player, a little up the avenue
-      const toPlayer = (s.x - near.p[0]) * -dz + (s.z - near.p[1]) * dx;
-      const sgn = toPlayer > 0 ? -1 : 1, rx = -dz * sgn, rz = dx * sgn;
-      const yaw = Math.atan2(dx, dz) + (sgn > 0 ? 0 : Math.PI);
-      const side = near.width / 2 - 1.1;
-      const kinds: VehicleKind[] = ['keke', 'saloon', 'keke', 'keke'];
-      kinds.forEach((k, i) => {
-        const along = -14 + i * 9;
-        this.spawnVehicle(k, near.p[0] + dx * along + rx * side, near.p[1] + dz * along + rz * side, yaw);
-      });
-    }
-    // keke park at the main gate
-    const [gx, gz] = this.world.mainGate;
-    const g = roads.nearestPoint(gx, gz);
-    if (g) {
-      const [dx, dz] = g.dir;
-      // rank on the opposite side of the road from where the player starts
-      const ps = (s.x - g.p[0]) * -dz + (s.z - g.p[1]) * dx > 0 ? -1 : 1;
-      const rx = -dz * ps, rz = dx * ps, yaw = Math.atan2(dx, dz);
-      for (let i = 0; i < 6; i++) {
-        const along = 20 + i * 3.2;
-        this.spawnVehicle('keke', g.p[0] + dx * along + rx * (g.width / 2 + 2.5), g.p[1] + dz * along + rz * (g.width / 2 + 2.5), yaw + Math.PI / 2);
-      }
-      this.spawnVehicle('danfo', g.p[0] - dx * 25 + rx * (g.width / 2 + 3), g.p[1] - dz * 25 + rz * (g.width / 2 + 3), yaw);
-    }
+    // the forecourt outside West Gate 1: a keke rank along one side, a danfo loading, a couple of cars.
+    // Positions come from the gate, so nothing is left standing in the lanes through it.
+    for (const v of this.world.gate?.parking ?? []) this.spawnVehicle(v.kind, v.x, v.z, v.yaw);
     // a few parked cars by named campus buildings
     for (const b of this.world.named.slice(0, 10)) {
       const rp = roads.nearestPoint(b.center[0], b.center[1]); if (!rp) continue;
@@ -292,13 +401,25 @@ export class Game {
   private async spawnNPC(minR: number, maxR: number, center: THREE.Vector3, security = false) {
     const roads = this.world.roads;
     const inCampus = this.world.isInCampus(center.x, center.z);
+    const hour = this.env.time;
     for (let i = 0; i < 6; i++) {
-      const rp = roads.randomPointNear(center.x, center.z, minR, maxR, (e) => e.hw !== 'trunk');
+      // most students come out of a building the timetable is emptying; the rest are already about
+      // (they step out of a doorway, so they may appear close by, as long as the camera can't see the spot)
+      const origin = !security && inCampus && i < 2 && Math.random() < 0.6 ? this.crowd.spawnOrigin(hour, center.x, center.z, Math.min(minR, 4), maxR) : null;
+      const rp = origin ? { edge: origin.edge, t: origin.t } : roads.randomPointNear(center.x, center.z, minR, maxR, (e) => e.hw !== 'trunk');
       if (!rp) continue;
-      const { edge: ei, t, x, z } = rp;
+      const { edge: ei, t } = rp;
+      const ea = roads.nodes[roads.edges[ei].a], eb = roads.nodes[roads.edges[ei].b];
+      const x = ea.x + (eb.x - ea.x) * t, z = ea.z + (eb.z - ea.z) * t;
       if (inCampus && !this.world.isInCampus(x, z) && Math.random() < 0.7) continue;
+      if (Math.hypot(x - center.x, z - center.z) < 45 && this.frustum.containsPoint(new THREE.Vector3(x, 1, z)) && this.frames > 30) continue; // no popping in view
       const npc = new NPC(this.physics, new THREE.Vector3(x, 0, z), undefined, security);
       npc.placeOnRoad(roads, ei, t);
+      if (!security && inCampus) {
+        if (origin) npc.toNode = roads.other(ei, origin.from.node); // walk away from the door
+        this.crowd.assignGoal(npc, hour);
+        npc.onArrive = (n) => this.crowd.arrived(n, this.env.time, this.pedestrians, NPC_TARGET[this.quality]);
+      }
       npc.onPunchPlayer = (n) => this.npcPunchPlayer(n);
       (security ? this.guards : this.npcs).push(npc);
       const ok = await npc.init();
@@ -309,10 +430,57 @@ export class Game {
     return null;
   }
 
+  /** A trader or okada rider at a fixed post (kiosks, gate stalls, the okada park). */
+  private async spawnVendor(post: Post) {
+    const female = post.kind === 'okada' ? false : Math.random() < 0.75; // most food and water sellers are women
+    const npc = new NPC(this.physics, new THREE.Vector3(post.x, 0, post.z), female);
+    npc.placeAtPost(post.x, post.z, post.yaw, post.pose);
+    npc.onPunchPlayer = (n) => this.npcPunchPlayer(n);
+    this.npcs.push(npc);
+    const ok = await npc.init();
+    if (!ok || npc.state === 'gone') { npc.dispose(); const k = this.npcs.indexOf(npc); if (k >= 0) this.npcs.splice(k, 1); return null; }
+    this.scene.add(npc.humanoid.root);
+    return npc;
+  }
+
+  /** Buy from a trader, or pay an okada rider to take you to your waypoint. */
+  private serveAtPost(post: Post, npc: NPC) {
+    npc.humanoid.play('Idle_Talking_Loop', 0.2);
+    if (post.kind === 'okada') {
+      const pp = this.player.position;
+      if (!this.waypoint) { this.hud.subtitle('Okada man', pick(OKADA_LINES)); this.hud.notify('Set a waypoint on the map (<b>M</b>) and an okada will take you there.', 3500); return; }
+      const dist = Math.hypot(this.waypoint.x - pp.x, this.waypoint.z - pp.z), fare = okadaFare(dist);
+      if (this.money < fare) { this.hud.subtitle('Okada man', `Na ₦${fare}. You no get am? Waka!`); return; }
+      const rp = this.world.roads.nearestPoint(this.waypoint.x, this.waypoint.z, 8);
+      if (!rp) return;
+      this.money -= fare;
+      this.hud.subtitle('Okada man', pick(['Hold me well o!', 'Oya, we dey go.', 'No shake, I sabi road.']));
+      this.hud.fade(true);
+      setTimeout(() => {
+        const side = rp.width / 2 + 1.4;
+        this.player.teleport(new THREE.Vector3(rp.p[0] - rp.dir[1] * side, 0.4, rp.p[1] + rp.dir[0] * side), this.cam.yaw);
+        // the ride at ~9 m/s; a quarter of that on the compressed game clock, so a cross-campus trip costs ~20 min
+        this.env.time = (this.env.time + dist / 9 / this.env.secondsPerHour / 4) % 24;
+        this.waypoint = null; this.route = null;
+        this.hud.fade(false);
+        this.hud.notify(`The okada dropped you off. Fare: <b>₦${fare}</b>.`, 3000);
+      }, 650);
+      return;
+    }
+    const w = WARES[post.kind];
+    const can = w.items.filter((it) => it.price <= this.money);
+    if (!can.length) { this.hud.subtitle(w.seller, pick(['No money, no market. Go hustle.', 'You wan beg? I no dey give credit.', 'Come back when you get money.'])); return; }
+    const it = pick(can);
+    this.money -= it.price; this.sapa = Math.min(1, this.sapa + it.sapa); if (this.sapa > 0.3) this.sapaWarned = false;
+    this.hud.notify(`You bought <b>${it.name}</b> for ₦${it.price}.`);
+    this.audio.uiTick(true);
+  }
+
   private async spawnStartingCrowd() {
     const s = this.world.spawn;
     const jobs: Promise<unknown>[] = [];
-    for (let i = 0; i < Math.min(NPC_TARGET[this.quality], 20); i++) jobs.push(this.spawnNPC(8, i < 8 ? 40 : 90, s));
+    const n = Math.min(this.crowd.target(NPC_TARGET[this.quality], this.env.time), 20);
+    for (let i = 0; i < n; i++) jobs.push(this.spawnNPC(8, i < 8 ? 40 : 90, s));
     await Promise.all(jobs);
     // a gist group standing near the spawn
     this.npcs.slice(0, 3).forEach((n, i) => {
@@ -322,15 +490,36 @@ export class Game {
     });
   }
 
+  /** pedestrians that count toward the schedule's crowd (vendors and riders at posts don't) */
+  get pedestrians() { let n = 0; for (const x of this.npcs) if (!x.post && !x.leaving) n++; return n; }
+
+  private frustum = new THREE.Frustum();
   private manageSpawns() {
     const p = this.player.position;
-    // pedestrians
+    this.world.parked?.updateLOD(p.x, p.z);
+    this.vendors.update(p.x, p.z);
+    // pedestrians: the campus timetable sets how many are about (see CampusSchedule)
+    const cam = this.r.camera;
+    this.frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const unseen = (n: NPC) => { const q = n.position; q.y += 1; return !this.frustum.containsPoint(q); };
     for (const n of [...this.npcs]) {
       const d = n.position.distanceTo(p);
-      if (d > 160 || (n.state === 'down' && d > 70)) { n.dispose(); this.npcs.splice(this.npcs.indexOf(n), 1); }
+      // people heading home slip away once nobody is watching
+      const gone = n.leaving && n.upright && n.state !== 'fight' && n.state !== 'chase' && (d > 90 || (d > 30 && unseen(n)));
+      if (d > 160 || (n.state === 'down' && d > 70) || gone) { n.dispose(); this.npcs.splice(this.npcs.indexOf(n), 1); }
     }
-    const night = this.env.isNight ? 0.45 : 1;
-    if (this.npcs.length < NPC_TARGET[this.quality] * night) this.spawnNPC(45, 130, p);
+    const peak = NPC_TARGET[this.quality];
+    const want = this.world.isInCampus(p.x, p.z) ? this.crowd.target(peak, this.env.time) : Math.round(peak * (this.env.isNight ? 0.3 : 0.6));
+    const have = this.pedestrians;
+    this.crowd.refreshPlans(this.npcs, this.env.time);
+    // a class change empties the halls fast: catch up several at a time
+    const ring: [number, number] = this.world.isInCampus(p.x, p.z) ? [30, 100] : [45, 130];
+    for (let k = 0; k < Math.min(3, Math.ceil((want - have) / 4)); k++) this.spawnNPC(ring[0], ring[1], p);
+    if (have > want + 2) {
+      // too many for the hour: send the farthest wanderers home
+      const extra = this.npcs.filter((n) => !n.post && !n.leaving && n.upright).sort((a, b) => b.position.distanceTo(p) - a.position.distanceTo(p));
+      for (const n of extra.slice(0, Math.min(2, have - want))) n.leaving = true;
+    }
     // traffic
     const aiCount = this.traffic.drivers.filter((d) => d.mode === 'cruise').length;
     if (aiCount < TRAFFIC_TARGET[this.quality] * (this.env.isNight ? 0.6 : 1)) this.traffic.spawnNear(p, 90, 260);
@@ -355,6 +544,7 @@ export class Game {
     if (!this.player) return;
     this.simTime += dt;
     const input = this.input;
+    if (this.flow === 'scene') input.endFrame(); // a scene takes no orders but Skip
     const p = this.player;
 
     if (this.flow === 'play') {
@@ -363,7 +553,8 @@ export class Game {
     } else {
       p.update(dt, input, this.cam);
     }
-    if (input.wasPressed('KeyP')) this.hud.helpVisible = !this.hud.helpVisible;
+    if (this.placeEditor) this.placeEditor.update(input.wasPressed('KeyB'));
+    if (input.wasPressed('KeyP') || input.wasPressed('F1')) { input.consume('F1'); this.hud.helpVisible = !this.hud.helpVisible; }
     if (input.wasPressed('KeyT')) { this.env.time = (this.env.time + 1) % 24; this.hud.notify(`Time skipped to ${this.env.hourString}`, 1500); }
     if (this.mission.ringing) {
       if (input.wasPressed('KeyE')) { input.consume('KeyE'); this.mission.event('answer'); }
@@ -417,7 +608,7 @@ export class Game {
     }
     if (v.horn) for (const n of this.npcs) if (n.upright && n.position.distanceTo(v.position) < 8 && Math.random() < 0.02) n.panic(v.position);
     if (v.impact > 4) {
-      this.audio.play('impact', clamp(v.impact / 12, 0.3, 1));
+      this.audio.play('impact', clamp(v.impact / 12, 0.3, 1), 1, 'vehicles');
       this.cam.shake = Math.min(0.6, v.impact * 0.04);
     }
     if (i.wasPressed('KeyF')) { i.consume('KeyF'); this.player.exitVehicle(this.scene); this.audio.setEngine(null); }
@@ -430,6 +621,19 @@ export class Game {
       if (v.wrecked) continue;
       const d = v.position.distanceTo(pp) - v.spec.half[2] * 0.6;
       if (d < 3.2 && d < bd) { bd = d; best = v; }
+    }
+    // a car in a car park is a static copy until someone tries its door: swap in a real vehicle
+    const parked = this.world.parked;
+    const pi = parked ? parked.nearest(pp.x, pp.z, 3.6) : -1;
+    if (parked && pi >= 0) {
+      const b = parked.occupied[pi];
+      if (Math.hypot(b.x - pp.x, b.z - pp.z) - 1.35 < bd) {
+        parked.take(pi);
+        const v = new Vehicle(this.physics, 'saloon', new THREE.Vector3(b.x, 0.9, b.z), b.yaw, b.color);
+        this.scene.add(v.root); this.vehicles.push(v);
+        best = v;
+        this.crime('theft', v.position);
+      }
     }
     if (!best) return;
     const v = best;
@@ -560,6 +764,9 @@ export class Game {
         : ['Madam, na boys hostel be this. Wetin you dey find here?', 'Visiting hours don close. Go your side.', 'Abeg no cause wahala for my gate.']));
       return;
     }
+    // traders and okada riders at their posts
+    const vp = this.vendors.nearby(pp.x, pp.z);
+    if (vp) { this.serveAtPost(vp.post, vp.npc); return; }
     // cafeteria / buka
     const caf = this.world.named.find((b) => b.role === 'cafeteria' && Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) < Math.sqrt(b.area) * 0.75 + 6);
     if (caf) {
@@ -570,7 +777,7 @@ export class Game {
       return;
     }
     // beg the nearest pedestrian
-    const n = this.npcs.find((x) => x.upright && x.state !== 'fight' && x.position.distanceTo(pp) < 2.2);
+    const n = this.npcs.find((x) => x.upright && !x.post && x.state !== 'fight' && x.position.distanceTo(pp) < 2.2);
     if (n) {
       n.state = 'idle'; (n as any).timer = 3;
       n.humanoid.play('Idle_Talking_Loop', 0.2);
@@ -579,6 +786,70 @@ export class Game {
         this.money += amt;
         this.hud.subtitle('Student', pick(LINES_BEG_YES).replace('{n}', String(amt)));
       } else this.hud.subtitle('Student', pick(LINES_BEG_NO));
+    }
+  }
+
+  private shadowT = 0;
+  /** Only actors near the camera cast shadows; the shadow map can't resolve distant ones anyway. */
+  private updateActorShadows(dt: number) {
+    this.shadowT -= dt; if (this.shadowT > 0) return; this.shadowT = 0.25;
+    const cam = this.r.camera.position, max = PROFILES[this.quality].actorShadow ** 2;
+    for (const n of [...this.npcs, ...this.guards]) setCastShadow(n.humanoid.root, n.humanoid.root.position.distanceToSquared(cam) < max);
+    for (const v of this.vehicles) setCastShadow(v.root, v.root.position.distanceToSquared(cam) < max);
+  }
+
+  // ------------------------------------------------------------------ benchmark
+  /**
+   * ?bench: stand at fixed campus spots and turn the camera a full circle at each, recording frame times
+   * and render counters. The result lands in window.benchResult (and the console) as JSON.
+   */
+  startBenchmark() {
+    const named = (role: string) => this.world.named.find((b) => b.role === role);
+    const stops = [{ x: this.world.spawn.x, z: this.world.spawn.z, label: 'main gate' }];
+    for (const [role, label] of [['library', 'library'], ['hostel', 'hostel'], ['cafeteria', 'cafeteria']] as const) {
+      const b = named(role); if (!b) continue;
+      const rp = this.world.roads.nearestPoint(b.center[0], b.center[1]);
+      if (rp) stops.push({ x: rp.p[0], z: rp.p[1], label });
+    }
+    this.bench = { stops, i: -1, t: 0, out: [] };
+    this.hud.helpVisible = false;
+    // ?bench&hour=11 holds the clock at that hour (11:00 is a class change: the crowd peak)
+    const hour = parseFloat(new URLSearchParams(location.search).get('hour') ?? '');
+    if (Number.isFinite(hour)) { this.env.time = hour; this.benchHour = hour; }
+    this.nextBenchStop();
+  }
+
+  private benchHour: number | null = null;
+  private nextBenchStop() {
+    const b = this.bench!;
+    b.i++; b.t = 0;
+    const s = b.stops[b.i];
+    if (!s) {
+      const result = { quality: this.quality, hour: this.benchHour, ua: navigator.userAgent, stops: b.out };
+      this.benchHour = null;
+      (window as any).benchResult = result;
+      console.log('[bench] ' + JSON.stringify(result));
+      this.bench = null;
+      return;
+    }
+    this.player.teleport(new THREE.Vector3(s.x, 0.1, s.z), 0);
+    this.cam.pitch = -0.08;
+  }
+
+  private updateBench(dt: number) {
+    const b = this.bench!;
+    b.t += dt;
+    if (this.benchHour !== null) this.env.time = this.benchHour;
+    // let streaming, shadows and spawns settle (a full class-change crowd takes a few seconds to arrive)
+    const settle = this.benchHour !== null ? 8 : 2;
+    if (b.t < settle) { this.frameStats.reset(); return; }
+    this.cam.yaw += dt * ((Math.PI * 2) / 8); // one full turn in 8 s
+    if (b.t >= settle + 8) {
+      const c = this.r.counters;
+      b.out.push({ stop: b.stops[b.i].label, fps: +this.frameStats.fps.toFixed(1), avgMs: +this.frameStats.avg.toFixed(2),
+        p95Ms: +this.frameStats.pct(0.95).toFixed(2), p99Ms: +this.frameStats.pct(0.99).toFixed(2), simMs: +this.simStats.avg.toFixed(2),
+        draws: c.calls, tris: c.triangles, npcs: this.npcs.length, pedestrians: this.pedestrians, wanted: this.crowd.target(NPC_TARGET[this.quality], this.env.time), vehicles: this.vehicles.length });
+      this.nextBenchStop();
     }
   }
 
@@ -677,7 +948,7 @@ export class Game {
     this.inRoom = true; this.roomBusy = false; this.roomTalkT = rand(18, 30);
     this.player.noWeapons = true; this.cam.maxDist = 2.6; this.world.group.visible = false; this.room.setActive(true); this.cam.floorY = this.room.origin.y;
     this.hud.fade(false);
-    this.later(1.2, () => this.inRoom && this.hud.subtitle('Roommate', pick(ROOMMATE_HELLO)));
+    this.later(1.2, () => this.inRoom && this.hud.subtitle('Roommate', pick(ROOMMATES[this.gender].hello)));
   }
 
   private leaveRoom() {
@@ -695,7 +966,7 @@ export class Game {
   }
 
   private openRoomMenu() {
-    this.roomMenu = { title: 'Hostel Room', sub: 'Options', sel: 0, items: [
+    this.roomMenu = { title: this.gender === 'male' ? 'Room B12' : 'Room F07', sub: 'Options', sel: 0, items: [
       { label: 'Sleep', desc: 'Sleep until morning (or nap 4 hours). Restores health and saves your game.', fn: () => this.sleep() },
       { label: 'Change Clothes', desc: 'Pick an outfit from your bag.', right: '›', fn: () => this.outfitMenu() },
       { label: 'Use Wardrobe', desc: 'Hide money where security and thieves can\'t reach it. Spare ammo is in here too.', right: '›', fn: () => this.wardrobeMenu() },
@@ -706,15 +977,14 @@ export class Game {
   private menuAt = new THREE.Vector3();
 
   private outfitMenu() {
-    this.roomMenu = { title: 'Change Clothes', sub: 'Outfits', sel: this.outfit, back: () => { this.openRoomMenu(); this.roomMenu!.sel = 1; }, items: OUTFITS.map((o, i) => ({
-      label: o.name, right: i === this.outfit ? '✓' : '',
+    this.roomMenu = { title: 'Change Clothes', sub: 'Outfits', sel: this.outfit, back: () => { this.openRoomMenu(); this.roomMenu!.sel = 1; }, items: WARDROBE[this.gender].map((o, i) => ({
+      label: o.name, desc: o.desc, right: i === this.outfit ? '✓' : '',
       fn: () => { this.outfit = i; this.applyOutfit(); this.outfitMenu(); this.roomMenu!.sel = i; this.hud.notify(`You changed into <b>${o.name}</b>.`, 2500); },
     })) };
   }
 
   private applyOutfit() {
-    const o = OUTFITS[this.outfit] ?? OUTFITS[0];
-    this.player.humanoid.setOutfit(o.color === null ? null : new THREE.Color(o.color));
+    this.player.humanoid.wear(look(this.gender, this.outfit));
   }
 
   private wardrobeMenu(sel = 0) {
@@ -746,7 +1016,7 @@ export class Game {
       this.roomBusy = false;
       this.hud.fade(false);
       this.hud.notify(`You slept ${Math.round(slept)} hours. It's ${this.env.hourString}.${saved ? ' Game saved.' : ''}`, 4000);
-      this.later(1.5, () => this.inRoom && this.hud.subtitle('Roommate', pick(ROOMMATE_WAKE)));
+      this.later(1.5, () => this.inRoom && this.hud.subtitle('Roommate', pick(ROOMMATES[this.gender].wake)));
     });
   }
 
@@ -767,7 +1037,7 @@ export class Game {
     if (this.inRoom) {
       this.room.update(dt, this.env.time);
       this.roomTalkT -= dt;
-      if (this.roomTalkT <= 0) { this.roomTalkT = rand(25, 45); this.hud.subtitle('Roommate', pick(ROOMMATE_CHAT)); }
+      if (this.roomTalkT <= 0) { this.roomTalkT = rand(25, 45); this.hud.subtitle('Roommate', pick(ROOMMATES[this.gender].chat)); }
     }
     if (this.roomMenu) this.hud.menu(this.roomMenu);
   }
@@ -782,20 +1052,21 @@ export class Game {
       if (to.normalize().dot(dir) < 0.35) continue;
       if (d < hd) { hd = d; hit = n; }
     }
-    if (!hit) return;
+    if (!hit) return false;
     this.audio.play('impact', melee.force > 1 ? 0.8 : 0.5, melee.force > 1 ? 1.0 : 1.6);
     if (melee.force > 1) this.cam.shake = Math.max(this.cam.shake, 0.06);
-    const down = hit.punched(dir.clone().multiplyScalar(melee.force), rand(...melee.damage));
+    const down = hit.punched(dir.clone().multiplyScalar(melee.force), rand(...melee.damage), melee.knock);
     if (Math.random() < 0.4 && hit.upright) this.hud.subtitle('Student', pick(LINES_HIT), 2200, '#ff8a6b');
     this.crime(down ? 'knockout' : 'assault', hit.position);
     if (hit.security) this.crime('resist', hit.position);
     if (down) this.dropCash(hit);
     for (const n of this.npcs) if (n !== hit && n.position.distanceTo(hit.position) < 14) n.panic(hit.position);
+    return true;
   }
 
   private npcPunchPlayer(n: NPC) {
     const p = this.player;
-    if (!p.onFoot) return;
+    if (!p.onFoot || p.dodging) return;
     p.takeDamage(n.security ? 9 : 7);
     this.audio.play('impact', 0.4, 1.4);
     this.cam.shake = 0.15;
@@ -941,6 +1212,7 @@ export class Game {
 
   private updateFlow(dt: number) {
     const p = this.player;
+    if (this.flow === 'scene') return;
     if (this.flow === 'play' && p.state === 'down') this.startFlow('wasted');
     if (this.flow === 'play' && p.health <= 0 && p.state === 'foot') { p.ragdoll(new THREE.Vector3(), new THREE.Vector3(0, 20, 0)); }
     if (this.flow === 'play') return;
@@ -985,6 +1257,8 @@ export class Game {
   // ------------------------------------------------------------------ per-frame
   private frame(dt: number) {
     this.frames++;
+    this.frameStats.push(dt * 1000);
+    if (this.input.wasPressed('F3') || this.input.wasPressed('Backquote')) { this.input.consume('F3'); this.input.consume('Backquote'); this.perf.toggle(); }
     if (this.input.wasPressed('KeyM') && this.flow === 'play') { this.input.consume('KeyM'); this.toggleMap(); }
     if (this.mapOpen && this.input.wasPressed('Escape')) { this.input.consume('Escape'); this.toggleMap(false); }
     if (this.mapOpen) {
@@ -995,8 +1269,12 @@ export class Game {
       return;
     }
     if (this.paused) { this.r.render(0); this.input.endRender(); return; }
+    this.updateOpening(dt);
     this.updateWheel(dt);
+    const simT0 = performance.now();
     this.physics.step(this.wheelOpen ? dt * 0.25 : dt);
+    this.simStats.push(performance.now() - simT0);
+    if (this.bench) this.updateBench(dt);
     const p = this.player;
     for (const v of this.vehicles) { v.lightsOn = this.env.daylight < 0.45 && (!!v.driver); v.render(); }
 
@@ -1018,19 +1296,26 @@ export class Game {
     } else {
       this.cam.mode = 'foot';
       this.cam.fovKick = p.onFoot && p.speed > 5 ? 4 : 0;
-      this.cam.update(dt, this.input, p.position, {});
+      this.cam.update(dt, this.input, p.position, { moveVel: p.velocity });
       this.audio.horn(false);
       this.headlight.intensity = 0;
     }
     // AI horns
-    for (const d of this.traffic.drivers) if (d.honk && d.vehicle.position.distanceTo(p.position) < 25 && Math.random() < 0.02) this.audio.play('skid', 0.05, 2.5);
+    for (const d of this.traffic.drivers) if (d.honk && d.vehicle.position.distanceTo(p.position) < 25 && Math.random() < 0.02) this.audio.play('skid', 0.05, 2.5, 'vehicles');
 
+    this.updateSoundscape(dt);
     this.fx.update(dt);
     this.updateRoom(dt);
     this.env.update(dt, p.position);
-    this.world.updateLights(this.env.daylight, this.r.camera.position);
+    this.r.exposure = this.env.exposure;
+    this.world.updateLights(this.env.daylight, this.r.camera.position, dt, this.env.time);
+    this.updateActorShadows(dt);
     this.updateHUD(dt);
     this.r.render(dt);
+    this.hud.updateFps(dt, this.frameStats.fps);
+    this.perf.update(dt, { frame: this.frameStats, sim: this.simStats, render: this.r.counters, quality: this.quality,
+      pixelRatio: this.r.renderer.getPixelRatio(), npcs: this.npcs.length, vehicles: this.vehicles.length,
+      extra: `foliage  ${this.world.foliage.stats.cellsNear} near / ${this.world.foliage.stats.cellsFar} far cells` + (this.bench ? `\nbench    ${this.bench.stops[this.bench.i]?.label ?? 'done'}` : '') });
     this.input.endRender();
   }
 
@@ -1077,13 +1362,19 @@ export class Game {
     if (p.onFoot && this.flow === 'play') {
       const v = this.vehicles.find((x) => !x.wrecked && x.position.distanceTo(pp) - x.spec.half[2] * 0.6 < 3.2);
       if (v) prompt = v.driver === 'ai' ? `<kbd>F</kbd> Drag the driver out of the ${v.spec.label}` : `<kbd>F</kbd> Enter ${v.spec.label}`;
-      else {
+      else if (this.world.parked && this.world.parked.nearest(pp.x, pp.z, 3.6) >= 0) prompt = '<kbd>F</kbd> Break into the car';
+      else if (!this.inRoom && this.vendors.nearby(pp.x, pp.z)) {
+        const vp = this.vendors.nearby(pp.x, pp.z)!;
+        prompt = vp.post.kind === 'okada'
+          ? (this.waypoint ? `<kbd>E</kbd> Okada to your waypoint (₦${okadaFare(Math.hypot(this.waypoint.x - pp.x, this.waypoint.z - pp.z))})` : '<kbd>E</kbd> Talk to the okada man')
+          : `<kbd>E</kbd> Buy from the ${WARES[vp.post.kind].seller.toLowerCase()}`;
+      } else {
         const caf = this.world.named.find((b) => b.role === 'cafeteria' && Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) < Math.sqrt(b.area) * 0.75 + 6);
         const hd = this.inRoom ? null : this.hostelDoor();
         if (this.inRoom) prompt = this.roomMenu || this.roomBusy ? null : '<kbd>E</kbd> Room options';
         else if (hd) prompt = hd.mine ? (this.wanted.level > 0 ? 'Lose the security first: the porter won\'t let you in.' : '<kbd>E</kbd> Enter your room') : '<kbd>E</kbd> Knock';
         else if (caf) prompt = '<kbd>E</kbd> Buy food (₦500)';
-        else if (this.npcs.some((n) => n.upright && n.state !== 'fight' && n.position.distanceTo(pp) < 2.2)) prompt = '<kbd>E</kbd> Beg for money';
+        else if (this.npcs.some((n) => n.upright && !n.post && n.state !== 'fight' && n.position.distanceTo(pp) < 2.2)) prompt = '<kbd>E</kbd> Beg for money';
       }
     }
     if (veh && veh.upsideDownTime > 1.5) prompt = '<kbd>R</kbd> Flip vehicle';

@@ -10,7 +10,7 @@ export type NPCState = 'walk' | 'idle' | 'flee' | 'fight' | 'chase' | 'hit' | 'r
 
 export const MALE_MODELS = ['man_Casual', 'man_Casual2', 'man_Worker', 'man_Punk', 'man_Beach', 'man_Farmer', 'man_Suit'];
 export const FEMALE_MODELS = ['woman_Casual', 'woman_Formal', 'woman_Worker', 'woman_Punk', 'woman_Adventurer', 'woman_Suit'];
-const SHIRTS = [0x1d5e33, 0x9b2226, 0x264653, 0xe9c46a, 0x6a4c93, 0x2a9d8f, 0xd62828, 0xf77f00, 0x3a86ff, 0x8338ec, 0xffbe0b];
+export const SHIRTS = [0xf2f0ea, 0xe4e1d8, 0x1f2d4a, 0x2b2d31, 0x7f8a93, 0x9fb7cf, 0x1d5e33, 0x7a1f26, 0x264653, 0xd9a441, 0x2f6f74, 0x4a3a5e, 0xb9552f, 0xc9c2ae];
 
 export const LINES_BEG_YES = ['Take ₦{n}, go buy pure water.', 'Ehen, small thing. ₦{n}.', 'You dey owe me o! ₦{n}.', 'God dey. Take ₦{n}.'];
 export const LINES_BEG_NO = ['Abeg comot for my front!', 'Na me be your papa?', 'I no get change.', 'Sapa dey hold me too, my guy.', 'Go and meet your course rep.'];
@@ -19,9 +19,9 @@ export const LINES_FLEE = ['Wahala dey o!', 'Run o!', 'Jesus!', 'Who dey drive l
 
 /** A campus pedestrian (students, staff, traders) or security guard. */
 const UP = new THREE.Vector3(0, 1, 0);
-const SKIN_TONES = [0x3b2416, 0x4a2c1a, 0x5a3520, 0x2e1c12, 0x6b4128, 0x51301d];
 const BAG_COLOURS = [0x1b1d22, 0x1f2c4d, 0x7a1f24, 0x3c4a34, 0x4a4f57, 0x9a6b2f, 0x2d5f8a];
-export function skinTone() { return new THREE.Color(pick(SKIN_TONES)).offsetHSL(0, 0, rand(-0.02, 0.02)); }
+/** Multiplies the photographed skin: from the texture's own tone down to a deep brown. */
+export function skinTone() { const v = rand(0.5, 1); return new THREE.Color().setRGB(v, v * rand(0.94, 1), v * rand(0.9, 1)); }
 
 export class NPC {
   humanoid: Humanoid;
@@ -44,6 +44,18 @@ export class NPC {
   threat = new THREE.Vector3();
   walkSpeed = rand(1.1, 1.6);
   ready = false;
+  /** walking directions to a destination (RoadGraph.towards); null = wander */
+  goal: Int32Array | null = null;
+  goalNode = -1;
+  goalLabel = '';
+  /** game hour when the current goal was chosen (plans go stale as the day moves on) */
+  goalHour = 0;
+  /** called on reaching goalNode; the game gives a new goal or sends them off */
+  onArrive?: (npc: NPC) => void;
+  /** heading out of the simulation: the game removes them once out of sight */
+  leaving = false;
+  /** vendors and okada riders keep to a fixed spot and return to it after any fuss */
+  post: { x: number; z: number; yaw: number; pose?: 'sit' | 'stand' } | null = null;
   /** Set by game: callback when this NPC lands a punch on the player */
   onPunchPlayer?: (npc: NPC) => void;
 
@@ -57,8 +69,8 @@ export class NPC {
 
   async init() {
     const model = this.security ? 'man_Swat' : pick(this.female ? FEMALE_MODELS : MALE_MODELS);
-    const tint = this.security ? new THREE.Color(0x3b4a2a) : new THREE.Color(pick(SHIRTS));
-    const ok = await this.humanoid.init(`/assets/characters/npc/${model}.glb`, this.female ? rand(1.6, 1.72) : rand(1.68, 1.85), tint, skinTone());
+    const tint = this.security ? new THREE.Color(0x232a33) : new THREE.Color(pick(SHIRTS));
+    const ok = await this.humanoid.init(`/assets/characters/npc/${model}.glb`, this.female ? rand(1.6, 1.72) : rand(1.68, 1.85), tint, skinTone(), true);
     this.ready = ok;
     // most students carry a bag
     if (ok && !this.security && Math.random() < 0.72) this.humanoid.addBackpack(pick(BAG_COLOURS));
@@ -71,6 +83,17 @@ export class NPC {
   }
   get alive() { return this.state !== 'down' && this.state !== 'gone'; }
   get upright() { return this.state !== 'ragdoll' && this.state !== 'down' && this.state !== 'gone'; }
+
+  setGoal(field: Int32Array | null, node = -1, label = '') { this.goal = field; this.goalNode = node; this.goalLabel = label; }
+
+  /** Stand at a fixed post (vendor, okada rider). */
+  placeAtPost(x: number, z: number, yaw: number, pose: 'sit' | 'stand' = 'stand') {
+    this.post = { x, z, yaw, pose };
+    this.body.teleport(new THREE.Vector3(x, 0.25, z));
+    this.humanoid.root.position.copy(this.body.feet);
+    this.humanoid.yaw = yaw;
+    this.state = 'idle'; this.timer = Infinity;
+  }
 
   placeOnRoad(roads: RoadGraph, edge: number, t: number) {
     const e = roads.edges[edge];
@@ -113,19 +136,33 @@ export class NPC {
 
     switch (this.state) {
       case 'walk': {
+        if (this.post) {
+          this.target.set(this.post.x, 0, this.post.z);
+          if (this.target.distanceTo(pos) < 0.6) { this.state = 'idle'; this.timer = Infinity; }
+          speed = this.walkSpeed; anim = 'walk';
+          break;
+        }
         const node = roads.nodes[this.toNode];
         this.target.copy(this.sidewalkPoint(roads, node.x, node.z));
         if (this.target.distanceTo(pos) < 1.4) {
-          const ne = roads.nextEdge(this.toNode, this.edge, Math.random, false);
           const from = this.toNode;
+          if (this.goal && from === this.goalNode) {
+            this.goal = null; this.goalLabel = ''; this.state = 'idle'; this.timer = rand(3, 8);
+            this.onArrive?.(this);
+            break;
+          }
+          const toward = this.goal ? this.goal[from] : -1;
+          // mostly the shortest way; now and then a different turn, as people do
+          const ne = toward >= 0 && Math.random() > 0.06 ? toward : roads.nextEdge(from, this.edge, Math.random, false);
           this.edge = ne; this.toNode = roads.other(ne, from);
-          if (Math.random() < 0.04) { this.state = 'idle'; this.timer = rand(3, 9); }
+          if (!this.goal && Math.random() < 0.04) { this.state = 'idle'; this.timer = rand(3, 9); }
         }
         speed = this.walkSpeed; anim = 'walk';
         break;
       }
       case 'idle':
         this.timer -= dt; anim = this.timer > 2 && Math.random() < 0.002 ? 'talk' : 'idle';
+        if (this.post) { anim = Math.random() < 0.004 ? 'talk' : anim; this.face(new THREE.Vector3(pos.x + Math.sin(this.post.yaw), 0, pos.z + Math.cos(this.post.yaw)), dt); }
         if (this.timer <= 0) this.state = 'walk';
         break;
       case 'flee': {
@@ -184,6 +221,7 @@ export class NPC {
       const v = this.vel.length();
       if (anim === 'run' && v > 2.5) h.play(v > 5 ? 'Sprint_Loop' : 'Jog_Fwd_Loop', 0.25, { speed: v / (v > 5 ? 6.8 : 3.9) });
       else if (v > 0.3) h.play(this.female && h.has('Walk_Formal_Loop') && this.walkSpeed < 1.3 ? 'Walk_Formal_Loop' : 'Walk_Loop', 0.3, { speed: v / 1.5 });
+      else if (this.post?.pose === 'sit' && this.state === 'idle') h.play('Sitting_Idle_Loop', 0.4);
       else h.play(anim === 'talk' ? 'Idle_Talking_Loop' : 'Idle_Loop', 0.3);
     }
     h.update(dt);
@@ -195,6 +233,7 @@ export class NPC {
   }
 
   resumeWalking(roads: RoadGraph) {
+    if (this.post) { this.state = 'walk'; return; }
     const near = roads.nearestPoint(this.body.feet.x, this.body.feet.z);
     if (near) {
       this.edge = near.edge;
@@ -211,11 +250,11 @@ export class NPC {
     this.state = 'flee'; this.timer = rand(6, 11);
   }
 
-  /** Punched by the player. Returns true if knocked down. */
-  punched(dir: THREE.Vector3, dmg: number) {
+  /** Punched by the player; `knock` puts them down whatever their health. Returns true if knocked down. */
+  punched(dir: THREE.Vector3, dmg: number, knock = false) {
     if (!this.upright) return false;
     this.health -= dmg;
-    if (this.health <= 35) {
+    if (knock || this.health <= 35) {
       this.ragdoll(dir.clone().multiplyScalar(2.5), dir.clone().multiplyScalar(110).setY(40));
       return true;
     }

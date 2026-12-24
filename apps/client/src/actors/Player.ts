@@ -8,11 +8,21 @@ import type { Vehicle } from '../vehicles/Vehicle';
 import { clamp, damp, wrapAngle } from '../core/math';
 import { Pistol, pistolMesh } from '../gameplay/Pistol';
 import { Inventory, WEAPONS, type WeaponId, type WeaponSpec } from '../gameplay/Inventory';
-import { clubMesh, attachToHand } from '../gameplay/WeaponMeshes';
+import { clubMesh, attachToHand, phoneMesh } from '../gameplay/WeaponMeshes';
+import type { LeadClip, MoveSet } from '../anim/MoveSets';
 
 export type PlayerState = 'foot' | 'driving' | 'ragdoll' | 'down';
 
-const WALK = 1.7, JOG = 4.0, SPRINT = 7.0;
+const WALK = 1.4, JOG = 4.0, SPRINT = 7.0;
+
+/** Hold the phone in the fingers with its screen to the face, in the pose the hand is in now. */
+function attachPhone(phone: THREE.Object3D, hand: THREE.Bone, head: THREE.Object3D) {
+  const wrist = hand.getWorldPosition(new THREE.Vector3()), elbow = hand.parent!.getWorldPosition(new THREE.Vector3());
+  const eyes = head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.07, 0.08));
+  phone.position.copy(wrist).addScaledVector(wrist.clone().sub(elbow).normalize(), 0.1).add(new THREE.Vector3(0, 0.02, 0));
+  phone.lookAt(eyes); phone.updateMatrixWorld(true);
+  hand.attach(phone);
+}
 
 /** The protagonist: on-foot movement, melee, entering/leaving vehicles, ragdoll. */
 export class Player {
@@ -30,7 +40,7 @@ export class Player {
   private wasGrounded = true;
   private ragdollTimer = 0;
   /** Set by Game: called when a punch connects window opens */
-  onPunch?: (origin: THREE.Vector3, dir: THREE.Vector3, melee: NonNullable<WeaponSpec['melee']>) => void;
+  onPunch?: (origin: THREE.Vector3, dir: THREE.Vector3, melee: NonNullable<WeaponSpec['melee']>) => boolean;
   /** Ask the game for a vehicle to enter */
   onUse?: () => void;
   walkToggle = false;
@@ -46,6 +56,15 @@ export class Player {
   heldGun = pistolMesh();
   private attached = false;
   private swingWith: WeaponSpec = WEAPONS.fist;
+  private moves?: MoveSet;
+  /** the signature move under way: seconds in, which side it slips to, and whether it has connected */
+  private sig: { t: number; side: number; hit: boolean } | null = null;
+  private stillT = 0;
+  private phone = phoneMesh();
+  /** Set by Game: a signature move began */
+  onSignature?: () => void;
+  /** Cutscenes pose the lead themselves */
+  scripted = false;
   /** Indoors: no drawing the pistol */
   noWeapons = false;
   /** Set by Game: a round was fired */
@@ -57,10 +76,11 @@ export class Player {
     this.gun.visible = false;
   }
 
-  async init(modelUrl: string, fallbackUrl: string) {
-    const ok = await this.humanoid.init(modelUrl, 1.78);
+  async init(modelUrl: string, fallbackUrl: string, height = 1.78, moves?: MoveSet) {
+    this.moves = moves;
+    const ok = await this.humanoid.init(modelUrl, height, undefined, undefined, false, moves);
     // The stand-in model gets a fixed skin tone; the user's own protagonist keeps its materials.
-    if (!ok) await this.humanoid.init(fallbackUrl, 1.78, undefined, new THREE.Color(0x4a2c1a));
+    if (!ok) await this.humanoid.init(fallbackUrl, height, undefined, new THREE.Color(0x4a2c1a), false, moves);
     this.attachWeapons();
   }
 
@@ -70,13 +90,19 @@ export class Player {
     return this.body.feet.clone();
   }
   get onFoot() { return this.state === 'foot'; }
+  /** Mid-sidestep: punches miss. */
+  get dodging() { return !!this.sig && this.sig.t < this.moves!.signature.dodge; }
   get speed() { return this.moveVel.length(); }
+  /** on-foot velocity (m/s) for the camera's look-ahead */
+  get velocity() { return this.moveVel; }
 
   /** Per-frame on-foot control. */
   update(dt: number, input: Input, cam: FollowCamera) {
     const h = this.humanoid;
     if (this.state !== 'foot') { this.setAim(false); this.syncWeapons(); }
     this.pistol.update(dt);
+    if (this.scripted) { h.update(dt); this.showPhone(); return; }
+    if (this.state !== 'foot') { this.sig = null; this.phone.visible = false; }
     if (this.state === 'driving') { h.update(dt); return; }
     if (this.state === 'ragdoll' || this.state === 'down') {
       h.update(dt);
@@ -84,6 +110,8 @@ export class Player {
       if (this.state === 'ragdoll' && this.ragdollTimer > 2.5 && h.ragdoll.speed() < 0.6) this.getUp();
       return;
     }
+
+    if (this.sig) { this.signature(dt, cam); return; }
 
     if (input.wasPressed('CapsLock') || input.wasPressed('KeyX')) this.walkToggle = !this.walkToggle;
     const { forward, right } = cam.basis();
@@ -134,12 +162,22 @@ export class Player {
       h.setUpper(this.pistol.reloading ? 'Pistol_Reload' : 'Pistol_Aim_Neutral', 0.12);
     } else if (spec.gun) {
       if (input.wasPressed('KeyQ')) this.pistol.startReload();
+    } else if ((input.mousePressed[0] || input.wasPressed('KeyQ')) && this.body.grounded && this.punchTimer <= 0.15 && sprinting && spec.id === 'fist' && this.moves && this.stamina > this.moves.signature.cost && this.moveVel.length() > 3) {
+      // the lead's own move, out of a sprint
+      this.stamina -= this.moves.signature.cost;
+      this.sig = { t: 0, side: mx || (this.punchSide ? 1 : -1), hit: false };
+      h.yaw = Math.atan2(this.moveVel.x, this.moveVel.z);
+      h.play('Signature', 0.08, { once: true, restart: true });
+      this.onSignature?.();
+      this.signature(dt, cam);
+      return;
     } else if ((input.mousePressed[0] || input.wasPressed('KeyQ')) && this.body.grounded && this.punchTimer <= 0.15) {
-      const m = spec.melee!;
+      const own = spec.id === 'fist' ? this.moves?.melee : undefined, m = own ? { ...spec.melee!, ...own } : spec.melee!;
       this.punchSide ^= 1;
       const club = spec.id === 'club';
-      h.play(club || this.punchSide ? 'Punch_Cross' : 'Punch_Jab', 0.08, { once: true, restart: true, speed: club ? 1.15 : 1.5 });
-      this.punchTimer = m.swing; this.punchHitDone = false; this.swingWith = spec;
+      if (own) h.play(this.punchSide ? 'Melee_A' : 'Melee_B', 0.08, { once: true, restart: true, speed: own.speed });
+      else h.play(club || this.punchSide ? 'Punch_Cross' : 'Punch_Jab', 0.08, { once: true, restart: true, speed: club ? 1.15 : 1.5 });
+      this.punchTimer = m.swing; this.punchHitDone = false; this.swingWith = { ...spec, melee: m };
     }
     if (this.punchTimer > 0) {
       this.punchTimer -= dt;
@@ -162,19 +200,58 @@ export class Player {
     this.wasGrounded = grounded;
     if (this.landTimer > 0) this.landTimer -= dt;
     const busy = this.punchTimer > 0 || this.landTimer > 0 || (h.currentName === 'Jump_Start' && h.progress < 0.9);
+    if (busy || !grounded) this.stillT = 0;
     if (!busy) {
       if (!grounded) h.play('Jump_Loop', 0.25);
       else {
         const v = this.moveVel.length();
-        if (v < 0.3) h.play('Idle_Loop', 0.25);
-        else if (v < 2.6) h.play('Walk_Loop', 0.25, { speed: v / 1.6 });
-        else if (v < 5.2) h.play('Jog_Fwd_Loop', 0.25, { speed: v / 3.9 });
-        else h.play('Sprint_Loop', 0.25, { speed: v / 6.8 });
+        // each lead's clips cover their own ground: play them at the rate that keeps the feet from sliding
+        const pace = h.pace ?? { walk: 1.6, jog: 3.9, sprint: 6.8 }, rate = (at: number) => ({ speed: clamp(v / (at || 1), 0.6, 1.7) });
+        if (v < 0.3) this.idle(dt);
+        else if (v < 2.6) h.play('Walk_Loop', 0.25, rate(pace.walk));
+        else if (v < 5.2) h.play('Jog_Fwd_Loop', 0.25, rate(pace.jog));
+        else h.play('Sprint_Loop', 0.25, rate(pace.sprint));
+        if (v >= 0.3) this.stillT = 0;
       }
     }
     h.update(dt);
+    this.showPhone();
     this.syncWeapons();
     this.placeGun(cam);
+  }
+
+  /** Standing about: every so often the lead does something of their own (not with a weapon in hand). */
+  private idle(dt: number) {
+    const h = this.humanoid;
+    if (h.currentName.startsWith('Fidget') && h.progress < 0.98) return;
+    h.play('Idle_Loop', 0.25);
+    this.stillT += dt;
+    if (!this.moves || this.aiming || this.inv.current !== 'fist' || this.stillT < 7) return;
+    this.stillT = -Math.random() * 5;
+    const f: LeadClip = Math.random() < 0.5 ? 'Fidget_A' : 'Fidget_B';
+    h.play(f, 0.2, { once: true, restart: true });
+  }
+
+  private showPhone() {
+    const p = this.moves?.phone, h = this.humanoid, t = h.current?.time ?? 0;
+    this.phone.visible = !!p && h.currentName === p.clip && t > p.from && t < p.to;
+  }
+
+  private signature(dt: number, cam: FollowCamera) {
+    const h = this.humanoid, s = this.sig!, m = this.moves!.signature;
+    s.t += dt;
+    const leg = m.path.find((p) => s.t < p.t) ?? m.path[m.path.length - 1], ahead = s.hit ? Math.min(leg.ahead, 1.2) : leg.ahead;
+    const f = new THREE.Vector3(Math.sin(h.yaw), 0, Math.cos(h.yaw)), right = new THREE.Vector3(-f.z, 0, f.x);
+    this.moveVel.lerp(f.clone().multiplyScalar(ahead).addScaledVector(right, leg.aside * s.side), damp(22, dt));
+    if (!s.hit && s.t > m.hit[0] && s.t < m.hit[1] && this.onPunch?.(this.body.feet.clone().add(new THREE.Vector3(0, 1.2, 0)), f, { reach: m.reach, damage: m.damage, force: m.force, swing: m.duration, knock: true })) {
+      s.hit = true; cam.shake = Math.max(cam.shake, 0.08);
+    }
+    this.body.move(this.moveVel.x, this.moveVel.z, dt);
+    h.root.position.copy(this.body.feet);
+    this.wasGrounded = this.body.grounded;
+    h.update(dt);
+    this.syncWeapons();
+    if (s.t >= m.duration) this.sig = null;
   }
 
   /** Glue the club and holstered pistol to the right hand in the idle pose, so they swing with the animation. */
@@ -187,6 +264,13 @@ export class Player {
     h.root.updateMatrixWorld(true);
     attachToHand(this.club, hand, new THREE.Vector3(0, -0.9, 0.45), new THREE.Vector3(0, -0.04, 0.02));
     attachToHand(this.heldGun, hand, new THREE.Vector3(0, -0.75, 0.66), new THREE.Vector3(0, -0.03, 0.03));
+    this.phone.visible = false;
+    if (this.moves?.phone) {
+      const p = this.moves.phone;
+      h.play(p.clip, 0, { restart: true }); h.mixer.setTime((p.from + p.to) / 2); h.root.updateMatrixWorld(true);
+      attachPhone(this.phone, hand, h.map.head!);
+      h.mixer.setTime(0); h.play('Idle_Loop', 0, { restart: true });
+    }
     this.syncWeapons();
   }
 

@@ -31,3 +31,12 @@ export function attachToHand(item: THREE.Object3D, hand: THREE.Bone, dir: THREE.
   item.updateMatrixWorld(true);
   hand.attach(item);
 }
+
+/** A phone, screen toward +Z. */
+export function phoneMesh() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.15, 0.009), new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.35, metalness: 0.4 }));
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.064, 0.138), new THREE.MeshStandardMaterial({ color: 0x0b1420, emissive: 0x9fc4e8, emissiveIntensity: 0.7, roughness: 0.2 }));
+  screen.position.z = 0.0052; body.castShadow = true; g.add(body, screen); g.visible = false;
+  return g;
+}

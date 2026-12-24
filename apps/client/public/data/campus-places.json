@@ -2,7 +2,7 @@
   "_note": "Names for LASUSTECH campus buildings. Footprints are real (OpenStreetMap), but OSM doesn't name most campus buildings, so these names are best guesses from size and position. Correct any of them here: the key is the OSM way id. role drives gameplay (hostel = safehouse, cafeteria = food, etc.). floors overrides the height.",
   "buildings": {
     "746264218": { "name": "SENATE BUILDING", "role": "senate", "floors": 4, "style": "campusWhite" },
-    "1102735836": { "name": "UNIVERSITY LIBRARY", "role": "library", "floors": 3, "style": "campusCream" },
+    "1102735836": { "name": "LIBRARY COMPLEX", "role": "library", "floors": 3, "style": "libraryGrey" },
     "746264221": { "name": "COLLEGE OF ENGINEERING & TECHNOLOGY", "role": "faculty", "floors": 3 },
     "746264217": { "name": "COLLEGE OF BASIC SCIENCES", "role": "faculty", "floors": 3 },
     "778598793": { "name": "COLLEGE OF ENVIRONMENTAL DESIGN & TECH", "role": "faculty", "floors": 2 },
@@ -16,10 +16,11 @@
     "1100976968": { "name": "MALE HOSTEL", "role": "hostel", "floors": 3, "style": "campusCream" },
     "1093017917": { "name": "FEMALE HOSTEL", "role": "hostel", "floors": 3, "style": "campusCream" },
     "778619004": { "name": "BURSARY & ADMIN", "role": "admin", "floors": 2 },
-    "778598780": { "name": "SCHOOL OF TECHNOLOGY", "role": "faculty", "floors": 2 },
+    "778598780": { "name": "SCHOOL OF TECHNOLOGY", "role": "faculty", "floors": 3, "style": "techGrey" },
     "778598791": { "name": "PTDF BUILDING", "role": "faculty", "floors": 2 },
     "1101224477": { "name": "STAFF QUARTERS", "role": "staff", "floors": 1 }
   },
   "spawn": { "near": "746264218" },
-  "mainGate": [-1063, -630]
+  "mainGate": [-1063, -630],
+  "eastGate": [1055.6, 611.4]
 }

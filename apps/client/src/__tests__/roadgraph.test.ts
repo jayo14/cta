@@ -58,3 +58,22 @@ describe('RoadGraph', () => {
     expect(grid().route(10, 0, 60, 0)!.length).toBe(2);
   });
 });
+
+describe('RoadGraph.towards', () => {
+  it('points every node down its shortest path to the goal, ignoring one-ways', () => {
+    const g = new RoadGraph();
+    // square 0-1-2-3 with a long way round, plus a one-way spur 2->4 walked against its direction
+    g.addPolyline([[0, 0], [100, 0], [100, 100], [0, 100], [0, 0]], 8, 'residential', false);
+    g.addPolyline([[100, 100], [200, 100]], 6, 'residential', true);
+    g.finalize();
+    const goal = g.nearestNode(0, 0);
+    const f = g.towards(goal);
+    expect(f[goal]).toBe(-1);
+    const walk = (from: number) => { let n = from, steps = 0; while (n !== goal && steps++ < 10) n = g.other(f[n], n); return n; };
+    for (let i = 0; i < g.nodes.length; i++) expect(walk(i)).toBe(goal);
+    // from (100,100) both ways round are equal; from the spur end it must come back through (100,100)
+    const spur = g.nearestNode(200, 100);
+    expect(g.other(f[spur], spur)).toBe(g.nearestNode(100, 100));
+    expect(g.towards(goal)).toBe(f); // cached
+  });
+});
