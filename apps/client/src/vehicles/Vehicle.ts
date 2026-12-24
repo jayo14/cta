@@ -39,12 +39,12 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
   saloon: {
     kind: 'saloon', label: 'Saloon car', half: [0.88, 0.32, 2.25], mass: 1250, comY: -0.28,
     wheels: [
-      { x: 0.78, z: 1.35, radius: 0.33, steer: true, drive: false, rear: false },
-      { x: -0.78, z: 1.35, radius: 0.33, steer: true, drive: false, rear: false },
-      { x: 0.78, z: -1.35, radius: 0.33, steer: false, drive: true, rear: true },
-      { x: -0.78, z: -1.35, radius: 0.33, steer: false, drive: true, rear: true },
+      { x: 0.78, z: 1.36, radius: 0.325, steer: true, drive: false, rear: false },
+      { x: -0.78, z: 1.36, radius: 0.325, steer: true, drive: false, rear: false },
+      { x: 0.78, z: -1.36, radius: 0.325, steer: false, drive: true, rear: true },
+      { x: -0.78, z: -1.36, radius: 0.325, steer: false, drive: true, rear: true },
     ],
-    wheelY: -0.12, suspRest: 0.32, stiffness: 32, damping: 3.6, compression: 2.6,
+    wheelY: -0.087, suspRest: 0.32, stiffness: 32, damping: 3.6, compression: 2.6,
     engine: 6200, reverse: 2500, brake: 22, drag: 0.42, rolling: 60,
     maxSteer: 0.6, steerAtSpeed: 0.05, latAccel: 11, grip: 2.6, rearGrip: 2.4, handbrakeGrip: 0.9,
     antiRoll: 1.0, topSpeed: 48,

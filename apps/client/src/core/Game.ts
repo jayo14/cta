@@ -36,6 +36,7 @@ import { SettingsPanel } from '../ui/SettingsPanel';
 import { loadTemplate } from '../actors/Humanoid';
 import { Player } from '../actors/Player';
 import { NPC, LINES_BEG_NO, LINES_BEG_YES, LINES_FLEE, LINES_HIT } from '../actors/NPC';
+import { loadCars } from '../vehicles/CarModels';
 import { Vehicle, type VehicleKind } from '../vehicles/Vehicle';
 import { TrafficManager, type AIDriver } from '../vehicles/Traffic';
 import { Wanted, type Crime } from '../gameplay/Wanted';
@@ -104,6 +105,7 @@ export class Game {
     progress('Starting physics…');
     await this.physics.init();
     this.env = new Environment(this.scene, this.r.renderer, this.quality === 'high' ? 4096 : this.quality === 'medium' ? 2048 : 1024);
+    await loadCars();
     this.world = new OSMWorld(this.physics, this.scene, PROFILES[this.quality]);
     await this.world.load(progress);
     this.crowd = new CampusCrowd(this.world.roads, this.world.named);
