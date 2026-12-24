@@ -17,7 +17,8 @@ Say this honestly whenever it matters. Update the table when it changes.
 | SUV | Two built: Toyota Highlander 2004-07 and 2008-10, each from **five** photos and the tape measurements in a US crash-test report. Outline error on the finished models: 8 to 16 mm on average in each photo, 55 mm at worst. Both in the game. |
 | Small hard prop | One built (jerrycan), textures baked. A small jagged ring under the cap remained. |
 | Other saloons (Corolla, Camry 2007-11, Accord) | Same method, not yet done. |
-| Keke, danfo, okada, buildings | Not yet done. They need their own body code; `carbody.py` only describes a saloon. |
+| Keke | One built: TVS King, from five factory pictures at known sizes, with its own body code (`cars/keke-tvs-king/`). Outline error 10-13 mm on average from the side, front and back, 23 mm at the front corner (84 mm at worst, a mirror). Fork and handlebar steer, driver holds the bars. In the game as the campus shuttle. |
+| Danfo, okada, buildings | Not yet done. They need their own body code; `carbody.py` only describes a saloon. |
 | Doors, steering and other vehicle rigging | Not yet done. Wheels are separate and already turn and steer in the game. |
 | People | Do not model people here. The user makes them with a generator (Tripo or Meshy). |
 
@@ -68,6 +69,9 @@ This gives a much better car than one photo. Start by copying `cars/highlander-2
 - Before blaming the renderer, look at the normals in the game itself.
 - Glass does not block daylight when testing which way faces point.
 - Weld seams before simplifying, or panels tear apart.
+- Where two panels of a skin meet, give both the same row points. Different points leave slits that show black against the liner.
+- `raw()` in the keke's `build.py` takes `ref`, a point the faces must turn away from. The game draws front faces only, so a part that looks fine in Blender can vanish there.
+- For open vehicles, seat the driver with `driverFit` in `Vehicle.ts` (hips, feet, hand grip, measured from the model). Check a male and a female lead.
 - Use plain badges, not maker logos. The game letters each car's plate itself (`Plates.ts`) on the model's blank ones, with made-up numbers.
 - When a site answers 429, wait as long as it asks. If it still refuses, use another source or ask the user.
 

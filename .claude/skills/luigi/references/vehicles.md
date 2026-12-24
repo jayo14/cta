@@ -9,7 +9,7 @@ Car nicknames were reported by transportday.com.ng, BBC News Pidgin and Zikoko. 
 | Toyota Highlander 2008-10 | none found | Built, in the game; half as common as the 2004-07 |
 | Toyota Camry 2007-11 | Muscle (also Spider) | Needs photos |
 | Toyota Corolla | none found; year needed | Needs photos |
-| Keke (tricycle) | Keke, Marwa | Needs photos; the game uses a hand-coded one |
+| Keke (tricycle) | Keke, Marwa | TVS King, done. Campus livery: blue body, mid-grey hood and trim, round fleet number, "SUG". Still guessed: engine block, dash tray, exact places of the stickers |
 | Danfo (minibus) | Danfo | Needs photos; the game uses a hand-coded one |
 | Okada (motorcycle) | Okada | Needs photos; the game uses a simple one |
 | Toyota Camry 1997-2001 | Pencil | Later |
