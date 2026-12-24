@@ -74,6 +74,10 @@ FINE['dck']=[(ZONE,_in)]
 FINE['low'].append((unary_union([Polygon([(a,ZTOP(plan(np.array([a]))[0,0])-.122),(b,ZTOP(plan(np.array([b]))[0,0])-.122),(b,2),(a,2)]) for u,v in((0,1.05),(LEN-1.05,LEN)) for a,b in zip(np.linspace(u,v,25),np.linspace(u,v,25)[1:])]),_up))
 # edges the mesh must follow: along the bumper steps and the shoulder the skin turns too fast for loose points
 LINES=dict(low=[np.c_[s,0*s+z] for s in(np.arange(0,1.24,.06),np.r_[np.arange(LEN-1.2,LEN,.06),LEN]) for z in(.655,.678,.690,.703,.717,.732,.750,.775,.83)]+[np.c_[s,ZTOP(plan(s)[:,0])-d] for s in(np.arange(0,1.24,.06),np.r_[np.arange(LEN-1.2,LEN,.06),LEN]) for d in(.020,.045,.078,.115)])
+# and level rows along the whole side, so a reflection stays straight where small triangles meet big ones
+_ls=np.r_[np.arange(0,LEN,.11),LEN]; LINES['low']+=[np.c_[_ls,0*_ls+z] for z in(.36,.405,.45,.50,.56,.61)]+[np.c_[_ls,ZBOT(plan(_ls)[:,0])+d] for d in(.018,.045)]
+_ld=_ls[(_ls>1.12)&(_ls<LEN-1.12)]; _lt=ZTOP(plan(_ld)[:,0]); LINES['low']+=[np.c_[_ld,.66+(_lt-.66)*u] for u in(.10,.22,.34,.46,.57,.67,.76,.84,.91,.965)]      # evenly spaced from the moulding to the shoulder; rows never cross
+FINE['low'].append((Polygon(np.r_[np.c_[_ld,0*_ld+.66],np.c_[_ld,_lt][::-1]]),np.zeros((0,2))))
 def sheet(name,f,D,out,h,holes=None):
     regs=[(m,g.intersection(D),d) for m,g,d in R[name]]
     if holes is not None: D=D.difference(holes)
