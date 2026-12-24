@@ -38,6 +38,8 @@ def res(v,parts=False):
     for w in('TOPL','BASE'): q=g['START'][w]; e+=[np.maximum(np.abs(q[0,0]-q[1,0]+.006)-.010,0)*np.array([200.]),np.maximum(np.abs(q[-1,0]-q[-2,0]-.012)-.014,0)*np.array([200.])]      # no peak on the centre line: a side photo only sees the furthest point
     e.append(np.maximum(g['Dside'](np.array([.26,.29,.32,.36,.40]))-np.array([.060,.050,.040,.030,.022]),0)*250)              # the sill tucks under a little, not a lot
     q=g['START']['TOPL'][:,2]; e.append(np.array([np.minimum(q[0]-q[1]-.001,0),np.maximum(q[0]-q[1]-.014,0),np.minimum(q[-1]-q[-2]-.001,0),np.maximum(q[-1]-q[-2]-.014,0),np.minimum(q[1]-q[2]-.002,0)])*300)      # the roof's ends arch up gently in the middle
+    q=g['Dside'](np.linspace(.60,1.18,30)); e+=[np.minimum(np.diff(q),0)*600,np.minimum(np.diff(q,2)+.0002,0)*1500]          # from the moulding up the doors lean in, ever faster: no groove under the windows
+    zt=g['ZTOP'](np.linspace(-1.9,.9,24)); e.append(np.diff(zt,3)*900)                                                       # and their top edge runs without a wave
     zc=g['ZC'](np.linspace(1.0,2.0,21)); e.append(np.maximum(np.diff(zc,2),-.0003)*400)      # the bonnet only ever curves down
     zt=g['ZTOP'](np.linspace(.4,2.1,18)); e+=[np.maximum(np.diff(zt)+.002,0)*150,np.diff(zt,2)*60]                        # the wing falls steadily to the lamp
     size=[(P[:,0].max()-SIZE['front'])/.004,(P[:,0].min()-SIZE['rear'])/.004,(P[:,1].max()-SIZE['half_width'])/.003]

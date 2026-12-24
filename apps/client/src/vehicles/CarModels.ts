@@ -8,7 +8,7 @@ import { makePlates, plateSpots, type PlateSpot } from './Plates';
  * forward +Z, left +X, origin at chassis height. `parked` is the same car at about a quarter of the triangles,
  * `far` a shell of about a thousand for cars across the car park.
  */
-export const CARS = { saloon: 'assets/vehicles/camry_big_daddy', suv: 'assets/vehicles/highlander' } as const;
+export const CARS = { saloon: 'assets/vehicles/camry_big_daddy', suv: 'assets/vehicles/highlander', suv08: 'assets/vehicles/highlander08' } as const;
 export type CarId = keyof typeof CARS;
 export type Detail = 'full' | 'parked' | 'far';
 export const FILE: Record<Detail, string> = { full: '', parked: '_parked', far: '_far' };

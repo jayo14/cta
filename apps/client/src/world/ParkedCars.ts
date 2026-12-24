@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { makeSaloon, makeSuv, type VehicleMesh } from '../vehicles/VehicleModels';
-import { SPECS, SUV_SHARE } from '../vehicles/Vehicle';
+import { makePrivateCar, type VehicleMesh } from '../vehicles/VehicleModels';
+import { SPECS, passengerCar } from '../vehicles/Vehicle';
 import { carPlates, makeCar, type CarId } from '../vehicles/CarModels';
 import { parkedPlates } from '../vehicles/Plates';
 import { InstancedProp, poseMatrix } from '../render/Instancing';
@@ -60,14 +60,14 @@ export function layoutBays(ring: V2[], isFree: (x: number, z: number) => boolean
 }
 
 /** Chassis centre height of each car resting on its wheels (from Vehicle SPECS: wheelY and a settled suspension). */
-const CHASSIS_Y: Record<CarId, number> = { saloon: 0.66, suv: 0.74 };
+const CHASSIS_Y: Record<CarId, number> = { saloon: 0.66, suv: 0.74, suv08: 0.74 };
 
 const LOW_PAINT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.3 });
 /** A ~150-triangle box car for parked cars beyond MID metres. */
 function lowCar(kind: CarId) {
   const g = new THREE.Group();
   const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
-  const suv = kind === 'suv', cabin = new THREE.MeshStandardMaterial({ color: 0x1b2430, roughness: 0.2 });
+  const suv = kind !== 'saloon', cabin = new THREE.MeshStandardMaterial({ color: 0x1b2430, roughness: 0.2 });
   add(new THREE.BoxGeometry(1.78, suv ? 0.74 : 0.62, 4.6), LOW_PAINT, 0, 0.07, 0);
   add(new THREE.BoxGeometry(1.5, 0.52, suv ? 3 : 2.3), cabin, 0, suv ? 0.68 : 0.64, suv ? -0.66 : -0.3);
   const tyre = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.8 });
@@ -94,7 +94,7 @@ class Fleet {
   readonly plates: ReturnType<typeof parkedPlates>;
   constructor(kind: CarId, bays: Bay[], ids: number[]) {
     const poses = bays.map((b) => poseMatrix(b.x, b.z, b.yaw, CHASSIS_Y[kind])), colors = bays.map((b) => b.color);
-    const near = standing(kind, (kind === 'suv' ? makeSuv : makeSaloon)(0xffffff, 'parked')), shell = makeCar(kind, 0xffffff, 'far');
+    const near = standing(kind, makePrivateCar(kind, 0xffffff, 'parked')), shell = makeCar(kind, 0xffffff, 'far');
     const prop = new InstancedProp(near.template, poses, { paint: near.paint, colors, collapse: true });
     if (shell) { const m = standing(kind, shell); this.mid = new InstancedProp(m.template, poses, { paint: m.paint, colors, collapse: true, castShadow: false }); }
     const far = new InstancedProp(lowCar(kind), poses, { paint: LOW_PAINT, colors, collapse: true, castShadow: false });
@@ -126,8 +126,8 @@ export class ParkedCars {
     this.occupied = this.bays.filter((b) => b.occupied);
     this.paintLines();
     if (!this.occupied.length) return;
-    for (const _ of this.occupied) this.kinds.push(rand() < SUV_SHARE ? 'suv' : 'saloon');
-    for (const kind of ['saloon', 'suv'] as const) {
+    for (const _ of this.occupied) this.kinds.push(passengerCar(rand()));
+    for (const kind of Object.keys(CHASSIS_Y) as CarId[]) {
       const ids = this.kinds.flatMap((k, i) => (k === kind ? [i] : [])); if (!ids.length) continue;
       const f = new Fleet(kind, ids.map((i) => this.occupied[i]), ids);
       this.fleets.push(f); this.root.add(f.root); ids.forEach((i, j) => { this.spot[i] = [f, j]; });
