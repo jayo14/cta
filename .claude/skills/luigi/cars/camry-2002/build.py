@@ -24,7 +24,7 @@ o_side=lambda P:np.c_[P[:,0]*.4,P[:,1]+.2,0*P[:,2]]; o_up=lambda P:np.c_[0*P[:,0
 SLOW=np.linspace(0,LEN,260); xl=plan(SLOW)[:,0]
 D_low=Polygon(np.r_[np.c_[SLOW,ZBOT(xl)],np.c_[SLOW,ZTOP(xl)][::-1]])
 GU=np.linspace(0,GN*KG,150); D_gls=Polygon(np.r_[np.c_[GU,0*GU],np.c_[GU,0*GU+KT][::-1]])
-LOOP=lower(SLOW,np.ones_like(SLOW)); D_dck=Polygon(LOOP[:,:2]).buffer(0)
+LOOP=lower(SLOW,np.ones_like(SLOW)); _r=np.array([.013,.030,.052,.082,.120,.165,.215,.270,.330]); D_dck=Polygon(np.r_[LOOP[:,:2],np.c_[LOOP[-1,0]-_r,0*_r],np.c_[LOOP[0,0]+_r[::-1],0*_r]])      # with points down the centre line
 D_rof=Polygon(_t(GU/KG)[:,:2]).buffer(0)
 # ------------------------------------------------ photo pixels -> sheet coordinates
 def caster(f,u,v):
@@ -67,6 +67,12 @@ def add(P,Nn,T,m): b=len(V); V.extend(P); N.extend(Nn); Fc.extend([tuple(b+i for
 grid=lambda u,v:np.stack(np.meshgrid(u,v,indexing='ij'),-1).reshape(-1,2)
 FINE={'low':[(box(0,.55,1.05,.78),grid(np.r_[0,np.arange(.035,1.05,.07)],[.575,.60,.625,.648,.668,.69,.735,.765])),(box(LEN-1.0,.55,LEN,.72),grid(np.r_[np.arange(LEN-.95,LEN,.10),LEN-1e-4],[.57,.592,.615,.64,.665,.70])),
   (box(0,.93,1.0,1.2),grid(np.r_[0,np.arange(.035,1.,.07)],[.95,.975,.995]))],'dck':[(box(LOOPX[0],-1,LOOPX[0]+.16,1),grid(LOOPX[0]+np.array([.012,.03,.055,.09,.13]),np.arange(0,.8,.09))),(box(LOOPX[1]-.25,-1,LOOPX[1],1),grid(LOOPX[1]-np.array([.015,.04,.08,.13,.19]),np.arange(0,.8,.09)))]}
+# rows that follow the shoulder line round the nose and the tail, on both sides of the join: grid rows cut across it there and dent the shading
+_e=LOOP[:,:2]; _l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(_e,axis=0),axis=1))]; _k=np.arange(.02,_l[-1],.045); _ks=np.interp(_k,_l,SLOW)
+_ks=_ks[(_ks<1.3)|(_ks>LEN-1.3)]; _p=lower(_ks,np.ones_like(_ks))[:,:2]; _n=normal(_ks); ZONE=unary_union([Point(q).buffer(.35) for q in _p])
+_in=np.concatenate([(_p-_n*d)[::k] for d,k in((.013,1),(.030,1),(.052,1),(.082,1),(.120,1),(.165,1),(.215,2),(.270,2),(.330,2))]); _zt=ZTOP(plan(_ks)[:,0]); _up=np.concatenate([np.c_[_ks,_zt-d] for d in(.013,.030,.052)])
+FINE['dck']=[(ZONE,_in)]
+FINE['low'].append((unary_union([Polygon([(a,ZTOP(plan(np.array([a]))[0,0])-.066),(b,ZTOP(plan(np.array([b]))[0,0])-.066),(b,2),(a,2)]) for u,v in((0,1.05),(LEN-1.05,LEN)) for a,b in zip(np.linspace(u,v,25),np.linspace(u,v,25)[1:])]),_up))
 def sheet(name,f,D,out,h,holes=None):
     regs=[(m,g.intersection(D),d) for m,g,d in R[name]]
     if holes is not None: D=D.difference(holes)
@@ -122,6 +128,28 @@ from scipy.spatial import cKDTree
 tr=cKDTree(Va); N2=Na.copy()
 for i,js in enumerate(tr.query_ball_point(Va,.0045)):
     if len(js)>1: g=[j for j in js if Na[j]@Na[i]>.35]; q=Na[g].sum(0); N2[i]=q/np.linalg.norm(q)
+# along the long joins the shading comes from one smooth field, not from either sheet: sample both surfaces densely, then give every
+# point near the join the weighted mean of the normals around it. Points on either side then agree, however the triangles fall.
+def field(P,W,band,sg0,reach0,ends=1):
+    band=np.r_[band,band]; P=np.r_[P,P*[1,-1,1]]; W=np.r_[W,W*[1,-1,1]]; t=cKDTree(P); d,_=cKDTree(P[band]).query(Va)
+    w_=np.clip((np.abs(Va[:,0])-1.35)/.35,0,1); Sg=sg0*(1+(ends-1)*w_); Rc=reach0*(1+(ends-1)*w_)      # wider at nose and tail, tight along the doors
+    for i in np.where(d<Rc)[0]:
+        sg,reach=Sg[i],Rc[i]
+        q=np.array(t.query_ball_point(Va[i],sg*2.6)); 
+        if len(q)<8: continue
+        w=np.exp(-((P[q]-Va[i])**2).sum(1)/(2*sg*sg))*(W[q]@N2[i]>.1); m=(W[q]*w[:,None]).sum(0); l=np.linalg.norm(m)
+        if l<1e-6: continue
+        m/=l; k=float(np.clip((reach-d[i])/(reach*.5),0,1)); k=k*k*(3-2*k)
+        if m@N2[i]>.45: m=N2[i]*(1-k)+m*k; N2[i]=m/np.linalg.norm(m)
+_s=np.linspace(.004,LEN-.004,1500); _q=plan(_s); _z=ZTOP(_q[:,0]); _p=lower(_s,np.ones_like(_s))[:,:2]; _n=normal(_s); A=[];B=[];K=[]
+for d in np.r_[np.arange(.002,.12,.008),np.arange(.125,.46,.014)]:
+    a=np.c_[_s,_z-d]; b=_p-_n*d; b=b[b[:,1]>.004]; A+=[f_low(a),f_dck(b)]; B+=[nrm(f_low,a,o_side),nrm(f_dck,b,o_up)]; K+=[np.full(len(a),d<.003),np.full(len(b),False)]
+field(np.concatenate(A),np.concatenate(B),np.concatenate(K),.022,.13,2.3)
+_g=np.linspace(.02,GN-.02,1100); A=[];B=[];K=[]; _r=_t(_g)[:,:2]; _c=np.array([-.2,0])
+for d in np.arange(.002,.09,.007):
+    a=np.c_[_g*KG,0*_g+KT-d]; b=_c+(_r-_c)*(1-d/.6); b=b[b[:,1]>.004]; A+=[f_gls(a),f_rof(b)]; B+=[nrm(f_gls,a,o_side),nrm(f_rof,b,o_up)]; K+=[np.full(len(a),d<.003),np.full(len(b),False)]
+field(np.concatenate(A),np.concatenate(B),np.concatenate(K),.014,.075)
+_m=np.abs(Va[:,1])<2e-3; N2[_m,1]=0; N2/=np.maximum(np.linalg.norm(N2,axis=1,keepdims=True),1e-9)            # the centre line faces straight ahead
 mirror=[len(V)]
 def flush(name,V,N,Fc,M,mir=True):
     V=np.array(V,float); N=np.array(N,float); Fc=[tuple(f) for f in Fc]; M=list(M)
@@ -131,6 +159,14 @@ def flush(name,V,N,Fc,M,mir=True):
     me.polygons.foreach_set('material_index',[names.index(m) for m in M]); me.polygons.foreach_set('use_smooth',[True]*len(M)); me.normals_split_custom_set_from_vertices(N.tolist()); me.update()
     o=bpy.data.objects.new(name,me); bpy.context.scene.collection.objects.link(o); return o
 body=flush('body',V,N2,Fc,M)
+# ---- the car from across a car park: the same surfaces cut coarsely, windows as one dark band. (A simplifier crumples this body.)
+V,N,Fc,M=[],[],[],[]; FINE={}; RF={}
+def big(name,mats,grow=0,tol=.012):
+    g=unary_union([p for m,p,d in R[name] if m in mats]).buffer(grow).buffer(-grow).simplify(tol); return [(mats[0],q,0) for q in getattr(g,'geoms',[g]) if q.area>.006]
+RF=dict(low=big('low',['trim'])+big('low',['lampback'])+big('low',['tail','tailin','tail2'],.02),gls=big('gls',['glass'],.05,.02),dck=big('dck',['trim']),rof=[]); RF['low']+=[q for q in R['low'] if q[0]=='paint' and q[2]>.02]; R=RF
+sheet('low',f_low,D_low.simplify(.006),o_side,(.42,.16,.42),arch.simplify(.012)); sheet('gls',f_gls,D_gls.simplify(.003),o_side,(.40,.3,.36))
+sheet('dck',f_dck,D_dck.simplify(.006),o_up,(.32,.28,.42)); sheet('rof',f_rof,D_rof.simplify(.006),o_up,(.36,.28,.36))
+np.savez(OUT+'/shell.npz',V=np.array(V),N=np.array(N),F=np.array(Fc),M=np.array(M)); print('shell',2*len(Fc),'tris')
 FT.parts(globals())
 objs=[o for o in bpy.data.objects if o.type=='MESH']; tris=sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in objs); print('tris',tris,{o.name:len(o.data.polygons) for o in objs})
 bpy.ops.wm.save_as_mainfile(filepath=OUT+'/car.blend')
