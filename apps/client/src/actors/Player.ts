@@ -329,7 +329,7 @@ export class Player {
     const exitPos = v.exitWorld();
     v.driver = null;
     v.input = { throttle: 0, brake: 0, steer: 0, handbrake: true };
-    scene.add(this.humanoid.root);
+    this.humanoid.unseat(); scene.add(this.humanoid.root);
     this.vehicle = null;
     this.body.setEnabled(true);
     this.body.teleport(new THREE.Vector3(exitPos.x, Math.max(exitPos.y - 0.4, 0.05), exitPos.z));

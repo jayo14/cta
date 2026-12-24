@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { FLEET, makeTvsKing, registerKeke, stickerGeometry } from '../vehicles/KekeModel';
 import { makeKeke } from '../vehicles/VehicleModels';
-import { SPECS, trafficKind } from '../vehicles/Vehicle';
-import { fitSeat, holdPose, reach } from '../actors/Seating';
+import { KEKE_BENCH, SPECS, trafficKind } from '../vehicles/Vehicle';
+import { fitSeat, holdPose, measureBuild, reach, UPRIGHT } from '../actors/Seating';
 import type { SlotMap } from '../anim/Retarget';
 
 function file() {
@@ -50,11 +50,45 @@ describe('seating', () => {
     expect(at(end).distanceTo(t)).toBeLessThan(1e-3); expect(at(low).distanceTo(at(up))).toBeCloseTo(0.3);
     reach(up, low, end, new THREE.Vector3(0, 1, 5), new THREE.Vector3(0, -1, 0)); expect(at(end).z).toBeGreaterThan(0.5);
   });
-  it('puts hips on the seat, and does not drift when the clip holds still', () => {
+  /** a stick figure with real joints, sitting any way the clip left it */
+  const person = (fold = 0) => {
     const car = new THREE.Group(), root = new THREE.Group(); car.position.set(5, 1, -3); car.rotation.y = 1; car.add(root);
-    const hips = bone(root, 0, 0.6, 0), spine1 = bone(hips, 0, 0.1, 0), neck = bone(spine1, 0, 0.4, 0), map = { hips, spine1, neck } as SlotMap, fit = SPECS.keke.driverFit!;
-    for (let i = 0; i < 50; i++) { const undo = holdPose(map); fitSeat(root, map, car, fit); if (i < 49) undo(); }
-    expect(car.worldToLocal(at(hips)).distanceTo(fit.hips)).toBeLessThan(1e-6);
-    expect(new THREE.Euler().setFromQuaternion(spine1.quaternion).x).toBeCloseTo(fit.lean!);
+    const hips = bone(root, 0, 0.95, -0.08), spine1 = bone(hips, 0, 0.12, 0), neck = bone(spine1, 0, 0.42, 0.02), head = bone(neck, 0, 0.09, 0);
+    const map = { hips, spine1, neck, head } as SlotMap;
+    for (const [s, k] of [['L', 1], ['R', -1]] as const) {
+      const th = bone(hips, k * 0.11, -0.02, 0.08), sh = bone(th, 0, -0.43, 0), ft = bone(sh, 0, -0.39, 0), ua = bone(spine1, k * 0.17, 0.36, 0), fa = bone(ua, 0, -0.24, 0), hd = bone(fa, 0, -0.23, 0);
+      Object.assign(map, { [`thigh${s}`]: th, [`shin${s}`]: sh, [`foot${s}`]: ft, [`upperarm${s}`]: ua, [`forearm${s}`]: fa, [`hand${s}`]: hd });
+    }
+    car.updateMatrixWorld(true); const build = measureBuild(root, map, 1.75); hips.rotation.x = fold;
+    const p = (o: THREE.Object3D) => car.worldToLocal(at(o)), mid = () => p(map.thighL!).add(p(map.thighR!)).multiplyScalar(0.5);
+    return { car, root, map, build, p, mid, pitch: () => { const d = p(neck).sub(mid()); return Math.atan2(d.z, d.y); } };
+  };
+  const driver = SPECS.keke.driverFit!, rider = (n: number) => ({ hips: SPECS.keke.passengerSeats[n], ...SPECS.keke.passengerFit!(n) });
+
+  it('sits the driver upright however the clip left the spine, and stays put frame after frame', () => {
+    for (const fold of [0, 1.4, -1, 2.4]) {
+      const h = person(fold);
+      for (let i = 0; i < 40; i++) { const undo = holdPose(h.map); fitSeat(h.root, h.map, h.car, driver, 0, 0, h.build); if (i % 2) undo(); } // even when the last fit was never taken off
+      expect(h.mid().distanceTo(driver.hips)).toBeLessThan(1e-3);
+      expect(THREE.MathUtils.radToDeg(h.pitch())).toBeGreaterThan(5); expect(THREE.MathUtils.radToDeg(h.pitch())).toBeLessThan(10);
+      expect(h.p(h.map.footL!).y).toBeCloseTo(driver.feet.y + h.build.ankle);
+    }
+  });
+  it('never folds anyone over, whatever angle is asked for', () => {
+    for (const ask of [1.5, 0.6, -2]) { const h = person(); fitSeat(h.root, h.map, h.car, { ...driver, pitch: ask }, 0, 0, h.build); expect(h.pitch()).toBeLessThanOrEqual(UPRIGHT[1] + 1e-3); expect(h.pitch()).toBeGreaterThanOrEqual(UPRIGHT[0] - 1e-3); }
+  });
+  it('fits three on the bench: evenly spaced, the middle one forward, knees short of the partition, hands on the lap', () => {
+    const { rear_left: l, rear_center: c, rear_right: r } = KEKE_BENCH;
+    expect(l.x - c.x).toBeCloseTo(c.x - r.x); expect(c.z).toBeGreaterThan(l.z); expect(l.z).toBe(r.z);
+    const three = [0, 1, 2].map((n) => { const h = person(), f = rider(n); fitSeat(h.root, h.map, h.car, f, 0, f.hips.x, h.build); return h; });
+    for (const h of three) {
+      expect(Math.max(h.p(h.map.shinL!).z, h.p(h.map.shinR!).z)).toBeLessThan(0.02); // the partition starts at .05
+      for (const s of ['L', 'R'] as const) {
+        const hand = h.p(h.map[`hand${s}`]!), elbow = h.p(h.map[`forearm${s}`]!), thigh = h.p(h.map[`thigh${s}`]!);
+        expect(Math.abs(elbow.x)).toBeLessThan(0.56); expect(hand.y - thigh.y).toBeGreaterThan(0.05); expect(hand.y - thigh.y).toBeLessThan(0.16); expect(hand.z).toBeGreaterThan(thigh.z);
+      }
+    }
+    // shoulders of neighbours pass one behind the other
+    expect(three[1].p(three[1].map.upperarmL!).z - three[0].p(three[0].map.upperarmR!).z).toBeGreaterThan(0.1);
   });
 });
