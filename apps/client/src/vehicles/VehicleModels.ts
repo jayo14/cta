@@ -1,11 +1,16 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeCar, type CarId, type Detail } from './CarModels';
+import { makeTvsKing, UNION_BLUE } from './KekeModel';
 
 /** Procedurally built vehicle meshes. Forward is +Z, left is +X. Origin = chassis centre. */
 export interface VehicleMesh {
   body: THREE.Group;
   wheels: THREE.Object3D[];
+  /** parts that turn with the front wheel but do not roll (keke mudguard and strut) */
+  fork?: THREE.Object3D;
+  /** handlebar: its origin sits on the steering column, `userData.axis` is the column */
+  bar?: THREE.Object3D;
   headlights: THREE.Mesh[];
   taillights: THREE.Mesh[];
 }
@@ -175,9 +180,10 @@ export function makeDanfo(): VehicleMesh {
   return { body: b.group, wheels: [0, 1, 2, 3].map(() => makeWheel(0.38, 0.24, 0x8d9092)), headlights: [hl1, hl2], taillights: [tl1, tl2] };
 }
 
-/** Keke NAPEP (auto-rickshaw): yellow shell, dark canvas hood, open sides, single front wheel. */
-export function makeKeke(color = 0xf2c200): VehicleMesh {
-  const b = new Shell(), shell = paint(color, 0.4), trim = matte(0x16181a, 0.7), canvas = matte(0x1c2420, 0.95), seat = matte(0x3a1f14, 0.7), g = glass();
+/** The campus keke. Without its file this hand-built one stands in: open sides, canvas hood, single front wheel. */
+export function makeKeke(n = 0): VehicleMesh {
+  const king = makeTvsKing(n); if (king) return king;
+  const b = new Shell(), shell = paint(UNION_BLUE, 0.4), trim = matte(0x16181a, 0.7), canvas = matte(0x959799, 0.95), seat = matte(0x3a1f14, 0.7), g = glass();
   // rear tub with arched sills, and the narrow nose the driver sits behind
   const arch = (z: number) => { const d = 0.29 * 0.29 - (z + 0.8) ** 2; return d > 0 ? Math.max(-0.24, -0.2 + Math.sqrt(d)) : -0.24; };
   b.add(loft({ z: stations(-1.3, 0.12, [-0.8], 0.29, [-1.26]), bottom: arch, top: lerpKeys([[-1.3, 0.36], [-1.22, 0.46], [-0.3, 0.44], [0.12, 0.02]]), section: (z) => { const w = z < -1.25 ? 0.6 : 0.66; return [[w * 0.95, -0.24], [w, -0.1], [w, 0.28], [w * 0.95, 0.42], [w * 0.84, 0.46], [0, 0.46]]; } }), shell);

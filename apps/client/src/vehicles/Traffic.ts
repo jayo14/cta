@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Vehicle, passengerCar, type VehicleKind } from './Vehicle';
+import { Vehicle, trafficKind, type VehicleKind } from './Vehicle';
 import { Humanoid } from '../actors/Humanoid';
 import { Physics, L, groups, RAPIER } from '../physics/Physics';
 import type { RoadGraph } from '../world/RoadGraph';
@@ -26,9 +26,7 @@ export class AIDriver {
     const model = security ? 'man_Swat' : pick(this.female ? FEMALE_MODELS : MALE_MODELS);
     if (!(await h.init(`/assets/characters/npc/${model}.glb`, 1.75, new THREE.Color(security ? 0x232a33 : pick(SHIRTS)), skinTone()))) return;
     this.humanoid = h;
-    this.vehicle.root.add(h.root);
-    h.root.position.copy(this.vehicle.spec.seat); h.root.position.y -= 0.55;
-    h.play('Driving_Loop', 0);
+    this.vehicle.sit(h);
     void scene;
   }
 
@@ -152,7 +150,7 @@ export class TrafficManager {
       if (!rp) continue;
       const { edge: ei, t, x, z } = rp;
       if (this.vehicles.some((v) => v.position.distanceTo(new THREE.Vector3(x, 0, z)) < 12)) continue;
-      const k: VehicleKind = kind ?? (Math.random() < 0.45 ? 'keke' : Math.random() < 0.8 ? passengerCar() : 'danfo');
+      const k: VehicleKind = kind ?? trafficKind();
       const v = new Vehicle(this.physics, k, new THREE.Vector3(x, 1, z), 0, security ? 0xf4f4f4 : undefined);
       this.scene.add(v.root); this.vehicles.push(v);
       const drv = new AIDriver(v, this.physics, this.roads);
