@@ -717,7 +717,7 @@ export class Game {
       if (story && !this.hallBusy) {
         story.update(dt, p.position.x, p.position.z);
         const s = story.step, kerb = s?.do === 'drop' || s?.do === 'drive', who = s && 'who' in s && s.do !== 'call' ? s.who : null;
-        this.stage.update(dt, p.position, { at: this.storyMark, wide: kerb, keep: who, speaking: this.simTime < this.speakT ? this.speaking : null, hidden: this.inRoom });
+        this.stage.update(dt, p.position, { at: this.stage.walking ? null : this.storyMark, wide: kerb, keep: who, speaking: this.simTime < this.speakT ? this.speaking : null, hidden: this.inRoom });
       }
       if (this.storyMenu && !this.roomMenu && !this.roomBusy) { const m = this.storyMenu; this.roomMenu = { ...m, sel: 0, story: true, keep: true }; this.menuAt = p.position.clone(); }
     } else if (this.flow === 'hall') this.updateHall(dt);
