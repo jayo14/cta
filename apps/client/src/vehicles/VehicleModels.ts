@@ -109,6 +109,9 @@ export function makeWheel(radius: number, width: number, rimColor = 0xa9adb0) {
   return g;
 }
 
+/** Tall two-box SUV. Without its file the saloon stands in, as it does for the car parks. */
+export const makeSuv = (color: number, detail: Detail = 'full', plate?: number): VehicleMesh => makeCar('suv', color, detail, plate) ?? makeSaloon(color, detail, plate);
+
 /** Everyday three-box saloon, late-1990s proportions. */
 export function makeSaloon(color: number, detail: Detail = 'full', plate?: number): VehicleMesh {
   const car = makeCar('saloon', color, detail, plate); if (car) return car;

@@ -60,10 +60,10 @@ export function makePlates(spots: PlateSpot[], n: number) {
   const o = new THREE.Mesh(plateGeometry(spots, n), m); o.receiveShadow = true; return o;
 }
 
-/** The plates of many standing cars in one draw. Call `remove(i)` when car i drives off. */
-export function parkedPlates(spots: PlateSpot[], poses: THREE.Matrix4[]) {
+/** The plates of many standing cars in one draw, numbered by `ids`. Call `remove(i)` when copy i drives off. */
+export function parkedPlates(spots: PlateSpot[], poses: THREE.Matrix4[], ids = poses.map((_, i) => i)) {
   const m = material(); if (!m || !spots.length || !poses.length) return null;
-  const mesh = new THREE.Mesh(mergeGeometries(poses.map((t, i) => plateGeometry(spots, i).applyMatrix4(t)))!, m), per = spots.length * 4;
+  const mesh = new THREE.Mesh(mergeGeometries(poses.map((t, i) => plateGeometry(spots, ids[i]).applyMatrix4(t)))!, m), per = spots.length * 4;
   mesh.receiveShadow = true;
   const remove = (i: number) => { const p = mesh.geometry.attributes.position; for (let k = i * per; k < (i + 1) * per; k++) p.setXYZ(k, 0, -50, 0); p.needsUpdate = true; };
   return { mesh, remove };
