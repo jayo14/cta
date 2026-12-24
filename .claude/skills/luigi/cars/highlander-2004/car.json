@@ -1,1 +1,1 @@
-{"axle":1.3575,"track":[0.7875,0.777],"radius":0.361,"high":0.12}
+{"axle": 1.3575, "track": [0.7875, 0.777], "radius": 0.361, "high": 0.12, "rim": 0.217, "face": 0.09, "size": {"front": 2.2825, "rear": -2.405, "half_width": 0.913}, "on_skin": ["lamp_in", "lamp_up", "lamp_out", "screen_lo", "screen_up", "tl_in", "tl_top", "tl_out", "rw_lo", "rw_up", "garnish", "b_belt", "q_lo", "q_up", "c_top", "b_top", "a_foot", "b_foot", "fuel"]}

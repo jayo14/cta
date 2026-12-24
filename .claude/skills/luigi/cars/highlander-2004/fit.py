@@ -1,30 +1,52 @@
-import json,sys,time,numpy as np; from scipy.optimize import least_squares; import cam as K
-SRC=compile(open('carbody.py').read(),'carbody','exec'); O=np.array(json.load(open('outline.json')),float); W,H=2416,1196
-t=np.roll(O,-1,0)-np.roll(O,1,0); t/=np.linalg.norm(t,axis=1,keepdims=True); nrm=np.stack([t[:,1],-t[:,0]],-1)      # outward for a clockwise-on-screen outline
-if ((O-O.mean(0))*nrm).sum(1).mean()<0: nrm=-nrm
-def pts(adj):
-    g={'ADJ':adj,'__name__':'carbody'}; exec(SRC,g); L=g['LEN']; S,T=np.meshgrid(np.linspace(0,L,150),np.linspace(0,1,24),indexing='ij'); a=g['lower'](S.ravel(),T.ravel())
-    G,T=np.meshgrid(np.linspace(0,g['GN'],90),np.linspace(0,1,12),indexing='ij'); b=g['glass'](G.ravel(),T.ravel()); X=np.repeat(np.linspace(*g['LOOPX'],110),14); Y=np.tile(np.linspace(0,1,14),110)*g['YE'](X); c=np.stack([X,Y,g['deck'](X,Y)],-1)
-    X=np.repeat(np.linspace(-1.98,.36,60),12); Y=np.tile(np.linspace(0,1,12),40)*g['RY'](X); d=np.stack([X,Y,g['roof'](X,Y)],-1); P=np.r_[a,b,c,d]
-    # shape rules: the outline and the shoulder may not fold back, and must turn steadily rather than kink
-    global RULE; e=[]
-    for loop in(g['plan'](np.linspace(0,L,120)),g['_sh'][::16,:2]):
-        dl=np.diff(loop,axis=0); ln=np.linalg.norm(dl,axis=1)+1e-6; e.append(np.minimum(dl[:,0]/ln-.004,0)*6); an=np.unwrap(np.arctan2(dl[:,1],dl[:,0])); da=np.diff(an); e.append(np.maximum(da,0)*8); e.append(np.maximum(-da-.11,0)*12)
-    RULE=np.concatenate(e); return np.r_[P,P*[1,-1,1]]
-KN=['fx0','fx1','fx2','fy1','fy2','rx0','rx1','ry1','botF','botM','botR','topF','topM','topR','nose','hood','cowl','boot','roof','hdrF','hdrR','baseR','wid','wr']; SG=np.array([.015,.015,.015,.012,.02,.01,.008,.008,.04,.02,.015,.02,.006,.012,.03,.03,.02,.015,.012,.02,.02,.02,.005,.01])
-def outl(cam,P):
-    q=K.proj(cam,P); r=[]
-    for p,n,tt in zip(O,nrm,t):
-        d=q-p; m=np.abs(d@tt)<16; r.append((d[m]@n).max() if m.any() else 60.)
-    return np.array(r)
-nc=12+3*len(K.S)
-def res(v):
-    p=v[:nc]; k=v[nc:]*SG; e=K.res(p); e=np.r_[e[:-6],e[-6:]*[1,1,1,2.5,1,1]]                 # K.res already ends with its priors
-    o=outl(p[:9],pts(dict(zip(KN,k)))); o=np.sign(o)*np.minimum(np.abs(o),40)
-    return np.r_[e,.55*o,1.0*v[nc:],RULE*3]
+# Bend the body until it agrees with its outline in every photo at once, with the landmarks cam.py placed in space, and with the measured size.
+import json,sys,time,numpy as np,cam as K; from scipy.optimize import least_squares; from scipy.spatial import cKDTree
+SRC=compile(open('carbody.py').read(),'carbody','exec'); C=json.load(open('cams.json')); PT=json.load(open('points.json')); CAR=json.load(open('car.json')); LM=np.array([PT[k] for k in CAR['on_skin']]); SIZE=CAR['size']
+OUTL=[]                                                                                    # (camera, points, outward direction, along)
+for k,segs in json.load(open('outline.json')).items():
+    P=np.concatenate([np.array(s,float) for s in segs]); T=np.concatenate([np.gradient(np.array(s,float),axis=0) for s in segs]); T/=np.linalg.norm(T,axis=1,keepdims=True); N=np.stack([T[:,1],-T[:,0]],-1); mid=K.proj(np.array(C[k]),[0,0,.85])[0]
+    N*=np.sign(((P-mid)*N).sum(1,keepdims=True)); OUTL.append((k,np.array(C[k]),P,N,T,.0025*C[k][6]/np.linalg.norm(C[k][:2])))       # last: px for 2.5 mm, to weigh near and far shots alike
+def grid(f,u,v): U,V=np.meshgrid(u,v,indexing='ij'); return f(U.ravel(),V.ravel()).reshape(len(u),len(v),3)
+def surf(adj):
+    g={'ADJ':adj,'__name__':'carbody'}; exec(SRC,g); L=g['LEN']; low=grid(g['lower'],np.linspace(0,L,190),np.linspace(0,1,22)); gls=grid(g['glass'],np.linspace(0,g['GN'],80),np.linspace(0,1,10))
+    dk=lambda x,k:np.stack([x,k*g['YE'](x),g['deck'](x,k*g['YE'](x))],-1); rf=lambda x,k:np.stack([x,k*g['RY'](x),g['roof'](x,k*g['RY'](x))],-1)
+    return g,[low,gls,grid(dk,np.linspace(*g['LOOPX'],70),np.linspace(0,1,10)),grid(rf,np.linspace(*g['ROOFX'],40),np.linspace(0,1,10))]
+CS=np.r_[[.04]*3,np.radians([.35,.35,.25]),.012,0,0]                                    # how far a camera may be nudged: metres, degrees, zoom
+def nudge(c,d): d=d*CS[:7]; return np.r_[c[:6]+d[:6],c[6]*(1+d[6]),c[7:]]
+def outline(P,D):
+    P=np.r_[P,P*[1,-1,1]]; R=[]
+    for (k,c,O,N,T,u),dc in zip(OUTL,D):
+        c=nudge(c,dc); q=K.proj(c,P); d=q[None]-O[:,None]; m=np.abs((d*T[:,None]).sum(2))<20*u; h=np.where(m,(d*N[:,None]).sum(2),-1e3).max(1); R.append(np.where(h<-60,-60,h)/u*2.5)     # millimetres, roughly
+    return R
+def skin(S):
+    P=[];N=[]
+    for s in S[:2]: n=np.cross(np.gradient(s,axis=0),np.gradient(s,axis=1)); P.append(s.reshape(-1,3)); N.append(n.reshape(-1,3))
+    P=np.concatenate(P); N=np.concatenate(N); N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-12; i=cKDTree(P).query(LM)[1]; return ((LM-P[i])*N[i]).sum(1)*1000
+g0,_=surf({}); KEYS=[(k,len(v)) for k,v in g0['START'].items()]; SG=dict(PLAN=.025,Dside=.015,Dfrt=.03,Drear=.03,ZTOP=.03,ZBOT=.03,ZC=.03,BASE=.04,TOPL=.03,TOPZ=.02,ZR=.02)
+def unpack(v):
+    o={};i=0
+    for k,n in KEYS: o[k]=v[i:i+n]*SG[k]; i+=n
+    return o
+NC=7*len(OUTL)
+def res(v,parts=False):
+    D=v[-NC:].reshape(-1,7); v=v[:-NC]; adj=unpack(v); g,S=surf(adj); P=np.concatenate([s.reshape(-1,3) for s in S]); o=outline(P,D); l=skin(S); e=[]
+    for loop in(g['plan'](np.linspace(0,g['LEN'],100)),g['_sh'][::20,:2]):                    # the outline and shoulder may not fold back or kink
+        dl=np.diff(loop,axis=0); ln=np.linalg.norm(dl,axis=1)+1e-6; e.append(np.minimum(dl[:,0]/ln-.002,0)*6); da=np.diff(np.unwrap(np.arctan2(dl[:,1],dl[:,0]))); e+=[np.maximum(da,0)*6,np.maximum(-da-.13,0)*10]
+    for w in('Dfrt','Drear'): q=g['START'][w][:,1]; e.append(np.maximum(-np.diff(q)[6:],0)*300)   # above the bumper the skin only leans in
+    size=[(P[:,0].max()-SIZE['front'])/.004,(P[:,0].min()-SIZE['rear'])/.004,(P[:,1].max()-SIZE['half_width'])/.003]
+    curl=np.concatenate([np.diff(a/SG[k],2)*.9 for k,a in adj.items()])
+    if parts: return o,l,size
+    s=lambda x,c:np.sign(x)*np.minimum(np.abs(x),c)
+    return np.r_[s(np.concatenate(o),140)/9,s(l,60)/14,size,v*.3,curl*.6,np.concatenate(e)*3,D.ravel()]
+def jac(v):
+    from multiprocessing import Pool
+    r0=res(v); h=.02
+    with Pool(4) as p: R=p.map(res,[v+h*np.eye(len(v))[i] for i in range(len(v))],chunksize=4)
+    return (np.array(R)-r0).T/h
 if __name__=='__main__':
-    p0=np.r_[[5.38,5.65,1.848],np.radians([230.74,-9.25,.15]),4179,W/2,H/2,K.YF,.2035,np.ravel([K.guess[k] for k in K.S]),.66]; s=least_squares(K.res,p0,x_scale=np.maximum(np.abs(p0),.05),max_nfev=200)
-    v0=np.r_[s.x,np.zeros(len(KN))]; T=time.time(); r=least_squares(res,v0,x_scale=np.r_[np.maximum(np.abs(p0)*.1,.02),np.ones(len(KN))],diff_step=1e-4 and None,max_nfev=int(sys.argv[1]) if len(sys.argv)>1 else 12)
-    adj=dict(zip(KN,(r.x[nc:]*SG).round(4).tolist())); o=outl(r.x[:9],pts(adj)); c=K.res(r.x[:nc])[:-6]
-    print('rules broken',int((np.abs(RULE)>.05).sum())); print('s',round(time.time()-T),'outline px mean %.1f max %.1f'%(np.abs(o).mean(),np.abs(o).max()),'| calib rms %.1f max %.1f'%(np.sqrt((c**2).mean()),np.abs(c).max())); print('cam',r.x[:9].round(3).tolist()); print({k:v for k,v in adj.items() if abs(v)>.002}); print(o.round().tolist())
-    json.dump(adj,open('adj.json','w')); json.dump(r.x[:9].tolist(),open('cam_fit.json','w'))
+    v=np.zeros(sum(n for _,n in KEYS)+NC); T=time.time()
+    if 'on' in sys.argv: a=json.load(open('adj.json')); v=np.concatenate([np.array(a[k])/SG[k] for k,_ in KEYS]+[np.zeros(NC)])      # carry on from the last result
+    r=least_squares(res,v,jac=jac,x_scale=1.,max_nfev=int(sys.argv[1]) if len(sys.argv)>1 else 12); o,l,z=res(r.x,True)
+    print('%.0f s, %d numbers fitted'%(time.time()-T,len(v))); [print('  %-6s outline mm: mean %.0f, worst %.0f '%(k[0],np.abs(q).mean(),np.abs(q).max()),q.round().astype(int).tolist()) for k,q in zip(OUTL,o)]
+    print('  landmarks off the skin, mm:',{k:int(round(x)) for k,x in zip(CAR['on_skin'],l)}); print('  size error',np.round(z,1).tolist())
+    new={k:nudge(c,d).tolist() for (k,c,*_),d in zip(OUTL,r.x[-NC:].reshape(-1,7))}; print('  cameras nudged',r.x[-NC:].reshape(-1,7).round(1).tolist()); json.dump(new,open('cams.json','w')); json.dump(new['front'],open('cam_fit.json','w'))
+    json.dump({k:np.round(a,4).tolist() for k,a in unpack(r.x).items()},open('adj.json','w'))
