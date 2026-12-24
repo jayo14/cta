@@ -60,7 +60,11 @@ export class CharacterBody {
 
   setEnabled(on: boolean) { this.collider.setEnabled(on); }
 
+  private gone = false;
+  /** Safe to call twice: someone swept away while their model loads is disposed again when it arrives, and Rapier panics on a second removal. */
   dispose() {
+    if (this.gone) return;
+    this.gone = true;
     this.physics.world.removeCharacterController(this.kcc);
     this.physics.world.removeRigidBody(this.body);
   }
