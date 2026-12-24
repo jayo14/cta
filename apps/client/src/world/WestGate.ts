@@ -23,7 +23,7 @@ export interface GateModel {
   /** light positions after dark (local) */
   lamps: [number, number, number][];
   /** where a new game begins and what it looks at (local) */
-  parking: { kind: 'keke' | 'saloon' | 'danfo'; x: number; z: number; yaw: number }[];
+  parking: { kind: 'keke' | 'saloon' | 'suv' | 'danfo'; x: number; z: number; yaw: number }[];
   start: [number, number, number]; startLook: [number, number, number];
 }
 
@@ -243,7 +243,7 @@ export function buildWestGate(ctx: GateContext): GateModel {
   return {
     root, glowMats, update() {},
     palms: [world(-22, -3), world(-25, 9), world(13.5, -4), world(18, -9)], trees: [world(-23, 14), world(16, 9), world(24, -4)],
-    parking: ([['keke', -15.5, -9.5, 0.5], ['keke', -18, -11, 0.5], ['keke', -20.3, -13, 0.5], ['saloon', 8.6, -13, 0.1], ['danfo', -17.5, -21, 1.2], ['saloon', 11.5, -22, 0.15]] as const).map(([kind, s, z, yaw]) => { const [x, wz] = world(s, z); return { kind, x, z: wz, yaw: root.rotation.y + yaw }; }),
+    parking: ([['keke', -15.5, -9.5, 0.5], ['keke', -18, -11, 0.5], ['keke', -20.3, -13, 0.5], ['saloon', 8.6, -13, 0.1], ['danfo', -17.5, -21, 1.2], ['suv', 11.5, -22, 0.15]] as const).map(([kind, s, z, yaw]) => { const [x, wz] = world(s, z); return { kind, x, z: wz, yaw: root.rotation.y + yaw }; }),
     lamps: [[S(-2.4), 4.9, 1], [S(2.4), 4.9, 1], [S(-3), 5.2, -9], [S(7), 5.2, -9]],
     start: [S(2.2), 0, -21], startLook: [S(-1.5), 0, 0],
   };

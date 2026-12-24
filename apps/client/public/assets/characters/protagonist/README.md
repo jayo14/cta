@@ -3,15 +3,15 @@
 `male.glb` and `female.glb` are built from the project owner's sculpts, made from images with Meshy (one binary STL each, 500,000 triangles; terms in `CREDITS.md`):
 
     pip install numpy scipy pillow meshoptimizer xatlas
-    python3 tools/characters/build_protagonists.py male path/to/male.stl <out>/male.glb
-    python3 tools/characters/build_protagonists.py female path/to/female.stl <out>/female.glb
+    python3 tools/characters/build_protagonists.py male originals/characters/male.stl <out>/male.glb
+    python3 tools/characters/build_protagonists.py female originals/characters/female.stl <out>/female.glb
 
 An STL holds only a surface, so everything else is made by that script: the skeleton and skin weights, the split into skin, hair,
 shirt, lower garment and shoes, the colours, the eyes, brows and lips, the UVs, and a normal map baked from the full sculpt.
 Clothes are painted one pale grey, and a mask in the glTF occlusion slot says which texels are shirt (red), lower garment (green),
 shoes (blue) and eyes (white); `src/actors/Dye.ts` turns that into the outfits in `src/gameplay/Wardrobe.ts`. Extra bones (`hem`,
 `skirt_front`, `skirt_back`, `braids`) carry loose cloth and hair, swung by `src/anim/Sway.ts`.
-Each result is 26,000 triangles with 2048 px textures. The STLs are not in the repository (25 MB each).
+Each result is 26,000 triangles with 2048 px textures. The original sculpts are in `originals/characters/`.
 
 Known limits: no finger bones, no blinking or facial movement. The skirt is two swinging panels, not simulated cloth: dark slivers of its lining can show from low angles in a stride.
 

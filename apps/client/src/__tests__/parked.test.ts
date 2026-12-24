@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { layoutBays } from '../world/ParkedCars';
+import { layoutBays, parkedTier } from '../world/ParkedCars';
 
 describe('layoutBays', () => {
   const lot: [number, number][] = [[0, 0], [40, 0], [40, 30], [0, 30]];
@@ -19,5 +19,13 @@ describe('layoutBays', () => {
   });
   it('returns nothing for a lot smaller than one bay', () => {
     expect(layoutBays([[0, 0], [2, 0], [2, 2], [0, 2]], () => true)).toEqual([]);
+  });
+});
+
+describe('parkedTier', () => {
+  it('steps down from the detailed car to the shell to the box', () => {
+    expect([10, 60, 400].map((d) => parkedTier(d, true))).toEqual([0, 1, 2]);
+    expect([10, 60, 400].map((d) => parkedTier(d, false))).toEqual([0, 2, 2]);
+    expect(parkedTier(Infinity, true)).toBe(2);
   });
 });

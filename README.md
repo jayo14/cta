@@ -6,7 +6,10 @@ A browser-native 3D open-world game set on the real LASUSTECH campus in Ikorodu,
 
 ## Run
 
+Needs Node 22.12 or newer and pnpm (`npm install -g pnpm`). Every model, texture, sound and map file is in the repository; nothing else is downloaded.
+
 ```bash
+git clone https://github.com/jayo14/cta.git && cd cta
 pnpm install
 pnpm dev          # http://localhost:5173
 pnpm build        # production build in apps/client/dist
@@ -32,6 +35,8 @@ A new game opens with a short scene; Enter skips it. To swap in your own banners
 T skips an hour; P hides the controls.
 
 ## Stack
+
+The owner's original character sculpts are in [originals/characters](originals/characters/README.md).
 
 Three.js r187, Rapier 3D physics (raycast vehicles, character controllers, ragdolls), postprocessing + N8AO, Vite, TypeScript. Map from OpenStreetMap. All art and audio is CC0 or procedural; see [CREDITS.md](CREDITS.md).
 

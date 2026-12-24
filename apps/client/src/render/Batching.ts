@@ -29,13 +29,14 @@ export function mergeByMaterial(root: THREE.Object3D, keep: Set<THREE.Material> 
    * Plain, untextured, opaque, non-glowing standard materials differ only by colour: fold them into one
    * vertex-coloured material per (roughness, metalness) bucket, so a keke's dozen paint-and-plastic
    * parts become a couple of draws.
+   * Finish is rounded to quarters on the way; tag a material `userData.exact` to keep it as authored.
    */
   const vc = new Map<string, THREE.MeshStandardMaterial>();
   const plain = (m: THREE.Material): m is THREE.MeshStandardMaterial => {
     const s = m as THREE.MeshStandardMaterial;
     const p = m as THREE.MeshPhysicalMaterial;
     const okType = m.type === 'MeshStandardMaterial' || (m.type === 'MeshPhysicalMaterial' && !p.transmission && !p.sheen && !p.iridescence && !p.clearcoatMap);
-    return okType && !keep.has(m) && !s.map && !s.normalMap && !s.emissiveMap && !m.transparent && s.alphaTest === 0
+    return okType && !keep.has(m) && !m.userData.exact && !s.map && !s.normalMap && !s.emissiveMap && !m.transparent && s.alphaTest === 0
       && (s.emissive.getHex() === 0 || s.emissiveIntensity === 0) && m.side === THREE.FrontSide;
   };
   const vcFor = (m: THREE.MeshStandardMaterial) => {

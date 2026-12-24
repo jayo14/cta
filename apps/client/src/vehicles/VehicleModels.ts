@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { makeCar, type Detail } from './CarModels';
 
 /** Procedurally built vehicle meshes. Forward is +Z, left is +X. Origin = chassis centre. */
 export interface VehicleMesh {
@@ -108,8 +109,12 @@ export function makeWheel(radius: number, width: number, rimColor = 0xa9adb0) {
   return g;
 }
 
+/** Tall two-box SUV. Without its file the saloon stands in, as it does for the car parks. */
+export const makeSuv = (color: number, detail: Detail = 'full', plate?: number): VehicleMesh => makeCar('suv', color, detail, plate) ?? makeSaloon(color, detail, plate);
+
 /** Everyday three-box saloon, late-1990s proportions. */
-export function makeSaloon(color: number): VehicleMesh {
+export function makeSaloon(color: number, detail: Detail = 'full', plate?: number): VehicleMesh {
+  const car = makeCar('saloon', color, detail, plate); if (car) return car;
   const b = new Shell(), p = paint(color, 0.3), dark = matte(0x131416, 0.75), g = glass();
   const plan = lerpKeys([[-2.3, 0.74], [-1.95, 0.84], [-1.2, 0.885], [1.1, 0.885], [1.85, 0.83], [2.18, 0.72], [2.32, 0.6]]);
   const deck = lerpKeys([[-2.3, 0.2], [-2.24, 0.42], [-1.6, 0.5], [1.05, 0.46], [1.9, 0.33], [2.2, 0.22], [2.32, 0.04]]);
