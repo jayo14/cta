@@ -34,7 +34,10 @@ def res(v,parts=False):
     for w in('Dfrt','Drear'): q=g['START'][w][:,1]; e.append(np.maximum(-np.diff(q)[6:],0)*300)   # above the bumper the skin only leans in
     yy=np.array([0,.15,.3,.45,.58]); sh=g['_sh'][:600]; bs=g['_b'](np.linspace(0,3.2,60)); e.append((np.interp(yy,bs[:,1],bs[:,0])-np.interp(yy,sh[:,1],sh[:,0])-.030)*25)      # the tailgate runs on into the window with no shelf
     b=g['_b'](np.linspace(3.2,8,40)); m=g['YE'](b[:,0])-b[:,1]; e+=[np.maximum(.014-m,0)*250,np.diff(m,2)*60]                # the window stands inside the shoulder, by a steady ledge
-    e+=[np.maximum(np.array([1.066,1.070,1.075,.985,.970,.965,.965])-g['ZTOP'](np.array([-2.42,-2.38,-2.28,1.85,1.98,2.08,2.19])),0)*300]                # (x here is on the bumper outline) the edge clears the tailgate garnish and the tops of the lamps
+    e+=[np.maximum(np.array([1.066,1.070,1.075,.998,.998,.990,.985])-g['ZTOP'](np.array([-2.42,-2.38,-2.28,1.85,1.98,2.08,2.19])),0)*300]                # (x here is on the bumper outline) the edge clears the tailgate garnish and the tops of the lamps
+    for w in('TOPL','BASE'): q=g['START'][w]; e+=[np.maximum(np.abs(q[0,0]-q[1,0]+.006)-.010,0)*np.array([200.]),np.maximum(np.abs(q[-1,0]-q[-2,0]-.012)-.014,0)*np.array([200.])]      # no peak on the centre line: a side photo only sees the furthest point
+    e.append(np.maximum(g['Dside'](np.array([.26,.29,.32,.36,.40]))-np.array([.060,.050,.040,.030,.022]),0)*250)              # the sill tucks under a little, not a lot
+    q=g['START']['TOPL'][:,2]; e.append(np.array([np.minimum(q[0]-q[1]-.001,0),np.maximum(q[0]-q[1]-.014,0),np.minimum(q[-1]-q[-2]-.001,0),np.maximum(q[-1]-q[-2]-.014,0),np.minimum(q[1]-q[2]-.002,0)])*300)      # the roof's ends arch up gently in the middle
     zc=g['ZC'](np.linspace(1.0,2.0,21)); e.append(np.maximum(np.diff(zc,2),-.0003)*400)      # the bonnet only ever curves down
     zt=g['ZTOP'](np.linspace(.4,2.1,18)); e+=[np.maximum(np.diff(zt)+.002,0)*150,np.diff(zt,2)*60]                        # the wing falls steadily to the lamp
     size=[(P[:,0].max()-SIZE['front'])/.004,(P[:,0].min()-SIZE['rear'])/.004,(P[:,1].max()-SIZE['half_width'])/.003]
