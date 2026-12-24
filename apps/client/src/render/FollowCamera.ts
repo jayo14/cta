@@ -22,13 +22,25 @@ export class FollowCamera {
   floorY = 0;
   mode: 'foot' | 'vehicle' = 'foot';
   sensitivity = 0.0022;
+  /** field of view at rest (settings); kicks and aiming are added on top */
+  baseFov = 54;
+  invertY = false;
+  /** Photo mode for scripted visual QA: when set, the camera sits at `pos` looking at `look`. */
+  photo: { pos: THREE.Vector3; look: THREE.Vector3; fov?: number } | null = null;
 
   constructor(public camera: THREE.PerspectiveCamera, private physics: Physics) {}
 
-  update(dt: number, input: Input, focus: THREE.Vector3, opts: { vehicleYaw?: number; vehicleSpeed?: number; vehicleSize?: number; excludeBody?: any }) {
+  update(dt: number, input: Input, focus: THREE.Vector3, opts: { vehicleYaw?: number; vehicleSpeed?: number; vehicleSize?: number; excludeBody?: any; moveVel?: THREE.Vector3 }) {
+    if (this.photo) {
+      this.camera.position.copy(this.photo.pos);
+      this.camera.lookAt(this.photo.look);
+      const f = this.photo.fov ?? 60;
+      if (this.camera.fov !== f) { this.camera.fov = f; this.camera.updateProjectionMatrix(); }
+      return;
+    }
     const moved = Math.abs(input.mouseDX) + Math.abs(input.mouseDY) > 0;
     this.yaw -= input.mouseDX * this.sensitivity;
-    this.pitch = clamp(this.pitch - input.mouseDY * this.sensitivity, -1.2, 0.6);
+    this.pitch = clamp(this.pitch - input.mouseDY * this.sensitivity * (this.invertY ? -1 : 1), -1.2, 0.6);
     this.idle = moved ? 0 : this.idle + dt;
     if (input.wheel) this.distance = clamp(this.distance + input.wheel * 0.6, 2.2, 12);
 
@@ -49,7 +61,18 @@ export class FollowCamera {
     wantDist = Math.min(wantDist, this.maxDist);
     this.aimBlend += ((this.aim && this.mode === 'foot' ? 1 : 0) - this.aimBlend) * damp(10, dt);
     wantDist = lerp(wantDist, 1.7, this.aimBlend); shoulder = lerp(shoulder, 0.62, this.aimBlend); height = lerp(height, 1.5, this.aimBlend);
-    this.target.lerp(new THREE.Vector3(focus.x, focus.y + height, focus.z), this.mode === 'vehicle' ? damp(14, dt) : 1);
+    // Look ahead: the pivot leads the player a little in the direction they are moving, so the road ahead
+    // stays in view (capped at 1.6 m). On foot the pivot follows with light damping, which hides the
+    // physics step's jitter; a teleport snaps instead of gliding across the map.
+    const desired = new THREE.Vector3(focus.x, focus.y + height, focus.z);
+    if (this.mode === 'foot' && opts.moveVel) {
+      const ahead = new THREE.Vector3(opts.moveVel.x, 0, opts.moveVel.z).multiplyScalar(0.22);
+      if (ahead.length() > 1.6) ahead.setLength(1.6);
+      desired.add(ahead);
+    }
+    if (this.mode === 'vehicle') this.target.lerp(desired, damp(14, dt));
+    else if (this.target.distanceTo(desired) > 6) this.target.copy(desired);
+    else this.target.lerp(desired, damp(22, dt));
 
     const dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
@@ -68,7 +91,7 @@ export class FollowCamera {
     }
     this.camera.position.copy(pos);
     this.camera.lookAt(pivot);
-    const fov = 60 + this.fovKick - 14 * this.aimBlend;
+    const fov = this.baseFov + this.fovKick - 14 * this.aimBlend;
     if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov = lerp(this.camera.fov, fov, damp(4, dt)); this.camera.updateProjectionMatrix(); }
   }
 

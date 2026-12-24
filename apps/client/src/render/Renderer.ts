@@ -4,6 +4,8 @@ import {
   VignetteEffect, BrightnessContrastEffect, HueSaturationEffect,
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
+import { readCounters, type RenderCounters } from '../ui/PerfOverlay';
+import { ExposureEffect } from './ExposureEffect';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -14,23 +16,53 @@ export class Renderer {
   composer!: EffectComposer;
   quality: Quality;
   private ao?: N8AOPostPass;
+  /** post-processing effects, kept so the grade can be tuned (and QA'd) at runtime */
+  fx?: { exposure: ExposureEffect; bloom: BloomEffect; tone: ToneMappingEffect; grade: HueSaturationEffect; contrast: BrightnessContrastEffect; vignette: VignetteEffect };
+  /** scene exposure (linear multiplier before tone mapping), set per frame by the time-of-day model */
+  exposure = 1;
   private aoDisabled = false;
+  private bloomDisabled = false;
+  private hasBloom = false;
   private frameNo = 0;
+  /** frame at which to sample for a black frame next (soon after a chain is (re)built) */
+  private nextCheck = 20;
+  /** totals for the last frame, summed over every post-processing pass */
+  counters: RenderCounters = { calls: 0, triangles: 0, points: 0, lines: 0, geometries: 0, textures: 0, programs: 0 };
 
   constructor(container: HTMLElement, quality: Quality) {
     this.quality = quality;
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false, depth: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality === 'high' ? 1.5 : quality === 'medium' ? 1 : 0.75));
+    this.renderer.setPixelRatio(this.pixelRatioFor(quality));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap; // r18x: PCFSoftShadowMap is gone; PCF is now soft
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping; // done in post
+    this.renderer.info.autoReset = false; // counters are summed across composer passes, reset per frame
     container.appendChild(this.renderer.domElement);
 
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 3500);
     this.buildComposer();
     window.addEventListener('resize', () => this.resize());
+  }
+
+  /** multiplies the quality tier's pixel ratio (0.5–1); set from the render-scale setting */
+  renderScale = 1;
+  private pixelRatioFor(q: Quality) {
+    return Math.min(window.devicePixelRatio, q === 'high' ? 1.5 : q === 'medium' ? 1 : 0.75) * this.renderScale;
+  }
+
+  /** Switch tier and/or render scale without a reload: new pixel ratio and post-processing chain. */
+  setQuality(q: Quality, renderScale = this.renderScale) {
+    const tierChanged = q !== this.quality;
+    this.quality = q; this.renderScale = renderScale;
+    this.renderer.setPixelRatio(this.pixelRatioFor(q));
+    if (tierChanged) {
+      this.composer.dispose();
+      this.ao = undefined; this.aoDisabled = false; this.bloomDisabled = false; this.frameNo = 0; this.nextCheck = 20; // re-run the black-frame check for the new chain
+      this.buildComposer();
+    }
+    this.resize();
   }
 
   private buildComposer() {
@@ -48,19 +80,23 @@ export class Renderer {
     } else {
       this.composer.addPass(new RenderPass(scene, camera));
     }
-    const bloom = new BloomEffect({ intensity: 0.45, luminanceThreshold: 0.97, luminanceSmoothing: 0.08, mipmapBlur: true, radius: 0.6 });
+    // Bloom is for real HDR light (lamps, glints), not for every white wall: the threshold sits above 1.
+    const exposure = new ExposureEffect();
+    const bloom = new BloomEffect({ intensity: 0.5, luminanceThreshold: 1.2, luminanceSmoothing: 0.12, mipmapBlur: true, radius: 0.6 });
     const tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
     const grade = new HueSaturationEffect({ saturation: 0.18 });
     const contrast = new BrightnessContrastEffect({ contrast: 0.1 });
     const vignette = new VignetteEffect({ darkness: 0.45, offset: 0.3 });
-    const effects: any[] = quality === 'low' ? [tone, grade, contrast, vignette] : [bloom, tone, grade, contrast, vignette];
+    this.fx = { exposure, bloom, tone, grade, contrast, vignette };
+    this.hasBloom = quality !== 'low' && !this.bloomDisabled;
+    const effects: any[] = this.hasBloom ? [exposure, bloom, tone, grade, contrast, vignette] : [exposure, tone, grade, contrast, vignette];
     this.composer.addPass(new EffectPass(camera, ...effects));
     this.composer.addPass(new EffectPass(camera, new SMAAEffect()));
   }
 
   /**
-   * Safety net: some GPU/driver combos render N8AO's output as pure black. Sample the canvas a few
-   * frames in; if the AO path is black, fall back to a plain render pass for the rest of the session.
+   * Safety net: some GPU/driver combos (SwiftShader among them) render N8AO's or bloom's output as pure
+   * black. Sample the canvas a few frames in; if it is black, drop AO, and if it is still black, bloom.
    */
   private checkOutput() {
     const gl = this.renderer.getContext();
@@ -72,10 +108,11 @@ export class Renderer {
       sum += px[0] + px[1] + px[2];
     }
     if (sum === 0) {
-      console.warn('[renderer] post-processing produced a black frame; disabling ambient occlusion');
-      this.aoDisabled = true; this.ao = undefined;
+      if (this.ao) { console.warn('[renderer] post-processing produced a black frame; disabling ambient occlusion'); this.aoDisabled = true; this.ao = undefined; }
+      else { console.warn('[renderer] still black without ambient occlusion; disabling bloom'); this.bloomDisabled = true; }
       this.composer.dispose();
       this.buildComposer();
+      this.frameNo = 0; this.nextCheck = 3; // check the new chain again, soon
     }
   }
 
@@ -88,8 +125,14 @@ export class Renderer {
   }
 
   render(dt: number) {
+    this.renderer.info.reset();
+    if (this.fx) this.fx.exposure.exposure = this.exposure;
     this.composer.render(dt);
+    this.counters = readCounters(this.renderer);
     this.frameNo++;
-    if (this.ao && (this.frameNo === 20 || this.frameNo === 120)) this.checkOutput();
+    if ((this.ao || this.hasBloom) && this.frameNo >= this.nextCheck) {
+      this.nextCheck = this.frameNo < 120 ? 120 : this.frameNo + 900;
+      this.checkOutput();
+    }
   }
 }

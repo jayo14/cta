@@ -111,11 +111,16 @@ export function concreteTexture(base = '#a39e94') {
   return toTexture(c);
 }
 
-export interface WallStyle { wall: string; trim: string; window: string; frame: string; bars: boolean; dirt: number; louvre: boolean; }
+export interface WallStyle { wall: string; trim: string; window: string; frame: string; bars: boolean; dirt: number; louvre: boolean; brick?: boolean; roof?: string; fins?: string; piers?: string }
 
 export const WALL_STYLES: Record<string, WallStyle> = {
-  campusCream: { wall: '#e8dcc0', trim: '#7a5a3a', window: '#2f4f6a', frame: '#f2efe8', bars: false, dirt: 0.35, louvre: true },
-  campusWhite: { wall: '#eeeae2', trim: '#2f6b3f', window: '#33485a', frame: '#2f6b3f', bars: false, dirt: 0.3, louvre: true },
+  // LASUSTECH academic blocks, from the aerial reference photo (docs/WORLD_DESIGN.md §3)
+  brickBlock: { wall: '#9a4a33', trim: '#cfcbc2', window: '#2c3d4c', frame: '#c4c9ce', bars: false, dirt: 0.3, louvre: false, brick: true, roof: '#b8a67c' },
+  campusCream: { wall: '#e8d7a8', trim: '#7a5a3a', window: '#2f4f6a', frame: '#f2efe8', bars: false, dirt: 0.35, louvre: true, roof: '#7b4a2c' },
+  libraryGrey: { wall: '#b3b5b4', trim: '#e6e6e2', window: '#1f2b36', frame: '#e6e6e2', bars: false, dirt: 0.25, louvre: false, fins: '#2559a8', roof: '#2f62a3' },
+  // School of Technology long block (Commons photo): weathered grey concrete, pale-blue piers between bays, louvred windows
+  techGrey: { wall: '#a8a59d', trim: '#a7a49c', window: '#2a3540', frame: '#d6d6d0', bars: false, dirt: 0.6, louvre: true, piers: '#8fb5cf', roof: '#3f6fae' },
+  campusWhite: { wall: '#efede6', trim: '#2a64ad', window: '#33485a', frame: '#2a64ad', bars: false, dirt: 0.3, louvre: true, roof: '#2f62a3' },
   housePeach: { wall: '#e9b896', trim: '#8c5b3b', window: '#26323c', frame: '#5b3d2b', bars: true, dirt: 0.45, louvre: false },
   houseBlue: { wall: '#a9c6d6', trim: '#3a5566', window: '#22303a', frame: '#e8e8e8', bars: true, dirt: 0.45, louvre: false },
   houseCream: { wall: '#ddd2a6', trim: '#6b5a2a', window: '#263038', frame: '#6b4b2b', bars: true, dirt: 0.5, louvre: false },
@@ -129,6 +134,7 @@ export const WALL_STYLES: Record<string, WallStyle> = {
 export function wallTexture(style: WallStyle, seed: number) {
   const W = 256, H = 212;
   const [c, g] = canvas(W, H);
+  if (style.brick) return toTexture(brickFacade(c, g, style, seed));
   g.fillStyle = style.wall; g.fillRect(0, 0, W, H);
   blotches(g, W, H, '#000', 12, 30, seed, 0.05);
   // floor band (slab edge)
@@ -146,6 +152,15 @@ export function wallTexture(style: WallStyle, seed: number) {
     gr.addColorStop(0, 'rgba(255,255,255,0.25)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.02)'); gr.addColorStop(1, 'rgba(255,255,255,0.12)');
     g.fillStyle = gr; g.fillRect(wx, wy, ww, wh);
     g.fillStyle = style.frame; g.fillRect(wx + ww / 2 - 2, wy, 4, wh);
+  }
+  if (style.fins) { // vertical sun-shading louvres across the glazing
+    g.fillStyle = style.fins;
+    for (let x = wx - 2; x < wx + ww; x += 13) { g.fillRect(x, wy - 8, 7, wh + 16); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + 7, wy - 8, 3, wh + 16); g.fillStyle = style.fins; }
+  }
+  if (style.piers) { // full-height pilasters at the edges of every bay
+    g.fillStyle = style.piers; g.fillRect(0, 0, 16, H); g.fillRect(W - 16, 0, 16, H);
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(16, 0, 4, H);
+    g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(W - 16, 0, 3, H);
   }
   if (style.bars) { // burglary-proof bars
     g.strokeStyle = '#2b2b2b'; g.lineWidth = 3;
@@ -167,6 +182,69 @@ export function wallTexture(style: WallStyle, seed: number) {
   g.fillStyle = sp; g.fillRect(0, H - 40, W, 40);
   noise(g, W, H, 14, seed + 2);
   return toTexture(c); // flipY: v=0 is the bottom of the storey
+}
+
+/**
+ * Red face-brick storey with a continuous aluminium ribbon window and an exposed concrete slab band,
+ * the dominant LASUSTECH academic-block facade in the aerial photo. Same 4 m × 3.3 m module.
+ */
+function brickFacade(c: HTMLCanvasElement, g: CanvasRenderingContext2D, style: WallStyle, seed: number) {
+  const W = c.width, H = c.height, r = rng(seed);
+  // mortar, then stretcher-bond bricks (~0.23 m × 0.075 m → 15 px × 5 px at 64 px/m)
+  g.fillStyle = '#9c8a74'; g.fillRect(0, 0, W, H);
+  const bw = 15, bh = 5;
+  for (let row = 0, y = 0; y < H; row++, y += bh + 1) {
+    for (let x = (row % 2) * -bw / 2; x < W; x += bw + 1) {
+      const v = r();
+      const base = v < 0.15 ? [128, 56, 38] : v < 0.3 ? [168, 84, 56] : [150, 70, 48];
+      const j = (r() - 0.5) * 18;
+      g.fillStyle = `rgb(${base[0] + j},${base[1] + j * 0.6},${base[2] + j * 0.5})`;
+      g.fillRect(x, y, bw, bh);
+    }
+  }
+  // exposed concrete slab band at floor level (top of the module = slab above)
+  g.fillStyle = style.trim; g.fillRect(0, 0, W, 16);
+  g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 16, W, 2);
+  // ribbon window running the full module width (tiles into a continuous band)
+  const wy = 62, wh = 82;
+  g.fillStyle = style.frame; g.fillRect(0, wy - 5, W, wh + 10);
+  g.fillStyle = style.window; g.fillRect(0, wy, W, wh);
+  const gr = g.createLinearGradient(0, wy, 0, wy + wh);
+  gr.addColorStop(0, 'rgba(210,225,240,0.35)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.04)'); gr.addColorStop(1, 'rgba(120,140,160,0.15)');
+  g.fillStyle = gr; g.fillRect(0, wy, W, wh);
+  g.fillStyle = style.frame;
+  for (let x = 0; x < W; x += 43) g.fillRect(x, wy, 4, wh);          // mullions
+  g.fillRect(0, wy + wh * 0.38, W, 3);                                 // transom
+  // some panes open (sliding sashes pushed aside) and some curtains drawn
+  for (let x = 4; x < W - 40; x += 43) if (r() < 0.35) { g.fillStyle = `rgba(${200 + r() * 40},${170 + r() * 50},${120 + r() * 60},0.55)`; g.fillRect(x, wy + wh * 0.4, 39, wh * 0.6); }
+  // concrete sill and rain stains under it
+  g.fillStyle = style.trim; g.fillRect(0, wy + wh + 5, W, 7);
+  for (let i = 0; i < 10; i++) {
+    const x = r() * W;
+    const grd = g.createLinearGradient(0, wy + wh + 12, 0, H);
+    grd.addColorStop(0, `rgba(30,25,20,${0.3 * style.dirt})`); grd.addColorStop(1, 'rgba(30,25,20,0)');
+    g.fillStyle = grd; g.fillRect(x, wy + wh + 12, 2 + r() * 3, H);
+  }
+  const sp = g.createLinearGradient(0, H, 0, H - 30);
+  sp.addColorStop(0, `rgba(120,60,30,${style.dirt * 0.6})`); sp.addColorStop(1, 'rgba(120,60,30,0)');
+  g.fillStyle = sp; g.fillRect(0, H - 30, W, 30);
+  noise(g, W, H, 12, seed + 2);
+  return c;
+}
+
+/** Trapezoidal-rib long-span roofing sheet in greyscale (tinted per building); ribs vary along u. */
+export function longSpanTexture(seed: number) {
+  const [c, g] = canvas(256, 256);
+  for (let x = 0; x < 256; x++) {
+    const p = (x % 32) / 32;                       // one rib every 1/8 of the tile
+    const rib = p < 0.18 ? 1 : p < 0.26 ? 0.55 : p > 0.92 ? 0.7 : 0.82;
+    const v = Math.round(150 + rib * 95);
+    g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, 256);
+  }
+  blotches(g, 256, 256, '#6a6a6a', 18, 30, seed, 0.12);       // weathering
+  g.fillStyle = 'rgba(60,50,40,0.08)'; for (let y = 0; y < 256; y += 64) g.fillRect(0, y, 256, 2); // sheet laps
+  noise(g, 256, 256, 10, seed + 1);
+  return toTexture(c);
 }
 
 export function zincTexture(rusty: number, seed: number) {
@@ -215,4 +293,54 @@ export function windowGlowTexture(seed: number, litShare = 0.55) {
   const t = toTexture(c);
   t.repeat.set(1 / N, 1 / N);
   return t;
+}
+
+/** Smooth painted render (no slab joints): faint mottling and a darker, rain-stained base. */
+export function plasterTexture(base = '#f1efe9', seed = 61) {
+  const [c, g] = canvas(256, 256);
+  g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+  blotches(g, 256, 256, '#8a8478', 18, 30, seed, 0.06);
+  const grad = g.createLinearGradient(0, 200, 0, 256);
+  grad.addColorStop(0, 'rgba(90,80,60,0)'); grad.addColorStop(1, 'rgba(90,80,60,0.18)');
+  g.fillStyle = grad; g.fillRect(0, 200, 256, 56);
+  noise(g, 256, 256, 10, seed + 1);
+  return toTexture(c);
+}
+
+/** Laterite: the orange-red dirt of Lagos road shoulders, with tyre-packed darker streaks. */
+/**
+ * Interlocking concrete pavers (grey with charcoal accents), the forecourt and walkway paving in the
+ * campus photos. One tile = 2 m × 2 m; repeat in metres / 2.
+ */
+export function paverTexture(seed = 83) {
+  const S = 256, [c, g] = canvas(S, S), r = rng(seed);
+  g.fillStyle = '#6f6a62'; g.fillRect(0, 0, S, S); // joints
+  const u = S / 8; // 0.25 m units: bricks are 2u × 1u in herringbone
+  const brick = (x: number, y: number, w: number, h: number) => {
+    const v = r(), base = v < 0.12 ? [92, 90, 88] : v < 0.2 ? [150, 118, 96] : [168 + r() * 18, 164 + r() * 16, 156 + r() * 14];
+    g.fillStyle = `rgb(${base[0] | 0},${base[1] | 0},${base[2] | 0})`;
+    g.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
+    g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(x + 1.5, y + 1.5, w - 3, 2);
+  };
+  for (let i = -2; i < 10; i++) for (let j = -2; j < 10; j++) {
+    const x = (i * 2 + j) * u, y = (j * 2 - i) * u;    // herringbone lattice
+    for (const [ox, oy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
+      brick(((x % S) + S) % S + ox - S * 0, ((y % S) + S) % S + oy, 2 * u, u);
+      brick(((x % S) + S) % S + ox + 2 * u - u, ((y % S) + S) % S + oy + u, u, 2 * u);
+    }
+  }
+  blotches(g, S, S, '#3a3228', 10, 30, seed + 1, 0.1);
+  noise(g, S, S, 10, seed + 2);
+  return toTexture(c);
+}
+
+export function lateriteTexture() {
+  const [c, g] = canvas(512, 512);
+  g.fillStyle = '#b5653a'; g.fillRect(0, 0, 512, 512);
+  blotches(g, 512, 512, '#8f4a28', 60, 40, 71, 0.3);
+  blotches(g, 512, 512, '#c9824f', 60, 30, 72, 0.25);
+  const r = rng(73);
+  for (let i = 0; i < 2500; i++) { g.fillStyle = r() < 0.5 ? 'rgba(70,35,18,0.35)' : 'rgba(220,170,120,0.3)'; g.fillRect(r() * 512, r() * 512, 1 + r() * 2, 1 + r() * 2); }
+  noise(g, 512, 512, 20, 74);
+  return toTexture(c);
 }
