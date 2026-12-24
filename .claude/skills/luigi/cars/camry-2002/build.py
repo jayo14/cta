@@ -1,0 +1,137 @@
+import bpy, sys, json, math, numpy as np
+from mathutils import Vector
+from mathutils.geometry import delaunay_2d_cdt
+from mathutils.bvhtree import BVHTree
+from shapely.geometry import Polygon, LineString, Point, box
+from shapely.ops import unary_union
+from shapely import contains_xy
+from carbody import *; from carbody import _t,_b
+from meas import ray
+import features as FT
+OUT=sys.argv[-1]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+# ------------------------------------------------ sheets: domain (u,v) roughly in metres -> 3D
+zt=lambda x,z:(z-ZBOT(x))/(ZTOP(x)-ZBOT(x))
+def f_low(U): s,z=U[:,0],U[:,1]; x=plan(s)[:,0]; return lower(s,np.clip(zt(x,z),0,1))
+KG=.36; KT=.62
+def f_gls(U): return glass(np.clip(U[:,0]/KG,0,GN),np.clip(U[:,1]/KT,0,1))
+def f_dck(U): return np.stack([U[:,0],U[:,1],deck(U[:,0],U[:,1])],-1)
+def f_rof(U): return np.stack([U[:,0],U[:,1],roof(U[:,0],U[:,1])],-1)
+def nrm(f,U,out):
+    e=2e-3; a=f(U+[e,0])-f(U-[e,0]); b=f(U+[0,e])-f(U-[0,e]); n=np.cross(a,b); l=np.linalg.norm(n,axis=1,keepdims=True); n=n/np.maximum(l,1e-12)
+    sg=np.sign((n*out(f(U))).sum(1,keepdims=True)); sg[sg==0]=1; return n*sg
+o_side=lambda P:np.c_[P[:,0]*.4,P[:,1]+.2,0*P[:,2]]; o_up=lambda P:np.c_[0*P[:,0],0*P[:,1],0*P[:,2]+1]
+SLOW=np.linspace(0,LEN,260); xl=plan(SLOW)[:,0]
+D_low=Polygon(np.r_[np.c_[SLOW,ZBOT(xl)],np.c_[SLOW,ZTOP(xl)][::-1]])
+GU=np.linspace(0,GN*KG,150); D_gls=Polygon(np.r_[np.c_[GU,0*GU],np.c_[GU,0*GU+KT][::-1]])
+LOOP=lower(SLOW,np.ones_like(SLOW)); D_dck=Polygon(LOOP[:,:2]).buffer(0)
+D_rof=Polygon(_t(GU/KG)[:,:2]).buffer(0)
+# ------------------------------------------------ photo pixels -> sheet coordinates
+def caster(f,u,v):
+    g=np.stack(np.meshgrid(u,v,indexing='ij'),-1).reshape(-1,2); P=f(g); n=len(v); T=[]
+    for i in range(len(u)-1):
+        for j in range(n-1): a=i*n+j; T+=[(a,a+1,a+n),(a+1,a+n+1,a+n)]
+    bv=BVHTree.FromPolygons([Vector(p) for p in P],T)
+    def cast(uv):
+        o,d=ray(uv); h=bv.ray_cast(Vector(o),Vector(d))
+        if h[0] is None: h=min((bv.find_nearest(Vector(o+d*t)) for t in np.linspace(3,9,240)),key=lambda q:q[3])
+        q=h[0]; t=T[h[2]]; A,B,C=(Vector(P[k]) for k in t); from mathutils.interpolate import poly_3d_calc
+        w=poly_3d_calc([A,B,C],q); return (np.array(w)[:,None]*g[list(t)]).sum(0)
+    return cast
+class LowCast:
+    def __init__(s): 
+        U=np.linspace(LEN*.15,LEN,170); s.c=caster(lambda G:lower(G[:,0],G[:,1]),U,np.linspace(0,1,26))
+    def __call__(s,p): u,t=s.c(p); x=plan(np.array([u]))[0,0]; return np.array([u,float(ZBOT(x)+t*(ZTOP(x)-ZBOT(x)))])
+C_low=LowCast(); C_gls=caster(f_gls,np.linspace(1.5*KG,GN*KG,130),np.linspace(0,KT,20)); C_dck=caster(f_dck,np.linspace(.6,2.1,60),np.linspace(0,.8,30))
+def smoothpoly(P,n=6,closed=True):                                     # round a traced outline (Catmull-Rom), keeping corners marked with None
+    P=[np.asarray(p,float) for p in P]; N=len(P); out=[]
+    def corner(i):
+        if not closed and i in(0,N-1): return True
+        u=P[i]-P[i-1]; w=P[(i+1)%N]-P[i]; return u@w<.62*np.linalg.norm(u)*np.linalg.norm(w)
+    for i in range(N if closed else N-1):
+        a,b,c,d=(P[(i-1)%N] if closed or i else P[i]),P[i],P[(i+1)%N],(P[(i+2)%N] if closed or i+2<N else P[i+1])
+        L=np.linalg.norm(c-b); 
+        ta=(c-a)/max(np.linalg.norm(c-a),1e-9)*L; tb=(d-b)/max(np.linalg.norm(d-b),1e-9)*L
+        if corner(i): ta=c-b
+        if corner((i+1)%N): tb=c-b
+        for k in range(n): t=k/n; out.append((2*t**3-3*t*t+1)*b+(t**3-2*t*t+t)*ta+(-2*t**3+3*t*t)*c+(t**3-t*t)*tb)
+    if not closed: out.append(P[-1])
+    return np.array(out)
+def poly(cast,px,n=4,smooth=True): q=[cast(p) for p in px]; return Polygon(smoothpoly(q,n) if smooth else q).buffer(0)
+def line(cast,px,w=.0035,n=5): return LineString(smoothpoly([cast(p) for p in px],n,False)).buffer(w,cap_style='flat',join_style='mitre')
+R={k:[] for k in('low','gls','dck','rof')}                             # per sheet: (material, polygon, depth) – later entries win
+FT.regions(R,globals())
+# ------------------------------------------------ triangulate a sheet with those outlines cut in, then lift to 3D
+V=[];N=[];Fc=[];M=[]
+def add(P,Nn,T,m): b=len(V); V.extend(P); N.extend(Nn); Fc.extend([tuple(b+i for i in t) for t in T]); M.extend([m]*len(T))
+grid=lambda u,v:np.stack(np.meshgrid(u,v,indexing='ij'),-1).reshape(-1,2)
+FINE={'low':[(box(0,.55,1.05,.78),grid(np.r_[0,np.arange(.035,1.05,.07)],[.575,.60,.625,.648,.668,.69,.735,.765])),(box(LEN-1.0,.55,LEN,.72),grid(np.r_[np.arange(LEN-.95,LEN,.10),LEN-1e-4],[.57,.592,.615,.64,.665,.70])),
+  (box(0,.93,1.0,1.2),grid(np.r_[0,np.arange(.035,1.,.07)],[.95,.975,.995]))],'dck':[(box(LOOPX[0],-1,LOOPX[0]+.16,1),grid(LOOPX[0]+np.array([.012,.03,.055,.09,.13]),np.arange(0,.8,.09))),(box(LOOPX[1]-.25,-1,LOOPX[1],1),grid(LOOPX[1]-np.array([.015,.04,.08,.13,.19]),np.arange(0,.8,.09)))]}
+def sheet(name,f,D,out,h,holes=None):
+    regs=[(m,g.intersection(D),d) for m,g,d in R[name]]
+    if holes is not None: D=D.difference(holes)
+    regs=[(m,g.intersection(D),d) for m,g,d in regs if not g.is_empty]
+    cur=D; layers=[]                                                    # flatten overlaps, last wins
+    for m,g,d in reversed(regs): layers.append((m,g.intersection(cur),d)); cur=cur.difference(g)
+    layers.append(('paint',cur,0))
+    pts=[];idx={};E=set()
+    def vid(p):
+        k=(round(p[0],4),round(p[1],4))
+        if k not in idx: idx[k]=len(pts); pts.append(k)
+        return idx[k]
+    def ringe(r):
+        c=np.array(LineString(r.coords).segmentize(h[2]).coords); q=[vid(p) for p in c]; E.update((a,b) for a,b in zip(q,q[1:]) if a!=b)
+    edges=[]
+    for m,g,d in layers:
+        for p in getattr(g,'geoms',[g]):
+            if p.geom_type!='Polygon' or p.area<2e-6: continue
+            ringe(p.exterior); [ringe(i) for i in p.interiors]; edges.append(p.boundary)
+    B=unary_union(edges); u0,v0,u1,v1=D.bounds
+    gu=np.arange(u0+h[0]/2,u1,h[0]); gv=np.arange(v0+h[1]/2,v1,h[1]); G=np.stack(np.meshgrid(gu,gv,indexing='ij'),-1).reshape(-1,2); G=G[contains_xy(D,G[:,0],G[:,1])]
+    keep=[q for q in G if B.distance(Point(q))>min(h[:2])*.42 and not any(z.contains(Point(q)) for z,_ in FINE.get(name,[]))]
+    for z,g2 in FINE.get(name,[]): keep+=[q for q in g2 if z.contains(Point(q)) and D.contains(Point(q)) and B.distance(Point(q))>.010]
+    r=delaunay_2d_cdt([Vector(p) for p in pts]+[Vector(p) for p in keep],list(E),[],0,1e-5)
+    U=np.array([tuple(v) for v in r[0]]); T=np.array(r[2]); c=U[T].mean(1); P=f(U); n=nrm(f,U,out)
+    a=np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]); good=np.linalg.norm(a,axis=1)>1e-9
+    fl=(a*n[T].mean(1)).sum(1)<0; T[fl]=T[fl][:,::-1]
+    for m,g,d in layers:
+        s=contains_xy(g,c[:,0],c[:,1])&good; t=T[s]
+        if m is None or not len(t): continue
+        us=np.unique(t); mp={k:i for i,k in enumerate(us)}; t2=[[mp[k] for k in q] for q in t]
+        add(P[us]-n[us]*d,n[us],t2,m)
+        if abs(d)>1e-4:                                                 # walls down to the recessed (or raised) face
+            cnt={}; 
+            for q in t:
+                for i in range(3): e=(q[i],q[(i+1)%3]); cnt[e]=1
+            for (i,j) in cnt:
+                if (j,i) not in cnt and min(U[i][1],U[j][1])>v0+1e-4 and max(P[i][1],P[j][1])>1e-4:
+                    A,B_,C,Dd=P[i],P[j],P[j]-n[j]*d,P[i]-n[i]*d; w=np.cross(B_-A,C-A); w/=max(np.linalg.norm(w),1e-9)
+                    q=[(0,1,2),(0,2,3)]; mm='trim' if d>0 and m!='paint' and m!='seam' else ('trim' if m=='seam' else m)
+                    # wall faces look towards the opening (recess) or away from it (raised)
+                    mid=P[t].mean((0,1)); 
+                    if d<0: add([A,B_,C,Dd],[w]*4,[(0,1,2),(0,2,3)],mm)
+                    else: add([A,B_,C,Dd],[-w]*4,[(2,1,0),(3,2,0)],mm)
+    return U,P,n
+ARCH=FT.arches(globals()); arch=unary_union([a for a,_,_ in ARCH])
+sheet('low',f_low,D_low,o_side,(.15,.085,.085),arch)
+sheet('gls',f_gls,D_gls,o_side,(.16,.12,.095)); sheet('dck',f_dck,D_dck.difference(FT.under_glass(globals())),o_up,(.17,.15,.095)); sheet('rof',f_rof,D_rof,o_up,(.17,.15,.095))
+# soften the joins between sheets: average normals of coincident points that already nearly agree
+Va=np.array(V); Na=np.array(N); key={}
+for i,p in enumerate(np.round(Va/.004).astype(int)): key.setdefault(tuple(p),[]).append(i)
+from scipy.spatial import cKDTree
+tr=cKDTree(Va); N2=Na.copy()
+for i,js in enumerate(tr.query_ball_point(Va,.0045)):
+    if len(js)>1: g=[j for j in js if Na[j]@Na[i]>.35]; q=Na[g].sum(0); N2[i]=q/np.linalg.norm(q)
+mirror=[len(V)]
+def flush(name,V,N,Fc,M,mir=True):
+    V=np.array(V,float); N=np.array(N,float); Fc=[tuple(f) for f in Fc]; M=list(M)
+    if mir: b=len(V); V=np.r_[V,V*[1,-1,1]]; N=np.r_[N,N*[1,-1,1]]; Fc+= [tuple(b+i for i in f[::-1]) for f in Fc]; M+=M
+    me=bpy.data.meshes.new(name); me.from_pydata(V.tolist(),[],Fc); names=sorted(set(M)); 
+    for n in names: me.materials.append(FT.material(n))
+    me.polygons.foreach_set('material_index',[names.index(m) for m in M]); me.polygons.foreach_set('use_smooth',[True]*len(M)); me.normals_split_custom_set_from_vertices(N.tolist()); me.update()
+    o=bpy.data.objects.new(name,me); bpy.context.scene.collection.objects.link(o); return o
+body=flush('body',V,N2,Fc,M)
+FT.parts(globals())
+objs=[o for o in bpy.data.objects if o.type=='MESH']; tris=sum(sum(len(p.vertices)-2 for p in o.data.polygons) for o in objs); print('tris',tris,{o.name:len(o.data.polygons) for o in objs})
+bpy.ops.wm.save_as_mainfile(filepath=OUT+'/car.blend')
+bpy.ops.export_scene.gltf(filepath=OUT+'/car.glb',export_format='GLB',export_yup=True,export_apply=True); import os; print('KB',os.path.getsize(OUT+'/car.glb')//1024)
