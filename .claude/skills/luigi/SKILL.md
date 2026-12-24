@@ -14,6 +14,7 @@ Say this honestly whenever it matters. Update the table when it changes.
 | Subject | State |
 |---|---|
 | Saloon car | One built: Camry 2002-06, from **one** photo and factory dimensions. Outline error against the photo: 22 mm on average, 112 mm at worst (the far front corner). In the game. |
+| SUV | Two built: Toyota Highlander 2004-07 and 2008-10, each from **five** photos and the tape measurements in a US crash-test report. Outline error on the finished models: 8 to 16 mm on average in each photo, 55 mm at worst. Both in the game. |
 | Small hard prop | One built (jerrycan), textures baked. A small jagged ring under the cap remained. |
 | Other saloons (Corolla, Camry 2007-11, Accord) | Same method, not yet done. |
 | Keke, danfo, okada, buildings | Not yet done. They need their own body code; `carbody.py` only describes a saloon. |
@@ -42,6 +43,16 @@ Work in `cars/<name>/`. Start a saloon by copying `cars/camry-2002/`. Put the ma
 5. **Game files.** `luigi.sh game <name>` writes the full car (aim for 45,000 triangles or fewer), a parked one (9,500 or fewer) and a far one for the middle distance (about 1,200). It also turns inside-out faces round.
 6. **In the game.** Copy all three files to `apps/client/public/assets/vehicles/`, add the car to `CARS` in `apps/client/src/vehicles/CarModels.ts`, match wheel positions and radius in `Vehicle.ts`. Run the tests. Then take close screenshots at wheel height, in day and at night, of a moving and a parked car.
 7. **Show the user** the photo and the model from the same camera, one above the other, and list what is guessed or still wrong.
+
+### With several photos of one car
+
+This gives a much better car than one photo. Start by copying `cars/highlander-2008/`; everything runs from inside the car's folder.
+
+- US crash-test reports (NHTSA) are the best source found so far: the same car photographed from all sides, with measurements. Keep the photos out of git (see that folder's `.gitignore`).
+- `photos.json` holds the readings from each photo, `points.json` the landmarks placed in space. `cam.py` solves all the cameras together, including lens bend. `outline.json` has one outline per photo.
+- `python -B fit.py 9 on` bends the body to all outlines, landmarks and measurements at once and carries on from the last result (leave out `on` to start afresh).
+- `tools/cmp.sh OUT.png front rear side nose` puts each photo above the model from the same camera.
+- `luigi.sh check` measures the finished model in every photo. Open `out/check.jpg` and look at the parts too: the numbers do not cover mirrors or spoilers, and both were misplaced by 5 to 10 cm on the first try.
 
 ## Rules learned the hard way
 
