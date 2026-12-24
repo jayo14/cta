@@ -40,7 +40,21 @@ Then the first week of the session, late afternoon:
 Both end on the title at the gate, and Tunde's call follows.
 
 ## Missions written so far
-- **Campus Life** (implemented): Tunde calls → check the orientation list at the Library → eat at the cafeteria.
+Act 1 is in `apps/client/src/gameplay/Act1.ts`. Six missions each; the fourth is different for each lead.
+
+| # | Mission | What happens | Choice |
+|---|---|---|---|
+| 1 | **Campus Life** | Tunde calls. Find the orientation list at the Library, then eat. | |
+| 2 | **Squatter** | The porter has no bed for you. | Settle him (₦1,500), or fix his generator (Tobi) or phone (Amaka) for an hour |
+| 3 | **8 O'Clock Sharp** | First lecture. The door locks 30 minutes in. | Buy the handout, copy it for two hours, or refuse |
+| 4 | **Keke Number 7** (Tobi) | Baba Okada needs a driver: a student with a chicken, Dr. Fashola, and a man in yellow. | |
+| 4 | **Print and Bind** (Amaka) | Three print jobs before the deadlines. One is two hundred blank receipts. | Buy fuel, or wait for the light |
+| 5 | **No Record** | The portal has lost your fees. Follow the Plug and find the list. | Show Chief Ojo, or pay the Plug ₦5,000 (the invigilator then watches you closely) |
+| 6 | **First Semester** | Three classes, then the CBT exam. A failed exam costs a ₦2,000 resit. Ends on a text from "Chairman". | |
+
+**Threads left open for Act 2:** "ext. 114" on the list, Mr. Bello who is never on seat, whether Chief Ojo is honest, and who Chairman is. The flags `toldOjo`, `paidPlug`, `settledPorter`, `helpedPorter` and `handout` are saved for later missions to use.
+
+**Invented:** the timetable, lecturers, rooms and every person here. Course codes follow the national 100-level pattern. None of it is LASUSTECH's real schedule or staff.
 
 ## Writing rules
 - Every mission has a comic beat and a consequence.
