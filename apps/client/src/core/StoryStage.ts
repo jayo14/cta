@@ -58,7 +58,8 @@ export class StoryStage {
         if (!open(x, z) || posts.some((p) => Math.hypot(p.x - x, p.z - z) < 2.4)) continue;
         const s = r + Math.hypot(x - g.x, z - g.z) * 0.1; if (s < bs) { bs = s; best = { x, z }; }
       }
-      const road = kerb(best.x, best.z);
+      // the park is off the tarmac: vehicles stop a few steps towards the arch
+      const d = Math.hypot(g.x - best.x, g.z - best.z) || 1, road = { x: best.x + ((g.x - best.x) / d) * 6, z: best.z + ((g.z - best.z) / d) * 6 };
       return { x: best.x, z: best.z, r: 10, name: 'WEST GATE', spot: { ...best, yaw: Math.atan2(road.x - best.x, road.z - best.z) }, road };
     }
     const b = find(ref); if (!b) return null;
@@ -138,6 +139,8 @@ export class StoryStage {
     this.unseat(a); a.ref = 'walk'; a.at.copy(path[0]); a.yaw = from.spot.yaw; this.put(a); this.solid(a, false);
     this.tail = { who, path, i: 1, pause: 0, walk: WALK_FOR[1], started: false, done: false };
   }
+  /** the followed character has set off: nothing to mark on the ground any more */
+  get walking() { return !!this.tail?.started; }
   stopWalk() { if (this.tail) { const a = this.actors.get(this.tail.who); if (a) { a.at.copy(a.h.root.position).y = 0; a.h.play('Idle_Loop', 0.2); } this.tail = null; } }
 
   tailState(player: THREE.Vector3, running: boolean) {
