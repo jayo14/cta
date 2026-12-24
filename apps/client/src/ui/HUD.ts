@@ -15,7 +15,7 @@ export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
     ['LMB', 'Attack or shoot'], ['RMB  /  R', 'Aim'], ['Q', 'Reload pistol, or strike with fist or club'],
     ['Shift + LMB', 'Bare hands, sprinting: your own move (Tobi barges, Amaka sidesteps and shoves)'],
     ['1  2  3', 'Fist, club, Glock'], ['Tab (hold)', 'Weapon wheel'],
-    ['F', 'Enter a vehicle'], ['E', 'Talk, buy, use a stall'],
+    ['F', 'Enter a vehicle'], ['E', 'Talk, buy, go to class'],
     ['RMB or R, then E', 'Carjack at gunpoint'],
   ] },
   { title: 'Driving', rows: [
@@ -23,7 +23,7 @@ export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
     ['H', 'Horn'], ['F', 'Get out (bail out at speed)'], ['R', 'Flip upright'],
   ] },
   { title: 'Everywhere', rows: [
-    ['M', 'Map (click to set a waypoint)'], ['T', 'Skip one hour'],
+    ['M', 'Map (click to set a waypoint)'], ['J', 'Handbook: timetable, attendance, notes, results'], ['T', 'Skip one hour'],
     ['F1', 'This screen'], ['Esc', 'Pause menu'], ['F3', 'Performance readout'],
   ] },
 ];
