@@ -9,8 +9,13 @@ import { MALE_MODELS, FEMALE_MODELS, SHIRTS, skinTone } from '../actors/NPC';
 export type DriverMode = 'cruise' | 'chase' | 'parked';
 
 /** An AI driver controlling a vehicle along the road graph. */
+/** How many ride in the back of a keke met on the road. Drivers wait until they are nearly full. */
+const RIDERS = [0, 1, 2, 2, 3, 3];
+
 export class AIDriver {
   humanoid: Humanoid | null = null;
+  riders: Humanoid[] = [];
+  private gone = false; private watched = true;
   edge = 0; toNode = 0; nextE = -1;
   mode: DriverMode = 'cruise';
   private stuckT = 0; private reverseT = 0; private blockedT = 0;
@@ -28,7 +33,22 @@ export class AIDriver {
     this.humanoid = h;
     this.vehicle.sit(h);
     void scene;
+    if (this.vehicle.spec.kind === 'keke' && !security) await this.fill(RIDERS[Math.floor(Math.random() * RIDERS.length)]);
   }
+
+  /** People on a keke's back bench: one sits by a side, two take both sides, the third squeezes between them. */
+  async fill(n: number) {
+    for (const seat of n === 3 ? [0, 2, 1] : n === 2 ? [0, 2] : n === 1 ? [pick([0, 2])] : []) {
+      const h = new Humanoid(this.physics), female = Math.random() < 0.5;
+      if (!(await h.init(`/assets/characters/npc/${pick(female ? FEMALE_MODELS : MALE_MODELS)}.glb`, female ? 1.66 : 1.74, new THREE.Color(pick(SHIRTS)), skinTone()))) continue;
+      if (this.gone) { h.dispose(); return; } // driven off or thrown out while loading
+      this.riders.push(h); this.vehicle.sit(h, seat);
+    }
+  }
+  /** Riders only move while someone can see them do it. */
+  watch(distance: number) { this.watched = distance < 60; for (const h of this.riders) h.root.visible = distance < 160; }
+  /** Take the riders off; returns how many there were. */
+  clear() { const n = this.riders.length; this.gone = true; for (const h of this.riders) h.dispose(); this.riders = []; return n; }
 
   /** Put the vehicle on an edge heading toward one of its nodes. */
   place(edge: number, t: number, towardB = Math.random() < 0.5) {
@@ -60,6 +80,7 @@ export class AIDriver {
   update(dt: number) {
     const v = this.vehicle;
     this.humanoid?.update(dt);
+    if (this.watched) for (const h of this.riders) h.update(dt);
     if (v.wrecked || this.mode === 'parked') { v.input = { throttle: 0, brake: 0, steer: 0, handbrake: true }; return; }
     const pos = v.position, fwd = v.forward, speed = v.speed;
     let target: THREE.Vector3;
@@ -164,11 +185,12 @@ export class TrafficManager {
   }
 
   update(dt: number, center: THREE.Vector3, removeVehicle: (v: Vehicle) => void) {
-    for (const d of this.drivers) d.update(dt);
+    for (const d of this.drivers) { d.watch(d.vehicle.position.distanceTo(center)); d.update(dt); }
     // despawn far cars that are still AI-driven
     for (const d of [...this.drivers]) {
       const far = d.vehicle.position.distanceTo(center) > 380;
       if ((far && d.vehicle.driver !== 'player') || d.vehicle.driver === 'player' && !d.humanoid) {
+        d.clear();
         if (d.vehicle.driver !== 'player') removeVehicle(d.vehicle);
         this.drivers.splice(this.drivers.indexOf(d), 1);
       }
