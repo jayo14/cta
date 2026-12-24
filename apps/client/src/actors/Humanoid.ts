@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { enableSkinnedCulling, mergeSkinned } from '../render/Batching';
+import { mergeByMaterial, enableSkinnedCulling, mergeSkinned } from '../render/Batching';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { loadGLTF, cloneScene, normalizeHeight } from '../core/Assets';
 import { clipsFor, leadClips, type ClipName, type Pace } from '../anim/AnimLibrary';
@@ -73,6 +73,14 @@ function dye(m: THREE.Mesh, shirt: THREE.Color | null, skin: THREE.Color | null)
   }
   m.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
   return true;
+}
+
+/** One finished backpack per colour, its five parts baked together: one draw (and one shadow) per student, not eight. */
+const PACKS = new Map<number, THREE.Object3D>();
+function packFor(color: THREE.ColorRepresentation) {
+  const key = new THREE.Color(color).getHex(); let p = PACKS.get(key);
+  if (!p) { p = backpackMesh(color); mergeByMaterial(p); PACKS.set(key, p); }
+  return p.clone();
 }
 
 /** A skinned, animated, ragdoll-capable person. Gameplay (player / NPC) drives it. */
@@ -204,7 +212,7 @@ export class Humanoid {
     this.mixer.update(0);
     this.root.updateMatrixWorld(true);
     const at = this.root.worldToLocal(bone.getWorldPosition(new THREE.Vector3()));
-    const pack = backpackMesh(color);
+    const pack = packFor(color);
     // centre the pack slightly below the chest bone, against the back (model faces +Z)
     pack.position.set(at.x, at.y - 0.12, at.z - 0.17);
     this.root.add(pack);

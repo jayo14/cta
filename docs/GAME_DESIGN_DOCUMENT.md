@@ -42,8 +42,8 @@ Every in-game day has a timetable: lectures at fixed hours in real buildings, du
 | Wanted ("wahala") | done | 1–5 stars; campus security first, then police at 3+ |
 | Survival | done | Money (₦), hunger, energy; food from the cafeteria and vendors |
 | Hostel | done | Sleep (saves and advances time), wardrobe outfits, stash |
-| Missions | 1 done | Story chain plus repeatable hustles (deliveries, printing, repairs) |
-| Academics | M6 | Timetable, attendance, exam minigame, CGPA |
+| Missions | Act 1 done | Six story missions per lead with choices, checkpoints and saves; repeatable hustles still to come |
+| Academics | done | Weekly timetable, lectures with notes and a question, attendance, CBT exam (peeking is possible, and risky), grades and GPA, handbook on **J** |
 | NPC routines | M4 | Students follow schedules (hostel → lecture → cafeteria → hostel); vendors and staff work fixed posts |
 | Phone | partial | Calls and notifications; add contacts, a bank app (₦ balance), map and camera |
 | Audio | M3 | Mixer with master/music/effects/ambient/voice; campus soundscape; radio in the danfo |

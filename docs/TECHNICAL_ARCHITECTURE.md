@@ -12,8 +12,8 @@ apps/client/src
 ├── actors/    Humanoid (skinned + anim layers), Player, NPC, CharacterBody (Rapier KCC), Ragdoll
 ├── anim/      AnimLibrary, Retarget (runtime humanoid retarget)
 ├── vehicles/  Vehicle (raycast suspension), Traffic (AI drivers on road graph), VehicleModels
-├── gameplay/  Openings (scene data), Missions, Wanted, Inventory, Pistol, Hostel, Save, WeaponMeshes  ← pure logic, unit-tested
-└── ui/        Front (loading, title, choice of lead), titleArt, HUD (DOM overlay), PerfOverlay
+├── gameplay/  Openings (scene data), Story (mission engine), Act1 (mission data), Academics, Exam, Wanted, Inventory, Pistol, Hostel, Save, WeaponMeshes  ← pure logic, unit-tested
+└── ui/        Front (loading, title, choice of lead), titleArt, HUD (DOM overlay), School (handbook, class, exam, results), PerfOverlay
 ```
 
 **Frame order** (`Game.frame`):

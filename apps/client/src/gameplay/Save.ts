@@ -1,3 +1,6 @@
+import type { AcademicsSave } from './Academics';
+import type { StorySave } from './Story';
+
 /** Single-slot save game in localStorage. */
 export interface SaveData {
   v: 1;
@@ -10,6 +13,9 @@ export interface SaveData {
   stats: { hustles: number; earned: number };
   /** ids of finished story missions */
   missions?: string[];
+  /** where the current mission has got to, and the school record */
+  story?: StorySave;
+  school?: AcademicsSave;
   /** hostel: outfit index, wardrobe stash, day counter, last day spare ammo was taken */
   outfit?: number;
   stash?: number;
