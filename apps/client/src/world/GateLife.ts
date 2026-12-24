@@ -71,9 +71,13 @@ export function buildGateLife(physics: Physics, frame: GateFrame, isFree: (x: nu
 
   // pick the free shoulder outside the gate (local z < 0 is outside)
   // (the road splits around an island further out, so everything sits 3-12 m outside the wall)
-  const off = frame.halfRoad + 4.6;
-  const sideFree = (sx: number) => [-3.5, -7, -10.5].every((z) => [off + 0.6, off + 3.4].every((dx) => { const [x, wz] = toWorld(sx * dx, z); return isFree(x, wz); }));
-  const side = sideFree(1) ? 1 : sideFree(-1) ? -1 : 0;
+  // the forecourt may be wide: walk outward until there is a clear shoulder
+  const shoulder = (sx: number, zs: number[], dxs: number[]) => {
+    for (let o = frame.halfRoad + 4.6; o < frame.halfRoad + 26; o += 0.8) if (zs.every((z) => dxs.every((dx) => { const [x, wz] = toWorld(sx * (o + dx), z); return isFree(x, wz); }))) return o;
+    return null;
+  };
+  const park = [1, -1].map((s) => ({ s, o: shoulder(s, [-3.5, -7, -10.5], [0.6, 3.4]) })).filter((q) => q.o !== null).sort((a, b) => a.o! - b.o!)[0];
+  const side = park?.s ?? 0, off = park?.o ?? 0;
   let bikes = 0;
   if (side) {
     // seven bikes nose-in to the kerb, angled like a real rank
@@ -110,8 +114,8 @@ export function buildGateLife(physics: Physics, frame: GateFrame, isFree: (x: nu
   const snack = new THREE.MeshStandardMaterial({ color: 0xd8562a, roughness: 0.6 });
   let stalls = 0;
   for (const [lz, kind] of [[-4.5, 'water'], [-10, 'snacks']] as const) {
-    const lx = stallSide * (off + 1.2), [x, z] = toWorld(lx, lz);
-    if (!isFree(x, z)) continue;
+    const so = shoulder(stallSide, [lz], [0.4, 1.2, 2.2]); if (so === null) continue;
+    const lx = stallSide * (so + 1.2);
     add(new THREE.BoxGeometry(1.4, 0.06, 0.8), cloth, lx, 0.8, lz);
     for (const [dx, dz] of [[-0.62, -0.34], [0.62, -0.34], [-0.62, 0.34], [0.62, 0.34]]) add(new THREE.BoxGeometry(0.05, 0.8, 0.05), cloth, lx + dx, 0.4, lz + dz);
     // sachets of pure water in a bowl / packs of snacks
