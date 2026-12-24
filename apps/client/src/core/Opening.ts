@@ -68,7 +68,7 @@ export class Opening {
 
   /** The car, bag and lights exist from the first frame, so their shaders compile behind the first card. */
   private buildNight() {
-    const root = new THREE.Group(), car = new THREE.Group(), m = makeSaloon(0x15171b), spec = SPECS.saloon;
+    const root = new THREE.Group(), car = new THREE.Group(), m = makeSaloon(0x15171b, 'full', 40), spec = SPECS.saloon;
     car.add(m.body); m.wheels.forEach((w, i) => { w.position.set(spec.wheels[i].x, -0.335, spec.wheels[i].z); car.add(w); });
     for (const l of m.taillights) (l.material as THREE.MeshStandardMaterial).emissiveIntensity = 7;
     for (const l of m.headlights) (l.material as THREE.MeshStandardMaterial).emissiveIntensity = 3;
