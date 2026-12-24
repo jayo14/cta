@@ -3,7 +3,7 @@
 import bpy,sys,math,numpy as np; from mathutils import Vector; from mathutils.geometry import delaunay_2d_cdt
 from scipy.interpolate import PchipInterpolator as PC; from shapely.geometry import Polygon,LineString,box; from shapely import contains_xy
 OUT=sys.argv[1] if len(sys.argv)>1 else 'out'; bpy.ops.wm.read_factory_settings(use_empty=True)
-MAT=dict(paint=((.0116,.102,.305),.32,0),grey=((.33,.34,.35),.62,0),canvas=((.29,.30,.31),.85,0),trim=((.016,.016,.018),.55,0),liner=((.06,.06,.063),.95,0),dark=((.008,.008,.009),.9,0),seat=((.03,.03,.032),.6,0),
+MAT=dict(paint=((.0116,.102,.305),.32,0),grey=((.235,.245,.255),.62,0),canvas=((.205,.213,.222),.85,0),trim=((.016,.016,.018),.55,0),liner=((.06,.06,.063),.95,0),dark=((.008,.008,.009),.9,0),seat=((.03,.03,.032),.6,0),
   glass=((.05,.07,.07),.04,0),clear=((.7,.75,.76),.1,0),lens=((.9,.93,.95),.03,0),bowl=((.82,.83,.85),.15,1),amber=((.72,.16,.01),.2,0),tail=((.36,.006,.014),.12,0),tail2=((.70,.70,.68),.15,0),mesh=((.13,.13,.135),.4,.6),chrome=((.75,.76,.77),.2,1),
   rubber=((.028,.028,.028),.95,0),alloy=((.30,.20,.075),.42,.7),hub=((.42,.42,.42),.4,.8),plate=((.85,.85,.82),.4,0),num=((.9,.9,.88),.4,0),sug=((.9,.9,.88),.4,0))
 def material(n):
@@ -63,21 +63,29 @@ def rnd(p,n=2,closed=True):
     for _ in range(n):
         q=np.roll(p,-1,0) if closed else p[1:]; a=p if closed else p[:-1]; c=np.stack([a*.75+q*.25,a*.25+q*.75],1).reshape(-1,2); p=c if closed else np.r_[p[:1],c,p[-1:]]
     return p
-def mesh2d(poly,h,edge=None):
+def mesh2d(poly,h,edge=None,lines=()):
+    """lines: creases the triangles must follow, as point lists."""
     edge=edge or (min(h) if isinstance(h,tuple) else h)
     P=[poly.exterior.segmentize(edge)]+[i.segmentize(edge) for i in poly.interiors]; V=[];E=[]
     for r in P: c=np.array(r.coords)[:-1]; b=len(V); V+=c.tolist(); E+=[(b+i,b+(i+1)%len(c)) for i in range(len(c))]
+    from shapely.geometry import LineString; from shapely import distance,points; ins=poly.buffer(-.004); near=[]
+    for l in lines:
+        g=LineString(l).intersection(ins)
+        for q in getattr(g,'geoms',[g]):
+            if q.length<.01: continue
+            c=np.array(q.segmentize(.03).coords); b=len(V); V+=c.tolist(); E+=[(b+i,b+i+1) for i in range(len(c)-1)]; near.append(q)
     hx,hz=(h if isinstance(h,tuple) else (h,h)) ; x0,y0,x1,y1=poly.bounds; G=np.stack(np.meshgrid(np.arange(x0+hx/2,x1,hx),np.arange(y0+hz/2,y1,hz)),-1).reshape(-1,2); inn=poly.buffer(-min(hx,hz)*.4)
     if len(G): G=G[contains_xy(inn,G[:,0],G[:,1])]
+    for q in near: G=G[distance(points(G),q)>.012]
     r=delaunay_2d_cdt([Vector(p) for p in V+G.tolist()],E,[],0,1e-6); U=np.array([tuple(v) for v in r[0]]); F=[t for t in r[2] if contains_xy(poly,*U[list(t)].mean(0))]; return U,F
 def normals(P,F):
     N=np.zeros_like(P)
     for t in F: n=np.cross(P[t[1]]-P[t[0]],P[t[2]]-P[t[0]]); N[list(t)]+=n
     return N/np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-9)
-def sheet(f,poly,m,h,out,off=0,back=None,gap=.010,rim=0,smooth=.6,edge=None,uv=None):
+def sheet(f,poly,m,h,out,off=0,back=None,gap=.010,rim=0,smooth=.6,edge=None,uv=None,lines=()):
     """Curved skin f(u,v)->xyz over a flat outline. out(P): rough outward direction. off lifts it, rim folds its edge inward, back adds an inside skin."""
     for g in getattr(poly,'geoms',[poly]):
-        U,F=mesh2d(g,h,edge); P=f(U); N=normals(P,F)
+        U,F=mesh2d(g,h,edge,lines); P=f(U); N=normals(P,F)
         if np.sum(N*out(P))<0: F=[t[::-1] for t in F]; N=-N
         Q=P+N*off; V=Q; T=list(F)
         if rim:                                                            # walls round the outline
@@ -119,12 +127,12 @@ def sym(L,**k):                                                            # out
 fwd=lambda P:np.c_[np.ones(len(P)),P[:,1]*1.2,0*P[:,0]]
 half=lambda p:[(-y,z) for y,z in p[::-1] if y>1e-6]+list(p)
 scr_o=sym([(752,563),(1000,560),(1120,549),(1178,528),(1203,498),(1212,462),(1205,300),(1192,112),(1180,76),(1160,56),(1120,50),(1000,46),(752,42)]); SO=Polygon(rnd(scr_o,1)); SI=SO.buffer(-.024)
-top=1.648; dom=Polygon([(-TL,.215),(TL,.215),(TL,top),(-TL,top)])
+top=1.648; TOE=[(TL,.375),(.717,.335),(.706,.300),(.684,.272),(.650,.252),(.60,.242),(.50,.240)]; dom=Polygon([(-a,b) for a,b in TOE]+TOE[::-1]+[(TL,top),(-TL,top)])
 DD=dom.difference(SO.buffer(-.010)); LOW=box(-.37,.2,.37,.76); sheet(cowl,DD.difference(LOW),'paint',.045,fwd,edge=.035); sheet(cowl,DD.intersection(LOW),'paint',.022,fwd,edge=.035); sheet(cowl,DD,'paint',.075,lambda P:-fwd(P),off=.012,edge=.05)
 sheet(cowl,SI.buffer(.006),'glass',.07,fwd,off=-.006); ring=np.array(SO.buffer(-.012).exterior.segmentize(.035).coords)
 sheet(cowl,SO.difference(SI),'trim',.05,fwd,off=.010,rim=.024,edge=.03)
-E=np.array([(TL,z) for z in np.linspace(.225,1.600,33)]); pe=cowl(E)
-with both(): tube(pe+[-.004,-.006,0],.011,'paint',8)                        # folded edge of the door opening
+E=np.array(TOE[::-1]+[(TL,z) for z in np.linspace(.42,1.600,29)]); pe=cowl(E)
+with both(): tube(pe[2:]+[-.004,-.006,0],.011,'paint',8)                        # folded edge of the door opening
 # roof edge above the glass
 yy=np.linspace(-.5,.5,25); vis=lambda x,z,k:np.c_[x-.15*np.abs(yy/.5)**2.2*k,yy,z-.032*np.abs(yy/.5)**3]
 A=[vis(.628,1.628,1),vis(.676,1.628,1),vis(.690,1.640,1),vis(.682,1.655,1),vis(.60,1.668,.8),vis(.47,1.672,.3)]; n=len(yy); raw(np.concatenate(A),[(i*n+j,i*n+j+1,(i+1)*n+j+1,(i+1)*n+j) for i in range(5) for j in range(n-1)],'paint',.9,ref=(.45,0,1.60))
@@ -198,17 +206,18 @@ with both():
     [boxy((.030,.006,.15),(x,.535,1.49),'trim',.002) for x in(-.18,-.245,-.315)]
 for x in(.168,-.143,-.44,-.70): q=np.linspace(0,.66,14); p=roof(np.c_[0*q+x,q]); p=np.r_[(p*[1,-1,1])[::-1],p[1:]]; tube(p*[1,.97,1]-[0,0,.034],.008,'trim',6)
 # ==== rear tub: side, corner, back in one skin
-BX=PC([.29,.332,.372,.43,.495,.55,.728,.864,1.02],[1.325,1.340,1.366,1.378,1.376,1.362,1.344,1.330,1.322]); arch=[(-.755,.27),(-.757,.33),(-.770,.388),(-.812,.448),(-.894,.494),(-.989,.509),(-1.097,.504),(-1.178,.461),(-1.231,.379),(-1.250,.325),(-1.252,.27)]; ARC=Polygon(rnd(arch,1)); RT=.075; UC=-1.27
+BX=PC([.29,.332,.372,.43,.495,.55,.728,.864,1.02],[1.325,1.340,1.366,1.378,1.376,1.362,1.344,1.330,1.322]); arch=[(-.755,.27),(-.757,.33),(-.770,.388),(-.812,.448),(-.894,.494),(-.989,.509),(-1.097,.504),(-1.178,.461),(-1.231,.379),(-1.250,.325),(-1.252,.27)]; ARC=Polygon(rnd(arch,1)); RT=.075; UC=-1.27; FD=[0,.045,.060,.080,.100]
+def crease(d): c=np.array(ARC.buffer(d,32).exterior.coords)[:-1]; c=c[(c[:,1]>.30)&(c[:,0]>=UC)]; c=c[np.argsort(-np.unwrap(np.arctan2(c[:,1]-.30,c[:,0]+1.0))*-1)]; return c.tolist()+[(UC-.06,c[-1,1]),(UC-.118,c[-1,1])]
 from shapely import distance,points
 def tub(U):
-    u,z=U[:,0],U[:,1]; xb=-BX(z); d=distance(points(np.c_[np.maximum(u,UC),z]),ARC); y0=.606-.016*sm((.42-z)/.12)+.022*sm((.60-z)/.12)*sm((-u-1.12)/.1); fl=.036*sm((.105-d)/.028)
+    u,z=U[:,0],U[:,1]; xb=-BX(z); d=distance(points(np.c_[np.maximum(u,UC),z]),ARC); y0=.606-.016*sm((.42-z)/.12)+.022*sm((.60-z)/.12)*sm((-u-1.12)/.1); fl=np.interp(d,FD,[.036,.036,.031,.018,0])
     k=sm((-u-1.12)/.15); xs=u+k*(xb+RT-UC); a=np.clip((UC-u)/.118,0,1)*math.pi/2; x=np.where(u>=UC,xs,xb+RT-RT*np.sin(a)); y=np.where(u>=UC-.118,y0-RT+RT*np.cos(a),0); yb=y0-RT; v=UC-.118-u
     return np.c_[np.where(v>0,xb,x),np.where(v>0,yb*(1-v/.531),y+fl*sm(1-a/(math.pi/2))),z]
 jamb=rnd([(-.473,.300),(-.473,.391),(-.495,.459),(-.517,.568),(-.536,.676),(-.546,.784),(-.570,.859),(-.632,.912),(-.694,.965)],1,False); UE=UC-.118-.531
 dT=Polygon([(-.755,.300)]+[tuple(p) for p in jamb]+[(-1.2,1.0),(UE,1.0),(UE,.335),(-1.29,.330)]).buffer(0).difference(ARC); outT=lambda P:np.c_[P[:,0]+.9,P[:,1]*1.5,0*P[:,0]]
 clip=lambda f:(lambda U:f(U)*[1,1,1]*np.array([1,1,1]) if False else np.c_[f(U)[:,0],np.maximum(f(U)[:,1],0),f(U)[:,2]])
 with both():
-    sheet(clip(tub),dT,'paint',.036,outT,back='liner',gap=.012,edge=.035); J=tub(jamb); tube(J+[0,-.006,0],.010,'paint',8); e=np.array(ARC.exterior.segmentize(.04).coords); e=e[e[:,1]>.31]; e=e[np.argsort(-e[:,0])]; tube(tub(rnd(arch[1:-1],1,False)),.007,'paint',6)
+    sheet(clip(tub),dT,'paint',.036,outT,back='liner',gap=.012,edge=.035,lines=[crease(d) for d in FD[1:]]); J=tub(jamb); tube(J+[0,-.006,0],.010,'paint',8); e=np.array(ARC.exterior.segmentize(.04).coords); e=e[e[:,1]>.31]; e=e[np.argsort(-e[:,0])]; tube(tub(rnd(arch[1:-1],1,False)),.007,'paint',6)
     q=np.array(rnd(arch,1)); q=np.array(rnd(arch[1:-1],1,False)); k=len(q); a=tub(q); b=a.copy(); b[:,1]=.44; raw(np.r_[a,b],[(i,k+i,k+i+1,i+1) for i in range(k-1)],'dark',ref=(-1,.52,.3),away=False); raw(np.r_[b,[[-1.0,.44,.3]]],[(i,i+1,k) for i in range(k-1)],'dark',ref=(-1,.52,.3),away=False)
     boxy((.002,.006,.006),(-1.0,.60,.9),'dark')
     # bumper wraps the corner
@@ -238,7 +247,10 @@ boxy((.004,.10,.082),(-1.052,.6085,.928),'paint',.002,(0,0,math.pi/2)); lathe([(
 boxy((.16,.012,.040),(-1.03,-.608,.945),'trim',.012); lathe([(.045,-.23),(.050,-.22),(.050,.22),(.045,.23),(.0001,.232)],(-1.24,-.19,.285),'trim',16); boxy((.30,.42,.22),(-.96,0,.33),'dark',.04)     # GUESS: engine is a plain dark block under the lid
 # ==== sill, floor, pillar and bulkhead behind the driver
 with both():
-    hexa([(.40,.47,.285),(-.76,.50,.297),(-.76,.578,.297),(.40,.440,.285)],[(.48,.47,.352),(-.76,.49,.385),(-.76,.590,.385),(.46,.498,.352)],'paint',.010); hexa([(-.008,.50,.36),(-.142,.50,.36),(-.142,.590,.36),(-.008,.578,.36)],[(-.085,.50,.885),(-.156,.50,.885),(-.156,.588,.885),(-.085,.582,.885)],'paint',.014); boxy((.078,.085,.014),(-.123,.546,.892),'paint',.005)
+    SX=[(-.76,.578,.590,.297,.385),(.28,.505,.520,.290,.366),(.37,.492,.510,.288,.363),(.43,.474,.500,.262,.362),(.48,.450,.484,.246,.362),(.53,.415,.460,.244,.365)]    # sill: x, outer y low and high, bottom, top
+    V=[p for x,yl,yh,a,b in SX for p in((x,yl-.10,a),(x,yl-.012,a),(x,yl,a+.012),(x,yh,b-.012),(x,yh-.012,b),(x,yh-.10,b))]; raw(V,[(6*i+j,6*i+j+1,6*i+j+7,6*i+j+6) for i in range(5) for j in range(5)]+[tuple(range(6))],'paint',.7,ref=(-.2,.48,.33))
+    sheet(lambda U:np.c_[U[:,0],.500+(U[:,1]-.375)*.22-np.maximum(U[:,0]-.50,0)*.35,U[:,1]],Polygon(rnd([(.385,.350),(.385,.363),(.440,.366),(.485,.380),(.515,.405),(.530,.440),(.540,.480),(.552,.480),(.545,.350)],1)),'paint',.03,lambda P:np.c_[0*P[:,0],1+0*P[:,0],0*P[:,0]],rim=.03,back='paint',gap=.030)
+    hexa([(-.008,.50,.36),(-.142,.50,.36),(-.142,.590,.36),(-.008,.578,.36)],[(-.085,.50,.885),(-.156,.50,.885),(-.156,.588,.885),(-.085,.582,.885)],'paint',.014); boxy((.078,.085,.014),(-.123,.546,.892),'paint',.005)
     hexa([(-.19,.555,.312),(-.42,.555,.312),(-.42,.632,.318),(-.19,.632,.345)],[(-.19,.555,.384),(-.42,.555,.386),(-.42,.632,.386),(-.19,.632,.384)],'trim',.006)
 raw([(.60,-.40,.366),(.60,.40,.366),(.50,.49,.366),(-.50,.56,.366),(-.50,-.56,.366),(.50,-.49,.366)],[(0,1,2,3,4,5)],'liner',0); raw([(.60,-.40,.360),(.60,.40,.360),(.50,.49,.360),(-.50,.56,.360),(-.50,-.56,.360),(.50,-.49,.360)],[(5,4,3,2,1,0)],'dark',0); hexa([(-.055,-.51,.36),(-.140,-.51,.36),(-.140,.51,.36),(-.055,.51,.36)],[(-.115,-.51,.872),(-.150,-.51,.872),(-.150,.51,.872),(-.115,.51,.872)],'paint',.008); hexa([(.58,-.38,.366),(.02,-.48,.366),(.02,.48,.366),(.58,.38,.366)],[(.58,-.38,.374),(.02,-.48,.374),(.02,.48,.374),(.58,.38,.374)],'trim',.002)
 hexa([(-.455,-.585,.36),(-.475,-.585,.36),(-.475,.585,.36),(-.455,.585,.36)],[(-.500,-.585,.70),(-.520,-.585,.70),(-.520,.585,.70),(-.500,.585,.70)],'paint',.004)
