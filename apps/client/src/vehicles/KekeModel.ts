@@ -79,11 +79,12 @@ export function makeTvsKing(n: number): VehicleMesh | null {
   if (!src) return null;
   const mats = shared ??= {
     paint: new THREE.MeshPhysicalMaterial({ color: UNION_BLUE, roughness: 0.5, metalness: 0.05, specularIntensity: 0.7, clearcoat: 0.4, clearcoatRoughness: 0.28 }),
-    plain: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.05 }),
+    plain: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.03 }),
     glass: new THREE.MeshPhysicalMaterial({ color: 0x5a6a6c, roughness: 0.06, transparent: true, opacity: 0.2, depthWrite: false }),
   };
   const lamp = (c: number, rough: number, glow = c) => new THREE.MeshStandardMaterial({ color: c, emissive: glow, emissiveIntensity: 0.2, roughness: rough, metalness: 0.2 });
-  const bowl = lamp(0xc4c8ca, 0.3, 0xfff4d6), tail = lamp(0xc1121f, 0.2), headlights: THREE.Mesh[] = [], taillights: THREE.Mesh[] = [];
+  const bowl = lamp(0xd3dae0, 0.28, 0xfff4d6), tail = lamp(0xc1121f, 0.2), headlights: THREE.Mesh[] = [], taillights: THREE.Mesh[] = [];
+  bowl.metalness = 0.5; bowl.userData.off = 0.02; // a reflector by day: any glow would wash its rings out
   const one = (p: Parts) => {
     const g = new THREE.Group();
     const add = (geo: THREE.BufferGeometry | undefined, m: THREE.Material, cast = true) => { if (!geo) return; const o = new THREE.Mesh(geo, m); o.castShadow = cast; o.receiveShadow = true; o.userData.noMerge = true; g.add(o); return o; };

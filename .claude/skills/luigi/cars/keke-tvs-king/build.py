@@ -3,7 +3,7 @@
 import bpy,sys,math,numpy as np; from mathutils import Vector; from mathutils.geometry import delaunay_2d_cdt
 from scipy.interpolate import PchipInterpolator as PC; from shapely.geometry import Polygon,LineString,box; from shapely import contains_xy
 OUT=sys.argv[1] if len(sys.argv)>1 else 'out'; bpy.ops.wm.read_factory_settings(use_empty=True)
-MAT=dict(paint=((.0116,.102,.305),.32,0),grey=((.235,.245,.255),.62,0),canvas=((.205,.213,.222),.85,0),trim=((.016,.016,.018),.55,0),liner=((.06,.06,.063),.95,0),dark=((.008,.008,.009),.9,0),seat=((.03,.03,.032),.6,0),
+MAT=dict(paint=((.0116,.102,.305),.32,0),grey=((.235,.245,.255),.62,0),canvas=((.150,.157,.165),.97,0),trim=((.016,.016,.018),.55,0),liner=((.06,.06,.063),.95,0),dark=((.008,.008,.009),.9,0),seat=((.03,.03,.032),.6,0),
   glass=((.05,.07,.07),.04,0),clear=((.7,.75,.76),.1,0),lens=((.9,.93,.95),.03,0),bowl=((.82,.83,.85),.15,1),amber=((.72,.16,.01),.2,0),tail=((.36,.006,.014),.12,0),tail2=((.70,.70,.68),.15,0),mesh=((.13,.13,.135),.4,.6),chrome=((.75,.76,.77),.2,1),
   rubber=((.028,.028,.028),.95,0),alloy=((.30,.20,.075),.42,.7),hub=((.42,.42,.42),.4,.8),plate=((.85,.85,.82),.4,0),num=((.9,.9,.88),.4,0),sug=((.9,.9,.88),.4,0))
 def material(n):
@@ -152,7 +152,9 @@ with both():
     ringed(BZ,LP,[(0,-.004),(.0,.010),(.10,.024),(.35,.031),(.70,.027),(.93,.020),(1,.006)],'grey')
     sheet(cowl,LP.buffer(.004),'bowl',.05,fwd,off=.003); sheet(cowl,LP.buffer(.002),'clear',.05,fwd,off=.017)
     sheet(cowl,Polygon(px([(1172,872),(1238,850),(1244,780),(1196,788)],off=.012)).buffer(0),'amber',.05,fwd,off=.008); sheet(cowl,cut.intersection(LP),'grey',.03,fwd,off=.019)
-    c=cowl(np.array(px([(1078,852)],off=.012)))[0]; lathe([(.036,.024),(.034,.012),(.022,.006),(.0001,.004)],c+[.0,.0,0],'chrome',18,(1,.25,0)); lathe([(.0001,.026),(.010,.022),(.013,.010)],c,'lens',10,(1,.25,0))
+    c=cowl(np.array(px([(1078,852)],off=.012)))[0]; LX=(1,.25,0)          # round reflector: dark gap, bright ring, stepped dish, bulb
+    lathe([(.0565,.004),(.0565,.0125),(.0515,.0125),(.0515,.004)],c,'dark',36,LX); lathe([(.0515,.008),(.0500,.0155),(.0470,.0165),(.0445,.0145)],c,'bowl',36,LX)
+    lathe([(.0445,.0145),(.0395,.0060),(.0380,.0120),(.0320,.0050),(.0305,.0105),(.0240,.0040),(.0225,.0090),(.0150,.0035),(.0001,.003)],c,'bowl',36,LX); lathe([(.0001,.0165),(.007,.0150),(.0105,.010),(.0105,.004)],c,'chrome',14,LX)
 GR=Polygon(rnd(sym([(750,1028),(822,1027),(850,1015),(925,970),(962,966),(955,905),(966,818),(750,818)],off=.026),1)); ME=Polygon(sym([(750,986),(830,985),(900,900),(945,896),(946,871),(888,869),(842,851),(750,851)],off=.02)); HX=Polygon(sym([(750,950),(820,950),(858,900),(815,867),(750,867)],off=.03))
 sheet(cowl,GR.difference(ME),'grey',.05,fwd,off=.026,rim=.03,edge=.03); sheet(cowl,ME,'mesh',.06,fwd,off=.020); sheet(cowl,HX,'grey',.06,fwd,off=.030,rim=.012)
 cell=[]                                                                    # honeycomb of the grille as dark dots
