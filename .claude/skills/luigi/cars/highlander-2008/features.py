@@ -34,7 +34,7 @@ def regions(R,b):
     low.append(('amber',poly(Cl,CF((948,722),(1040,712),(1118,706),(1122,768),(1060,774),(1000,772)),2).intersection(lens),.004)); low.append(('tail2',lens.intersection(up.buffer(-.002)),.003))
     pad=CI((875,1062),(600,1059),(400,1047),(376,1020),(368,1000),(600,1018),(875,1022)); low.append(('trim',half(pad,-1,1),-.004)); z=[Cl(*p)[1] for p in CI((875,1010),(875,1022))]; low.append(('seam',box(-1,z[1],Cl(*CI((372,1005))[0])[0],z[0]),0))
     low.append(('paint',half(CI((875,700),(660,712),(560,830),(460,912),(600,918),(875,916)),-1),.016))
-    g=half(CI((875,632),(700,632),(568,634),(545,652),(510,716),(700,711),(875,710)),-1); low.append(('seam',g.buffer(.002),0)); low.append(('paint',g,-.012))
+    g=half(CI((875,632),(700,632),(568,634),(545,652),(510,716),(700,711),(875,710)),-1); low.append(('seam',g.buffer(.002),0)); low.append(('alloy',g,-.008))
     r=Point(*Cl(*CI((145,1155))[0])); b['REFL']=r; low.append(('paint',r.buffer(.050),.006)); low.append(('seam',r.buffer(.034),.010)); low.append(('tail',r.buffer(.030),.008))
     va=[Cl(*p) for p in CF((1105,1378),(1180,1290),(1255,1240))]+[Cl(*p) for p in CI((600,1218),(875,1222))]; low.append(('trim',Polygon([(va[0][0]+.03,.2),(va[0][0],va[0][1]-.01)]+[tuple(p) for p in va[1:]]+[(-1,va[-1][1]),(-1,.2)]).buffer(0),.012))
     # ---- nose: silver grille with bars, lamps, fog openings, slots under the bumper
@@ -111,7 +111,7 @@ def parts(b):
     k=Kit(); patch(k,b['poly'](Cl,CA((1452,868),(1500,846),(1530,838),(1522,876),(1496,918),(1470,948),(1444,955),(1446,910)),2),'amber',.05,-.012)
     k.join('indicator',True)
     # ---- mirrors, handles, mud flaps
-    k=Kit(); at=(.700,.985,1.238); k.box((.125,.190,.155),at,'paint',.050,(0,0,math.radians(-12)),4); k.box((.006,.150,.128),(at[0]-.064,at[1]-.012,at[2]),'chrome',.002,(0,0,math.radians(-12))); k.box((.080,.16,.040),(.715,.885,1.172),'paint',.016)
+    k=Kit(); at=(.700,.937,1.258); k.box((.125,.190,.155),at,'paint',.050,(0,0,math.radians(-12)),4); k.box((.006,.150,.128),(at[0]-.064,at[1]-.012,at[2]),'chrome',.002,(0,0,math.radians(-12))); k.box((.080,.16,.040),(.715,.860,1.180),'paint',.016)
     for xm,z in((-.063,1.018),(-1.056,1.044)):
         p=[0,max(P1(sx(xm+dx),z+dz)[1] for dx in(-.09,0,.09) for dz in(-.015,.015))]; k.box((.205,.026,.030),(xm,p[1]+.016,z),'paint',.0115,(0,math.radians(2),0),3)
     k.join('trimparts',True)
@@ -131,9 +131,9 @@ def parts(b):
     k.raw(np.r_[np.c_[X,0*X+y-.017,Z],np.c_[X,0*X+y+.017,Z],np.c_[X,0*X+y-.022,zr-.012],np.c_[X,0*X+y+.022,zr-.012]],[(m*n+q,m*n+q+1,(m+2)*n+q+1,(m+2)*n+q) for m in(0,1) for q in range(n-1) if q<3 or q>7]+[(e,n+e,3*n+e,2*n+e) for e in(3,8)],'trim')
     k.join('rails',True)
     # ---- spoiler over the rear window, with the high brake lamp in it
-    k=Kit(); yy=np.linspace(-.575,.575,25); e=np.abs(yy/.575); xt=-2.225+.13*e**3; top_=np.array([roof(-1.90,v) for v in yy]); lip=1.632-.022*e**2; mid=(top_+lip)/2+.006
-    A=[np.c_[0*yy-1.90,yy,top_+.001],np.c_[.5*(xt-1.90),yy,mid],np.c_[xt+.012,yy,lip+.006],np.c_[xt,yy,lip-.004],np.c_[xt+.004,yy,lip-.040],np.c_[xt+.05,yy,lip-.052],np.c_[0*yy-2.02,yy,lip-.050]]; n=len(yy); m=len(A)
-    k.raw(np.concatenate(A),[(i*n+j,(i+1)*n+j,(i+1)*n+j+1,i*n+j+1) for i in range(m-1) for j in range(n-1)]+[tuple(i*n for i in range(m))[::-1],tuple(i*n+n-1 for i in range(m))],'paint'); k.box((.016,.27,.020),(-2.222,0,1.606),'tail',.004); k.join('spoiler')
+    k=Kit(); yy=np.linspace(-.575,.575,25); e=np.abs(yy/.575); xt=-2.195+.20*e**2; top_=np.array([roof(-1.90,v) for v in yy]); lip=1.632-.022*e**2; mid=(top_+lip)/2+.006
+    A=[np.c_[0*yy-1.90,yy,top_+.001],np.c_[.5*(xt-1.90),yy,mid],np.c_[xt+.012,yy,lip+.006],np.c_[xt,yy,lip-.004],np.c_[xt+.004,yy,lip-.040],np.c_[xt+.05,yy,lip-.052],np.c_[np.maximum(xt+.06,-2.02),yy,lip-.050]]; n=len(yy); m=len(A)
+    k.raw(np.concatenate(A),[(i*n+j,(i+1)*n+j,(i+1)*n+j+1,i*n+j+1) for i in range(m-1) for j in range(n-1)]+[tuple(i*n for i in range(m))[::-1],tuple(i*n+n-1 for i in range(m))],'paint'); k.box((.016,.27,.020),(-2.190,0,1.606),'tail',.004); k.join('spoiler')
     # ---- single parts: cross bars, wheel, plates, wipers, badge, high brake lamp, exhaust
     k=Kit();
     bpy.ops.mesh.primitive_torus_add(major_radius=.19,minor_radius=.014,major_segments=28,minor_segments=6,location=(.50,.38,1.17),rotation=(0,math.radians(-62),0)); k.add(bpy.context.object,'trim'); k.box((.02,.10,.35),(.505,.38,1.17),'trim',.008,(0,math.radians(28),0))
