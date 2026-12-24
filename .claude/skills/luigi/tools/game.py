@@ -1,5 +1,6 @@
 # car.blend -> three game files: full, a light one for parked cars, and a tiny one for cars far away. The game letters the plates. Game axes: forward +Z, up +Y, left +X, origin at chassis height.
-import bpy,sys,math,os,numpy as np; from mathutils import Matrix
+import bpy,sys,math,os,json,numpy as np; from mathutils import Matrix
+CAR=json.load(open('car.json')); AX,TR,FR=CAR['axle'],CAR['track'],CAR['radius']; TR=TR if isinstance(TR,list) else [TR,TR]      # half wheelbase, half track (front, rear), tyre radius
 blend,out,name,lift,ratio=sys.argv[1],sys.argv[2],sys.argv[3],float(sys.argv[4]),float(sys.argv[5])
 def load():
     bpy.ops.wm.open_mainfile(filepath=blend)
@@ -41,10 +42,9 @@ def second(o,names):
     if 'custom_normal' in c.data.attributes: c.data.attributes.remove(c.data.attributes['custom_normal'])
     bpy.ops.object.select_all(action='DESELECT'); c.select_set(True); o.select_set(True); bpy.context.view_layer.objects.active=o; bpy.ops.object.join()
 def fix(b,w):
-    from mathutils import Vector; at=[Vector((s*.7725,z,FR-lift)) for s in(1,-1) for z in(-1.36,1.36)]
+    from mathutils import Vector; at=[Vector((s*t,z,FR-lift)) for s in(1,-1) for z,t in((-AX,TR[1]),(AX,TR[0]))]
     face_out([(b,Vector())],[(b,Vector())]+[(w,a) for a in at]); face_out([(w,Vector((3,0,0)))],[(w,Vector((3,0,0)))])
     second(b,('dark','lampback','bowl'))        # seen from both sides: wells, lamp housings, lamp dishes
-FR=.323
 def export(fn):
     [bpy.ops.object.select_all(action='DESELECT')]; bpy.ops.export_scene.gltf(filepath=fn,export_format='GLB',export_yup=True,export_apply=True,export_texcoords=False)
     t=sum(sum(len(p.vertices)-2 for p in o.data.polygons)*(4 if o.name=='wheel' else 1) for o in bpy.data.objects); print('GAME',os.path.basename(fn),t,'tris',os.path.getsize(fn)//1024,'KB',sorted({m.name for o in bpy.data.objects for m in o.data.materials}))
@@ -73,6 +73,6 @@ turn=lambda A,z:np.c_[A[:,1],-A[:,0],A[:,2]-z]; me=bpy.data.meshes.new('body'); 
 for n in names: me.materials.append(old[n])
 me.polygons.foreach_set('material_index',[names.index(m) for m in q['M']]*2); me.polygons.foreach_set('use_smooth',[True]*len(T)); me.normals_split_custom_set_from_vertices(turn(Nn,0).tolist()); b.data=me
 names=[m.name for m in w.data.materials]; al,ru=names.index('alloy'),names.index('rubber'); bm=bmesh.new(); n=10; X=.1            # wheels: ten-sided drums with a pale disc
-ring=lambda x,r:[bm.verts.new((x,r*math.cos(i*math.tau/n),r*math.sin(i*math.tau/n))) for i in range(n)]; A,B,H=ring(X,FR),ring(-X,FR),ring(X+.004,.2)
+ring=lambda x,r:[bm.verts.new((x,r*math.cos(i*math.tau/n),r*math.sin(i*math.tau/n))) for i in range(n)]; A,B,H=ring(X,FR),ring(-X,FR),ring(X+.004,FR*.62)
 for i in range(n): j=(i+1)%n; bm.faces.new((A[i],B[i],B[j],A[j])).material_index=ru; bm.faces.new((A[i],A[j],H[j],H[i])).material_index=ru
 bm.faces.new(H).material_index=al; bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(w.data); bm.free(); export(f'{out}/{name}_far.glb')
