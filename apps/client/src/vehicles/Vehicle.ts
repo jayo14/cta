@@ -5,9 +5,9 @@ import { PLATES } from './Plates';
 import { clamp } from '../core/math';
 
 const _v = new THREE.Vector3();
-import { makeDanfo, makeKeke, makeSaloon, type VehicleMesh } from './VehicleModels';
+import { makeDanfo, makeKeke, makeSaloon, makeSuv, type VehicleMesh } from './VehicleModels';
 
-export type VehicleKind = 'keke' | 'saloon' | 'danfo';
+export type VehicleKind = 'keke' | 'saloon' | 'suv' | 'danfo';
 
 interface WheelDef { x: number; z: number; radius: number; steer: boolean; drive: boolean; rear: boolean }
 export interface VehicleSpec {
@@ -52,6 +52,22 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     seat: new THREE.Vector3(0.38, 0.0, -0.25), exitSide: 1,
     passengerSeats: [new THREE.Vector3(-0.38, 0.0, -0.25), new THREE.Vector3(0.38, 0.0, -1.15), new THREE.Vector3(-0.38, 0.0, -1.15)],
   },
+  // Highlander 2004-07: 2.715 m wheelbase, 225/70R16 tyres, about 1,700 kg; taller and softer than the saloon, so it leans more
+  suv: {
+    kind: 'suv', label: 'SUV', half: [0.9, 0.36, 2.28], mass: 1700, comY: -0.24,
+    wheels: [
+      { x: 0.785, z: 1.3575, radius: 0.361, steer: true, drive: false, rear: false },
+      { x: -0.785, z: 1.3575, radius: 0.361, steer: true, drive: false, rear: false },
+      { x: 0.785, z: -1.3575, radius: 0.361, steer: false, drive: true, rear: true },
+      { x: -0.785, z: -1.3575, radius: 0.361, steer: false, drive: true, rear: true },
+    ],
+    wheelY: -0.121, suspRest: 0.34, stiffness: 30, damping: 3.5, compression: 2.5,
+    engine: 8000, reverse: 3300, brake: 30, drag: 0.55, rolling: 85,
+    maxSteer: 0.58, steerAtSpeed: 0.05, latAccel: 9.5, grip: 2.5, rearGrip: 2.35, handbrakeGrip: 0.95,
+    antiRoll: 0.85, topSpeed: 46,
+    seat: new THREE.Vector3(0.38, 0.08, -0.1), exitSide: 1,
+    passengerSeats: [new THREE.Vector3(-0.38, 0.08, -0.1), new THREE.Vector3(0.38, 0.08, -1.0), new THREE.Vector3(-0.38, 0.08, -1.0)],
+  },
   danfo: {
     kind: 'danfo', label: 'Danfo', half: [1.0, 0.55, 2.6], mass: 2300, comY: -0.15,
     wheels: [
@@ -69,7 +85,11 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
   },
 };
 
-const SALOON_COLOURS = [0xc0c4c8, 0x111111, 0xf2f2f2, 0x8a1c1c, 0x1d3f6e, 0x5e6a71, 0x2c4a2e, 0xb08d57];
+const CAR_COLOURS = [0xc0c4c8, 0x111111, 0xf2f2f2, 0x8a1c1c, 0x1d3f6e, 0x5e6a71, 0x2c4a2e, 0xb08d57];
+
+/** A private car for traffic and the roadside: about one in three is an SUV. */
+export const passengerCar = (r = Math.random()): 'saloon' | 'suv' => (r < SUV_SHARE ? 'suv' : 'saloon');
+export const SUV_SHARE = 0.3;
 
 export interface VehicleInput { throttle: number; brake: number; steer: number; handbrake: boolean }
 
@@ -141,7 +161,7 @@ export class Vehicle {
       this.ctrl.setWheelSideFrictionStiffness(i, 1);
     });
 
-    this.mesh = kind === 'keke' ? makeKeke() : kind === 'danfo' ? makeDanfo() : makeSaloon(color ?? SALOON_COLOURS[(Math.random() * SALOON_COLOURS.length) | 0], 'full', plate);
+    this.mesh = kind === 'keke' ? makeKeke() : kind === 'danfo' ? makeDanfo() : (kind === 'suv' ? makeSuv : makeSaloon)(color ?? CAR_COLOURS[(Math.random() * CAR_COLOURS.length) | 0], 'full', plate);
     const lights = new Set([...this.mesh.headlights, ...this.mesh.taillights].map((m) => m.material as THREE.Material));
     mergeByMaterial(this.mesh.body, lights);
     for (const wm of this.mesh.wheels) mergeByMaterial(wm);

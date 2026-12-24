@@ -37,7 +37,7 @@ import { loadTemplate } from '../actors/Humanoid';
 import { Player } from '../actors/Player';
 import { NPC, LINES_BEG_NO, LINES_BEG_YES, LINES_FLEE, LINES_HIT } from '../actors/NPC';
 import { loadCars } from '../vehicles/CarModels';
-import { Vehicle, type VehicleKind } from '../vehicles/Vehicle';
+import { Vehicle, passengerCar, type VehicleKind } from '../vehicles/Vehicle';
 import { TrafficManager, type AIDriver } from '../vehicles/Traffic';
 import { Wanted, type Crime } from '../gameplay/Wanted';
 import { loadAnimSource } from '../anim/AnimLibrary';
@@ -541,7 +541,7 @@ export class Game {
     for (const b of this.world.named.slice(0, 10)) {
       const rp = roads.nearestPoint(b.center[0], b.center[1]); if (!rp) continue;
       const [dx, dz] = rp.dir, rx = -dz, rz = dx;
-      this.spawnVehicle(Math.random() < 0.5 ? 'saloon' : 'keke', rp.p[0] + rx * (rp.width / 2 + 2.2), rp.p[1] + rz * (rp.width / 2 + 2.2), Math.atan2(dx, dz));
+      this.spawnVehicle(Math.random() < 0.5 ? passengerCar() : 'keke', rp.p[0] + rx * (rp.width / 2 + 2.2), rp.p[1] + rz * (rp.width / 2 + 2.2), Math.atan2(dx, dz));
     }
   }
 
@@ -792,7 +792,7 @@ export class Game {
       const b = parked.occupied[pi];
       if (Math.hypot(b.x - pp.x, b.z - pp.z) - 1.35 < bd) {
         parked.take(pi);
-        const v = new Vehicle(this.physics, 'saloon', new THREE.Vector3(b.x, 0.9, b.z), b.yaw, b.color, pi); // same car, same number plate
+        const v = new Vehicle(this.physics, parked.kinds[pi], new THREE.Vector3(b.x, 0.9, b.z), b.yaw, b.color, pi); // same car, same number plate
         this.scene.add(v.root); this.vehicles.push(v);
         best = v;
         this.crime('theft', v.position);
