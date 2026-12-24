@@ -41,8 +41,15 @@ def lower(s,t):                            # s along outline (m), t 0 bottom .. 
 _sh=lower(_ss,np.ones_like(_ss)); LOOPX=(_sh[0,0],_sh[-1,0])
 _o=np.argsort(_sh[:,0]); _ux,_ui=np.unique(_sh[_o,0],return_index=True); YE=lambda x:np.interp(x,_ux,_sh[_o,1][_ui]); ZE=lambda x:np.interp(x,_ux,_sh[_o,2][_ui])
 ZC=prof('ZC',(-2.25,1.125),(-1.5,1.14),(-.5,1.14),(.6,1.145),(.95,1.15),(1.15,1.135),(1.4,1.107),(1.7,1.063),(1.9,1.02),(2.02,.98),(2.12,.94))
-def deck(x,y):
-    ye=np.maximum(YE(x),1e-3); k=np.clip(np.abs(y)/ye,0,1); c=ZE(x)+np.maximum(ZC(x)-ZE(x),0)*smooth(0,.38,YE(x)); return c-(c-ZE(x))*k**2.6
+from scipy.spatial import cKDTree
+_sn=normal(_ss)[:,1]; _mir=lambda a:np.r_[a,a]; _exy=np.r_[_sh[:,:2],_sh[:,:2]*[1,-1]]; _et=cKDTree(_exy); _ez=_mir(_sh[:,2]); _el=.30+.36*_mir(_sn)
+_cs=slice(None,None,8); _cx=_exy[_cs]; _cz=_ez[_cs]; _cl=_el[_cs]; _cw=np.linalg.norm(np.gradient(_exy[:len(_sh)],axis=0),axis=1); _cw=_mir(_cw)[_cs]*8
+def deck(x,y):                             # rises from the shoulder to the middle. Every bit of the edge counts by 1/distance^3, so there is no line where the nearest edge switches
+    x,y=np.broadcast_arrays(np.asarray(x,float),np.asarray(y,float)); q=np.stack([x.ravel(),y.ravel()],-1); d,i=_et.query(q,k=4)
+    w=1/(d+1e-4); w/=w.sum(1,keepdims=True); zn=(_ez[i]*w).sum(1); ln=(_el[i]*w).sum(1)
+    r2=((q[:,None]-_cx[None])**2).sum(-1); W=_cw/np.maximum(r2,1e-6)**1.5; I=W.sum(1); zf=W@_cz/I; lf=W@_cl/I; df=np.sqrt(2/I)
+    f=smooth(.03,.12,d[:,0]); ze=zn+(zf-zn)*f; L=ln+(lf-ln)*f; D=d[:,0]+(df-d[:,0])*f
+    k=1-np.clip(D/L,0,1); u=ZC(q[:,0])-ze; c=ze+.012*np.logaddexp(0,u/.012); return (c-(c-ze)*k**2.6).reshape(x.shape)
 # ---- glasshouse: base loop on the deck -> roof loop
 BASE=push('BASE',[(-2.160,0),(-2.150,.30),(-2.125,.54),(-2.055,.695),(-1.80,.785),(-1.1,.820),(-.3,.828),(.35,.822),(.78,.79),(.95,.70),(1.06,.50),(1.115,.25),(1.13,0)])
 TOPL=push('TOPL',[(-1.985,0,1.595),(-1.975,.24,1.592),(-1.950,.43,1.585),(-1.885,.560,1.580),(-1.6,.622,1.590),(-1.1,.640,1.603),(-.5,.650,1.610),(-.05,.645,1.603),(.17,.620,1.588),(.300,.560,1.570),(.352,.38,1.583),(.378,.19,1.594),(.385,0,1.598)])
@@ -58,4 +65,4 @@ def glass(g,t):
 _tt=_t(np.linspace(0,GN,900)); _to=np.argsort(_tt[:,0]); RY=lambda x:np.interp(x,_tt[_to,0],_tt[_to,1]); RZ=lambda x:np.interp(x,_tt[_to,0],_tt[_to,2]); ROOFX=(_tt[_to[0],0],_tt[_to[-1],0])
 ZR=prof('ZR',(ROOFX[0],TOPL[0,2]),(-1.7,1.625),(-1.2,1.645),(-.6,1.655),(-.2,1.650),(.15,1.628),(ROOFX[1],TOPL[-1,2]))
 def roof(x,y):
-    k=np.clip(np.abs(y)/np.maximum(RY(x),1e-3),0,1); c=np.maximum(ZR(x),RZ(x)); return c-(c-RZ(x))*k**2.4
+    k=np.clip(np.abs(y)/np.maximum(RY(x),1e-3),0,1); c=RZ(x)+np.maximum(ZR(x)-RZ(x),0)*smooth(0,.42,RY(x)); return c-(c-RZ(x))*k**2.4

@@ -32,11 +32,14 @@ def res(v,parts=False):
     for loop in(g['plan'](np.linspace(0,g['LEN'],100)),g['_sh'][::20,:2]):                    # the outline and shoulder may not fold back or kink
         dl=np.diff(loop,axis=0); ln=np.linalg.norm(dl,axis=1)+1e-6; e.append(np.minimum(dl[:,0]/ln-.002,0)*6); da=np.diff(np.unwrap(np.arctan2(dl[:,1],dl[:,0]))); e+=[np.maximum(da,0)*6,np.maximum(-da-.13,0)*10]
     for w in('Dfrt','Drear'): q=g['START'][w][:,1]; e.append(np.maximum(-np.diff(q)[6:],0)*300)   # above the bumper the skin only leans in
+    yy=np.array([0,.15,.3,.45,.58]); sh=g['_sh'][:600]; bs=g['_b'](np.linspace(0,3.2,60)); e.append((np.interp(yy,bs[:,1],bs[:,0])-np.interp(yy,sh[:,1],sh[:,0])-.030)*25)      # the tailgate runs on into the window with no shelf
+    zc=g['ZC'](np.linspace(1.0,2.0,21)); e.append(np.maximum(np.diff(zc,2),-.0003)*400)      # the bonnet only ever curves down
+    zt=g['ZTOP'](np.linspace(.4,2.1,18)); e+=[np.maximum(np.diff(zt)+.002,0)*150,np.diff(zt,2)*60]                        # the wing falls steadily to the lamp
     size=[(P[:,0].max()-SIZE['front'])/.004,(P[:,0].min()-SIZE['rear'])/.004,(P[:,1].max()-SIZE['half_width'])/.003]
     curl=np.concatenate([np.diff(a/SG[k],2)*.9 for k,a in adj.items()])
     if parts: return o,l,size
     s=lambda x,c:np.sign(x)*np.minimum(np.abs(x),c)
-    return np.r_[s(np.concatenate(o),140)/9,s(l,60)/14,size,v*.3,curl*.6,np.concatenate(e)*3,D.ravel()]
+    return np.r_[s(np.concatenate(o),140)/9,s(l,60)/10,size,v*.3,curl*.6,np.concatenate(e)*3,D.ravel()]
 def jac(v):
     from multiprocessing import Pool
     r0=res(v); h=.02
