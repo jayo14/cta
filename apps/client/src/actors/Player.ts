@@ -319,12 +319,8 @@ export class Player {
     this.body.setEnabled(false);
     this.moveVel.set(0, 0, 0);
     const h = this.humanoid;
-    v.root.add(h.root);
-    h.root.position.copy(v.spec.seat);
-    h.root.position.y -= 0.55; // seated hips height
-    h.yaw = 0; h.root.rotation.set(0, 0, 0);
     this.setAim(false);
-    h.play('Driving_Loop', 0.2);
+    v.sit(h, -1, 0.2);
   }
 
   exitVehicle(scene: THREE.Scene) {
@@ -333,7 +329,7 @@ export class Player {
     const exitPos = v.exitWorld();
     v.driver = null;
     v.input = { throttle: 0, brake: 0, steer: 0, handbrake: true };
-    scene.add(this.humanoid.root);
+    this.humanoid.unseat(); scene.add(this.humanoid.root);
     this.vehicle = null;
     this.body.setEnabled(true);
     this.body.teleport(new THREE.Vector3(exitPos.x, Math.max(exitPos.y - 0.4, 0.05), exitPos.z));

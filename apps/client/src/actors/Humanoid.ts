@@ -5,6 +5,7 @@ import { loadGLTF, cloneScene, normalizeHeight } from '../core/Assets';
 import { clipsFor, leadClips, type ClipName, type Pace } from '../anim/AnimLibrary';
 import type { MoveSet } from '../anim/MoveSets';
 import { mapSkeleton, type SlotMap } from '../anim/Retarget';
+import { holdPose, measureBuild, type Build } from './Seating';
 import { SWAY, Sway, drapeSkirt } from '../anim/Sway';
 import type { Look } from '../gameplay/Wardrobe';
 import { crossbodyMesh, strap, strapMaterial } from './Bags';
@@ -89,6 +90,10 @@ export class Humanoid {
   model!: THREE.Object3D;
   mixer!: THREE.AnimationMixer;
   map: SlotMap = {};
+  /** correction for a vehicle seat, run after the animation while `clip` plays (see Vehicle.sit) */
+  /** standing measurements, for fitting seats */
+  build?: Build;
+  seated?: { clip: string; fit: () => void; undo?: () => void };
   ragdoll!: Ragdoll;
   private actions = new Map<string, THREE.AnimationAction>();
   current?: THREE.AnimationAction;
@@ -133,6 +138,7 @@ export class Humanoid {
     this.map = {};
     for (const [slot, bone] of Object.entries(t.map)) { const b = byName.get(bone!.name); if (b) (this.map as any)[slot] = b; }
     if (!this.map.hips) this.map = mapSkeleton(this.model);
+    this.build = measureBuild(this.root, this.map, height);
     this.mixer = new THREE.AnimationMixer(this.model);
     for (const clip of t.clips) this.actions.set(clip.name, this.mixer.clipAction(clip));
     this.ragdoll = new Ragdoll(this.physics, this.map);
@@ -272,13 +278,18 @@ export class Humanoid {
 
   setSpeed(s: number) { if (this.current) this.current.timeScale = s; }
 
+  /** Out of a vehicle: give the bones back to the clip. */
+  unseat() { this.seated?.undo?.(); this.seated = undefined; }
+
   update(dt: number) {
     if (!this.ready) return;
     this.root.rotation.y = this.yaw;
     if (this.ragdoll.active) {
       this.ragdoll.sync();
     } else {
+      const seat = this.seated; seat?.undo?.();
       this.mixer.update(dt);
+      if (seat) { if (this.currentName === seat.clip) { seat.undo = holdPose(this.map); seat.fit(); } else this.seated = undefined; }
     }
     if (this.skirt) drapeSkirt(...this.skirt);
     for (const s of this.sways) s.update(dt);
