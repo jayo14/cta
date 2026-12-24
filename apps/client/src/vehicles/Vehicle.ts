@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { COLUMN } from './KekeModel';
+import { fitSeat, type SeatFit } from '../actors/Seating';
+import type { Humanoid } from '../actors/Humanoid';
 import { mergeByMaterial } from '../render/Batching';
 import { Physics, RAPIER, L, groups } from '../physics/Physics';
 import { PLATES } from './Plates';
@@ -21,22 +24,32 @@ export interface VehicleSpec {
   maxSteer: number; steerAtSpeed: number; latAccel: number; grip: number; rearGrip: number; handbrakeGrip: number;
   antiRoll: number; topSpeed: number;
   seat: THREE.Vector3; exitSide: number; passengerSeats: THREE.Vector3[];
+  /** exact seating, where the cabin is open enough to see it */
+  driverFit?: SeatFit; passengerFit?: (n: number) => Omit<SeatFit, 'hips'>;
 }
 
+/** Where the hips of three riders go on the keke's rear bench. */
+export const KEKE_BENCH = { rear_left: new THREE.Vector3(0.325, 0.33, -0.45), rear_center: new THREE.Vector3(0, 0.33, -0.425), rear_right: new THREE.Vector3(-0.325, 0.33, -0.45) };
+
 export const SPECS: Record<VehicleKind, VehicleSpec> = {
+  // TVS King: 1.990 m wheelbase, 1.150 m rear track, 4.00-8 tyres, 347 kg empty; the weight sits towards the engine at the back
   keke: {
-    kind: 'keke', label: 'Keke', half: [0.62, 0.35, 1.25], mass: 380, comY: -0.05,
+    kind: 'keke', label: 'Keke', half: [0.62, 0.32, 1.28], mass: 380, comY: -0.05,
     wheels: [
-      { x: 0, z: 1.05, radius: 0.22, steer: true, drive: false, rear: false },
-      { x: 0.6, z: -0.8, radius: 0.22, steer: false, drive: true, rear: true },
-      { x: -0.6, z: -0.8, radius: 0.22, steer: false, drive: true, rear: true },
+      { x: 0, z: 1.195, radius: 0.205, steer: true, drive: false, rear: false },
+      { x: 0.575, z: -0.795, radius: 0.205, steer: false, drive: true, rear: true },
+      { x: -0.575, z: -0.795, radius: 0.205, steer: false, drive: true, rear: true },
     ],
     wheelY: -0.18, suspRest: 0.22, stiffness: 30, damping: 3.2, compression: 2.2,
     engine: 1100, reverse: 500, brake: 6, drag: 1.4, rolling: 25,
     maxSteer: 0.62, steerAtSpeed: 0.07, latAccel: 7, grip: 2.2, rearGrip: 2.0, handbrakeGrip: 1.1,
     antiRoll: 0.25, topSpeed: 19,
-    seat: new THREE.Vector3(0, 0.2, 0.35), exitSide: 1,
-    passengerSeats: [new THREE.Vector3(0.35, 0.15, -0.85), new THREE.Vector3(-0.35, 0.15, -0.85), new THREE.Vector3(0, 0.15, -0.85)],
+    seat: new THREE.Vector3(0, 0.335, 0.235), exitSide: 1,
+    passengerSeats: [KEKE_BENCH.rear_left, KEKE_BENCH.rear_center, KEKE_BENCH.rear_right],
+    // measured in the model: backrest at z .095, cushion .278 high, floor -.12, underside of the roof 1.21 here and 1.24 over the bench
+    driverFit: { hips: new THREE.Vector3(0, 0.335, 0.235), feet: new THREE.Vector3(0.17, -0.12, 0.57), pitch: 0.12, roof: 1.205, grip: new THREE.Vector3(0.375, 0.45, 0.588), pivot: COLUMN.at, axis: COLUMN.axis },
+    // the outer two lie back against the bench, the middle one sits up, so three pairs of shoulders pass each other
+    passengerFit: (n) => ({ feet: new THREE.Vector3(0.085, -0.128, -0.13), pitch: n === 1 ? 0.03 : -0.21, roof: 1.21, splay: 0.03, onKnees: true }),
   },
   saloon: {
     kind: 'saloon', label: 'Saloon car', half: [0.88, 0.32, 2.25], mass: 1250, comY: -0.28,
@@ -106,6 +119,9 @@ const CAR_COLOURS = [0xc0c4c8, 0x111111, 0xf2f2f2, 0x8a1c1c, 0x1d3f6e, 0x5e6a71,
 
 /** A private car for traffic, car parks and the roadside: three in ten are Highlanders, the 2004-07 twice as common as the 2008-10. */
 export const passengerCar = (r = Math.random()): CarId => (r < 0.2 ? 'suv' : r < 0.3 ? 'suv08' : 'saloon');
+
+/** What drives by: on campus the union's kekes outnumber everything else. */
+export const trafficKind = (r = Math.random()): VehicleKind => (r < 0.6 ? 'keke' : r < 0.68 ? 'danfo' : passengerCar());
 
 export interface VehicleInput { throttle: number; brake: number; steer: number; handbrake: boolean }
 
@@ -177,12 +193,14 @@ export class Vehicle {
       this.ctrl.setWheelSideFrictionStiffness(i, 1);
     });
 
-    this.mesh = kind === 'keke' ? makeKeke() : kind === 'danfo' ? makeDanfo() : makePrivateCar(kind, color ?? CAR_COLOURS[(Math.random() * CAR_COLOURS.length) | 0], 'full', plate);
+    this.mesh = kind === 'keke' ? makeKeke(plate) : kind === 'danfo' ? makeDanfo() : makePrivateCar(kind, color ?? CAR_COLOURS[(Math.random() * CAR_COLOURS.length) | 0], 'full', plate);
     const lights = new Set([...this.mesh.headlights, ...this.mesh.taillights].map((m) => m.material as THREE.Material));
     mergeByMaterial(this.mesh.body, lights);
     for (const wm of this.mesh.wheels) mergeByMaterial(wm);
     this.root.add(this.mesh.body);
     for (const wm of this.mesh.wheels) this.root.add(wm);
+    if (this.mesh.fork) this.root.add(this.mesh.fork);
+    if (this.mesh.bar) this.root.add(this.mesh.bar);
   }
 
   get position() { const t = this.body.translation(); return _v.set(t.x, t.y, t.z).clone(); }
@@ -195,6 +213,19 @@ export class Vehicle {
   get wrecked() { return this.health <= 0; }
 
   /** World-space seat position for the driver */
+  /** Sit a person in: the driver, or passenger `n`. Lasts while their seated clip plays. */
+  sit(h: Humanoid, passenger = -1, fade = 0) {
+    const s = this.spec, at = passenger < 0 ? s.seat : s.passengerSeats[passenger], fit = passenger < 0 ? s.driverFit : s.passengerFit && { hips: at, ...s.passengerFit(passenger) };
+    this.root.add(h.root);
+    h.root.position.copy(at); h.root.position.y -= 0.55; // seated hips height
+    h.yaw = 0; h.root.rotation.set(0, 0, 0);
+    const clip = passenger < 0 ? 'Driving_Loop' : 'Sitting_Idle_Loop';
+    h.play(clip, fade);
+    if (!fit) return;
+    h.seated?.undo?.(); // seated again before the last fit was taken off: start from the clip, not from the old fit
+    h.seated = { clip, fit: () => fitSeat(h.root, h.map, this.root, fit, this.steer, at.x * (passenger < 0 ? 0 : 1), h.build) };
+    if (!fade) h.update(0); // sitting properly from the first frame, not from the next one
+  }
   seatWorld(seat = this.spec.seat) { return seat.clone().applyQuaternion(this.quaternion).add(this.position); }
   exitWorld() {
     const s = this.spec;
@@ -288,9 +319,11 @@ export class Vehicle {
       wm.rotateY(wd.steer ? this.steer : 0);
       wm.rotateX(spin);
     });
+    if (this.mesh.fork) { this.mesh.fork.position.copy(this.mesh.wheels[0].position); this.mesh.fork.rotation.y = this.steer; }
+    if (this.mesh.bar) this.mesh.bar.quaternion.setFromAxisAngle(COLUMN.axis, this.steer);
     const braking = this.input.brake > 0 && this.speed > 0.5;
     for (const tl of this.mesh.taillights) (tl.material as THREE.MeshStandardMaterial).emissiveIntensity = braking ? 4 : this.lightsOn ? 1.5 : 0.2;
-    for (const hl of this.mesh.headlights) (hl.material as THREE.MeshStandardMaterial).emissiveIntensity = this.lightsOn ? 5 : 0.2;
+    for (const hl of this.mesh.headlights) (hl.material as THREE.MeshStandardMaterial).emissiveIntensity = this.lightsOn ? 5 : (hl.material as THREE.Material).userData.off ?? 0.2;
   }
 
   /** Flip back onto wheels (used when stuck upside-down) */
