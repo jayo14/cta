@@ -25,8 +25,11 @@ export interface VehicleSpec {
   antiRoll: number; topSpeed: number;
   seat: THREE.Vector3; exitSide: number; passengerSeats: THREE.Vector3[];
   /** exact seating, where the cabin is open enough to see it */
-  driverFit?: SeatFit; passengerFit?: Omit<SeatFit, 'hips'>;
+  driverFit?: SeatFit; passengerFit?: (n: number) => Omit<SeatFit, 'hips'>;
 }
+
+/** Where the hips of three riders go on the keke's rear bench. */
+export const KEKE_BENCH = { rear_left: new THREE.Vector3(0.325, 0.33, -0.45), rear_center: new THREE.Vector3(0, 0.33, -0.425), rear_right: new THREE.Vector3(-0.325, 0.33, -0.45) };
 
 export const SPECS: Record<VehicleKind, VehicleSpec> = {
   // TVS King: 1.990 m wheelbase, 1.150 m rear track, 4.00-8 tyres, 347 kg empty; the weight sits towards the engine at the back
@@ -41,10 +44,12 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     engine: 1100, reverse: 500, brake: 6, drag: 1.4, rolling: 25,
     maxSteer: 0.62, steerAtSpeed: 0.07, latAccel: 7, grip: 2.2, rearGrip: 2.0, handbrakeGrip: 1.1,
     antiRoll: 0.25, topSpeed: 19,
-    seat: new THREE.Vector3(0, 0.36, 0.3), exitSide: 1,
-    passengerSeats: [new THREE.Vector3(0.33, 0.36, -0.46), new THREE.Vector3(-0.33, 0.36, -0.46), new THREE.Vector3(0, 0.36, -0.46)],
-    driverFit: { hips: new THREE.Vector3(0, 0.36, 0.3), feet: new THREE.Vector3(0.19, -0.035, 0.66), lean: 0.2, grip: new THREE.Vector3(0.365, 0.47, 0.585), pivot: COLUMN.at, axis: COLUMN.axis },
-    passengerFit: { feet: new THREE.Vector3(0.1, -0.035, 0) },
+    seat: new THREE.Vector3(0, 0.335, 0.235), exitSide: 1,
+    passengerSeats: [KEKE_BENCH.rear_left, KEKE_BENCH.rear_center, KEKE_BENCH.rear_right],
+    // measured in the model: backrest at z .095, cushion .278 high, floor -.12, underside of the roof 1.21 here and 1.24 over the bench
+    driverFit: { hips: new THREE.Vector3(0, 0.335, 0.235), feet: new THREE.Vector3(0.17, -0.12, 0.57), pitch: 0.12, roof: 1.205, grip: new THREE.Vector3(0.375, 0.45, 0.588), pivot: COLUMN.at, axis: COLUMN.axis },
+    // the outer two lie back against the bench, the middle one sits up, so three pairs of shoulders pass each other
+    passengerFit: (n) => ({ feet: new THREE.Vector3(0.085, -0.128, -0.13), pitch: n === 1 ? 0.03 : -0.21, roof: 1.21, splay: 0.03, onKnees: true }),
   },
   saloon: {
     kind: 'saloon', label: 'Saloon car', half: [0.88, 0.32, 2.25], mass: 1250, comY: -0.28,
@@ -210,15 +215,16 @@ export class Vehicle {
   /** World-space seat position for the driver */
   /** Sit a person in: the driver, or passenger `n`. Lasts while their seated clip plays. */
   sit(h: Humanoid, passenger = -1, fade = 0) {
-    const s = this.spec, at = passenger < 0 ? s.seat : s.passengerSeats[passenger], fit = passenger < 0 ? s.driverFit : s.passengerFit && { hips: at, ...s.passengerFit };
+    const s = this.spec, at = passenger < 0 ? s.seat : s.passengerSeats[passenger], fit = passenger < 0 ? s.driverFit : s.passengerFit && { hips: at, ...s.passengerFit(passenger) };
     this.root.add(h.root);
     h.root.position.copy(at); h.root.position.y -= 0.55; // seated hips height
     h.yaw = 0; h.root.rotation.set(0, 0, 0);
     const clip = passenger < 0 ? 'Driving_Loop' : 'Sitting_Idle_Loop';
     h.play(clip, fade);
     if (!fit) return;
-    const f = passenger < 0 ? fit : { ...fit, feet: fit.feet.clone().add(new THREE.Vector3(0, 0, at.z + 0.46)) };
-    h.seated = { clip, fit: () => fitSeat(h.root, h.map, this.root, f, this.steer, at.x * (passenger < 0 ? 0 : 1)) };
+    h.seated?.undo?.(); // seated again before the last fit was taken off: start from the clip, not from the old fit
+    h.seated = { clip, fit: () => fitSeat(h.root, h.map, this.root, fit, this.steer, at.x * (passenger < 0 ? 0 : 1), h.build) };
+    if (!fade) h.update(0); // sitting properly from the first frame, not from the next one
   }
   seatWorld(seat = this.spec.seat) { return seat.clone().applyQuaternion(this.quaternion).add(this.position); }
   exitWorld() {
@@ -317,7 +323,7 @@ export class Vehicle {
     if (this.mesh.bar) this.mesh.bar.quaternion.setFromAxisAngle(COLUMN.axis, this.steer);
     const braking = this.input.brake > 0 && this.speed > 0.5;
     for (const tl of this.mesh.taillights) (tl.material as THREE.MeshStandardMaterial).emissiveIntensity = braking ? 4 : this.lightsOn ? 1.5 : 0.2;
-    for (const hl of this.mesh.headlights) (hl.material as THREE.MeshStandardMaterial).emissiveIntensity = this.lightsOn ? 5 : 0.2;
+    for (const hl of this.mesh.headlights) (hl.material as THREE.MeshStandardMaterial).emissiveIntensity = this.lightsOn ? 5 : (hl.material as THREE.Material).userData.off ?? 0.2;
   }
 
   /** Flip back onto wheels (used when stuck upside-down) */

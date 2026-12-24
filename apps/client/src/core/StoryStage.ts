@@ -107,7 +107,7 @@ export class StoryStage {
     a.body = w.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(a.at.x, 0.9, a.at.z));
     w.createCollider(RAPIER.ColliderDesc.capsule(0.6, 0.28).setCollisionGroups(groups(L.PROP, ALL)), a.body);
   }
-  private unseat(a: Actor) { if (a.vehicle) { a.vehicle = undefined; a.h.root.removeFromParent(); } }
+  private unseat(a: Actor) { if (a.vehicle) { a.vehicle = undefined; a.h.unseat(); a.h.root.removeFromParent(); } }
   dismiss(who: string) {
     const a = this.actors.get(who); this.actors.delete(who);
     if (a) { this.solid(a, false); this.unseat(a); a.h.dispose(); }
