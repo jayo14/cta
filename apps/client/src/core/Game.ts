@@ -809,6 +809,7 @@ export class Game {
         const si = this.securityDrivers.indexOf(drv); if (si >= 0) this.securityDrivers.splice(si, 1);
       }
       if (old) { old.dispose(); }
+      void this.ridersRun(v, drv?.clear() ?? 0);
       this.jackedDriver(v);
       this.crime('carjack', v.position);
       this.hud.subtitle('You', pick(['Comot! This keke na my own now.', 'Oya come down!', 'Sorry o, emergency!']), 2500, '#7ee081');
@@ -830,6 +831,17 @@ export class Game {
     npc.humanoid.root.position.copy(npc.body.feet);
     const side = new THREE.Vector3(1, 0, 0).applyQuaternion(v.quaternion);
     npc.ragdoll(side.clone().multiplyScalar(2), side.multiplyScalar(60).setY(30));
+  }
+
+  /** The people on the back bench jump out on both sides and run. */
+  private async ridersRun(v: Vehicle, n: number) {
+    for (let i = 0; i < n; i++) {
+      const at = v.seatWorld(new THREE.Vector3((i % 2 ? 1 : -1) * (v.spec.half[0] + 0.7), 0, -0.4 - i * 0.35));
+      const npc = new NPC(this.physics, new THREE.Vector3(at.x, 0.05, at.z));
+      npc.onPunchPlayer = (m) => this.npcPunchPlayer(m);
+      if (!(await npc.init())) { npc.dispose(); continue; }
+      this.npcs.push(npc); this.scene.add(npc.humanoid.root); npc.panic(v.position);
+    }
   }
 
   // ------------------------------------------------------------------ guns
