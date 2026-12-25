@@ -3,6 +3,7 @@ import type { Settings } from '../core/Settings';
 import { SettingsPanel } from './SettingsPanel';
 import { startTips } from './LoadingTips';
 import { LOGO } from './logo';
+import { Ident, IDENT } from './Ident';
 import { BANNERS, COVER, TILES, art } from './titleArt';
 
 export interface Choice { gender: 'male' | 'female'; save?: SaveData }
@@ -26,16 +27,18 @@ export class Front {
   readonly el = document.createElement('div');
   private pct = 0;
   private tips?: { stop: () => void };
+  private ident?: Ident;
 
   constructor(private settings: Settings) {
     this.el.id = 'front';
     document.body.append(this.el);
   }
 
-  loading() {
-    const n = BANNERS.length;
+  /** `studio`: open with the studio logo, and hold the first banner back until it parts. */
+  loading(studio = false) {
+    const n = BANNERS.length, wait = studio ? IDENT.open - 0.7 : 0;
     this.el.innerHTML = `<div class="f-banners" style="--n:${n}">${BANNERS.map((b, i) => `
-      <div class="f-banner${b.figure ? '' : ' whole'}" style="animation-duration:${n * HOLD}s;animation-delay:${i * HOLD}s">
+      <div class="f-banner${b.figure ? '' : ' whole'}" style="animation-duration:${n * HOLD}s;animation-delay:${wait + i * HOLD}s">
         <div class="f-frame"><img src="${art(b.back)}" alt=""></div>
         ${b.figure ? `<img class="f-fig" style="left:${b.x ?? 50}%" src="${art(b.figure)}" alt="">` : ''}
       </div>`).join('')}</div>${logo}
@@ -49,6 +52,8 @@ export class Front {
     css.textContent = `@keyframes f-turn { 0% { opacity: 0 } ${fade}% { opacity: 1 } ${show}% { opacity: 1 } ${show + fade}% { opacity: 0 } 100% { opacity: 0 } }`;
     this.el.append(css);
     this.tips = startTips(this.q('#loading-tip'), 7000);
+    if (studio) this.ident = new Ident(this.el, this.settings.get('volMaster') * this.settings.get('volUI'),
+      (left) => { for (const a of this.q('.f-banners').getAnimations({ subtree: true })) if (a instanceof CSSAnimation && a.animationName === 'f-turn') a.currentTime = Number(a.currentTime) + left * 1000; });
   }
 
   private q<T extends HTMLElement = HTMLElement>(s: string) { return this.el.querySelector(s) as T; }
@@ -62,6 +67,9 @@ export class Front {
   fail(why: string) { this.el.className = ''; if (!this.q('#f-step')) this.loading(); this.q('#f-step').textContent = 'Failed to load: ' + why; this.el.classList.add('failed'); }
 
   /** The world is built: offer START, and leave the banners turning until it is taken. */
+  /** Resolves when the studio logo has cleared the screen. */
+  opened() { return this.ident?.done ?? Promise.resolve(); }
+
   started(): Promise<void> {
     this.progress('Campus is open', 100); this.el.classList.add('ready');
     const b = this.q<HTMLButtonElement>('.f-start'); b.hidden = false; b.focus();
