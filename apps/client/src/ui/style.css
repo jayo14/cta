@@ -105,6 +105,53 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px 2px; border-radi
 @media (max-width: 900px) { .f-note { left: 12px; width: auto; bottom: 6px; font-size: 10px; line-height: 1.2; text-align: center; } .f-menu { bottom: 36px; } #loading-tip { display: none; } }
 @media (prefers-reduced-motion: reduce) { .f-frame img, .f-tile .f-back { animation: none; } .f-fig { animation: none; transform: translateX(-50%); } }
 
+/* ---------- the studio logo (Ident.ts); times match IDENT there: brackets meet at 1.45 s, doors open at 4.3 s ---------- */
+.ident { --u: min(1vw, 1.7778vh); --hot: #ff4a1c; --pale: #fff2e2; --dark: #15100e; position: absolute; inset: 0; z-index: 9; overflow: hidden; transition: opacity .2s; }
+.ident.skipped { opacity: 0; pointer-events: none; }
+.id-half { position: absolute; inset: 0; overflow: hidden; background: var(--dark); will-change: transform; animation: id-door .62s 4.3s cubic-bezier(.7, 0, .3, 1) both; }
+.id-half.left { --to: -57%; clip-path: polygon(0 0, 54.1% 0, 46.1% 100%, 0 100%); }
+.id-half.right { --to: 57%; clip-path: polygon(54% 0, 100% 0, 100% 100%, 46% 100%); }
+@keyframes id-door { to { transform: translateX(var(--to)); } }
+.id-shake, .id-push, .id-lift { position: absolute; inset: 0; }
+.id-shake { inset: -2%; animation: id-shake .42s 1.45s linear; }
+@keyframes id-shake { 0% { transform: translate(0, 0); } 14% { transform: translate(-.9%, .8%); } 30% { transform: translate(.7%, -.6%); } 48% { transform: translate(-.45%, -.3%); } 68% { transform: translate(.25%, .2%); } 100% { transform: none; } }
+.id-push { animation: id-push 3.4s 1.45s linear both; }
+@keyframes id-push { from { transform: scale(1); } to { transform: scale(1.045); } }
+.id-lift { animation: id-lift .5s 1.85s cubic-bezier(.6, 0, .2, 1) backwards; }
+@keyframes id-lift { from { transform: translateY(calc(var(--u) * 6.6)); } }
+.id-flood { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 20); height: calc(var(--u) * 20); margin: calc(var(--u) * -10); border-radius: 50%; background: var(--hot); transform: scale(16); animation: id-flood .34s 1.45s cubic-bezier(.2, .7, .3, 1) backwards; }
+@keyframes id-flood { from { transform: scale(0); } }
+.id-ghost { position: absolute; inset: 0; animation: id-in .5s 1.6s backwards; }
+.id-ghost svg { position: absolute; top: calc(50% - var(--u) * 42); height: calc(var(--u) * 84); fill: #f03f12; animation: id-ghost 3.4s 1.5s cubic-bezier(.1, .7, .4, 1) backwards; }
+.id-ghost svg:first-child { right: calc(50% + var(--u) * 13); --from: 34%; }
+.id-ghost svg:last-child { left: calc(50% + var(--u) * 13); --from: -34%; }
+@keyframes id-ghost { from { transform: translateX(var(--from)); } }
+@keyframes id-in { from { opacity: 0; } }
+.id-shield { position: absolute; left: calc(50% - var(--u) * 10.4); top: calc(50% - var(--u) * 19); width: calc(var(--u) * 20.8); fill: var(--dark); animation: id-slam .24s 1.37s cubic-bezier(.5, 0, .9, .6) backwards; }
+@keyframes id-slam { from { opacity: 0; transform: scale(2.1); } 40% { opacity: 1; } }
+.id-br { position: absolute; top: calc(50% - var(--u) * 15); height: calc(var(--u) * 15.4); width: calc(var(--u) * 8.14); overflow: visible; }
+.id-gt { left: calc(50% - var(--u) * 6.16); fill: var(--pale); --x: 38; --back: 41; }
+.id-lt { left: calc(50% - var(--u) * 1.98); fill: var(--hot); --x: -38; --back: -41; }
+.id-br { animation: id-pop .18s .12s ease-out backwards, id-cross 1.33s .12s backwards; }
+@keyframes id-pop { from { opacity: 0; } }
+@keyframes id-cross { 0%, 74% { transform: translateX(calc(var(--u) * var(--x))) scale(.5); animation-timing-function: ease-out; } 86% { transform: translateX(calc(var(--u) * var(--back))) scale(.53); animation-timing-function: cubic-bezier(.6, 0, 1, .7); } 100% { transform: none; } }
+.id-spark { position: absolute; left: 50%; top: calc(50% - var(--u) * 7.3); width: 0; height: 0; transform: rotate(var(--a)); }
+.id-spark b { position: absolute; left: 0; top: calc(var(--u) * -.35); width: calc(var(--u) * 3.4); height: calc(var(--u) * .7); background: var(--pale); clip-path: polygon(0 50%, 70% 0, 100% 50%, 70% 100%); opacity: 0; animation: id-spark .5s 1.45s cubic-bezier(.1, .8, .3, 1); }
+@keyframes id-spark { 0% { opacity: 1; transform: translateX(calc(var(--u) * 5)); } 55% { opacity: 1; } 100% { opacity: 0; transform: translateX(calc(var(--u) * var(--r))) scaleX(.2); } }
+.id-type, .id-name, .id-pres { position: absolute; left: 0; right: 0; display: flex; justify-content: center; line-height: 0; }
+.id-type svg, .id-name svg, .id-pres svg { height: 1.08em; display: block; overflow: visible; }
+.id-type { top: calc(50% - var(--u) * 3.9); font-size: calc(var(--u) * 7.6); fill: var(--pale); opacity: 0; animation: id-word 1.45s linear; }
+@keyframes id-word { 0%, 86% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.6, 0, 1, .7); } 99% { opacity: 1; } 100% { opacity: 0; transform: scaleX(0); } }
+.id-type span { animation: id-key .01s calc(.26s + var(--i) * 65ms) linear backwards; }
+@keyframes id-key { from { opacity: 0; } to { opacity: 1; } }
+.id-name { top: calc(50% + var(--u) * 6.4); font-size: calc(var(--u) * 7); fill: var(--pale); }
+.id-name span { overflow: hidden; }
+.id-name svg { animation: id-rise .42s calc(1.98s + var(--i) * 24ms) cubic-bezier(.15, .85, .3, 1) backwards; }
+@keyframes id-rise { from { transform: translateY(104%); } }
+.id-pres { top: calc(50% + var(--u) * 16); font-size: calc(var(--u) * 1.9); fill: var(--dark); gap: .5em; }
+.id-pres span { animation: id-in .3s calc(2.55s + var(--i) * 40ms) backwards; }
+@media (prefers-reduced-motion: reduce) { .ident *, .ident .id-half { animation: none; } .ident { animation: id-in .4s backwards; } }
+
 /* ---------- in-game HUD ---------- */
 /* visible by default: the menus and loading overlay sit above it (z-index 50) */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
