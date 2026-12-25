@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { makeCar, type CarId, type Detail } from './CarModels';
+import { LIVERY, makeCar, type CarId, type Detail } from './CarModels';
 import { makeTvsKing, UNION_BLUE } from './KekeModel';
 
 /** Procedurally built vehicle meshes. Forward is +Z, left is +X. Origin = chassis centre. */
@@ -115,7 +115,7 @@ export function makeWheel(radius: number, width: number, rimColor = 0xa9adb0) {
 }
 
 /** Any private car. Without its file the hand-built saloon stands in, as it does for the car parks. */
-export const makePrivateCar = (kind: CarId, color: number, detail: Detail = 'full', plate?: number): VehicleMesh => makeCar(kind, color, detail, plate) ?? makeSaloon(color, detail, plate);
+export const makePrivateCar = (kind: CarId, color: number, detail: Detail = 'full', plate?: number): VehicleMesh => makeCar(kind, LIVERY[kind] ?? color, detail, plate) ?? makeSaloon(LIVERY[kind] ?? color, detail, plate);
 
 /** Everyday three-box saloon, late-1990s proportions. */
 export function makeSaloon(color: number, detail: Detail = 'full', plate?: number): VehicleMesh {

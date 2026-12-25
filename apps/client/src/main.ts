@@ -14,7 +14,7 @@ import '@fontsource/inter/700.css';
 
 /** The largest files the campus needs, fetched into the browser's cache while the studio logo plays. */
 const EARLY = ['anim/AnimationLibrary_Godot_Standard.gltf', 'anim/AnimationLibrary_Godot_Standard.bin', 'characters/protagonist/male.glb', 'characters/protagonist/female.glb',
-  'vehicles/highlander.glb', 'vehicles/highlander08.glb', 'vehicles/camry_big_daddy.glb', 'vehicles/keke.glb', 'audio/ambience.ogg'];
+  'vehicles/highlander.glb', 'vehicles/highlander08.glb', 'vehicles/camry_big_daddy.glb', 'vehicles/keke.glb', 'vehicles/korope.glb', 'audio/ambience.ogg'];
 const settings = new Settings();
 const urlQ = new URLSearchParams(location.search).get('q') as Quality | null;
 const validQ = urlQ === 'low' || urlQ === 'medium' || urlQ === 'high' ? urlQ : null;

@@ -17,6 +17,8 @@ interface WheelDef { x: number; z: number; radius: number; steer: boolean; drive
 export interface VehicleSpec {
   kind: VehicleKind; label: string;
   half: [number, number, number];       // chassis collider half-extents
+  /** upper body collider: half-extents, then its centre's height and z; by default a saloon's cabin */
+  cabin?: [number, number, number, number, number];
   mass: number; comY: number;           // centre of mass height offset
   wheels: WheelDef[]; wheelY: number; suspRest: number;
   stiffness: number; damping: number; compression: number;
@@ -98,6 +100,22 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     seat: new THREE.Vector3(0.38, 0.08, -0.1), exitSide: 1,
     passengerSeats: [new THREE.Vector3(-0.38, 0.08, -0.1), new THREE.Vector3(0.38, 0.08, -1.0), new THREE.Vector3(-0.38, 0.08, -1.0)],
   },
+  // Korope: a Suzuki Every van, 2.350 m wheelbase, 1.290 m track, 145R12 tyres, 660 cc and about 830 kg: light, narrow and tall
+  korope: {
+    kind: 'korope', label: 'Korope', half: [0.7, 0.34, 1.7], mass: 830, comY: -0.16, cabin: [0.62, 0.48, 1.3, 0.76, -0.4],
+    wheels: [
+      { x: 0.645, z: 1.175, radius: 0.262, steer: true, drive: false, rear: false },
+      { x: -0.645, z: 1.175, radius: 0.262, steer: true, drive: false, rear: false },
+      { x: 0.645, z: -1.175, radius: 0.262, steer: false, drive: true, rear: true },
+      { x: -0.645, z: -1.175, radius: 0.262, steer: false, drive: true, rear: true },
+    ],
+    wheelY: -0.1, suspRest: 0.3, stiffness: 30, damping: 3.4, compression: 2.4,
+    engine: 2500, reverse: 1300, brake: 14, drag: 0.6, rolling: 40,
+    maxSteer: 0.62, steerAtSpeed: 0.055, latAccel: 7, grip: 2.2, rearGrip: 2.05, handbrakeGrip: 1.0,
+    antiRoll: 0.7, topSpeed: 30,
+    seat: new THREE.Vector3(0.33, 0.22, 0.47), exitSide: 1,
+    passengerSeats: [new THREE.Vector3(-0.33, 0.22, 0.47), new THREE.Vector3(0.33, 0.35, -0.68), new THREE.Vector3(-0.33, 0.35, -0.68)],
+  },
   danfo: {
     kind: 'danfo', label: 'Danfo', half: [1.0, 0.55, 2.6], mass: 2300, comY: -0.15,
     wheels: [
@@ -120,8 +138,8 @@ const CAR_COLOURS = [0xc0c4c8, 0x111111, 0xf2f2f2, 0x8a1c1c, 0x1d3f6e, 0x5e6a71,
 /** A private car for traffic, car parks and the roadside: three in ten are Highlanders, the 2004-07 twice as common as the 2008-10. */
 export const passengerCar = (r = Math.random()): CarId => (r < 0.2 ? 'suv' : r < 0.3 ? 'suv08' : 'saloon');
 
-/** What drives by: on campus the union's kekes outnumber everything else. */
-export const trafficKind = (r = Math.random()): VehicleKind => (r < 0.6 ? 'keke' : r < 0.68 ? 'danfo' : passengerCar());
+/** What drives by: on campus the union's kekes outnumber everything else, and very few of its shuttles are koropes. */
+export const trafficKind = (r = Math.random()): VehicleKind => (r < 0.6 ? 'keke' : r < 0.63 ? 'korope' : r < 0.71 ? 'danfo' : passengerCar());
 
 export interface VehicleInput { throttle: number; brake: number; steer: number; handbrake: boolean }
 
@@ -168,8 +186,9 @@ export class Vehicle {
       this.body,
     );
     // Upper body volume (cabin) so cars stack and roll over believably
+    const cab = s.cabin ?? [s.half[0] * 0.85, s.half[1] * 0.9, s.half[2] * 0.55, s.half[1] * 1.6, -s.half[2] * 0.1];
     w.createCollider(
-      RAPIER.ColliderDesc.cuboid(s.half[0] * 0.85, s.half[1] * 0.9, s.half[2] * 0.55).setTranslation(0, s.half[1] * 1.6, -s.half[2] * 0.1)
+      RAPIER.ColliderDesc.cuboid(cab[0], cab[1], cab[2]).setTranslation(0, cab[3], cab[4])
         .setDensity(0).setFriction(0.3).setCollisionGroups(groups(L.VEHICLE, L.WORLD | L.VEHICLE | L.RAGDOLL | L.PROP)),
       this.body,
     );
