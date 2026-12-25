@@ -18,6 +18,7 @@ Say this honestly whenever it matters. Update the table when it changes.
 | Small hard prop | One built (jerrycan), textures baked. A small jagged ring under the cap remained. |
 | Other saloons (Corolla, Camry 2007-11, Accord) | Same method, not yet done. |
 | Keke | One built: TVS King, from five factory pictures at known sizes, with its own body code (`cars/keke-tvs-king/`). Outline error 10-13 mm on average from the side, front and back, 23 mm at the front corner (84 mm at worst, a mirror). Fork and handlebar steer, driver holds the bars. In the game as the campus shuttle. |
+| Small van | One built: Suzuki Every 1999-2001 (the korope), from three photos of one van with factory length, wheelbase and track (`cars/every-1999/`). Body outline before the details went on: 3 to 4 mm on average in each photo, 15 mm at worst. In the game as the rare campus shuttle. |
 | Danfo, okada, buildings | Not yet done. They need their own body code; `carbody.py` only describes a saloon. |
 | Doors, steering and other vehicle rigging | Not yet done. Wheels are separate and already turn and steer in the game. |
 | People | Do not model people here. The user makes them with a generator (Tripo or Meshy). |
@@ -70,6 +71,9 @@ This gives a much better car than one photo. Start by copying `cars/highlander-2
 - Glass does not block daylight when testing which way faces point.
 - Weld seams before simplifying, or panels tear apart.
 - Where two panels of a skin meet, give both the same row points. Different points leave slits that show black against the liner.
+- For a boxy body, start from `cars/every-1999/`: flat panels met by rounded corners (`skin.py`), fitted together with the cameras (`fit.py`), and outlines kept as photo pixels in `trace.py`. `tools/kit.py` holds the small solids.
+- Points that fall exactly on the centre line are dropped as "on the border". Put them in the sheet's outline, or the middle of the roof gets a pinched dimple.
+- Panels the builder already turned the right way carry a `sure` mark, and `game.py` leaves them alone. Guessing by daylight turns panels under a gutter or a door lock inside out.
 - `raw()` in the keke's `build.py` takes `ref`, a point the faces must turn away from. The game draws front faces only, so a part that looks fine in Blender can vanish there.
 - For open vehicles, seat the driver with `driverFit` in `Vehicle.ts` (hips, feet, hand grip, measured from the model). Check a male and a female lead.
 - Use plain badges, not maker logos. The game letters each car's plate itself (`Plates.ts`) on the model's blank ones, with made-up numbers.
