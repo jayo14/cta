@@ -12,6 +12,9 @@ import '@fontsource/inter/400.css';
 import '@fontsource/inter/600.css';
 import '@fontsource/inter/700.css';
 
+/** The largest files the campus needs, fetched into the browser's cache while the studio logo plays. */
+const EARLY = ['anim/AnimationLibrary_Godot_Standard.gltf', 'anim/AnimationLibrary_Godot_Standard.bin', 'characters/protagonist/male.glb', 'characters/protagonist/female.glb',
+  'vehicles/highlander.glb', 'vehicles/highlander08.glb', 'vehicles/camry_big_daddy.glb', 'vehicles/keke.glb', 'audio/ambience.ogg'];
 const settings = new Settings();
 const urlQ = new URLSearchParams(location.search).get('q') as Quality | null;
 const validQ = urlQ === 'low' || urlQ === 'medium' || urlQ === 'high' ? urlQ : null;
@@ -20,7 +23,10 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const front = new Front(settings);
   const progress = (t: string) => front.progress(t);
-  front.loading();
+  front.loading(!params.has('autostart'));
+  // the logo gets the page to itself; meanwhile the largest files come down, so the wait is not wasted
+  if (!params.has('autostart')) for (const f of EARLY) void fetch(`/assets/${f}`).then((r) => r.arrayBuffer()).catch(() => {});
+  await front.opened();
   const game = new Game(document.getElementById('app')!, validQ ?? settings.get('quality'), settings);
   game.urlQuality = validQ;
   game.playOpening = !params.has('autostart') || params.has('opening');
