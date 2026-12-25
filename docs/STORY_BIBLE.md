@@ -18,15 +18,8 @@ It is the first semester after LASPOTECH became LASUSTECH. Everything has a new 
 | **Mr. Bello** | Bursary officer at the centre of the fees scandal | Smooth, never in his office |
 | **Security Chief Ojo** | Head of campus security | Strict, tired, secretly decent |
 
-## Act structure (100L → graduation)
-
-| Act | Level | Arc | Key set pieces (real locations) |
-|---|---|---|---|
-| 1. Jambite | 100L, first semester | Survive orientation, find your name on the list, get housed, learn the hustle | Main gate arrival; Library notice board; hostel allocation; cafeteria |
-| 2. Sapa | 100L, second semester | Fees deadline; meet Chairman; first big job goes wrong | Bursary queue; okada park chase; generator heist |
-| 3. Wahala | 200L | The protagonists' paths cross; they discover the fees fraud | Senate building break-in; ICT Centre portal hack (Amaka); danfo pursuit on the Sagamu road (Tobi) |
-| 4. Clearance | 300L–400L | Expose Mr. Bello without getting expelled; choose between Chairman and Chief Ojo | Convocation-ground standoff; a final exam during a power cut |
-| 5. Sign-out | Final | Graduation day: a "white shirt" signing ceremony, with an ending shaped by your choices | Sign-out run across campus; gate finale |
+## The full story
+The complete blueprint for all four years is in [`story/`](story/README.md): characters, calendar, shared events, both campaigns, choices and endings. It replaces the earlier five-act caper outline (heists, a break-in, a portal hack). Where this page and `story/` disagree, `story/` is right. This page records what is **built**.
 
 ## Opening scenes
 Each new game opens at West Gate 1 and runs for about 85 seconds (`src/gameplay/Openings.ts`; Enter or Space skips it).
@@ -52,7 +45,7 @@ Act 1 is in `apps/client/src/gameplay/Act1.ts`. Six missions each; the fourth is
 | 5 | **No Record** | The portal has lost your fees. Follow the Plug and find the list. | Show Chief Ojo, or pay the Plug ₦5,000 (the invigilator then watches you closely) |
 | 6 | **First Semester** | Three classes, then the CBT exam. A failed exam costs a ₦2,000 resit. Ends on a text from "Chairman". | |
 
-**Threads left open for Act 2:** "ext. 114" on the list, Mr. Bello who is never on seat, whether Chief Ojo is honest, and who Chairman is. The flags `toldOjo`, `paidPlug`, `settledPorter`, `helpedPorter` and `handout` are saved for later missions to use.
+**Threads left open for Year 1, second semester:** "ext. 114" on the list, Mr. Bello who is never on seat, whether Chief Ojo is honest, and who Chairman is. The flags `toldOjo`, `paidPlug`, `settledPorter`, `helpedPorter` and `handout` are saved for later missions to use.
 
 **Invented:** the timetable, lecturers, rooms and every person here. Course codes follow the national 100-level pattern. None of it is LASUSTECH's real schedule or staff.
 
