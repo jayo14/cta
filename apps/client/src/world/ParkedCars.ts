@@ -60,7 +60,7 @@ export function layoutBays(ring: V2[], isFree: (x: number, z: number) => boolean
 }
 
 /** Chassis centre height of each car resting on its wheels (from Vehicle SPECS: wheelY and a settled suspension). */
-const CHASSIS_Y: Record<CarId, number> = { saloon: 0.66, suv: 0.74, suv08: 0.74 };
+const CHASSIS_Y: Record<CarId, number> = { saloon: 0.66, suv: 0.74, suv08: 0.74, korope: 0.58 };
 
 const LOW_PAINT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.3 });
 /** A ~150-triangle box car for parked cars beyond MID metres. */

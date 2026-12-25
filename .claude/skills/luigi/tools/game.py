@@ -15,14 +15,15 @@ def split():
 def face_out(objs,scene):
     """Turn every face to the side that sees daylight, so the game can draw one side only. scene: all objects as they stand on the car."""
     import numpy as np; from mathutils.bvhtree import BVHTree; from mathutils import Vector
-    V=[];F=[]
+    V=[];F=[]                                                                # glass lets light through; chrome bits are too small to tell which way the panel under them faces
     for o,off in scene:
-        b=len(V); V+=[v.co+off for v in o.data.vertices]; clear={k for k,m in enumerate(o.data.materials) if m.name in('glass','lens')}; F+=[[b+i for i in p.vertices] for p in o.data.polygons if p.material_index not in clear]
+        b=len(V); V+=[v.co+off for v in o.data.vertices]; clear={k for k,m in enumerate(o.data.materials) if m.name in('glass','lens','chrome')}; F+=[[b+i for i in p.vertices] for p in o.data.polygons if p.material_index not in clear]
     bvh=BVHTree.FromPolygons(V,F); rng=np.random.default_rng(1); D=rng.normal(size=(40,3)); D[:,2]=np.abs(D[:,2])*.9-.15; D/=np.linalg.norm(D,axis=1,keepdims=True); D=[Vector(d) for d in D]; total=0
     for o,off in objs:
-        me=o.data; cn=[Vector(c.vector) for c in me.corner_normals]; keep={}; flips=[];
+        me=o.data; cn=[Vector(c.vector) for c in me.corner_normals]; keep={}; flips=[]; sure=me.attributes.get('sure'); sure=[d.value for d in sure.data] if sure else None      # 'sure': faces the builder already turned the right way
         for p in me.polygons:
             keep[p.index]={me.loops[l].vertex_index:cn[l] for l in p.loop_indices}; n=p.normal; c=p.center+off; s=[0,0]
+            if sure and sure[p.index]: continue
             for d in D:
                 k=n.dot(d)
                 if abs(k)<.08: continue

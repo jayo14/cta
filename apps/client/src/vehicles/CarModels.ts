@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { loadGLTF } from '../core/Assets';
 import type { VehicleMesh } from './VehicleModels';
+import { UNION_BLUE } from './KekeModel';
 import { makePlates, plateSpots, type PlateSpot } from './Plates';
 
 /**
@@ -8,10 +9,15 @@ import { makePlates, plateSpots, type PlateSpot } from './Plates';
  * forward +Z, left +X, origin at chassis height. `parked` is the same car at about a quarter of the triangles,
  * `far` a shell of about a thousand for cars across the car park.
  */
-export const CARS = { saloon: 'assets/vehicles/camry_big_daddy', suv: 'assets/vehicles/highlander', suv08: 'assets/vehicles/highlander08' } as const;
+export const CARS = { saloon: 'assets/vehicles/camry_big_daddy', suv: 'assets/vehicles/highlander', suv08: 'assets/vehicles/highlander08', korope: 'assets/vehicles/korope' } as const;
 export type CarId = keyof typeof CARS;
 export type Detail = 'full' | 'parked' | 'far';
 export const FILE: Record<Detail, string> = { full: '', parked: '_parked', far: '_far' };
+/** The files a car comes in. Koropes only ever drive or wait at a gate, never in a car-park bay, so they need no lighter copies. */
+export const filesOf = (id: CarId): string[] => (id === 'korope' ? [FILE.full] : Object.values(FILE)).map((v) => `${CARS[id]}${v}.glb`);
+/** Koropes, like kekes, wear one livery: the campus blue over mid grey. */
+export const LIVERY: Partial<Record<CarId, number>> = { korope: UNION_BLUE };
+const SKIRT_GREY = 0x868a8e;
 const loaded = new Map<string, { body: THREE.Mesh[]; wheel: THREE.Mesh[]; plates: PlateSpot[] }>();
 
 export function registerCar(key: string, scene: THREE.Object3D) {
@@ -23,9 +29,9 @@ export function registerCar(key: string, scene: THREE.Object3D) {
 
 /** Load every car file. A missing file is not an error: the hand-built saloon stands in for it. */
 export async function loadCars() {
-  await Promise.all((Object.keys(CARS) as CarId[]).flatMap((id) => Object.values(FILE).map(async (v) => {
-    const g = await loadGLTF(`${import.meta.env?.BASE_URL ?? '/'}${CARS[id]}${v}.glb`);
-    if (g) registerCar(id + v, g.scene);
+  await Promise.all((Object.keys(CARS) as CarId[]).flatMap((id) => filesOf(id).map(async (f) => {
+    const g = await loadGLTF(`${import.meta.env?.BASE_URL ?? '/'}${f}`);
+    if (g) registerCar(id + f.slice(CARS[id].length, -4), g.scene);
   })));
 }
 
@@ -45,8 +51,10 @@ export function makeCar(id: CarId, color: number, detail: Detail = 'full', plate
       : new THREE.MeshPhysicalMaterial({ color: 0x0d1216, roughness: 0.06, metalness: 0.1, transparent: true, opacity: detail === 'parked' ? 0.93 : 0.88 }),
     lens: new THREE.MeshPhysicalMaterial({ color: 0xe8eef2, roughness: 0.04, transparent: true, opacity: 0.16, clearcoat: 1, depthWrite: false }),
     bowl: lamp(0xa9aeb2, 0.35, 0.9, 0xfff4d6), tail: lamp(0xc1121f, 0.15),
+    // the second colour of a two-tone car: the grey skirts of the campus koropes
+    grey: new THREE.MeshPhysicalMaterial({ color: SKIRT_GREY, roughness: 0.55, specularIntensity: 0.6, clearcoat: 0.3, clearcoatRoughness: 0.3 }),
   };
-  own.paint.userData.exact = true;
+  own.paint.userData.exact = own.grey.userData.exact = true;
   const headlights: THREE.Mesh[] = [], taillights: THREE.Mesh[] = [];
   const copy = (m: THREE.Mesh) => {
     const name = (m.material as THREE.Material).name, o = new THREE.Mesh(m.geometry, own[name] ?? m.material);
