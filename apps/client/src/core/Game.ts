@@ -49,6 +49,7 @@ import { road } from '../vehicles/Drive';
 import { Wanted, type Crime } from '../gameplay/Wanted';
 import { loadAnimSource } from '../anim/AnimLibrary';
 import { writeSave, type SaveData } from '../gameplay/Save';
+import { FIRST_DAY, later, longDate, shortDate } from './Calendar';
 import { clamp, pick, rand } from './math';
 
 interface Pickup { mesh: THREE.Object3D; value: number; t: number }
@@ -177,7 +178,7 @@ export class Game {
     const at = new THREE.Vector3(...d.pos);
     this.player.respawn(at, this.scene);
     this.player.health = Math.max(30, d.health);
-    this.lastHour = d.time; this.outfit = d.outfit ?? 0; { const c = CARRIES[this.gender], mine = (d.bags ?? c.owned).filter((b): b is BagKind => c.all.includes(b as BagKind)); this.bags = mine; this.bag = d.bag === undefined ? c.worn : mine.find((b) => b === d.bag) ?? null; if (d.laptops) { this.laptops = d.laptops.filter((l): l is LaptopKind => l in LAPTOPS); this.laptop = this.laptops.find((l) => l === d.laptop) ?? null; } this.packed = d.packed ?? true; } this.stash = d.stash ?? 0; this.day = d.day ?? 0; this.ammoDay = d.ammoDay;
+    this.lastHour = d.time; this.outfit = d.outfit ?? 0; { const c = CARRIES[this.gender], mine = (d.bags ?? c.owned).filter((b): b is BagKind => c.all.includes(b as BagKind)); this.bags = mine; this.bag = d.bag === undefined ? c.worn : mine.find((b) => b === d.bag) ?? null; if (d.laptops) { this.laptops = d.laptops.filter((l): l is LaptopKind => l in LAPTOPS); this.laptop = this.laptops.find((l) => l === d.laptop) ?? null; } this.packed = d.packed ?? true; } this.stash = d.stash ?? 0; this.day = d.day ?? FIRST_DAY; this.ammoDay = d.ammoDay;
     this.applyOutfit();
     if (d.weapons) { const inv = new Inventory(d.weapons.owned as WeaponId[], d.weapons.current as WeaponId); this.player.inv.owned = inv.owned; this.player.equip(inv.current); }
     if (d.ammo) { this.player.pistol.mag = d.ammo[0]; this.player.pistol.reserve = d.ammo[1]; }
@@ -203,7 +204,9 @@ export class Game {
   /** the laptop goes in the bag; otherwise it stays open on the desk */
   packed = true;
   stash = 0;
-  private day = 0;
+  /** the clock and the calendar are the sky's (render/Environment.ts) */
+  private get day() { return this.env.day; }
+  private set day(d: number) { this.env.day = d; }
   private ammoDay: number | undefined;
   private doneMissions: string[] = [];
   private savedStory?: StorySave;
@@ -372,7 +375,7 @@ export class Game {
     }
     o.end(); this.opening = null; this.flow = 'play';
     this.player.teleport(this.world.spawn, this.world.spawnYaw + Math.PI);
-    this.cam.yaw = this.world.spawnYaw; this.cam.pitch = -0.04; this.lastHour = this.env.time;
+    this.cam.yaw = this.world.spawnYaw; this.cam.pitch = -0.04; this.day = this.lastDay = FIRST_DAY; this.lastHour = this.env.time;
     this.welcome();
   }
 
@@ -429,6 +432,7 @@ export class Game {
       menu: (m) => { this.storyMenu = m; if (!m && this.roomMenu?.story) this.closeRoomMenu(); },
       now: () => ({ day: this.day, hour: this.env.time }),
       pass: (h) => this.passTime(h),
+      date: (day, hour) => this.goToDate(day, hour),
       ride: () => {
         const v = this.player.vehicle, b = this.stage.boarded; if (!v) return null;
         if (b && b !== v) { if (b.wrecked || !this.vehicles.includes(b)) { const w = this.stage.passenger(); if (w) void this.stage.board(w, v); } else return null; }
@@ -444,7 +448,7 @@ export class Game {
       exam: () => void this.enterHall(null),
       flag: (f) => this.onStoryFlag(f),
       walk: (who, from, to) => { const a = this.place(from), b = this.place(to); if (a && b) void this.stage.walk(who, a, b); else this.stage.stopWalk(); },
-      set: (scene, at) => { this.wantSet = { scene, at }; },
+      set: (scene, at, when) => { this.wantSet = { scene, at, when }; },
       staged: () => (this.convocation ? 'convocation' : null),
       cue: (id) => this.convocation?.cut(id),
       tail: () => this.stage.tailState(this.player.position, this.player.onFoot ? this.player.speed > 4.6 : true),
@@ -513,9 +517,29 @@ export class Game {
   }
   private passing = false;
   private parkT = 0;
-  /** Every wrap past midnight is a new day, however the clock got there. */
+  /** The clock turns the day over at midnight by itself; this does it when the hour was moved on past midnight: by sleep, a job, a ride. */
   private lastHour = 0;
-  private countDays() { if (this.env.time < this.lastHour - 1e-4) this.day++; this.lastHour = this.env.time; }
+  private lastDay = FIRST_DAY;
+  private countDays() { if (this.env.time < this.lastHour - 1e-4 && this.day === this.lastDay) this.day++; this.lastHour = this.env.time; this.lastDay = this.day; }
+
+  /** The story goes on at a later date: black out, say what day it is, and begin it at the lead's own door. */
+  private goToDate(day: number, hour: number): boolean {
+    const p = this.player;
+    if (this.passing || this.roomBusy || this.hallBusy || this.setBusy || this.flow !== 'play' || this.wanted.level > 0 || p.state === 'ragdoll' || p.health <= 0) return false;
+    this.passing = true; this.closeRoomMenu(); this.toggleBook(0); this.toggleMap(false);
+    const gone = day - this.day; this.hud.fade(true, [later(gone), longDate(day)]);
+    this.later(0.9, () => {
+      const v = p.vehicle; if (v) { v.body.setLinvel({ x: 0, y: 0, z: 0 }, true); p.exitVehicle(this.scene); this.audio.setEngine(null); }
+      this.setDate(day, hour); p.health = 100; p.stamina = 1; this.sapa = Math.max(this.sapa, 0.7);
+      if (!this.inRoom) { const at = this.stage.place('room', (r) => this.findPlace(r))?.spot; if (at) { p.teleport(new THREE.Vector3(at.x, 0.2, at.z), at.yaw); this.cam.yaw = at.yaw + Math.PI; this.cam.pitch = -0.08; } }
+    });
+    this.later(gone > 1 ? 3.4 : 2.2, () => { this.hud.fade(false); this.passing = false; this.save(); });
+    return true;
+  }
+  private setDate(day: number, hour: number) {
+    this.school.skip({ day: this.day, hour: this.env.time }, { day, hour });
+    this.day = this.lastDay = day; this.env.time = this.lastHour = hour;
+  }
 
   /** A lecture building within reach: what its door offers. */
   private classDoor(): Door | null {
@@ -573,13 +597,13 @@ export class Game {
 
   // ------------------------------------------------------------------ the convocation
   /** where the story wants to be: inside a built scene, or out of it again at a place */
-  private wantSet: { scene: string | null; at?: string } | null = null;
+  private wantSet: { scene: string | null; at?: string; when?: { day: number; hour: number } } | null = null;
   private convocation: Convocation | null = null;
   private setBusy = false;
   private updateSet() {
     const w = this.wantSet; if (!w || this.setBusy) return;
     if (!!w.scene === !!this.convocation) { this.wantSet = null; return; }
-    if (!w.scene) this.leaveSet(w.at);
+    if (!w.scene) this.leaveSet(w.at, w.when);
     else if (this.flow === 'play' && !this.inRoom && !this.hallBusy && (this.player.onFoot || this.player.vehicle)) void this.enterSet();
   }
   private async enterSet() {
@@ -603,8 +627,9 @@ export class Game {
     for (const a of [...this.npcs, ...this.guards]) a.humanoid.root.visible = on; for (const v of this.vehicles) v.root.visible = on;
     document.body.classList.toggle('in-hall', !on);
   }
-  private leaveSet(at?: string) {
-    this.setBusy = true; this.hud.fade(true);
+  private leaveSet(at?: string, when?: { day: number; hour: number }) {
+    const ahead = !!when && when.day > this.day;
+    this.setBusy = true; this.hud.fade(true, ahead ? [later(when!.day - this.day), longDate(when!.day)] : undefined);
     this.later(1.2, () => {
       const p = this.player, c = this.convocation!, to = at ? this.place(at) : null;
       c.dispose(); this.convocation = null; this.soundscape.inside = null;
@@ -615,8 +640,9 @@ export class Game {
         const x = to.spot.x + n.x * out, z = to.spot.z + n.z * out, look = this.place(`${at}#1`)?.spot ?? to.spot, yaw = Math.atan2(look.x - x, look.z - z);
         p.teleport(new THREE.Vector3(x, 0.2, z), yaw); this.cam.yaw = yaw + Math.PI; this.cam.pitch = -0.06;
       } else p.teleport(p.body.feet.clone(), p.humanoid.yaw);
-      this.env.time = 9; this.flow = 'play'; // another morning
-      this.later(0.8, () => { this.setBusy = false; this.hud.fade(false); this.save(); });
+      if (ahead) this.setDate(when!.day, when!.hour); else this.env.time = 9; // another morning
+      this.flow = 'play';
+      this.later(ahead ? 2.4 : 0.8, () => { this.setBusy = false; this.hud.fade(false); this.save(); });
     });
   }
 
@@ -1374,13 +1400,13 @@ export class Game {
     this.hud.fade(true);
     this.later(1.6, () => {
       const { wake, slept } = sleepUntil(this.env.time);
-      this.env.time = wake;
+      this.env.time = wake; this.countDays(); // a night's sleep ends on the next day, and the save has to know it
       this.player.health = 100; this.player.stamina = 1;
       this.sapa = sapaAfterSleep(this.sapa, slept);
       const saved = this.save();
       this.roomBusy = false;
       this.hud.fade(false);
-      this.hud.notify(`You slept ${Math.round(slept)} hours. It's ${this.env.hourString}.${saved ? ' Game saved.' : ''}`, 4000);
+      this.hud.notify(`You slept ${Math.round(slept)} hours. It is ${this.env.hourString}, ${shortDate(this.day)}.${saved ? ' Game saved.' : ''}`, 4000);
       this.later(1.5, () => this.inRoom && this.hud.subtitle(ROOMMATES[this.gender].who, pick(ROOMMATES[this.gender].wake)));
     });
   }
@@ -1775,7 +1801,7 @@ export class Game {
     this.hud.drawMap(pp.x, pp.z, heading, this.cam.yaw, blips, this.waypoint, this.route);
 
     this.hud.update({
-      money: this.money, stars: this.wanted.level, flashing: this.wanted.evading, time: this.env.hourString,
+      money: this.money, stars: this.wanted.level, flashing: this.wanted.evading, time: this.env.hourString, date: shortDate(this.day),
       location: this.location, health: clamp(p.health, 0, 100), sapa: this.sapa, stamina: p.stamina, locked: this.input.locked,
       weapon: p.onFoot ? { id: p.inv.current, name: p.inv.spec.name, mag: p.pistol.mag, reserve: p.pistol.reserve, aiming: p.aiming, reloading: p.pistol.reloading,
         show: p.aiming || this.weaponShowT > 0 || this.wheelOpen } : undefined,

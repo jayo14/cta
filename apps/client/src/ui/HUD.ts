@@ -84,7 +84,8 @@ export class HUD {
       <div id="objective"></div>
       <div class="status">
         <div class="cash" id="money">₦0</div>
-        <div class="srow"><span class="stars" id="stars" title="Wahala level"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></span><span class="clock" id="time">00:00</span></div>
+        <div class="srow"><span class="stars" id="stars" title="Wahala level"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></span></div>
+        <div class="srow"><span class="date" id="date"></span><span class="clock" id="time">00:00</span></div>
         <div class="weapon" id="weapon"><span id="wicon"></span><span id="ammo"></span></div>
       </div>
       <div id="hint"><kbd>F1</kbd> Controls</div>
@@ -119,7 +120,7 @@ export class HUD {
         <div class="pnote" id="pnote"></div></div>`;
     document.body.appendChild(this.root);
     const fade = document.createElement('div'); fade.id = 'fade'; document.body.appendChild(fade);
-    for (const id of ['money', 'stars', 'time', 'loc', 'speedo', 'revs', 'vname', 'vhealth', 'vehicle', 'prompt', 'banner', 'feed', 'controls', 'hint', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote',
+    for (const id of ['money', 'stars', 'time', 'date', 'loc', 'speedo', 'revs', 'vname', 'vhealth', 'vehicle', 'prompt', 'banner', 'feed', 'controls', 'hint', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote',
       'weapon', 'ammo', 'crosshair', 'objective', 'subtitle', 'mcard', 'phone', 'pname', 'pstatus', 'pavatar', 'pbtns', 'pclock', 'bigmap', 'rmenu', 'rhead', 'rsub', 'rcount', 'ritems', 'rdesc', 'wicon', 'wwheel', 'wring', 'wname'])
       this.el[id] = this.root.querySelector('#' + id)!;
     this.el.fade = fade;
@@ -306,7 +307,7 @@ export class HUD {
   }
 
   update(s: {
-    money: number; stars: number; flashing: boolean; time: string; location: string; health: number; sapa: number; stamina: number;
+    money: number; stars: number; flashing: boolean; time: string; date: string; location: string; health: number; sapa: number; stamina: number;
     /** gear as the driver reads it (R, N, 1 upwards) and revs as a share of the limit */
     vehicle?: { name: string; kmh: number; health: number; gear: string; revs: number }; locked: boolean;
     weapon?: { id: string; name: string; mag: number; reserve: number; aiming: boolean; reloading: boolean; show: boolean };
@@ -330,7 +331,7 @@ export class HUD {
     const stars = this.el.stars.children;
     for (let i = 0; i < 5; i++) stars[i].className = i < s.stars ? 'on' : '';
     this.el.stars.classList.toggle('flash', s.flashing);
-    this.el.time.textContent = s.time;
+    this.el.time.textContent = s.time; if (this.el.date.textContent !== s.date) this.el.date.textContent = s.date;
     this.updateZone(s.location);
     (this.el.hp.firstElementChild as HTMLElement).style.width = s.health + '%';
     (this.el.sapa.firstElementChild as HTMLElement).style.width = s.sapa * 100 + '%';
@@ -407,7 +408,11 @@ export class HUD {
     if (title) { this.el.banner.innerHTML = `${title}<small>${sub}</small>`; this.el.banner.style.color = color; }
   }
 
-  fade(on: boolean) { this.el.fade.style.opacity = on ? '1' : '0'; }
+  /** Black out, or come back. `words` stand on the black: how long has gone by, and the day it is now. */
+  fade(on: boolean, words?: [string, string]) {
+    if (on) this.el.fade.innerHTML = words ? `<div><i>${words[0]}</i><b>${words[1]}</b></div>` : '';
+    this.el.fade.style.opacity = on ? '1' : '0';
+  }
 }
 
 const WEAPON_NAMES: Record<string, string> = { fist: 'Fist', club: 'Club', glock: 'Glock 17' };

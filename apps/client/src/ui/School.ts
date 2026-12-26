@@ -1,3 +1,4 @@
+import { longDate } from '../core/Calendar';
 import { clockText, DAYS, EARLY, GRACE, LENGTH, NEEDED, weekday, type Academics, type Results } from '../gameplay/Academics';
 import type { Exam } from '../gameplay/Exam';
 import { title } from '../gameplay/Story';
@@ -26,12 +27,12 @@ export class SchoolUI {
     };
     const held = a.held(day, hour);
     this.el.book.innerHTML = `<div class="hb"><header><span>Handbook</span><i>${s.name} · ${s.dept}</i><em><kbd>J</kbd> ${page === 1 ? 'your notes' : 'close'}</em></header>
-      ${page === 1 ? `<div class="hb-cols"><section><h4>Timetable · ${DAYS[today]} ${clockText(hour)}</h4>
+      ${page === 1 ? `<div class="hb-cols"><section><h4>Timetable · ${longDate(day)}, ${clockText(hour)}</h4>
         <table><tr><th></th>${[1, 2, 3, 4, 5].map((d) => `<th class="${d === today ? 'now' : ''}">${DAYS[d].slice(0, 3)}</th>`).join('')}</tr>${hours.map((h) => `<tr><th>${h}:00</th>${[1, 2, 3, 4, 5].map((d) => cell(d, h)).join('')}</tr>`).join('')}</table>
         <p>${next ? `Next: <b>${next.slot.code}</b>, ${next.day === day ? 'today' : DAYS[weekday(next.day)]} at ${next.slot.hour}:00, ${title(next.slot.at)}.` : 'Classes start on Monday.'} Doors open ${EARLY * 60} minutes early and lock ${GRACE * 60} minutes in. A class takes ${LENGTH} hour.</p>
         </section><section class="hb-side"><h4>Attendance</h4><p>${a.total} ${a.total === 1 ? 'class' : 'classes'} attended. ${a.total >= NEEDED ? 'Enough to write the exam.' : `You need ${NEEDED} to write the exam.`}</p>
         <table class="att"><tr><th>Course</th><th>Units</th><th>Classes</th><th>CA</th><th>Notes</th></tr>${a.courses.map((c) => `<tr><td><b>${c.code}</b> ${c.title}</td><td>${c.units}</td><td>${a.attended[c.code] ?? 0}</td><td>${a.ca(c.code)}/30</td><td>${(a.notes[c.code] ?? []).length}/${c.facts.length}</td></tr>`).join('')}</table>
-        ${held > a.total ? `<p>You have missed ${held - a.total} of ${held} classes so far.</p>` : ''}${a.results ? `<h4>First semester result</h4>${slip(a.results)}` : ''}</section></div>` : `<div class="hb-notes">${a.courses.map((c) => { const n = a.notes[c.code] ?? []; return n.length ? `<section><h4>${c.code}: ${c.title}</h4><ul>${n.map((i) => `<li>${c.facts[i].teach}</li>`).join('')}</ul></section>` : ''; }).join('') || '<p>Nothing yet. Notes come from sitting in class, or from the handout. In the exam they cross out wrong answers for you.</p>'}</div>`}</div>`;
+        ${held > a.total && !a.results ? `<p>You have missed ${held - a.total} of ${held} classes so far.</p>` : ''}${a.results ? `<h4>First semester result</h4>${slip(a.results)}` : ''}</section></div>` : `<div class="hb-notes">${a.courses.map((c) => { const n = a.notes[c.code] ?? []; return n.length ? `<section><h4>${c.code}: ${c.title}</h4><ul>${n.map((i) => `<li>${c.facts[i].teach}</li>`).join('')}</ul></section>` : ''; }).join('') || '<p>Nothing yet. Notes come from sitting in class, or from the handout. In the exam they cross out wrong answers for you.</p>'}</div>`}</div>`;
   }
 
   // ---------------------------------------------------------------- class
