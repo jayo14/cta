@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { COLUMN } from './KekeModel';
 import { fitSeat, type SeatFit } from '../actors/Seating';
 import type { Humanoid } from '../actors/Humanoid';
-import { mergeByMaterial } from '../render/Batching';
+import { freeMerged, mergeByMaterial } from '../render/Batching';
 import { Physics, RAPIER, L, groups } from '../physics/Physics';
 import { PLATES } from './Plates';
 
@@ -14,6 +14,7 @@ import { Drive } from './Drive';
 import type { Ride } from '../render/DriveCamera';
 import { STEERING, handsTurn, held } from './Steering';
 import { Cabin } from './Cabin';
+import { Damage, STAGE, crush, toll, type Blow, type Broken } from './Damage';
 
 export type VehicleKind = 'keke' | CarId | 'danfo';
 
@@ -154,20 +155,36 @@ export const passengerCar = (r = Math.random()): CarId => (r < 0.2 ? 'suv' : r <
 export const trafficKind = (r = Math.random()): VehicleKind => (r < 0.6 ? 'keke' : r < 0.63 ? 'korope' : r < 0.71 ? 'danfo' : passengerCar());
 
 export interface VehicleInput { throttle: number; brake: number; steer: number; handbrake: boolean }
+const WORKING = [true, true, true, true];
 const LEFT_ALONE: VehicleInput = { throttle: 0, brake: 0, steer: 0, handbrake: true };
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
+/** Something hit a vehicle: where (in the world), how hard (m/s), and what broke. */
+export interface Knock { vehicle: Vehicle; at: THREE.Vector3; hard: number; broken: Broken[] }
 
 export class Vehicle {
   spec: VehicleSpec;
   body: RAPIER.RigidBody;
   collider: RAPIER.Collider;
+  private upper: RAPIER.Collider;
   ctrl: RAPIER.DynamicRayCastVehicleController;
   root = new THREE.Group();
   mesh: VehicleMesh;
   input: VehicleInput = { throttle: 0, brake: 0, steer: 0, handbrake: false };
   /** engine, steering, brakes and tyres */
   drive: Drive;
+  /** 1000 when new; it blows up a few seconds after catching fire (see Damage) */
   health = 1000;
+  /** seconds since it caught fire, and how many it takes to blow up */
+  burning = 0; fuse = 2.2 + Math.random() * 0.8;
+  /** the player had a hand in this */
+  blame = false;
+  /** told of every knock, for the noise, the sparks and the pieces */
+  static onKnock: ((k: Knock) => void) | null = null;
+  /** where people are watching from: nobody sees a dent from further away than 140 m */
+  static readonly watcher = new THREE.Vector3();
+  private bodywork: Damage | null = null;
+  /** a car grinding along a wall is hit at every step: one dent in an eighth of a second is enough, unless the next is deeper */
+  private dented = { ago: 1, deep: 0 };
   /** who is driving: 'player' | 'ai' | null */
   driver: 'player' | 'ai' | null = null;
   occupants = 0;
@@ -203,7 +220,7 @@ export class Vehicle {
     );
     // Upper body volume (cabin) so cars stack and roll over believably
     const cab = s.cabin ?? [s.half[0] * 0.85, s.half[1] * 0.9, s.half[2] * 0.55, s.half[1] * 1.6, -s.half[2] * 0.1];
-    w.createCollider(
+    this.upper = w.createCollider(
       RAPIER.ColliderDesc.cuboid(cab[0], cab[1], cab[2]).setTranslation(0, cab[3], cab[4])
         .setDensity(0).setFriction(0.3).setCollisionGroups(groups(L.VEHICLE, L.WORLD | L.VEHICLE | L.RAGDOLL | L.PROP)),
       this.body,
@@ -233,6 +250,8 @@ export class Vehicle {
     const lights = new Set([...this.mesh.headlights, ...this.mesh.taillights].map((m) => m.material as THREE.Material));
     mergeByMaterial(this.mesh.body, lights);
     for (const wm of this.mesh.wheels) mergeByMaterial(wm);
+    // paint can be scraped and blackened point by point; as new it is white, which changes nothing
+    this.mesh.body.traverse((o) => { const m = o as THREE.Mesh, mat = m.material as THREE.MeshPhysicalMaterial; if (m.isMesh && mat.isMeshPhysicalMaterial && !mat.transparent && m.geometry.attributes.color) mat.vertexColors = true; });
     this.root.add(this.mesh.body);
     for (const wm of this.mesh.wheels) this.root.add(wm);
     if (this.mesh.fork) this.root.add(this.mesh.fork);
@@ -274,11 +293,13 @@ export class Vehicle {
   fixedUpdate(dt: number) {
     const t = this.body.translation(), r = this.body.rotation(), v = this.body.linvel();
     this.was.set(t.x, t.y, t.z); this.wasTurned.set(r.x, r.y, r.z, r.w); this.stepped = true;
+    if (this.health > 0 && this.health < STAGE.fire) this.burning += dt;
+    this.dented.ago += dt;
     if (this.body.isSleeping() && !this.driver) return;
 
     // what the last step did to its speed beyond its own tyres: a crash
     this.impact = _p.set(v.x, v.y, v.z).distanceTo(this.lastVel);
-    if (this.impact > 4) this.damage((this.impact - 4) * 25);
+    if (this.impact > 2.4) this.crash(_p.sub(this.lastVel));
 
     this.ctrl.updateVehicle(dt, undefined, groups(L.VEHICLE, L.WORLD | L.VEHICLE | L.PROP), (c) => c.parent() !== this.body);
     this.drive.step(dt, this.body, this.ctrl, this.wrecked || !this.driver ? LEFT_ALONE : this.input, !!this.driver);
@@ -287,9 +308,37 @@ export class Vehicle {
     this.upsideDownTime = _p.set(0, 1, 0).applyQuaternion(this.wasTurned).y < 0.2 ? this.upsideDownTime + dt : 0;
   }
 
+  /** Its bodywork, for dents. */
+  get dents() { return (this.bodywork ??= new Damage(this)); }
+  /** Lamps still working (front left, front right, rear left, rear right). */
+  get lamps(): readonly boolean[] { return this.bodywork?.lamps ?? WORKING; }
+
+  /** The last step changed its speed by `dv`: find what it ran into, and give way there. */
+  private crash(dv: THREE.Vector3) {
+    const hard = dv.length(), back = _q.copy(this.wasTurned).invert(), push = dv.clone().applyQuaternion(back).divideScalar(hard), up = dv.y / hard;
+    const w = this.physics.world, at = new THREE.Vector3(), pts: THREE.Vector3[] = [];
+    for (const c of [this.collider, this.upper]) {
+      const o = c === this.upper ? c.translationWrtParent() : null;
+      w.contactPairsWith(c, (other) => w.contactPair(c, other, (m, flipped) => {
+        for (let i = 0; i < m.numContacts(); i++) { const p = flipped ? m.localContactPoint2(i) : m.localContactPoint1(i); if (!p || m.contactDist(i) > 0.12) continue; const q = new THREE.Vector3(p.x + (o?.x ?? 0), p.y + (o?.y ?? 0), p.z + (o?.z ?? 0)); if (q.dot(push) < 0.1) pts.push(q); }
+      }));
+    }
+    const [hx, hy, hz] = this.spec.half;
+    if (pts.length) for (const p of pts) at.addScaledVector(p, 1 / pts.length);
+    else { const k = Math.min(...[hx / Math.abs(push.x), (hy * 2) / Math.abs(push.y), hz / Math.abs(push.z)].filter(Number.isFinite)); at.copy(push).multiplyScalar(-k); } // it came from the way it was pushed
+    const side = new THREE.Vector3(push.z, 0, -push.x).normalize(), along = pts.map((p) => p.dot(side)), wide = Math.max(0.22, pts.length ? (Math.max(...along) - Math.min(...along)) / 2 : 0.4);
+    if (up > 0.7 && push.y > 0.7) { this.damage(toll(hard) * 0.35); return; } // came down on its wheels
+    this.damage(toll(hard));
+    const depth = crush(hard) * (1 + 0.5 * Math.max(0, 1 - wide / hx)), d = this.dented; if (d.ago < 0.125 && depth < d.deep * 1.15) return; d.ago = 0; d.deep = depth;
+    const broken = this.knock({ at, push, depth, wide, fold: Math.abs(push.z) > 0.7 ? 1.05 : 0.42 });
+    Vehicle.onKnock?.({ vehicle: this, at: at.applyQuaternion(this.wasTurned).add(this.was), hard, broken });
+  }
+  /** Something hit it at a place in its own frame. The dent shows if anybody is near enough to see it. */
+  knock(b: Blow): Broken[] { return this.wrecked || this.was.distanceToSquared(Vehicle.watcher) > 140 * 140 ? [] : this.dents.hit(b); }
+
   /** From the driver's own eyes: show the inside of it. It is built the first time somebody looks. */
   lookInside(on: boolean) {
-    if (on && !this.cabin) this.cabin = new Cabin(this);
+    if (on && !this.cabin) this.cabin = this.dents.asNew(() => new Cabin(this)); // the cabin is cut to the finer bodywork that dents need
     this.cabin?.show(on);
   }
 
@@ -300,8 +349,10 @@ export class Vehicle {
 
   get grounded() { return this.spec.wheels.some((_, i) => this.ctrl.wheelIsInContact(i)); }
 
-  damage(amount: number) {
-    this.health = Math.max(0, this.health - amount);
+  /** It never goes straight to pieces: with nothing left it burns first, and then blows up. `byPlayer` puts the blame on the player. */
+  damage(amount: number, byPlayer = false) {
+    if (this.wrecked || amount <= 0) return; if (byPlayer) this.blame = true;
+    this.health = Math.max(1, this.health - amount);
   }
 
   /** Sync meshes from physics (render rate). `alpha` is how far time has moved on towards the next physics step. */
@@ -344,7 +395,7 @@ export class Vehicle {
   }
 
   dispose() {
-    this.cabin?.dispose();
+    this.cabin?.dispose(); this.bodywork?.dispose(); freeMerged(this.root);
     this.physics.world.removeVehicleController(this.ctrl);
     this.physics.world.removeRigidBody(this.body);
     this.root.removeFromParent();

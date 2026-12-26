@@ -450,7 +450,7 @@ export class Cabin {
 
     // the body shell seen from within, lined with roof cloth
     const felt = mats.felt as THREE.MeshStandardMaterial;
-    for (const m of parts) { const mat = m.material as THREE.MeshStandardMaterial; if (kind !== 'danfo' && !mat.transparent && (mat.vertexColors || mat.name === 'paint' || mat.name === 'grey')) this.bare(m.geometry, d, !mat.vertexColors); }
+    for (const m of parts) { const mat = m.material as THREE.MeshStandardMaterial; const shell = mat.name === 'paint' || mat.name === 'grey'; if (kind !== 'danfo' && !mat.transparent && (mat.vertexColors || shell)) this.bare(m.geometry, d, shell); }
     if (kind !== 'danfo') for (const m of parts) if ((m.material as THREE.Material).name === 'paint' || (m.material as THREE.Material).name === 'grey') {
       const own = this.outside.find((o) => o.g === m.geometry), shell = new THREE.BufferGeometry(), N = m.geometry.attributes.normal.clone(); shell.setAttribute('position', m.geometry.attributes.position); shell.setAttribute('normal', N);
       const index = own ? [...(own.bare.array as Uint32Array)] : []; for (const i of own?.inner ?? []) { index.push(i, i + 2, i + 1); for (let k = i; k < i + 3; k++) N.setXYZ(k, -N.getX(k), -N.getY(k), -N.getZ(k)); } // door frames and gutters that face inwards

@@ -90,12 +90,16 @@ export function mergeByMaterial(root: THREE.Object3D, keep: Set<THREE.Material> 
   for (const [mat, e] of byMat) {
     const geo = mergeGeometries(e.geos, false);
     if (!geo) continue;
+    geo.userData.merged = true; // belongs to this one object: whoever throws it away frees it
     const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = e.cast; mesh.receiveShadow = e.receive;
     root.add(mesh);
   }
   return merged.length - byMat.size;
 }
+
+/** Free the meshes that were merged for `root` alone. */
+export function freeMerged(root: THREE.Object3D) { root.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g?.userData.merged) g.dispose(); }); }
 
 /**
  * Skinned meshes are drawn even off-screen by default (their bind-pose bounds lie). Give each a
