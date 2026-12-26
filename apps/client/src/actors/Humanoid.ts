@@ -1,14 +1,15 @@
 import * as THREE from 'three';
-import { mergeByMaterial, enableSkinnedCulling, mergeSkinned } from '../render/Batching';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { enableSkinnedCulling, mergeSkinned } from '../render/Batching';
 import { loadGLTF, cloneScene, normalizeHeight } from '../core/Assets';
 import { clipsFor, leadClips, type ClipName, type Pace } from '../anim/AnimLibrary';
 import type { MoveSet } from '../anim/MoveSets';
 import { mapSkeleton, type SlotMap } from '../anim/Retarget';
 import { holdPose, measureBuild, type Build } from './Seating';
+import { solveLimb } from '../anim/Restyle';
 import { SWAY, Sway, drapeSkirt } from '../anim/Sway';
-import type { Look } from '../gameplay/Wardrobe';
-import { crossbodyMesh, strap, strapMaterial } from './Bags';
+import type { BagKind, LaptopKind, Look } from '../gameplay/Wardrobe';
+import { loadBag, putOn, type Worn } from './Bags';
+import { inTote, loadLaptop } from './Laptops';
 import { Dye } from './Dye';
 import { Ragdoll } from './Ragdoll';
 import type { Physics } from '../physics/Physics';
@@ -76,14 +77,6 @@ function dye(m: THREE.Mesh, shirt: THREE.Color | null, skin: THREE.Color | null)
   return true;
 }
 
-/** One finished backpack per colour, its five parts baked together: one draw (and one shadow) per student, not eight. */
-const PACKS = new Map<number, THREE.Object3D>();
-function packFor(color: THREE.ColorRepresentation) {
-  const key = new THREE.Color(color).getHex(); let p = PACKS.get(key);
-  if (!p) { p = backpackMesh(color); mergeByMaterial(p); PACKS.set(key, p); }
-  return p.clone();
-}
-
 /** A skinned, animated, ragdoll-capable person. Gameplay (player / NPC) drives it. */
 export class Humanoid {
   root = new THREE.Group();
@@ -110,7 +103,7 @@ export class Humanoid {
   async init(url: string, height = 1.75, tint?: THREE.Color, skin?: THREE.Color, merge = false, moves?: MoveSet) {
     const t = await loadTemplate(url, height, moves);
     if (!t) return false;
-    this.pace = t.pace;
+    this.pace = t.pace; this.body = `${url}|${moves?.id ?? ''}`;
     this.model = cloneScene(t.scene);
     if (tint || skin || this.model.getObjectByName('person')) {
       // Per-clone variation: skin tone on the skin material, a new colour on the clothes.
@@ -155,37 +148,36 @@ export class Humanoid {
   /** loose cloth, braids and bag, swung after the animation each frame */
   private sways: Sway[] = [];
   private skirt?: Parameters<typeof drapeSkirt>;
-  private bag: { parts: THREE.Object3D[]; sway?: Sway } | null = null;
+  private worn: (Worn & { kind: BagKind; sway?: Sway }) | null = null;
+  private bagWish = '';
+  private body = '';
 
   /** Dress a lead in one of their own outfits. The stand-in bodies only take the shirt colour. */
   wear(l: Look) {
     if (!this.ready) return;
     if (this.dye) this.dye.wear(l); else this.setOutfit(new THREE.Color(l.top));
-    if (this.bag) {
-      for (const p of this.bag.parts) { p.removeFromParent(); p.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.name === 'strap') m.geometry.dispose(); }); }
-      this.sways = this.sways.filter((s) => s !== this.bag!.sway); this.bag = null;
-    }
-    const cloth = this.model.getObjectByName('cloth') as THREE.SkinnedMesh | undefined, { hips, spine3 } = this.map;
-    if (!l.bag || !cloth?.isSkinnedMesh || !hips || !spine3) return;
-    // measure and hang everything on the standing figure
-    const pose = cloth.skeleton.bones.map((b) => [b, b.position.clone(), b.quaternion.clone()] as const), yaw = this.root.rotation.y;
-    cloth.skeleton.pose(); this.root.rotation.y = 0; this.root.updateMatrixWorld(true);
-    const at = (b: THREE.Object3D) => this.root.worldToLocal(b.getWorldPosition(new THREE.Vector3())), chest = at(spine3), hip = at(hips);
-    const parts: THREE.Object3D[] = []; let sway: Sway | undefined;
-    if (l.bag.kind === 'backpack') {
-      const pack = backpackMesh(l.bag.color, false); pack.position.set(0, chest.y - 0.09, chest.z - 0.165); pack.rotation.x = 0.06;
-      this.root.add(pack); this.root.updateMatrixWorld(true); spine3.attach(pack); parts.push(pack);
-      for (const x of [-0.115, 0.115]) { const s = strap(cloth, new THREE.Vector3(x, chest.y, 0), new THREE.Vector3(1, 0.42 * Math.sign(x), 0), 0.042, strapMaterial(l.bag.color), (p) => p.y > chest.y - 0.4 && p.z > -0.15); if (s) parts.push(s); }
-    } else {
-      const from = new THREE.Vector3(-0.1, chest.y + 0.17, 0), to = new THREE.Vector3(0.2, hip.y - 0.02, 0), d = to.clone().sub(from);
-      const s = strap(cloth, from, new THREE.Vector3(-d.y, d.x, 0), 0.026, strapMaterial(l.bag.color), (p) => p.y > hip.y - 0.02); if (s) parts.push(s);
-      const bag = crossbodyMesh(l.bag.color), pivot = new THREE.Group(); pivot.add(bag); pivot.position.set(0.215, hip.y + 0.02, 0.02);
-      this.root.add(pivot); this.root.updateMatrixWorld(true); hips.attach(pivot); parts.push(pivot);
-      sway = new Sway(pivot, SWAY.bag); this.sways.push(sway);
-    }
-    for (const [b, p, q] of pose) { b.position.copy(p); b.quaternion.copy(q); }
-    this.root.rotation.y = yaw; this.root.updateMatrixWorld(true);
-    this.bag = { parts, sway };
+  }
+
+  /**
+   * Put a bag on, change it, or take it off (null). It is fitted to the standing figure once per kind of body.
+   * `lite`: the light version for passers-by.
+   */
+  async carry(kind: BagKind | null, color = 0, lite = false, laptop: LaptopKind | null = null) {
+    const wish = (this.bagWish = `${kind}|${laptop}`);
+    const [model, pc] = await Promise.all([kind ? loadBag(kind) : null, kind === 'tote' && laptop ? loadLaptop(laptop) : null]); // only an open bag shows what is in it
+    if (!this.ready || this.bagWish !== wish) return;
+    if (this.worn) { this.worn.mesh.removeFromParent(); this.worn.pivot.removeFromParent(); this.sways = this.sways.filter((s) => s !== this.worn!.sway); this.worn = null; }
+    if (!kind || !model) return;
+    const bones: THREE.Object3D[] = []; this.model.traverse((o) => { if ((o as THREE.Bone).isBone) bones.push(o); });
+    const pose = bones.map((b) => [b, b.position.clone(), b.quaternion.clone(), b.scale.clone()] as const), yaw = this.root.rotation.y, was = this.root.position.clone();
+    this.model.traverse((o) => { const s = o as THREE.SkinnedMesh; if (s.isSkinnedMesh) s.skeleton.pose(); });
+    this.root.rotation.y = 0; this.root.position.set(0, 0, 0); this.root.updateMatrixWorld(true);
+    const w = putOn(kind, model, this.root, this.model, this.map, color, this.body, lite, pc ? { name: laptop!, geo: inTote(pc) } : undefined);
+    for (const [b, p, q, s] of pose) { b.position.copy(p); b.quaternion.copy(q); b.scale.copy(s); }
+    this.root.rotation.y = yaw; this.root.position.copy(was); this.root.updateMatrixWorld(true);
+    if (!w) return;
+    const sway = w.settle ? undefined : new Sway(w.pivot, SWAY.bag); if (sway) this.sways.push(sway);
+    this.worn = { ...w, kind, sway };
   }
 
   /** Recolour the clothes (everything but skin, hair, eyes); null restores the original outfit. */
@@ -209,21 +201,6 @@ export class Humanoid {
       }
       m.material = (fresh.length === 1 ? fresh[0] : fresh) as any;
     });
-  }
-
-  /** Strap a school backpack to the upper spine so it follows the animation. */
-  addBackpack(color: THREE.ColorRepresentation) {
-    const bone = this.map.spine3 ?? this.map.spine2 ?? this.map.spine1;
-    if (!bone || !this.ready) return;
-    this.mixer.update(0);
-    this.root.updateMatrixWorld(true);
-    const at = this.root.worldToLocal(bone.getWorldPosition(new THREE.Vector3()));
-    const pack = packFor(color);
-    // centre the pack slightly below the chest bone, against the back (model faces +Z)
-    pack.position.set(at.x, at.y - 0.12, at.z - 0.17);
-    this.root.add(pack);
-    this.root.updateMatrixWorld(true);
-    bone.attach(pack);
   }
 
   has(name: ClipName) { return this.actions.has(name); }
@@ -291,8 +268,28 @@ export class Humanoid {
       this.mixer.update(dt);
       if (seat) { if (this.currentName === seat.clip) { seat.undo = holdPose(this.map); seat.fit(); } else this.seated = undefined; }
     }
+    if (this.worn) this.holdBag(dt);
     if (this.skirt) drapeSkirt(...this.skirt);
     for (const s of this.sways) s.update(dt);
+  }
+
+  private armOut = 0;
+  /** After the pose: rest a backpack on the back; hang a shoulder bag upright and keep that arm outside it. */
+  private holdBag(dt: number) {
+    const w = this.worn!, { spine3, upperarmL, forearmL, handL } = this.map; w.mesh.visible = !this.seated; // it comes off to sit in a vehicle
+    if (!w.mesh.visible) return;
+    if (w.settle) { w.settle(); return; }
+    this.root.updateWorldMatrix(true, false); spine3!.updateWorldMatrix(true, false);
+    const root = this.root.getWorldQuaternion(new THREE.Quaternion()); w.sway?.hang.copy(spine3!.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(root);
+    // punches, aiming, falls and the like keep their own arms
+    const free = !this.ragdoll.active && !this.upper && /^(Idle|Walk|Jog|Sprint|Turn)/.test(this.currentName);
+    this.armOut += ((free ? 1 : 0) - this.armOut) * Math.min(1, dt * 7);
+    if (this.armOut < 0.01 || !upperarmL || !forearmL || !handL) return;
+    const was = [upperarmL, forearmL].map((b) => b.quaternion.clone()); upperarmL.updateWorldMatrix(true, true);
+    const at = (b: THREE.Object3D) => this.root.worldToLocal(b.getWorldPosition(new THREE.Vector3())), s = at(upperarmL), e = at(forearmL), h = at(handL), reach = s.distanceTo(e) + e.distanceTo(h);
+    const x = w.outside!, dz = THREE.MathUtils.clamp((h.z - s.z) * 0.35, -0.10, 0.12), to = new THREE.Vector3(x + 0.045, 0, s.z + 0.05 + dz); to.y = s.y - Math.sqrt(Math.max(0.01, (reach * 0.985) ** 2 - (to.x - s.x) ** 2 - (to.z - s.z) ** 2));
+    solveLimb(upperarmL, forearmL, handL, this.root.localToWorld(to), new THREE.Vector3(0.6, 0, -1).applyQuaternion(root));
+    [upperarmL, forearmL].forEach((b, i) => { b.quaternion.copy(was[i].slerp(b.quaternion, this.armOut)); });
   }
 
   /** Switch to physics. velocity = current movement, impulse = the hit. */
@@ -318,31 +315,6 @@ export class Humanoid {
     this.root.removeFromParent();
     this.mixer?.stopAllAction();
   }
-}
-
-const packGeo = (() => {
-  const body = new RoundedBoxGeometry(0.32, 0.4, 0.15, 2, 0.05);
-  const pocket = new RoundedBoxGeometry(0.24, 0.18, 0.06, 2, 0.025); pocket.translate(0, -0.08, -0.09);
-  const flap = new RoundedBoxGeometry(0.3, 0.08, 0.17, 2, 0.03); flap.translate(0, 0.17, -0.005);
-  return [body, pocket, flap];
-})();
-const strapGeo = new THREE.BoxGeometry(0.045, 0.42, 0.02);
-const strapMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
-const packMats = new Map<string, THREE.MeshStandardMaterial>();
-
-function backpackMesh(color: THREE.ColorRepresentation, straps = true) {
-  const key = new THREE.Color(color).getHexString();
-  let mat = packMats.get(key);
-  if (!mat) { mat = new THREE.MeshStandardMaterial({ color, roughness: 0.85 }); packMats.set(key, mat); }
-  const g = new THREE.Group();
-  packGeo.forEach((geo, i) => {
-    const m = new THREE.Mesh(geo, i === 1 ? strapMat : mat);
-    m.castShadow = true; g.add(m);
-  });
-  if (straps) for (const sx of [-0.09, 0.09]) {
-    const s = new THREE.Mesh(strapGeo, strapMat); s.position.set(sx, 0.02, 0.085); g.add(s);
-  }
-  return g;
 }
 
 /** Upper/lower body variants of clips, so an aim pose can layer over walking. */

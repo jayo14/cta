@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SIDEWALK_OFFSET } from '../world/StreetDressing';
 import { Humanoid } from './Humanoid';
 import { CharacterBody } from './CharacterBody';
+import { BAGS, type BagKind } from '../gameplay/Wardrobe';
 import type { Physics } from '../physics/Physics';
 import type { RoadGraph } from '../world/RoadGraph';
 import { damp, pick, rand, wrapAngle } from '../core/math';
@@ -14,12 +15,15 @@ export const SHIRTS = [0xf2f0ea, 0xe4e1d8, 0x1f2d4a, 0x2b2d31, 0x7f8a93, 0x9fb7c
 
 export const LINES_BEG_YES = ['Take ₦{n}, go buy pure water.', 'Ehen, small thing. ₦{n}.', 'You dey owe me o! ₦{n}.', 'God dey. Take ₦{n}.'];
 export const LINES_BEG_NO = ['Abeg comot for my front!', 'Na me be your papa?', 'I no get change.', 'Sapa dey hold me too, my guy.', 'Go and meet your course rep.'];
+export const LINES_BEG_RICH = ['With that bag? You dey whine me.', 'Na you suppose dash me something.', 'See steeze, e still dey beg.', 'Sell the bag first, then come back.'];
+export const LINES_HAIL = ['See steeze!', 'Big person, I see you.', 'Omo, where you buy that thing?', 'Correct person.'];
 export const LINES_HIT = ['Ah! You don craze?!', 'Na fight you want?', 'Security! Security!', 'Who send you?!', 'You go see!'];
 export const LINES_FLEE = ['Wahala dey o!', 'Run o!', 'Jesus!', 'Who dey drive like this?!'];
 
 /** A campus pedestrian (students, staff, traders) or security guard. */
 const UP = new THREE.Vector3(0, 1, 0);
-const BAG_COLOURS = [0x1b1d22, 0x1f2c4d, 0x7a1f24, 0x3c4a34, 0x4a4f57, 0x9a6b2f, 0x2d5f8a];
+/** what students carry: the slim one is everywhere, the hand-sewn one is rare */
+const CROWD_BAGS: Record<'male' | 'female', BagKind[]> = { male: ['slim', 'slim', 'slim', 'slim', 'campus', 'campus', 'cargo', 'leather'], female: ['tote', 'tote', 'tote', 'slim', 'slim', 'campus'] };
 /** Multiplies the photographed skin: from the texture's own tone down to a deep brown. */
 export function skinTone() { const v = rand(0.5, 1); return new THREE.Color().setRGB(v, v * rand(0.94, 1), v * rand(0.9, 1)); }
 
@@ -72,8 +76,8 @@ export class NPC {
     const tint = this.security ? new THREE.Color(0x232a33) : new THREE.Color(pick(SHIRTS));
     const ok = await this.humanoid.init(`/assets/characters/npc/${model}.glb`, this.female ? rand(1.6, 1.72) : rand(1.68, 1.85), tint, skinTone(), true);
     this.ready = ok;
-    // most students carry a bag
-    if (ok && !this.security && Math.random() < 0.72) this.humanoid.addBackpack(pick(BAG_COLOURS));
+    // about half the students carry a bag; traders and riders at a post do not
+    if (ok && !this.security && !this.post && Math.random() < 0.55) { const b = pick(CROWD_BAGS[this.female ? 'female' : 'male']); const pc = b === 'tote' && Math.random() < 0.6 ? pick(['elite', 'elite', 'tinka', 'mango'] as const) : null; void this.humanoid.carry(b, pick(BAGS[b].crowd), true, pc); }
     return ok;
   }
 

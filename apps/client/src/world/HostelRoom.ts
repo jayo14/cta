@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RAPIER, L, ALL, groups, type Physics } from '../physics/Physics';
 import { Humanoid } from '../actors/Humanoid';
+import { loadBag, setDown } from '../actors/Bags';
+import { inTote, loadLaptop, openLaptop } from '../actors/Laptops';
+import type { BagKind, LaptopKind } from '../gameplay/Wardrobe';
 import { lerp, clamp } from '../core/math';
 
 /** Room size (m): x across, z deep. The door is in the +z wall. */
@@ -131,6 +134,23 @@ export class HostelRoom {
     }));
   }
 
+  private things = new THREE.Group();
+  private arranged = 0;
+  /** Put down what the player is not carrying: bags against the back wall, and a laptop open on the desk. */
+  async arrange(bags: { kind: BagKind; color: number; laptop: LaptopKind | null }[], desk: LaptopKind | null) {
+    const turn = ++this.arranged, next = new THREE.Group();
+    await Promise.all([...bags.slice(0, 4).map(async (b, i) => {
+      const [bag, pc] = await Promise.all([loadBag(b.kind), b.laptop && b.kind === 'tote' ? loadLaptop(b.laptop) : null]); if (!bag) return;
+      const o = setDown(b.kind, bag, b.color, pc ? inTote(pc) : undefined); // packs lean on the wall; a tote stands by itself
+      o.position.set(-0.55 - i * 0.44, 0, -D / 2 + (b.kind === 'tote' ? 0.17 : bag.d + 0.07)); o.rotation.set(b.kind === 'tote' ? 0 : -0.1, b.kind === 'tote' ? 0.18 : (i % 2 ? -0.08 : 0.06), 0); next.add(o);
+    }), (async () => {
+      const pc = desk && (await loadLaptop(desk)); if (!pc) return;
+      const o = openLaptop(pc, desk!); o.position.set(0.98, 0.776, -D / 2 + 0.4); o.rotation.y = 0.12; next.add(o);
+    })()]);
+    if (turn !== this.arranged) return;
+    this.things.removeFromParent(); this.things = next; this.group.add(next);
+  }
+
   /** Lights only shine while the player is inside. */
   setActive(on: boolean) { this.group.visible = on; }
 
@@ -216,7 +236,7 @@ export class HostelRoom {
       const bk = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.24, 0.17), new THREE.MeshStandardMaterial({ color: cols[i], roughness: 0.8 }));
       bk.position.set(-0.55 + i * 0.045, 0.9, -0.18); bk.rotation.z = i === 4 ? 0.25 : 0; bk.castShadow = true; desk.add(bk);
     }
-    const open = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.02, 0.24), m.paper); open.position.set(0.05, 0.785, 0.05); open.rotation.y = 0.2; desk.add(open);
+    const open = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.02, 0.24), m.paper); open.position.set(-0.38, 0.785, 0.12); open.rotation.y = 0.1; desk.add(open);
     const phone = new THREE.Mesh(new RoundedBoxGeometry(0.075, 0.01, 0.15, 2, 0.004), m.dark); phone.position.set(0.42, 0.785, 0.12); phone.rotation.y = -0.4; desk.add(phone);
     const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.04, 12), m.dark); lamp.position.set(0.5, 0.795, -0.18); desk.add(lamp);
     const rech = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.09), m.plasticGrey); rech.position.set(0.48, 0.84, -0.18); desk.add(rech); // rechargeable lamp: NEPA insurance

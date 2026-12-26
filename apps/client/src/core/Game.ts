@@ -15,7 +15,7 @@ import { HostelRoom } from '../world/HostelRoom';
 import { Film, Opening } from './Opening';
 import { FILMS } from '../gameplay/Openings';
 import { MOVE_SETS } from '../anim/MoveSets';
-import { WARDROBE, look } from '../gameplay/Wardrobe';
+import { BAGS, CARRIES, FIRST_LAPTOP, LAPTOPS, WARDROBE, begChance, look, status, statusName, type BagKind, type LaptopKind } from '../gameplay/Wardrobe';
 import { ROOMMATES, sleepUntil, sapaAfterSleep, deposit, withdraw, canTakeAmmo } from '../gameplay/Hostel';
 import type { Building } from '../world/OSMWorld';
 import { Inventory, ORDER, WEAPONS, type WeaponId, type WeaponSpec } from '../gameplay/Inventory';
@@ -35,7 +35,7 @@ import { Settings, type SettingsData } from './Settings';
 import { SettingsPanel } from '../ui/SettingsPanel';
 import { loadTemplate } from '../actors/Humanoid';
 import { Player } from '../actors/Player';
-import { NPC, LINES_BEG_NO, LINES_BEG_YES, LINES_FLEE, LINES_HIT } from '../actors/NPC';
+import { NPC, LINES_BEG_NO, LINES_BEG_RICH, LINES_BEG_YES, LINES_FLEE, LINES_HAIL, LINES_HIT } from '../actors/NPC';
 import { loadCars } from '../vehicles/CarModels';
 import { loadKeke } from '../vehicles/KekeModel';
 import { Vehicle, passengerCar, type VehicleKind } from '../vehicles/Vehicle';
@@ -145,6 +145,7 @@ export class Game {
     const custom = leadModel(gender);
     const fallback = `/assets/characters/npc/${gender === 'male' ? 'man_Casual2' : 'woman_Casual'}.glb`;
     await this.player.init(custom, fallback, LEAD_HEIGHT[gender], MOVE_SETS[gender]);
+    this.bags = [...CARRIES[gender].owned]; this.bag = CARRIES[gender].worn; this.laptop = FIRST_LAPTOP[gender]; this.laptops = [this.laptop]; this.packed = true;
     this.applyOutfit();
     this.scene.add(this.player.humanoid.root);
     this.player.humanoid.root.position.copy(this.world.spawn);
@@ -164,7 +165,7 @@ export class Game {
     const at = new THREE.Vector3(...d.pos);
     this.player.respawn(at, this.scene);
     this.player.health = Math.max(30, d.health);
-    this.lastHour = d.time; this.outfit = d.outfit ?? 0; this.stash = d.stash ?? 0; this.day = d.day ?? 0; this.ammoDay = d.ammoDay;
+    this.lastHour = d.time; this.outfit = d.outfit ?? 0; { const c = CARRIES[this.gender], mine = (d.bags ?? c.owned).filter((b): b is BagKind => c.all.includes(b as BagKind)); this.bags = mine; this.bag = d.bag === undefined ? c.worn : mine.find((b) => b === d.bag) ?? null; if (d.laptops) { this.laptops = d.laptops.filter((l): l is LaptopKind => l in LAPTOPS); this.laptop = this.laptops.find((l) => l === d.laptop) ?? null; } this.packed = d.packed ?? true; } this.stash = d.stash ?? 0; this.day = d.day ?? 0; this.ammoDay = d.ammoDay;
     this.applyOutfit();
     if (d.weapons) { const inv = new Inventory(d.weapons.owned as WeaponId[], d.weapons.current as WeaponId); this.player.inv.owned = inv.owned; this.player.equip(inv.current); }
     if (d.ammo) { this.player.pistol.mag = d.ammo[0]; this.player.pistol.reserve = d.ammo[1]; }
@@ -180,7 +181,15 @@ export class Game {
   private roomMenu: { title: string; sub: string; items: { label: string; desc?: string; right?: string; fn: () => void }[]; sel: number; back?: () => void; story?: boolean; keep?: boolean } | null = null;
   private roomBusy = false;
   private roomTalkT = 20;
+  private hailT = 40;
   outfit = 0;
+  /** bags this lead owns, and the one on them now */
+  bags: BagKind[] = [];
+  bag: BagKind | null = null;
+  laptops: LaptopKind[] = [];
+  laptop: LaptopKind | null = null;
+  /** the laptop goes in the bag; otherwise it stays open on the desk */
+  packed = true;
   stash = 0;
   private day = 0;
   private ammoDay: number | undefined;
@@ -302,7 +311,7 @@ export class Game {
     return writeSave({
       gender: this.gender, money: this.money, sapa: this.sapa, health: this.player.health, time: this.env.time,
       pos: [p.x, Math.max(p.y, 0) + 0.3, p.z], stats: this.stats,
-      outfit: this.outfit, stash: this.stash, day: this.day, ammoDay: this.ammoDay,
+      outfit: this.outfit, bags: this.bags, bag: this.bag, laptops: this.laptops, laptop: this.laptop, packed: this.packed, stash: this.stash, day: this.day, ammoDay: this.ammoDay,
       weapons: this.player.inv.toJSON(), ammo: [this.player.pistol.mag, this.player.pistol.reserve],
       missions: this.story?.done ?? this.doneMissions, story: this.story?.toJSON(), school: this.school?.toJSON(),
     });
@@ -961,11 +970,11 @@ export class Game {
     if (n) {
       n.state = 'idle'; (n as any).timer = 3;
       n.humanoid.play('Idle_Talking_Loop', 0.2);
-      if (Math.random() < 0.3) {
+      if (Math.random() < begChance(this.status)) {
         const amt = Math.round(rand(1, 5)) * 100;
         this.money += amt;
         this.hud.subtitle('Student', pick(LINES_BEG_YES).replace('{n}', String(amt)));
-      } else this.hud.subtitle('Student', pick(LINES_BEG_NO));
+      } else this.hud.subtitle('Student', pick(this.status >= 0.55 ? LINES_BEG_RICH : LINES_BEG_NO));
     }
   }
 
@@ -1125,6 +1134,7 @@ export class Game {
     this.hud.fade(true);
     if (!this.room) this.room = new HostelRoom(this.physics, new THREE.Vector3(hostel.center[0], -40, hostel.center[1]), this.gender === 'male' ? 'ROOM B12' : 'ROOM F07');
     await Promise.all([this.room.build(this.scene, this.gender === 'female'), new Promise((r) => setTimeout(r, 450))]);
+    this.tidyRoom();
     this.player.teleport(this.room.entry, this.room.entryYaw);
     this.cam.yaw = 0; this.cam.pitch = -0.12;
     this.inRoom = true; this.roomBusy = false; this.roomTalkT = rand(18, 30);
@@ -1151,6 +1161,8 @@ export class Game {
     this.roomMenu = { title: this.gender === 'male' ? 'Room B12' : 'Room F07', sub: 'Options', sel: 0, items: [
       { label: 'Sleep', desc: 'Sleep until morning (or nap 4 hours). Restores health and saves your game.', fn: () => this.sleep() },
       { label: 'Change Clothes', desc: 'Pick an outfit from your bag.', right: '›', fn: () => this.outfitMenu() },
+      { label: 'Bags', desc: 'Carry one, drop it, or order another from the boys who sell them on campus.', right: '›', fn: () => this.bagMenu() },
+      { label: 'Laptop', desc: 'Pack it, leave it on the desk, or save up for a better one.', right: '›', fn: () => this.laptopMenu() },
       { label: 'Use Wardrobe', desc: 'Hide money where security and thieves can\'t reach it. Spare ammo is in here too.', right: '›', fn: () => this.wardrobeMenu() },
       { label: 'Leave Room', desc: 'Go back outside.', fn: () => this.leaveRoom() },
     ] };
@@ -1165,13 +1177,56 @@ export class Game {
     })) };
   }
 
+  /** Bags: carry, put down, or buy. What you carry changes how people treat you. */
+  private bagMenu(sel = 0) {
+    const s = this.status, put = (b: BagKind | null, at: number) => { this.bag = b; this.applyOutfit(); this.bagMenu(at); };
+    this.roomMenu = { title: 'Bags', sub: `Your look: ${statusName(s)}`, sel, back: () => { this.openRoomMenu(); this.roomMenu!.sel = 2; }, items: [
+      { label: 'No bag', desc: 'Hands free.', right: this.bag ? '' : '✓', fn: () => put(null, 0) },
+      ...CARRIES[this.gender].all.map((b, i) => {
+        const own = this.bags.includes(b), it = BAGS[b];
+        return { label: it.name, desc: it.desc, right: this.bag === b ? '✓' : own ? 'Yours' : '₦' + it.price.toLocaleString(), fn: () => {
+          if (!own) {
+            if (this.money < it.price) { this.hud.notify(`You need <b>₦${(it.price - this.money).toLocaleString()}</b> more for the ${it.name}.`, 3000); return; }
+            this.money -= it.price; this.bags.push(b); this.hud.notify(`You bought the <b>${it.name}</b>.`, 3000);
+          }
+          put(this.bag === b && own ? null : b, i + 1);
+        } };
+      }),
+    ] };
+  }
+
   private applyOutfit() {
     this.player.humanoid.wear(look(this.gender, this.outfit));
+    void this.player.humanoid.carry(this.bag, this.bag ? BAGS[this.bag].color : 0, false, this.packed ? this.laptop : null);
+    this.tidyRoom();
   }
+  /** What is not on you is lying in the room: bags by the wall, the laptop on the desk or sticking out of the tote. */
+  private tidyRoom() {
+    const rest = this.bags.filter((b) => b !== this.bag);
+    void this.room?.arrange(rest.map((b) => ({ kind: b, color: BAGS[b].color, laptop: this.packed && !this.bag ? this.laptop : null })), this.packed ? null : this.laptop);
+  }
+  private laptopMenu(sel = 0) {
+    const put = (l: LaptopKind | null, packed: boolean, at: number) => { this.laptop = l; this.packed = packed; this.applyOutfit(); this.laptopMenu(at); };
+    this.roomMenu = { title: 'Laptop', sub: `Your look: ${statusName(this.status)}`, sel, back: () => { this.openRoomMenu(); this.roomMenu!.sel = 3; }, items: [
+      { label: 'Keep it', desc: 'In a tote, everybody can see it. In a backpack, nobody can.', right: this.packed ? 'In the bag' : 'On the desk', fn: () => put(this.laptop, !this.packed, 0) },
+      ...(Object.keys(LAPTOPS) as LaptopKind[]).map((l, i) => {
+        const own = this.laptops.includes(l), it = LAPTOPS[l];
+        return { label: it.name, desc: it.desc, right: this.laptop === l ? '✓' : own ? 'Yours' : '₦' + it.price.toLocaleString(), fn: () => {
+          if (!own) {
+            if (this.money < it.price) { this.hud.notify(`You need <b>₦${(it.price - this.money).toLocaleString()}</b> more for the ${it.name}.`, 3000); return; }
+            this.money -= it.price; this.laptops.push(l); this.hud.notify(`You bought the <b>${it.name}</b>.`, 3000);
+          }
+          put(l, this.packed, i + 1);
+        } };
+      }),
+    ] };
+  }
+  /** 0..1: how the campus reads your clothes and bag */
+  get status() { return status(look(this.gender, this.outfit), this.bag, this.packed ? this.laptop : null); }
 
   private wardrobeMenu(sel = 0) {
     const fmt = (n: number) => '₦' + n.toLocaleString();
-    this.roomMenu = { title: 'Wardrobe', sub: `Stash ${fmt(this.stash)}`, sel, back: () => { this.openRoomMenu(); this.roomMenu!.sel = 2; }, items: [
+    this.roomMenu = { title: 'Wardrobe', sub: `Stash ${fmt(this.stash)}`, sel, back: () => { this.openRoomMenu(); this.roomMenu!.sel = 4; }, items: [
       { label: 'Hide your money', right: fmt(this.money), desc: 'Money in the wardrobe is safe if you faint or security catch you.',
         fn: () => { const r = deposit(this.money, this.stash); this.money = r.money; this.stash = r.stash; this.wardrobeMenu(0); } },
       { label: 'Take your money', right: fmt(this.stash), desc: 'Collect everything you hid.',
@@ -1211,6 +1266,15 @@ export class Game {
     for (let k = 1; k <= m.items.length; k++) if (i.wasPressed('Digit' + k)) { m.sel = k - 1; i.consume('KeyE'); m.items[k - 1].fn(); return; }
     if (i.wasPressed('KeyE') || i.wasPressed('Enter')) { i.consume('KeyE'); m.items[m.sel].fn(); return; }
     if (i.wasPressed('Backspace')) { if (m.back) m.back(); else if (!m.keep) this.closeRoomMenu(); }
+  }
+
+  /** Dress well and somebody will say so, now and then, as they walk past. */
+  private updateHail(dt: number) {
+    if ((this.hailT -= dt) > 0) return;
+    this.hailT = 3;
+    if (this.status < 0.55 || this.inRoom || this.player.state === 'driving' || this.roomMenu || this.passing || this.story.talking || this.story.ringing || this.wanted.level > 0) return;
+    const pp = this.player.position; if (!this.npcs.some((n) => n.upright && !n.post && n.state === 'walk' && n.position.distanceTo(pp) < 4)) return;
+    this.hud.subtitle('Student', pick(LINES_HAIL), 2200); this.hailT = rand(60, 120);
   }
 
   private updateRoom(dt: number) {
@@ -1488,7 +1552,7 @@ export class Game {
 
     this.updateSoundscape(dt);
     this.fx.update(dt);
-    this.updateRoom(dt);
+    this.updateRoom(dt); this.updateHail(dt);
     this.env.update(dt, p.position);
     this.r.exposure = this.env.exposure;
     this.world.updateLights(this.env.daylight, this.r.camera.position, dt, this.env.time);

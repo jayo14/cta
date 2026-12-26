@@ -18,7 +18,7 @@ export const SWAY: Record<string, SwayTuning> = {
   skirt_front: { length: 0.34, hz: 2.2, damping: 0.4, max: 10, pull: 0.5 },
   skirt_back: { length: 0.34, hz: 2, damping: 0.35, max: 14, pull: 0.55 },
   braids: { length: 0.09, hz: 2.8, damping: 0.25, max: 28, pull: 0.6 },
-  bag: { length: 0.3, hz: 1.6, damping: 0.3, max: 11, pull: 0.45 },
+  bag: { length: 0.55, hz: 1.1, damping: 0.45, max: 5, pull: 0.3 },
 };
 
 const STEP = 1 / 120;

@@ -18,6 +18,11 @@ export interface SaveData {
   school?: AcademicsSave;
   /** hostel: outfit index, wardrobe stash, day counter, last day spare ammo was taken */
   outfit?: number;
+  /** bags owned, and the one being carried (null: none; absent in older saves) */
+  bags?: string[];
+  bag?: string | null;
+  /** laptops owned, the one in use, and whether it goes in the bag */
+  laptops?: string[]; laptop?: string | null; packed?: boolean;
   stash?: number;
   day?: number;
   ammoDay?: number;
