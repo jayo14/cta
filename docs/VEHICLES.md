@@ -1,0 +1,68 @@
+# How each vehicle drives
+
+The numbers below come from makers' sheets and road tests. The game does not copy the results in: it copies the engine, gears,
+weight, tyres and brakes, and the results come out of the physics. "In game" is measured by driving the finished vehicle on a flat road.
+
+## Real against in game
+
+| | Camry 2002-06 (2.4) | Highlander 2004-07 (3.3 V6) | Highlander 2008-10 (3.5 V6) | Korope (Suzuki Every) | Keke (TVS King) | Danfo (VW bus 2.0) |
+|---|---|---|---|---|---|---|
+| Power | 157 hp | 230 hp | 270 hp | 49 hp | 10 hp | 84 hp |
+| Pulling force (torque) | 220 Nm | 328 Nm | 336 Nm | 62 Nm | 15 Nm | 159 Nm |
+| Weight with a driver | 1,495 kg | 1,755 kg | 1,993 kg | 910 kg | 417 kg | 2,300 kg (est.) |
+| Driven wheels | front | front | all four | rear | rear | rear |
+| Gears | 4, automatic | 5, automatic | 5, automatic | 5, manual | 4, manual | 5, manual |
+| **Top speed, real** | 200 km/h | not found | 182 km/h, limited | not found | 60 km/h, give or take 2 | 137 to 144 km/h |
+| **Top speed, in game** | 200 | 181 (est.) | 181 | 127 (est.) | 61 | 132 |
+| **0 to 100 km/h, real** | 10.5 s | 8.0 to 8.5 s to 60 mph | 7.0 s to 60 mph | not found | does not reach it | not found |
+| **0 to 100 km/h, in game** | 10.8 s | 8.9 s (8.1 to 60 mph) | 7.4 s (7.0 to 60 mph) | 22.6 s | does not reach it | 30.7 s |
+| Quarter mile, real / in game | not found / 17.8 s | not found / 16.6 s | 15.5 s / 15.6 s | not found / 22.1 s | - | not found / 24.5 s |
+| Cornering, real / in game | not found / 0.77 g | not found / 0.74 g | 0.74 g / 0.75 g | not found / 0.62 g | 0.5 g / 0.52 g | not found / 0.57 g |
+| Stop from 50 km/h, in game | 12.6 m | 10.7 m | 11.2 m | 14.9 m | 19.2 m | 15.3 m |
+| Handbrake slide, held | about 41 degrees | about 35 | about 37 | about 40, longest | none: it lifts a wheel | about 32 |
+
+So: both Highlanders pull away faster than the Camry, and the Camry has the higher top speed because the Highlander is held at 182 km/h.
+
+## How it works
+
+- **Engine and gears.** Each engine has a torque curve. The box picks a gear by speed and pedal, drops a gear when you floor it, and
+  loses drive for a moment while it changes. Files: `vehicles/Powertrain.ts`, `vehicles/Handling.ts`.
+- **Tyres.** Every wheel has its own grip. Grip rises with slip, peaks at about 7 degrees, then falls to about 80%: that fall is
+  what a skid is. Braking, pulling and cornering share the same grip. File: `vehicles/Tyre.ts`.
+- **Weight.** Braking loads the front, speeding up loads the rear, turning loads the outside. A loaded tyre grips more, but not
+  in proportion, so a vehicle thrown about has less grip in all.
+- **Ground.** Tarmac, paving, laterite and grass each grip differently, and all are worse wet. A Camry needs 13 m to stop from
+  50 km/h on dry tarmac, 18 m on wet tarmac, 21 m on wet laterite and 33 m on wet grass.
+- **Safety systems.** The Highlanders have ABS and stability control, so they hardly skid on their own. The Camry, korope, keke and
+  danfo lock their wheels if you brake too hard. Pulling the handbrake switches stability control off, or nobody could drift.
+
+## Drifting
+
+1. Turn in and pull the handbrake (Space) for about half a second. The rear tyres lock, lose side grip, and the tail swings out.
+2. Let go of Space, keep steering into the bend and stay on the gas. The car settles at its own angle and slides round.
+3. Let go of the steering, or steer the other way, and it straightens.
+
+The front wheels follow the way the front axle is really travelling, and lead that by up to one tyre's grip to turn the nose
+faster or slower. That is what a drifting driver's hands do, and it is why the car does not spin. The keke has no drift: with
+one wheel in front it leans up to about 20 degrees and lifts a wheel instead.
+
+## What is estimated
+
+Highlander 2004-07 top speed (given the later one's limiter); korope top speed and tyre grip; keke gear ratios (chosen to give its
+rated speed); danfo gear ratios, top speed target and laden weight; every drag area; grip on grass; engine curves between
+the published power and torque points.
+
+## Checked by
+
+`src/__tests__/drive.test.ts` drives every vehicle and fails if power, top speed, sprint, stopping distance, drifting, recovery or
+staying upright move away from the figures above.
+
+## Sources
+
+- Camry: [Cars.com](https://www.cars.com/research/toyota-camry-2002/specs/102924/), [auto-data](https://auto-data.net/en/toyota-camry-v-xv30-2.4-16v-152hp-automatic-28636), [gear ratios](https://en.wikipedia.org/wiki/Toyota_U_transmission), [MotorWeek test](https://motorweek.org/road_tests/2002_toyota_camry_program_2104), [Auto123](https://auto123.com/en/new-cars/technical-specs/toyota/camry/2002/base/le)
+- Highlander 2004-07: [Motor Matchup 2004](https://www.motormatchup.com/catalog/Toyota/Highlander/2004/V6-FWD), [Motor Matchup 2007](https://www.motormatchup.com/catalog/Toyota/Highlander/2007/V6-4DR-AWD), [Auto123 2005 test](https://www.auto123.com/en/news/2005-toyota-highlander-test-drive/53772/?page=2), [Auto123 2002 test](https://www.auto123.com/en/news/2002-toyota-highlander-road-test/43211/?page=2)
+- Highlander 2008-10: [Car and Driver test, copied on a forum](https://www.cheersandgears.com/forums/topic/19184-cd-2008-highlander-review), [Cars.com](https://www.cars.com/reviews/our-view-2008-toyota-highlander-1420689264613)
+- Korope: [Gulliver, Every DA62V](https://221616.com/catalog/suzuki/every/199901_200508/10019810/), [carfromjapan](https://carfromjapan.com/specifications/suzuki/every/581783582afaa2c4b2874b9f)
+- Keke: [TVS Nigeria](https://www.tvsmotor.com/en/ng/our-products/tvs-king-deluxe), [TVS India](https://www.tvsmotor.com/three-wheelers/king-deluxe), [three-wheeler rollover study, IIT Delhi](https://web.iitd.ac.in/~achawla/PDF%20Files/ROLLOVER%20STABILITY%20OF%20THREE%20WHEELED%20VEHICLES.pdf)
+- Danfo: [auto-data, VW T4 2.0](https://www.auto-data.net/en/volkswagen-transporter-t4-panel-van-2.0-84hp-l2h1-50401)
+- Tyres and road: [friction table](https://hpwizard.com/tire-friction-coefficient.html), [combined slip](https://www.mathworks.com/help//vdynblks/ref/combinedslipwheel2dof.html), [Lund University](https://lup.lub.lu.se/search/files/4729887/8627779.pdf), [Car Physics for Games](https://rsms.me/etc/car-physics/), [VDrift on drifting](https://raw.githubusercontent.com/VDrift/vdrift/master/docs/Drifting_techniques.md)
