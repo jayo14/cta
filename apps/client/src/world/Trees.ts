@@ -169,18 +169,37 @@ export function hedge(seed: number): Plant {
   return { wood: null, leaves: mergeGeometries([leaves.build(), core]), proxy: box };
 }
 
+/** The wind as plants feel it: where it blows to on the map (x, y) and how hard, 0 to 1 (z). */
+export interface Breeze { clock: { value: number }; blow: { value: THREE.Vector3 } }
+
+/**
+ * A strong wind leans the whole plant over, in waves that travel with it, and flaps the ends of the branches.
+ * Wood and leaves share this, so they stay together: the push depends only on where in the plant a point is.
+ */
+const BEND = /* glsl */`
+        vec2 stands = instanceMatrix[3].xz;
+        float high = max(position.y - 0.4, 0.0), arm = min(length(position.xz), 3.0), flap = blow.z * blow.z * arm * 0.05;
+        float wave = 0.62 + 0.38 * sin(wind * 0.9 - dot(stands, blow.xy) * 0.11) + 0.16 * sin(wind * 2.3 + stands.x * 0.7);
+        vec2 over = blow.xy * blow.z * blow.z * wave * min(high * high * 0.018, high * 0.11);
+        over += flap * vec2(sin(wind * 3.1 + position.y * 0.9 + stands.y), sin(wind * 2.7 + position.x * 0.9 + stands.x));
+        // the instance may be turned and scaled: bring the push into its own space
+        mat3 turned = mat3(instanceMatrix); transformed.xz += (vec3(over.x, 0.0, over.y) * turned / dot(turned[1], turned[1])).xz;
+        transformed.y -= dot(over, over) * 0.35 / max(high, 1.0) + flap * 0.5 * sin(wind * 3.7 + position.z * 0.9 + stands.x);
+        transformed.xz += sin(wind * 1.3 + stands.x * 0.13 + stands.y * 0.17) * 0.0175 * high;`;
+function bends(s: THREE.WebGLProgramParametersWithUniforms, { clock, blow }: Breeze, more = '') {
+  s.uniforms.wind = clock; s.uniforms.blow = blow;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float wind; uniform vec3 blow;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\n      #ifdef USE_INSTANCING\n${BEND}${more}\n      #endif`);
+}
+
 /** One leaf material for every plant; leaves stir in the wind. */
-export function leafMaterial(clock: { value: number }) {
+export function leafMaterial(breeze: Breeze) {
   const map = new THREE.TextureLoader().load('/assets/textures/foliage/leaves.webp'); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1, vertexColors: true });
   m.envMapIntensity = 0.75;
   m.onBeforeCompile = (s) => {
-    s.uniforms.wind = clock;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float wind;').replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
-      #ifdef USE_INSTANCING
-        float gust = sin(wind * 1.3 + instanceMatrix[3].x * 0.13 + instanceMatrix[3].z * 0.17), shake = sin(wind * 4.1 + position.x * 3.0 + position.z * 2.3 + instanceMatrix[3].x);
-        transformed.xz += (gust * 0.035 + shake * 0.012) * max(position.y - 0.4, 0.0) * 0.5;
-      #endif`);
+    bends(s, breeze, /* glsl */`
+        transformed.xz += sin(wind * 4.1 + position.x * 3.0 + position.z * 2.3 + stands.x) * (0.006 + 0.012 * blow.z) * high;`);
     // three flips the normal on back faces; these normals describe the crown, not the card, so keep them,
     // and let some light through leaves that have the sun behind them
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
@@ -198,8 +217,14 @@ const BUILD: Record<PlantKind, (seed: number) => Plant> = {
 };
 const SEEDS: Record<PlantKind, number[]> = { shade: [11, 22, 37], mast: [5, 8], palm: [3, 14, 25], shrub: [2, 7], hedge: [4] };
 
-export function plant(kind: PlantKind, at: THREE.Matrix4[], foliage: Foliage, leaf: THREE.Material, ranges: FoliageRanges) {
-  const bark = materials.get('bark'), seeds = SEEDS[kind], flat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+/** Trunks and branches, bending with their leaves. */
+export function barkMaterial(breeze: Breeze) {
+  const m = materials.get('bark') as THREE.MeshStandardMaterial; m.onBeforeCompile = (s) => bends(s, breeze); m.customProgramCacheKey = () => 'bark in the wind';
+  return m;
+}
+
+export function plant(kind: PlantKind, at: THREE.Matrix4[], foliage: Foliage, leaf: THREE.Material, bark: THREE.Material, ranges: FoliageRanges) {
+  const seeds = SEEDS[kind], flat = new THREE.MeshStandardMaterial({ color: 0xffffff });
   seeds.forEach((seed, k) => {
     const mine = at.filter((_, i) => i % seeds.length === k); if (!mine.length) return;
     const p = BUILD[kind](seed), parts = [{ geo: p.leaves, mat: leaf }];

@@ -10,10 +10,11 @@ const LOOSE: Record<Surface, boolean> = { asphalt: false, paving: false, earth: 
 interface Trail { on: boolean; begun: boolean; at: THREE.Vector3; left: THREE.Vector3; right: THREE.Vector3; dark: number }
 interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; from: number; to: number; r: number; g: number; b: number; a: number }
 
-/** What a wheel throws up: rubber smoke, laterite dust, or spray off a wet road. Colours are what they look like in full daylight. */
+/** What a wheel throws up: rubber smoke, laterite dust, spray off a wet road, or mud. Colours are what they look like in full daylight. */
 const SMOKE = { r: 0.82, g: 0.82, b: 0.84, a: 0.22, life: 1.8, from: 0.45, to: 2.7, rise: 0.55, carry: 0.1 };
 const DUST = { r: 0.66, g: 0.4, b: 0.25, a: 0.17, life: 2.1, from: 0.5, to: 3.2, rise: 0.45, carry: 0.16 };
-const SPRAY = { r: 0.8, g: 0.84, b: 0.88, a: 0.13, life: 0.55, from: 0.3, to: 1.3, rise: 1.1, carry: 0.45 };
+const SPRAY = { r: 0.8, g: 0.84, b: 0.88, a: 0.085, life: 0.6, from: 0.2, to: 1.35, rise: 1.15, carry: 0.5 };
+const MUD = { r: 0.36, g: 0.21, b: 0.13, a: 0.4, life: 0.4, from: 0.1, to: 0.32, rise: 1.7, carry: 0.3 };
 
 /**
  * Skid marks, tyre smoke, dust and spray for every vehicle near the camera. Marks are one mesh of quads used in rotation, so the
@@ -28,7 +29,7 @@ export class TyreFX {
   private readonly pos: THREE.BufferAttribute; private readonly col: THREE.BufferAttribute;
   private readonly pPos: THREE.BufferAttribute; private readonly pCol: THREE.BufferAttribute; private readonly pSize: THREE.BufferAttribute;
 
-  constructor(scene: THREE.Object3D, private quads = 1600, private most = 240) {
+  constructor(scene: THREE.Object3D, private quads = 1600, private most = 320) {
     const g = new THREE.BufferGeometry(), index = new Uint32Array(quads * 6);
     for (let i = 0; i < quads; i++) index.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3], i * 6);
     this.pos = new THREE.BufferAttribute(new Float32Array(quads * 12), 3).setUsage(THREE.DynamicDrawUsage); this.col = new THREE.BufferAttribute(new Float32Array(quads * 16), 4).setUsage(THREE.DynamicDrawUsage);
@@ -81,7 +82,8 @@ export class TyreFX {
       // what flies off it
       if (loose && wet < 0.4) this.throw(DUST, at, vel, dt * 20 * Math.max(skid, wheels[i].rear ? clamp((speed - 4) / 16, 0, 0.55) : 0) * (ground === 'grass' ? 0.4 : 1), dt);
       else if (!loose && wet < 0.4) this.throw(SMOKE, at, vel, dt * 30 * clamp((skid - 0.3) / 0.7, 0, 1) * clamp(d.rub[i] / 6, 0, 1), dt);
-      else this.throw(SPRAY, at, vel, dt * 26 * wet * clamp((speed - 6) / 14, 0, 1), dt);
+      else if (loose) this.throw(MUD, at, vel, dt * 22 * wet * Math.max(skid, wheels[i].rear ? clamp((speed - 4) / 16, 0, 0.6) : 0), dt);
+      else this.throw(SPRAY, at, vel, dt * 62 * wet * clamp((speed - 5) / 15, 0, 1) ** 1.3 * (wheels[i].rear ? 1.3 : 0.7), dt);
     }
   }
 

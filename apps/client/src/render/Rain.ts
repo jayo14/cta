@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Air } from '../gameplay/Weather';
+import { windTo, type Air } from '../gameplay/Weather';
 import { water } from './Water';
 
 /** Half the side of the square seen from above, and the heights it covers (m). */
@@ -142,8 +142,7 @@ export class Rain {
     if (dt > 0) { this.going.lerp(this.fwd.subVectors(eye, this.last).divideScalar(dt).clampLength(0, 45), Math.min(1, dt * 8)); if (eye.distanceToSquared(this.last) > 400) this.going.set(0, 0, 0); }
     this.last.copy(eye); if (!this.group.visible) { this.shift.set(0, 0, 0); return; } // counted from the start of each rain, so it never grows too long for a shader
     // a storm blows in from the east, the monsoon from the south-west; big drops fall at 9 m/s, drizzle at 5
-    const fall = 5 + 4 * Math.min(1, air.rain * 1.4), push = 1 + 5.5 * air.wind, storm = air.storm;
-    const vx = push * THREE.MathUtils.lerp(0.75, -0.95, storm), vz = push * THREE.MathUtils.lerp(-0.6, 0.2, storm);
+    const fall = 5 + 4 * Math.min(1, air.rain * 1.4), push = 1 + 5.5 * air.wind, [tx, tz] = windTo(air), vx = push * tx, vz = push * tz;
     this.shift.x += vx * dt; this.shift.y -= fall * dt; this.shift.z += vz * dt; u.sheet.value = (u.sheet.value + fall * 1.6 * dt) % 1e5;
     u.time.value = (u.time.value + dt) % 1000;
     camera.getWorldDirection(this.fwd); this.fwd.y = 0; this.fwd.normalize(); u.eye.value.copy(eye).addScaledVector(this.fwd, BOX.x * 0.55);
