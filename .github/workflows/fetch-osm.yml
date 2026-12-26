@@ -15,8 +15,8 @@ jobs:
       - run: node tools/fetch-osm.mjs
       - name: Commit data
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "jayo14"
+          git config user.email "ayobamidayo2007@gmail.com"
           git add apps/client/public/data/campus-osm.json
-          git diff --cached --quiet || git commit -m "Update campus OSM data"
+          git diff --cached --quiet || git commit -m "chore: update campus map data"
           git push
