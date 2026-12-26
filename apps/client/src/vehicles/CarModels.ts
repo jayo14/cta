@@ -54,6 +54,7 @@ export function makeCar(id: CarId, color: number, detail: Detail = 'full', plate
     // the second colour of a two-tone car: the grey skirts of the campus koropes
     grey: new THREE.MeshPhysicalMaterial({ color: SKIRT_GREY, roughness: 0.55, specularIntensity: 0.6, clearcoat: 0.3, clearcoatRoughness: 0.3 }),
   };
+  for (const [name, m] of Object.entries(own)) m.name = name;
   own.paint.userData.exact = own.grey.userData.exact = true;
   const headlights: THREE.Mesh[] = [], taillights: THREE.Mesh[] = [];
   const copy = (m: THREE.Mesh) => {

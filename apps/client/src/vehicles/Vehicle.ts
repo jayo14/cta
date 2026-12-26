@@ -12,6 +12,8 @@ import { makeDanfo, makeKeke, makePrivateCar, type VehicleMesh } from './Vehicle
 import { HANDLING, type Handling } from './Handling';
 import { Drive } from './Drive';
 import type { Ride } from '../render/DriveCamera';
+import { STEERING, handsTurn, held } from './Steering';
+import { Cabin } from './Cabin';
 
 export type VehicleKind = 'keke' | CarId | 'danfo';
 
@@ -33,13 +35,16 @@ export interface VehicleSpec {
   engineAt: [number, number];
   seat: THREE.Vector3; exitSide: number; passengerSeats: THREE.Vector3[];
   /** for the cameras: the driver's eyes, a place on the bonnet, and the height of the roof above the origin */
-  eye: THREE.Vector3; hood: THREE.Vector3; roof: number;
+  eye: THREE.Vector3; hood: THREE.Vector3; roof: number; gaze?: number;
   /** exact seating, where the cabin is open enough to see it */
   driverFit?: SeatFit; passengerFit?: (n: number) => Omit<SeatFit, 'hips'>;
 }
 
 /** Where the hips of three riders go on the keke's rear bench. */
 export const KEKE_BENCH = { rear_left: new THREE.Vector3(0.325, 0.33, -0.45), rear_center: new THREE.Vector3(0, 0.33, -0.425), rear_right: new THREE.Vector3(-0.325, 0.33, -0.45) };
+
+/** Passengers in a car: feet on the floor ahead of them, hands on their knees. `front`, `back`: z of their ankles; the floor may be higher behind. */
+const riders = (floor: number, front: number, back: number, roof: number, behind = floor) => (n: number) => ({ feet: new THREE.Vector3(0.1, n ? behind : floor, n ? back : front), pitch: n ? -0.16 : -0.2, roof, splay: 0.12, onKnees: true });
 
 export const SPECS: Record<VehicleKind, VehicleSpec> = {
   // TVS King: 1.990 m wheelbase, 1.150 m rear track, 4.00-8 tyres, 347 kg empty; the weight sits towards the engine at the back
@@ -54,7 +59,7 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     handling: HANDLING.keke, topSpeed: 17, engineAt: [0.1, -1.15],
     seat: new THREE.Vector3(0, 0.335, 0.235), exitSide: 1,
     passengerSeats: [KEKE_BENCH.rear_left, KEKE_BENCH.rear_center, KEKE_BENCH.rear_right],
-    eye: new THREE.Vector3(0, 1.043, 0.427), hood: new THREE.Vector3(0, 0.62, 1.12), roof: 1.3,
+    eye: new THREE.Vector3(0, 1.043, 0.427), hood: new THREE.Vector3(0, 0.62, 1.12), roof: 1.3, gaze: 0.13,
     // measured in the model: backrest at z .095, cushion .278 high, floor -.12, underside of the roof 1.21 here and 1.24 over the bench
     driverFit: { hips: new THREE.Vector3(0, 0.335, 0.235), feet: new THREE.Vector3(0.17, -0.12, 0.57), pitch: 0.12, roof: 1.205, grip: new THREE.Vector3(0.375, 0.45, 0.588), pivot: COLUMN.at, axis: COLUMN.axis },
     // the outer two lie back against the bench, the middle one sits up, so three pairs of shoulders pass each other
@@ -70,9 +75,10 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     ],
     wheelY: -0.087, suspRest: 0.32, stiffness: 32, damping: 3.6, compression: 2.6,
     handling: HANDLING.saloon, topSpeed: 55.5, engineAt: [0.12, 1.75],
-    seat: new THREE.Vector3(0.38, 0.0, -0.25), exitSide: 1,
-    passengerSeats: [new THREE.Vector3(-0.38, 0.0, -0.25), new THREE.Vector3(0.38, 0.0, -1.15), new THREE.Vector3(-0.38, 0.0, -1.15)],
-    eye: new THREE.Vector3(0.383, 0.678, -0.465), hood: new THREE.Vector3(0, 0.6, 1.22), roof: 0.82,
+    seat: new THREE.Vector3(0.365, 0.02, 0.14), exitSide: 1,
+    passengerSeats: [new THREE.Vector3(-0.365, 0.02, 0.12), new THREE.Vector3(0.365, 0.03, -0.72), new THREE.Vector3(-0.365, 0.03, -0.72)],
+    eye: new THREE.Vector3(0.365, 0.655, 0.1), hood: new THREE.Vector3(0, 0.6, 1.22), roof: 0.82,
+    driverFit: { hips: new THREE.Vector3(0.365, 0.02, 0.14), feet: new THREE.Vector3(0.09, -0.3, 0.8), pitch: -0.2, roof: 0.765, splay: 0.3, ...held(STEERING.saloon) }, passengerFit: riders(-0.3, 0.78, -0.2, 0.765),
   },
   // Highlander 2004-07: 2.715 m wheelbase, 225/70R16 tyres, about 1,700 kg
   suv: {
@@ -85,9 +91,10 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     ],
     wheelY: -0.121, suspRest: 0.34, stiffness: 30, damping: 3.5, compression: 2.5,
     handling: HANDLING.suv, topSpeed: 50.5, engineAt: [0.22, 1.7],
-    seat: new THREE.Vector3(0.38, 0.08, -0.1), exitSide: 1,
-    passengerSeats: [new THREE.Vector3(-0.38, 0.08, -0.1), new THREE.Vector3(0.38, 0.08, -1.0), new THREE.Vector3(-0.38, 0.08, -1.0)],
-    eye: new THREE.Vector3(0.383, 0.758, -0.315), hood: new THREE.Vector3(0, 0.72, 1.15), roof: 0.95,
+    seat: new THREE.Vector3(0.37, 0.08, 0.13), exitSide: 1,
+    passengerSeats: [new THREE.Vector3(-0.37, 0.08, 0.11), new THREE.Vector3(0.37, 0.09, -0.72), new THREE.Vector3(-0.37, 0.09, -0.72)],
+    eye: new THREE.Vector3(0.37, 0.715, 0.09), hood: new THREE.Vector3(0, 0.72, 1.15), roof: 0.95,
+    driverFit: { hips: new THREE.Vector3(0.37, 0.08, 0.13), feet: new THREE.Vector3(0.09, -0.29, 0.76), pitch: -0.18, roof: 0.885, splay: 0.3, ...held(STEERING.suv) }, passengerFit: riders(-0.29, 0.74, -0.2, 0.885),
   },
   // Highlander 2008-10: 2.790 m wheelbase, wider track, 245/65R17 tyres, about 1,800 kg
   suv08: {
@@ -100,9 +107,10 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     ],
     wheelY: -0.121, suspRest: 0.34, stiffness: 30, damping: 3.5, compression: 2.5,
     handling: HANDLING.suv08, topSpeed: 50.5, engineAt: [0.24, 1.75],
-    seat: new THREE.Vector3(0.38, 0.08, -0.1), exitSide: 1,
-    passengerSeats: [new THREE.Vector3(-0.38, 0.08, -0.1), new THREE.Vector3(0.38, 0.08, -1.0), new THREE.Vector3(-0.38, 0.08, -1.0)],
-    eye: new THREE.Vector3(0.383, 0.758, -0.315), hood: new THREE.Vector3(0, 0.72, 1.15), roof: 0.95,
+    seat: new THREE.Vector3(0.37, 0.11, 0.13), exitSide: 1,
+    passengerSeats: [new THREE.Vector3(-0.37, 0.11, 0.11), new THREE.Vector3(0.37, 0.12, -0.72), new THREE.Vector3(-0.37, 0.12, -0.72)],
+    eye: new THREE.Vector3(0.37, 0.745, 0.09), hood: new THREE.Vector3(0, 0.72, 1.15), roof: 0.95,
+    driverFit: { hips: new THREE.Vector3(0.37, 0.11, 0.13), feet: new THREE.Vector3(0.09, -0.31, 0.78), pitch: -0.18, roof: 0.9, splay: 0.3, ...held(STEERING.suv08) }, passengerFit: riders(-0.31, 0.76, -0.2, 0.9),
   },
   // Korope: a Suzuki Every van, 2.350 m wheelbase, 1.290 m track, 145R12 tyres, 660 cc and about 830 kg: light, narrow and tall
   korope: {
@@ -115,9 +123,10 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     ],
     wheelY: -0.1, suspRest: 0.3, stiffness: 30, damping: 3.4, compression: 2.4,
     handling: HANDLING.korope, topSpeed: 35, engineAt: [0, 1.5],
-    seat: new THREE.Vector3(0.33, 0.22, 0.47), exitSide: 1,
-    passengerSeats: [new THREE.Vector3(-0.33, 0.22, 0.47), new THREE.Vector3(0.33, 0.35, -0.68), new THREE.Vector3(-0.33, 0.35, -0.68)],
-    eye: new THREE.Vector3(0.333, 0.898, 0.255), hood: new THREE.Vector3(0, 0.82, 1.4), roof: 1.28,
+    seat: new THREE.Vector3(0.33, 0.28, 0.43), exitSide: 1,
+    passengerSeats: [new THREE.Vector3(-0.33, 0.28, 0.42), new THREE.Vector3(0.33, 0.395, -0.66), new THREE.Vector3(-0.33, 0.395, -0.66)],
+    eye: new THREE.Vector3(0.33, 0.925, 0.41), hood: new THREE.Vector3(0, 0.82, 1.4), roof: 1.28,
+    driverFit: { hips: new THREE.Vector3(0.33, 0.28, 0.43), feet: new THREE.Vector3(0.09, 0.045, 0.94), pitch: -0.12, roof: 1.19, splay: 0.35, ...held(STEERING.korope) }, passengerFit: riders(0.045, 0.92, -0.2, 1.19),
   },
   danfo: {
     kind: 'danfo', label: 'Danfo', name: 'Danfo', type: 'Commercial bus', half: [1.0, 0.55, 2.6],
@@ -129,9 +138,10 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     ],
     wheelY: -0.3, suspRest: 0.35, stiffness: 26, damping: 3.2, compression: 2.4,
     handling: HANDLING.danfo, topSpeed: 36.5, engineAt: [0.2, 2.5],
-    seat: new THREE.Vector3(0.5, 0.25, 1.6), exitSide: 1,
-    passengerSeats: [new THREE.Vector3(-0.5, 0.25, 0.5), new THREE.Vector3(0.5, 0.25, -0.5)],
-    eye: new THREE.Vector3(0.503, 0.928, 1.385), hood: new THREE.Vector3(0, 0.95, 2.45), roof: 1.54,
+    seat: new THREE.Vector3(0.5, 0.325, 1.35), exitSide: 1,
+    passengerSeats: [new THREE.Vector3(-0.45, 0.325, 1.34), new THREE.Vector3(0.5, 0.315, 0.29)],
+    eye: new THREE.Vector3(0.5, 0.97, 1.33), hood: new THREE.Vector3(0, 0.95, 2.45), roof: 1.54,
+    driverFit: { hips: new THREE.Vector3(0.5, 0.325, 1.35), feet: new THREE.Vector3(0.1, -0.12, 1.9), pitch: -0.1, roof: 1.44, splay: 0.35, ...held(STEERING.danfo) }, passengerFit: riders(-0.12, 1.88, 0.75, 1.44),
   },
 };
 
@@ -169,6 +179,7 @@ export class Vehicle {
   /** Largest change of velocity in the last step (m/s), for crash detection */
   impact = 0;
   upsideDownTime = 0;
+  cabin: Cabin | null = null;
   id: number;
   static nextId = 1;
   wheelbase: number;
@@ -250,7 +261,7 @@ export class Vehicle {
     h.play(clip, fade);
     if (!fit) return;
     h.seated?.undo?.(); // seated again before the last fit was taken off: start from the clip, not from the old fit
-    h.seated = { clip, fit: () => fitSeat(h.root, h.map, this.root, fit, this.steer, at.x * (passenger < 0 ? 0 : 1), h.build) };
+    h.seated = { clip, fit: () => fitSeat(h.root, h.map, this.root, fit, fit.rim ? handsTurn(this.steer) : this.steer, at.x, h.build) };
     if (!fade) h.update(0); // sitting properly from the first frame, not from the next one
   }
   seatWorld(seat = this.spec.seat) { return seat.clone().applyQuaternion(this.quaternion).add(this.position); }
@@ -276,9 +287,15 @@ export class Vehicle {
     this.upsideDownTime = _p.set(0, 1, 0).applyQuaternion(this.wasTurned).y < 0.2 ? this.upsideDownTime + dt : 0;
   }
 
+  /** From the driver's own eyes: show the inside of it. It is built the first time somebody looks. */
+  lookInside(on: boolean) {
+    if (on && !this.cabin) this.cabin = new Cabin(this);
+    this.cabin?.show(on);
+  }
+
   /** For the driving cameras: where it is drawn this frame, and how it is moving. */
   ride(): Ride {
-    const s = this.spec; return { at: this.root.position, turned: this.root.quaternion, velocity: this.velocity, speed: this.speed, steer: this.steer, half: s.half[2], roof: s.roof, eye: s.eye, hood: s.hood, body: this.body };
+    const s = this.spec; return { at: this.root.position, turned: this.root.quaternion, velocity: this.velocity, speed: this.speed, steer: this.steer, half: s.half[2], roof: s.roof, eye: s.eye, hood: s.hood, gaze: s.gaze, body: this.body };
   }
 
   get grounded() { return this.spec.wheels.some((_, i) => this.ctrl.wheelIsInContact(i)); }
@@ -327,6 +344,7 @@ export class Vehicle {
   }
 
   dispose() {
+    this.cabin?.dispose();
     this.physics.world.removeVehicleController(this.ctrl);
     this.physics.world.removeRigidBody(this.body);
     this.root.removeFromParent();

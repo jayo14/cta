@@ -23,6 +23,10 @@ export class Renderer {
   exposure = 1;
   /** shimmer over hot ground, 0..1; needs the depth of the picture, so not on low */
   heat = 0;
+  private near = false;
+  /** The camera is inside something small: contact shadows are drawn for dashboards and door cards, not for houses, or the whole picture goes black. */
+  set closeUp(on: boolean) { if (on === this.near) return; this.near = on; this.sizeShadows(); }
+  private sizeShadows() { const c = this.ao?.configuration; if (c) { c.aoRadius = this.near ? 0.28 : 2.5; c.intensity = this.near ? 1.5 : 2.2; } }
   private shimmer?: HeatEffect;
   private aoDisabled = false;
   private bloomDisabled = false;
@@ -76,9 +80,8 @@ export class Renderer {
     if (quality !== 'low' && !this.aoDisabled) {
       this.ao = new N8AOPostPass(scene, camera, window.innerWidth, window.innerHeight);
       this.ao.configuration.transparencyAware = false; // it would walk the whole scene and draw all glass twice more, every frame
-      this.ao.configuration.aoRadius = 2.5;
       this.ao.configuration.distanceFalloff = 1.0;
-      this.ao.configuration.intensity = 2.2;
+      this.sizeShadows();
       this.ao.configuration.halfRes = quality === 'medium';
       this.ao.configuration.gammaCorrection = false;
       this.ao.setQualityMode(quality === 'high' ? 'Medium' : 'Performance');

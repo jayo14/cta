@@ -1753,8 +1753,12 @@ export class Game {
   /** Draw the frame. From the driver's own eyes the driver's head is left out, or the picture would be from inside it. */
   private draw(dt: number) {
     const p = this.player, head = p?.state === 'driving' && this.cam.driving && !this.cam.photo && this.cam.drive.inside ? p.humanoid.map.head : undefined;
+    const v = head ? p.vehicle : null; if (this.seenInside && this.seenInside !== v) this.seenInside.lookInside(false);
+    this.seenInside = v ?? null; this.r.closeUp = !!v; if (v) { v.lookInside(true); v.cabin!.update(dt, v, this.env.time); }
     head?.scale.setScalar(1e-3); this.r.render(dt); head?.scale.setScalar(1);
   }
+  /** the vehicle whose inside is on show */
+  private seenInside: Vehicle | null = null;
 
   /** The air of this moment, handed to the ground, the tyres and the wind. */
   private updateWeather(dt: number) {
@@ -1762,6 +1766,7 @@ export class Game {
     water.wet.value = road.wet = a.wet; water.pools.value = a.pools; water.rain.value = a.rain; water.heat.value = a.heat; water.time.value = (water.time.value + dt) % 3600;
     const inside = this.inRoom || this.flow === 'hall' || this.flow === 'set';
     this.rain.update(dt, this.r.renderer, this.r.camera, a, this.env.sky.horizon, 1 - this.env.daylight, this.world.lampsNow, inside);
+    const dry = this.player.vehicle; if (dry && dry.spec.kind !== 'keke') { const [w, , l] = dry.spec.half; this.rain.shelter(dry.root, new THREE.Vector3(-w, -0.6, -l), new THREE.Vector3(w, dry.spec.roof, dry.spec.hood.z)); } else this.rain.shelter(dry?.root ?? null, new THREE.Vector3(-0.55, -0.3, -1.2), new THREE.Vector3(0.55, 1.3, 0.9));
     this.lightning.update(dt, this.r.camera, this.env, a, inside);
     this.r.heat = inside ? 0 : a.heat * this.env.daylight;
     const [bx, bz] = windTo(a); this.world.breeze.blow.value.set(bx, bz, a.wind);
