@@ -1,5 +1,7 @@
 # The story
 
+> **A second draft is proposed:** new names, a new opening at clearance, and a chain of twists. Read [10. Second draft](10-second-draft.md) first. Files 1 to 9 still hold the first draft and will be rewritten once it is agreed.
+
 The complete narrative blueprint: two students, four years, one campus.
 
 **Tobi**, 17, trusts people and never paper. **Amaka**, 19, trusts paper and never people. Over four years each learns the half the other already has. *Growing up is finding out which bills are yours to pay.*
