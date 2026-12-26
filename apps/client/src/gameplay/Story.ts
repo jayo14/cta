@@ -3,7 +3,7 @@
  * renderer; it asks a narrow host for places, people, menus and the phone, so a whole act can be played
  * through in a test. Every step can be saved at its start and none can be failed for good.
  */
-export type Line = [speaker: string | null, text: string, ms?: number];
+export type Line = [speaker: string | null, text: string, /** 0 or none: as long as it takes to read */ ms?: number, /** the shot it is said in, while a set is open */ cue?: string];
 export interface Spot { x: number; z: number; yaw: number }
 export interface Place {
   x: number; z: number; name: string;
@@ -44,12 +44,17 @@ export interface StoryHost {
   flag(f: string): void;
   /** start a character walking from one place to another (null: stop), then how the tail is going */
   walk(who: string, from: string, to: string): void;
+  /** go into a built scene (or out of it, with null, to stand at `at`); `staged` says which one is open */
+  set(scene: string | null, at?: string): void;
+  staged(): string | null;
+  /** cut to a shot of the open scene */
+  cue(id: string): void;
   tail(): { dist: number; /** he is facing you with nothing in between */ seen: boolean; running: boolean; done: boolean } | null;
 }
 
 /** `needs`: flags that must all be raised first; `locked` says what is missing. */
 export interface Option { label: string; desc: string; cost?: number; set?: string; hours?: number; lines?: Line[]; needs?: string[]; locked?: string }
-export type Step = { if?: string; unless?: string; /** flag raised when the step is done */ set?: string; /** who else is standing there to be seen: [who, place] */ with?: [string, string][] } & (
+export type Step = { /** a flag, or several that must all be up */ if?: string | string[]; unless?: string; /** flag raised when the step is done */ set?: string; /** who else is standing there to be seen: [who, place] */ with?: [string, string][]; /** cut to this shot when the step starts */ cue?: string } & (
   | { do: 'call'; who: string; initials: string; after?: number; lines: Line[] }
   | { do: 'title' }
   /** a title over the game: a new chapter, or a year gone by */
@@ -73,6 +78,8 @@ export type Step = { if?: string; unless?: string; /** flag raised when the step
   | { do: 'hand'; who: string; name: string; at: string; item: string; tip: number; good: Line[]; late: Line[] }
   | { do: 'tail'; who: string; from: string; to: string; text: string; caught: Line[]; giveUp: Line[] }
   | { do: 'exam'; fail: Line[]; caught: Line[] }
+  /** the steps from here to the next `set` play inside a built scene; null leaves it and stands the lead at `at` */
+  | { do: 'set'; scene: string | null; at?: string }
 );
 export interface Mission { id: string; title: string; brief: string; pay: number; outcome: string; steps: Step[]; end?: Line[] }
 export interface StorySave { mission: string; step: number; flags: string[]; tips: number; due?: number }
@@ -115,7 +122,17 @@ export class Story {
     else { const k = missions.findIndex((m) => !saved?.done.includes(m.id)); this.mi = k < 0 ? missions.length : k; }
     // an empty mission is a finished story; a mission nobody knows is a save from an older story, whose flags mean nothing here
     if (at && (i >= 0 || at.mission === '')) for (const f of at.flags) this.flags.add(f);
+    this.rewind();
     this.enter();
+  }
+
+  /** A save cannot begin in the middle of a built scene: go back to its door, and forget what was chosen inside. */
+  private rewind() {
+    const steps = this.mission?.steps; if (!steps) return; let door = -1;
+    for (let i = 0; i < this.si; i++) { const s = steps[i]; if (s.do === 'set') door = s.scene ? i : -1; }
+    if (door < 0) return;
+    for (const s of steps.slice(door)) if (s.do === 'choose') for (const o of s.options) if (o.set) this.flags.delete(o.set);
+    this.si = door;
   }
 
   get mission(): Mission | undefined { return this.missions[this.mi]; }
@@ -161,8 +178,9 @@ export class Story {
     // past the last step: also where a save lands that was made during a mission's closing words
     if (this.mission && this.si >= this.mission.steps.length) { this.complete(this.mission); return; }
     if (!s) { h.objective(null); h.waypoint(null); return; }
-    if ((s.if && !this.flags.has(s.if)) || (s.unless && this.flags.has(s.unless))) { this.next(true); return; }
+    if ((s.if && ![s.if].flat().every((f) => this.flags.has(f))) || (s.unless && this.flags.has(s.unless))) { this.next(true); return; }
     for (const [who, at] of s.with ?? []) h.cast(who, at);
+    if (s.cue) h.cue(s.cue);
     const go = (text: string, ref: string, kerb = false) => { const p = h.place(ref); this.show(text.replace('{place}', p ? title(p.name) : ref)); h.waypoint(p ? (kerb ? p.road : p.spot) : null); };
     switch (s.do) {
       case 'call': this.t = s.after ?? 12; this.rings = 0; h.objective(null); h.waypoint(null); break;
@@ -185,8 +203,11 @@ export class Story {
       case 'hand': h.cast(s.who, s.at); this.clock = this.limit(null, s.at, HAND_PACE); go('', s.at); break;
       case 'tail': h.walk(s.who, s.from, s.to); h.waypoint(h.place(s.from)?.spot ?? null); this.show(s.text); break;
       case 'exam': go('Write your exam at the <b>{place}</b>.', 'exam'); break;
+      case 'set': h.objective(null); h.waypoint(null); h.set(s.scene, s.at); break;
     }
   }
+  /** Skip what is being said now. */
+  hurry() { if (this.phase === 'lines') this.t = 0; }
 
   /** Something else had the screen for a while: put this step's words and marker back. */
   resume() {
@@ -286,7 +307,7 @@ export class Story {
     if (this.phase === 'lines') {
       if (this.t > 0) return;
       const l = this.lines.shift();
-      if (l) { const ms = l[2] ?? say(l[1]); h.subtitle(l[0], l[1], ms); this.t = ms / 1000; return; }
+      if (l) { const ms = l[2] || say(l[1]); h.subtitle(l[0], l[1], ms); this.t = ms / 1000; if (l[3]) h.cue(l[3]); return; }
       const then = this.then; this.then = null; this.phase = 'idle'; then?.();
       return;
     }
@@ -327,6 +348,7 @@ export class Story {
         break;
       }
       case 'tail': this.follow(dt, s); break;
+      case 'set': if (h.staged() === s.scene) this.next(); break;
     }
   }
 
@@ -342,7 +364,7 @@ export class Story {
       return;
     }
     this.clock -= dt;
-    if (this.t <= 0) { const l = this.lines.shift(); if (l) { const ms = l[2] ?? say(l[1]); h.subtitle(l[0], l[1], ms); this.t = ms / 1000 + 1.5; } }
+    if (this.t <= 0) { const l = this.lines.shift(); if (l) { const ms = l[2] || say(l[1]); h.subtitle(l[0], l[1], ms); this.t = ms / 1000 + 1.5; } }
     this.show(riding ? `Drop <b>${s.name}</b> at the <b>${title(p.name)}</b>.` : `Get back in the keke: <b>${s.name}</b> dey wait.`, this.clock);
     if (!stopped) return;
     const ok = this.clock > 0; if (ok) this.tips += s.tip;
