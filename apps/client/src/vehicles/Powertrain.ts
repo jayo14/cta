@@ -51,13 +51,14 @@ export class Powertrain {
 
   /**
    * Torque for all driven wheels together (N m, forward positive). `wheel` is how fast they turn on average and `road` how fast
-   * they would without slipping (rad/s): the box shifts on road speed, so wheelspin does not make it hunt.
+   * they would without slipping (rad/s): the box shifts on road speed, so wheelspin does not make it hunt. `hold` keeps the
+   * gear it is in, as a driver would through a slide.
    */
-  step(dt: number, throttle: number, wheel: number, road: number, reverse: boolean) {
+  step(dt: number, throttle: number, wheel: number, road: number, reverse: boolean, hold = false) {
     const { engine: e, box: b } = this;
     if (reverse !== this.gear < 0) { this.gear = reverse ? -1 : 1; this.shifting = 0; }
     if (this.shifting > 0) this.shifting = Math.max(0, this.shifting - dt);
-    else if (!reverse) {
+    else if (!reverse && !hold) {
       const n = (g: number) => Math.abs(road) * this.ratio(g) * RPM;
       const up = b.up[0] + (b.up[1] - b.up[0]) * throttle ** 1.5;
       if (this.gear < b.gears.length && n(this.gear) > up) { this.gear++; this.shifting = b.shift; }
@@ -72,9 +73,9 @@ export class Powertrain {
     this.rpm += (Math.min(target, e.limit * 1.02) - this.rpm) * Math.min(1, dt * (this.shifting > 0 ? 9 : 25));
     const gain = b.auto && geared < away ? 1 + (CONVERTER - 1) * (1 - geared / away) : 1;
     const pull = geared >= e.limit ? 0 : torqueAt(e, Math.max(geared, away)) * throttle * gain;
-    const hold = geared > e.idle ? e.drag * (geared / e.limit) * (1 - throttle) : 0;
+    const drag = geared > e.idle ? e.drag * (geared / e.limit) * (1 - throttle) : 0;
     const share = this.shifting > 0 ? (b.auto ? 0.4 : 0) : 1;
     this.load = throttle * share;
-    return dir * (pull * b.efficiency - (geared >= e.limit ? e.drag : hold)) * share * G;
+    return dir * (pull * b.efficiency - (geared >= e.limit ? e.drag : drag)) * share * G;
   }
 }

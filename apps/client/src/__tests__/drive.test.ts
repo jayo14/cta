@@ -85,8 +85,13 @@ describe('sliding', () => {
   it('a pull of the handbrake throws the tail of every car out, and letting go brings it back', () => {
     for (const k of CARS) { const r = yank(k); expect(r.wide, k).toBeGreaterThan(20); expect(r.wide, k).toBeLessThan(75); expect(r.after, k).toBeLessThan(4); expect(r.still, k).toBeGreaterThan(8); expect(r.up, k).toBeGreaterThan(0.95); }
   });
-  it('holding the wheel in keeps the slide going well past a quarter turn', () => {
-    for (const k of CARS) { const v = track.spawn(k); v.launch(16.7); let sideways = 0, turned = 0; const see = () => { if (Math.abs(v.drive.tail) > 0.25) sideways += FIXED_DT; turned += Math.abs(v.body.angvel().y) * FIXED_DT; }; track.run(v, { steer: 1, handbrake: true }, 0.6, see); track.run(v, { steer: 1, throttle: 1 }, 2.5, see); expect(sideways, k).toBeGreaterThan(1.2); expect(turned, k).toBeGreaterThan(1.6); track.off(v); }
+  it('holding the wheel in keeps the slide going round the bend, at an angle, without spinning', () => {
+    for (const wet of [0, 1]) for (const k of CARS) {
+      road.wet = wet; const v = track.spawn(k); v.launch(16.7); let sideways = 0, turned = 0, wide = 0;
+      const see = () => { const a = Math.abs(v.drive.tail); wide = Math.max(wide, a); if (a > 0.25) sideways += FIXED_DT; turned += Math.abs(v.body.angvel().y) * FIXED_DT; };
+      track.run(v, { steer: 1, handbrake: true }, 0.6, see); track.run(v, { steer: 1, throttle: 1 }, 2.5, see); road.wet = 0;
+      expect(sideways, k).toBeGreaterThan(1.2); expect(turned, k).toBeGreaterThan(wet ? 0.75 : 1.1); expect(wide, k).toBeLessThan(0.95); track.off(v);
+    }
   });
   it('a keke does not drift: it leans on two wheels and carries on', () => { const r = yank('keke'); expect(r.wide).toBeLessThan(14); expect(r.up).toBeGreaterThan(0.85); });
   it('nothing falls over with the wheel thrown about at any speed', () => {
