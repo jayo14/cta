@@ -1,0 +1,465 @@
+import type { Lead } from './Academics';
+import type { Mission, Option, Step } from './Story';
+
+/**
+ * The story of docs/story/11-full-plot.md, level by level, for either lead.
+ * Everyone here is invented. Nothing sexual is ever shown or named, and nobody can fail for good.
+ */
+export const NAMES: Record<Lead, string> = { male: 'Dare Adeyemi', female: 'Favour Okafor' };
+
+const SENATE = 'SENATE BUILDING', ADMIN = 'BURSARY & ADMIN', LT = 'LECTURE THEATRE', HALL = 'MULTIPURPOSE HALL';
+const ENG = 'COLLEGE OF ENGINEERING & TECHNOLOGY', CAF = 'cafeteria', LIB = 'library';
+
+/** Who appears on campus: body (a path, or a model among the students), height and shirt (null: as the model comes). */
+export const CAST: Record<string, { model: string; height: number; shirt: number | null }> = {
+  Dare: { model: '/assets/characters/protagonist/male.glb', height: 1.78, shirt: null },
+  Favour: { model: '/assets/characters/protagonist/female.glb', height: 1.68, shirt: null },
+  Bright: { model: 'man_Casual2', height: 1.74, shirt: 0x3f8f4f },
+  'Dr. Cole': { model: 'man_Suit', height: 1.81, shirt: null },
+  Jide: { model: 'man_Casual', height: 1.79, shirt: 0xd9a420 },
+  Chef: { model: 'man_Worker', height: 1.72, shirt: 0x8a5a2b },
+  Chidi: { model: 'man_Punk', height: 1.77, shirt: 0x2f6fb0 },
+  'Mr. Lucas': { model: 'man_Farmer', height: 1.73, shirt: 0x8d8a7d },
+  Caretaker: { model: 'man_Worker', height: 1.7, shirt: 0x5d6b3a },
+  Halima: { model: 'woman_Casual', height: 1.66, shirt: 0xb33a5b },
+  Muna: { model: 'woman_Formal', height: 1.64, shirt: 0x6b4a78 },
+  Tega: { model: 'woman_Punk', height: 1.69, shirt: 0xc8553d },
+  Ibk: { model: 'man_Beach', height: 1.72, shirt: 0x2a9d8f },
+  Captain: { model: 'man_Casual2', height: 1.84, shirt: 0xc0392b },
+  Aisha: { model: 'woman_Worker', height: 1.63, shirt: 0x6a8f3a },
+  Femi: { model: 'man_Suit', height: 1.75, shirt: null },
+};
+
+export function story(lead: Lead): Mission[] {
+  const m = lead === 'male', L = <T>(dare: T, favour: T) => (m ? dare : favour);
+  const YOU = L('Dare', 'Favour');
+
+  // ------------------------------------------------------------------ 100 level: the trap
+  const clearance: Mission = {
+    id: 'clearance', title: 'CLEARANCE', brief: 'Hundreds in the queue. One photocopier.', pay: 2000, outcome: 'You are cleared. You also have friends.',
+    steps: [
+      { do: 'say', after: 6, lines: [[YOU, L('Clearance. Original, photocopy, five passport. Make I no forget anything.', 'Clearance. Originals, photocopies, and photocopies of the photocopies.')]] },
+      { do: 'card', kicker: 'CHAPTER ONE', title: 'THE TRAP', sub: '100 level' },
+      { do: 'title' },
+      { do: 'go', at: ADMIN, text: 'Join the clearance queue at the <b>{place}</b>.' },
+      { do: 'say', lines: [
+        [null, 'The queue goes round the building twice. Then the only photocopier coughs, and dies.'],
+        ['Student', 'E don spoil! We go sleep here today!'],
+        [null, 'In front of you stands an old man in a faded shirt, very still.'],
+      ] },
+      { do: 'choose', title: 'The Old Man', sub: 'He is in your way', options: [
+        { label: L('"Baba, shift."', '"Excuse me. Shift."'), desc: 'You have a copier to reach.', set: 'rude-lucas', lines: [[null, 'He shifts. He looks at you a little too long, and writes nothing down.']] },
+        { label: '"Excuse me, sir."', desc: 'It costs two seconds.', lines: [['Old man', 'Go on. Somebody has to.']] },
+      ] },
+      { do: 'talk', who: 'Bright', at: ADMIN + '#1', text: L('You need something thin to open it. Ask the boy behind you at the <b>{place}</b>.', 'The boy at the back is offering a needle to anybody who can use it. Talk to him at the <b>{place}</b>.'), lines: L<[string, string][]>([
+        ['Bright', 'Needle? Hold am. I get two.'],
+        ['Dare', 'You be correct person. Why you carry needle come clearance?'],
+        ['Bright', 'My bag strap dey cut. I be Bright.'],
+      ], [
+        ['Bright', 'That boy for front say he fit repair am, if the crowd leave am breathe.'],
+        ['Favour', 'Give him your needle. I will handle the crowd.'],
+        ['Bright', 'Hold am. I get two. I be Bright.'],
+      ]) },
+      { do: 'use', at: ADMIN, text: L('Repair the photocopier at the <b>{place}</b>.', 'Take over the queue at the <b>{place}</b>.'), prompt: L('Open the copier', 'Shout "ONE LINE!"'), hours: 1, lines: L<[string | null, string][]>([
+        [null, 'A crushed staple in the feeder. One twist of the needle, and the green light comes back.'],
+        ['Favour', 'You. Keep your hand there. Next person, ONE line. I said one.'],
+        ['Halima', 'Smile. No, don\'t smile. That is better. Campus news.'],
+      ], [
+        [null, 'You number two hundred people on the backs of old forms. Nobody argues twice.'],
+        ['Dare', 'E don work! Madam, you fit control lion.'],
+        ['Halima', 'Say that again, I\'m recording.'],
+      ]) },
+      { do: 'talk', who: 'Jide', at: CAF, text: 'The Head of Class wants to greet you at the <b>{place}</b>.', lines: [
+        ['Jide', 'My guy! I see wetin una do for that queue. I be Jide, Head of Class.'],
+        ['Jide', 'Five hundred people for your class. I don keep bench for una. You never chop?'],
+        [YOU, L('Who dey buy?', 'I do not take food from strangers.')],
+        ['Jide', L('Me. Who else?', 'Then stop being strangers. Sit down.')],
+      ] },
+    ],
+  };
+
+  const lodge: Mission = {
+    id: 'first-gate', title: 'FIRST GATE', brief: 'No hostel on campus. Welcome to God\'s Time Lodge.', pay: 0, outcome: 'You have a key',
+    steps: [
+      { do: 'say', after: 5, lines: [[YOU, L('No hostel for school. Make I go see that lodge before dem give am out.', 'There is no hostel. I have paid for a room, and I want to see it.')]] },
+      { do: 'title' },
+      { do: 'talk', who: 'Caretaker', at: 'room', set: 'housed', text: 'Collect your key from the caretaker at <b>{place}</b>.', lines: [
+        ['Caretaker', 'I only collect key. Light, water, roof: no be me.'],
+        [YOU, L('Which one be my room?', 'Is there water?')],
+        ['Caretaker', L('The one wey dey smell of stew.', 'Sometimes.')],
+      ] },
+      { do: 'enter', text: 'Go in: press <kbd>E</kbd> at <b>{place}</b>.' },
+      { do: 'say', lines: L<[string, string][]>([
+        ['Chef', 'Don\'t step near my pot.'],
+        ['Dare', 'Good evening to you too. I be Dare.'],
+        ['Chef', 'Chef. My pot get gas. My gas get owner. Na me.'],
+      ], [
+        ['Favour', 'Four walls, one window, one socket. It will do.'],
+        ['Neighbour', '(through the wall) Welcome o! You get charger?'],
+      ]) },
+      { do: 'until', hour: 6.5, text: 'Sleep till morning at <b>{place}</b>.' },
+    ],
+  };
+
+  const bag: Mission = {
+    id: 'first-bag', title: 'THE FIRST BAG', brief: 'A leather backpack that charges your phone.', pay: 3000, outcome: 'Three friends, one business',
+    steps: [
+      { do: 'say', after: 3, set: 'student', lines: [['Jide', '(text) Timetable don drop. Press J. Dr. Cole course no dey miss, e go sweet you.']] },
+      { do: 'title' },
+      { do: 'talk', who: 'Bright', at: CAF + '#1', text: 'Bright wants to show you something at the <b>{place}</b>.', lines: [
+        ['Bright', 'Look. Real leather. I sew am since two weeks.'],
+        [YOU, L('Put charger inside. Phone and laptop. Nobody go find socket for this school again.', 'How much does it cost you, and how much are you selling it?')],
+        ['Bright', L('You fit do am? Then we be two. Three, if that madam gree sell am.', 'Eight thousand. ...You want to sell am? Then we be three.')],
+        [null, 'Under the lining, Bright makes one small crooked stitch.'],
+        ['Bright', 'So I go know say na my hand.'],
+      ] },
+      { do: 'use', at: 'room', text: L('Build the charger in your room at <b>{place}</b>.', 'Write the price list in your room at <b>{place}</b>.'), prompt: L('Solder the charger', 'Cost it out'), hours: 2, lines: L<[string, string][]>([
+        ['Dare', 'Power bank, two cable, one small switch... e dey show light!'],
+        ['Chef', 'Move your wire comot from my pepper.'],
+      ], [
+        ['Favour', 'Eight thousand is an insult. Twenty. And nobody pays "later".'],
+        ['Neighbour', '(through the wall) Put me down for one! I go pay later!'],
+      ]) },
+      { do: 'talk', who: 'Chidi', at: ENG, text: L('Test the charger where the engineers sit, at the <b>{place}</b>.', 'Show the bag where the engineers sit, at the <b>{place}</b>.'), lines: [
+        ['Chidi', 'Who solder this? This thing go burn somebody.'],
+        [YOU, L('E never burn you.', 'Then do not buy it. Move.')],
+        ['Chidi', 'Chidi. Mechatronics. When e catch fire, look for me.'],
+      ] },
+      { do: 'hand', who: 'Halima', name: 'your first customer, Halima', at: LIB, item: 'bag', tip: 1500,
+        good: [['Halima', 'On time! Twenty thousand is painful. Take it before I think.']], late: [['Halima', 'I almost bought a nylon bag from somebody. Almost.']] },
+      { do: 'choose', title: 'The Money', sub: 'The first sale', options: m ? [
+        { label: 'Split it three ways', desc: 'Nobody is the boss.', lines: [['Bright', 'Three ways. I never see money wey fair like this.']] },
+        { label: 'Buy parts for the next one', desc: 'Nobody eats yet.', lines: [['Favour', 'Good. You can think. I was not sure.']] },
+      ] : [
+        { label: 'Share equally with Bright and Dare', desc: 'He sewed it. Dare wired it.', set: 'bright-trust', lines: [['Bright', 'Equal? ...Nobody ever share equal with me.']] },
+        { label: 'Keep the bigger share', desc: 'You sold it.', lines: [['Bright', 'E still good. E still good.']] },
+      ] },
+    ],
+  };
+
+  const note: Mission = {
+    id: 'the-note', title: 'THE NOTE', brief: 'First exams. Somebody is very kind to you.', pay: 1000, outcome: 'There is a paper in a drawer',
+    steps: [
+      { do: 'say', after: 5, lines: [['Jide', '(text) Exam list don drop! Three attendance before you enter hall. No dull.']] },
+      { do: 'title' },
+      { do: 'lectures', count: 3 },
+      { do: 'exam',
+        fail: [['Jide', 'My guy, you dey look the screen like film. Resit na tomorrow.']],
+        caught: [['Invigilator', 'Pack your things.'], ['Jide', 'I don beg them. You fit resit tomorrow. You owe me o.']] },
+      ...(m ? [
+        { do: 'say', lines: [
+          [null, 'As you stand, a folded note lies under your desk. You have never seen it. Dr. Cole already has it in his hand.'],
+          ['Dr. Cole', 'Come and see me. Don\'t look so frightened.'],
+        ] },
+        { do: 'talk', who: 'Dr. Cole', at: ADMIN + '#2', text: 'See <b>Dr. Cole</b> at the <b>{place}</b>.', lines: [
+          ['Dr. Cole', 'Panel will send you home. Your mother will hear what for.'],
+          ['Dare', 'Sir, the paper no be my own. I swear.'],
+          ['Dr. Cole', 'I believe you. Will they? Sign this, and I keep it in my drawer. I\'m only trying to help you.'],
+        ] },
+        { do: 'choose', title: 'The Paper', sub: 'A statement, already typed', options: [
+          { label: 'Ask to call your mother first', desc: 'He waits, and smiles.', set: 'hesitated', lines: [['Dr. Cole', 'Call her. And tell her what?'], [null, 'You look at her picture for a long time. Then you sign.'], ['Dr. Cole', 'Good boy. We\'re friends now.']] },
+          { label: 'Sign it', desc: 'Make it stop.', lines: [['Dare', 'Where I go sign, sir?'], ['Dr. Cole', 'Good boy. We\'re friends now.']] },
+        ] },
+        { do: 'use', at: 'room', text: 'Tell Favour and Bright, in your room at <b>{place}</b>. Shut the door.', prompt: 'Tell them', lines: [
+          ['Dare', 'He get paper wey I sign. Say I cheat.'],
+          ['Favour', 'You signed it? Without reading it twice?'],
+          ['Bright', 'Leave am. He don sign already.'],
+          ['Chef', '(stirring) Una done? Move from my pot.'],
+        ] },
+      ] as Step[] : [
+        { do: 'call', who: 'Dare', initials: 'DA', after: 5, lines: [['Dare', 'Favour. Come my room. No ask me for phone.']] },
+        { do: 'use', at: 'room', text: 'Go to Dare\'s room at <b>{place}</b>.', prompt: 'Knock', lines: [
+          ['Dare', 'Dr. Cole say I cheat. I no cheat. I don sign one paper.'],
+          ['Chef', '(stirring) Una done? Move from my pot.'],
+        ] },
+        { do: 'choose', title: 'Dare\'s Paper', sub: 'He is shaking', options: [
+          { label: '"Report him today."', desc: 'Say it straight.', set: 'said-report', lines: [['Dare', 'Report to who? My signature dey there.']] },
+          { label: '"Stay quiet and pass your courses."', desc: 'Keep your head down.', lines: [['Dare', 'Na so. Na so e go be.']] },
+        ] },
+      ] as Step[]),
+    ],
+  };
+
+  // ------------------------------------------------------------------ 200 level: the favours
+  const favours: Mission = m ? {
+    id: 'almost-even', title: 'ALMOST EVEN', brief: 'Dr. Cole only needs a small favour.', pay: 3000, outcome: 'You are never even',
+    steps: [
+      { do: 'card', kicker: 'CHAPTER TWO', title: 'THE FAVOURS', sub: '200 level', set: 'saw-ch2' },
+      { do: 'call', who: 'Dr. Cole', initials: 'DC', after: 8, lines: [['Dr. Cole', 'My mechanic has failed me. Bring a keke to the gate. We\'re almost even, you and I.']] },
+      { do: 'title' },
+      { do: 'drive', ride: 'keke', at: 'keke', text: 'Get into a <b>keke</b> by First Gate (<kbd>F</kbd>).' },
+      { do: 'drop', who: 'Dr. Cole', name: 'Dr. Cole', from: 'gate', to: LT, tip: 500,
+        chat: [['Dr. Cole', 'How is that bag business? I hear good things.'], ['Dare', 'E dey try, sir.'], ['Dr. Cole', 'Try harder. I like people who build things.']],
+        good: ['Dr. Cole', 'On time. See how useful you are?'], late: ['Dr. Cole', 'Late. I will remember that I forgave it.'] },
+      { do: 'hand', who: 'Caretaker', name: 'the caretaker', at: 'room', item: 'brown envelope', tip: 500,
+        good: [['Caretaker', 'From Cole? Hm. I only collect key.']], late: [['Caretaker', 'He say morning. This one na which morning?']] },
+      { do: 'choose', title: 'The Next Envelope', sub: 'It is not sealed well', options: [
+        { label: 'Open it', desc: 'You want to know what you are carrying.', set: 'looked', lines: [['Dare', 'Handout money. Plenty. Jide name for front.']] },
+        { label: 'Don\'t look', desc: 'What you don\'t know...', lines: [['Dare', 'No be my business.']] },
+      ] },
+      { do: 'use', at: ADMIN, text: 'Repair Dr. Cole\'s generator behind the <b>{place}</b>.', prompt: 'Fix the generator', hours: 1, lines: [['Dr. Cole', 'Wonderful. We\'re almost even.']] },
+    ],
+  } : {
+    id: 'come-alone', title: 'SAY IT HERE', brief: 'Dr. Cole has noticed you.', pay: 3000, outcome: 'He will not forget that',
+    steps: [
+      { do: 'card', kicker: 'CHAPTER TWO', title: 'THE FAVOURS', sub: '200 level', set: 'saw-ch2' },
+      { do: 'title' },
+      { do: 'hand', who: 'Femi', name: 'your customer, Femi', at: HALL, item: 'bag order', tip: 700,
+        good: [['Femi', 'Prompt. Put my friends on the list.']], late: [['Femi', 'I debate for this school. Do not give me reasons to talk.']] },
+      { do: 'talk', who: 'Dr. Cole', at: ADMIN + '#2', text: 'Dr. Cole has your test script. See him at the <b>{place}</b>.', lines: [
+        ['Dr. Cole', 'A sharp girl like you should not have this mark.'],
+        ['Dr. Cole', 'Come and discuss it. Come alone. After six.'],
+      ] },
+      { do: 'choose', title: 'After Six', sub: 'He is waiting for your answer', options: [
+        { label: '"Say it here, sir."', desc: 'Loud enough for the corridor.', lines: [[null, 'He smiles for a long time.'], ['Dr. Cole', 'As you like.']] },
+        { label: '"I will come with my Head of Department."', desc: 'Polite. Final.', lines: [[null, 'He smiles for a long time.'], ['Dr. Cole', 'No need. No need at all.']] },
+      ] },
+      { do: 'say', set: 'saw-muna', lines: [
+        [null, 'Later that week a girl comes out of his office and walks past everybody without seeing them.'],
+        ['Favour', 'Muna. Business Administration. ...I will find her tomorrow.'],
+      ] },
+    ],
+  };
+
+  const library: Mission = {
+    id: 'man-by-the-library', title: 'THE MAN BY THE LIBRARY', brief: 'Jide says the old man is writing names.', pay: 0, outcome: 'You may have made a mistake',
+    steps: [
+      { do: 'talk', who: 'Jide', at: LIB + '#1', text: 'Jide has news. Meet him at the <b>{place}</b>.', lines: [
+        ['Jide', 'That old man wey dey here everyday? He dey write your name give panel.'],
+        [YOU, L('My name? After everything wey I don do?', 'Then he can write it correctly.')],
+        ['Jide', 'I no talk anything o. Do wetin you like.'],
+      ] },
+      { do: 'title' },
+      ...(m ? [
+        { do: 'until', hour: 21, text: 'Wait for night. The light goes at nine.' },
+        { do: 'choose', title: 'Blackout', sub: 'He is inside the store by the library', options: [
+          { label: 'Let the air out of his tyres', desc: 'Let him trek.', set: 'tyres', lines: [['Dare', 'Oya trek, make you see.']] },
+          { label: 'Lock him in the store till morning', desc: 'Let him write names in the dark.', set: 'locked', lines: [['Dare', 'Write that one.']] },
+        ] },
+        { do: 'use', at: LIB, text: 'Do it. Go to the <b>{place}</b>.', prompt: 'Do it', lines: [[null, 'No light, no witnesses. You run all the way to First Gate.']] },
+      ] as Step[] : [
+        { do: 'talk', who: 'Mr. Lucas', at: LIB, text: 'Face the old man at the <b>{place}</b>.', lines: [['Old man', 'Good afternoon.'], ['Favour', 'You have been writing my name.']] },
+        { do: 'choose', title: 'The Old Man', sub: 'People are watching', options: [
+          { label: 'Shout so everyone hears', desc: 'Shame him.', set: 'shamed', lines: [['Favour', 'Grown man, following students! Everybody look at him!'], [null, 'He picks up his papers and says nothing at all.']] },
+          { label: 'Photograph him and his notes', desc: 'Keep your own file.', set: 'snapped', lines: [['Old man', 'Good picture?'], ['Favour', 'Good enough for a report.']] },
+        ] },
+      ] as Step[]),
+    ],
+  };
+
+  const stage: Mission = {
+    id: 'seven-hundred-seats', title: 'SEVEN HUNDRED SEATS', brief: 'The business contest. Do not mess this up.', pay: 0, outcome: 'Somebody cut a wire',
+    steps: [
+      { do: 'call', who: L('Favour', 'Bright'), initials: L('FA', 'BR'), after: 10, lines: m
+        ? [['Favour', 'Contest is today. Multipurpose Hall. Wear something with buttons.']]
+        : [['Bright', 'I don pack the bag. Jide help me carry am go the hall.']] },
+      { do: 'title' },
+      { do: 'go', at: HALL, text: 'Get to the <b>{place}</b>.' },
+      { do: 'say', lines: [
+        ['Favour', 'Charge your phone on your back. Never beg for a socket again. My name is Favour, and you will want two.'],
+        [null, 'The judges are leaning in. Then smoke comes out of the bag, and seven hundred people laugh.'],
+        ['Judge', 'Is it meant to do that?'],
+        [null, 'Everyone looks at Bright, who sewed it closed.'],
+      ] },
+      { do: 'choose', title: 'Backstage', sub: 'Bright cannot raise his head', options: [
+        { label: '"It was not his stitching."', desc: 'Stand by him.', set: 'bright-trust', lines: [[YOU, L('Na my wire. But I no leave am like that. Somebody cut am.', 'The stitching held. Look at the wire. Somebody cut it.')], ['Bright', '...You check am before you blame me.']] },
+        { label: '"Bright, what did you do?"', desc: 'You are angry.', lines: [['Bright', 'I no do anything.'], [null, 'He goes home without his needles.']] },
+      ] },
+    ],
+  };
+
+  // ------------------------------------------------------------------ 300 level: the other man
+  const owe: Mission = {
+    id: 'you-owe-me', title: 'YOU OWE ME', brief: 'The old man knows your full name.', pay: 0, outcome: 'You work for him now',
+    steps: [
+      { do: 'card', kicker: 'CHAPTER THREE', title: 'THE OTHER MAN', sub: '300 level' },
+      { do: 'call', who: 'Unknown number', initials: '??', after: 8, lines: [['Old man', `${NAMES[lead]}. Come to the library. Don't make me come to you.`]] },
+      { do: 'title' },
+      { do: 'talk', who: 'Mr. Lucas', at: LIB, text: 'Meet him at the <b>{place}</b>.', lines: [
+        ['Mr. Lucas', 'Lucas. Internal Audit. Two years I have been building a file on Dr. Cole, and you nearly finished it.'],
+        [null, L('He puts his phone on the table. It is you, at night, during the blackout.', 'He puts a letter on the table: your complaint against him, in your own handwriting.')],
+        ['Mr. Lucas', 'You owe me. I don\'t want money. I want errands.'],
+      ] },
+      { do: 'say', if: 'tyres', lines: [['Mr. Lucas', 'Four flat tyres. I trekked home at my age.']] },
+      { do: 'say', if: 'locked', lines: [['Mr. Lucas', 'I slept on old exam scripts. Lumpy.']] },
+      { do: 'say', if: 'shamed', lines: [['Mr. Lucas', 'You were very loud that day. Half the library still calls me a spy.']] },
+      { do: 'say', if: 'snapped', lines: [['Mr. Lucas', 'You photographed me. Keep the habit, change the target.']] },
+      { do: 'say', if: 'looked', lines: [['Mr. Lucas', 'You opened his envelope. Good. So you already half know.']] },
+      { do: 'choose', title: 'Mr. Lucas', sub: 'He waits for an explanation', options: [
+        { label: 'Say sorry, and mean it', desc: 'You did it. Say so.', set: 'lucas-trust', lines: [[YOU, L('I do am. Jide talk, but na my hand. Sorry, sir.', 'I was told something and I did not check it. That is my fault, sir.')], ['Mr. Lucas', 'Good. That is rare.']] },
+        { label: '"Jide told me to."', desc: 'It is true.', lines: [['Mr. Lucas', 'And your hands? Did Jide borrow them?']] },
+      ] },
+      { do: 'say', lines: [['Mr. Lucas', 'Jide collects money for compulsory handouts. Find out where it goes. Don\'t let him see you.']] },
+      { do: 'tail', who: 'Jide', from: LT, to: ADMIN, text: 'Follow <b>Jide</b> with the handout money. Don\'t let him see you.',
+        caught: [['Jide', 'My guy! You dey follow me? Come borrow money like normal person.']],
+        giveUp: [['Mr. Lucas', '(text) Never mind. I saw the window he went to.']] },
+      { do: 'use', at: ADMIN, text: 'Photograph the list he left at the <b>{place}</b>.', prompt: 'Photograph the list', lines: [
+        [null, 'Five hundred names. Beside each: the amount, and at the bottom, "To Dr. C." in Jide\'s handwriting.'],
+      ] },
+      { do: 'choose', title: 'Jide\'s Name', sub: 'His handwriting is all over it', options: [
+        { label: 'Warn Jide there is a way out', desc: 'He was somebody\'s victim first.', set: 'jide-out', lines: [['Jide', '...He say without am I for don fail out. Why you dey tell me this?']] },
+        { label: 'Hand it all to Lucas', desc: 'He made his choice.', lines: [['Mr. Lucas', 'Thorough. Good.']] },
+      ] },
+    ],
+  };
+
+  const forms: Mission = {
+    id: 'old-forms', title: 'OLD FORMS', brief: 'Cole has done this before. The proof is in an old contest file.', pay: 2000, outcome: 'Lucas has another page',
+    steps: [
+      { do: 'say', after: 6, lines: [['Mr. Lucas', '(text) Every year Cole "supervises" a winner. Find me the old entry forms.']] },
+      { do: 'title' },
+      { do: 'go', at: 'ICT CENTRE', text: 'Search the records at the <b>{place}</b>.' },
+      { do: 'say', if: 'ally-ibk', lines: [['Ibk', 'For you? Five minutes. ...See am. Three winners, three years, one owner: Cole.']] },
+      { do: 'use', unless: 'ally-ibk', at: 'ICT CENTRE', text: 'Search the old files by hand at the <b>{place}</b>.', prompt: 'Search the files', hours: 5, lines: [[null, 'Five hours and a headache later: three winners, three years, one owner. Cole.']] },
+    ],
+  };
+
+  const oneName: Mission = {
+    id: 'one-name', title: 'ONE NAME', brief: 'This time you win.', pay: 8000, outcome: 'Winner: one founder',
+    steps: [
+      { do: 'say', after: 6, lines: [['Favour', m ? 'We are going back to that contest. With a wire nobody can cut.' : 'We are going back to that contest, and nobody touches that bag but us.']] },
+      { do: 'title' },
+      { do: 'go', at: HALL, text: 'Back to the <b>{place}</b>.' },
+      { do: 'say', lines: [[null, 'The bag charges a phone, a laptop and a judge\'s tablet. They stand up to clap. You win.']] },
+      ...(m ? [
+        { do: 'say', lines: [['Judge', 'Congratulations to the founder of this company: Favour Okafor.'], ['Dare', '...The founder?']] },
+        { do: 'choose', title: 'One Name', sub: 'She will not look at you', options: [
+          { label: '"Why?"', desc: 'Give her room to answer.', set: 'friend-trust', lines: [['Favour', 'Ask me when I can answer.'], ['Dare', 'Okay. I go ask again.']] },
+          { label: '"So na so you be."', desc: 'Say what it looks like.', lines: [['Favour', 'Think what you like.']] },
+        ] },
+      ] as Step[] : [
+        { do: 'talk', who: 'Dr. Cole', at: HALL + '#1', text: 'Dr. Cole wants a word at the <b>{place}</b>.', lines: [
+          ['Dr. Cole', 'The form has room for one founder. Midnight is the deadline.'],
+          ['Dr. Cole', 'Your name alone. Or your friend\'s little paper goes to the panel tonight.'],
+          [null, 'Part of you is frightened for Dare. Part of you has always wanted your own name on something.'],
+        ] },
+        { do: 'choose', title: 'One Name', sub: '11:52 PM', options: [
+          { label: 'Sign, and tell Dare why', desc: 'He will be angry. He will know.', set: 'friend-trust', lines: [['Favour', 'Cole had your paper on the table. I signed. I also wanted to. Both are true.'], ['Dare', '...At least you talk am.']] },
+          { label: 'Sign, and explain nothing', desc: 'You don\'t explain yourself.', lines: [[null, 'Dare reads the certificate twice, and walks out.']] },
+        ] },
+      ] as Step[]),
+    ],
+  };
+
+  const corners: Mission = {
+    id: 'three-corners', title: 'THREE CORNERS', brief: 'The results are out. Bright\'s are bad.', pay: 0, outcome: 'Jide says it is a shame. Chef makes jollof.',
+    steps: [
+      { do: 'say', after: 5, lines: [['Jide', '(text) My guy... you don see Bright result? Shame o.']] },
+      { do: 'title' },
+      { do: 'talk', who: 'Bright', at: CAF + '#1', text: 'Find Bright at the <b>{place}</b>.', lines: [
+        ['Bright', 'Two semesters under one point. I don fail out.'],
+        ['Bright', 'Every night I dey sew una orders. Una no notice say I never open book.'],
+        ['Bright', 'Dr. Cole say he go correct am, if I sew for him.'],
+      ] },
+      { do: 'choose', title: 'Bright', sub: 'He is packing his needles', options: [
+        { label: '"I should have seen it. Don\'t go."', desc: 'It is late. Say it anyway.', set: 'bright-trust', lines: [['Bright', 'You see am now.'], [null, 'He still goes. But he takes your number out of his pocket, and puts it back.']] },
+        { label: '"Do what you want."', desc: 'You are tired.', lines: [['Bright', 'I go do am.']] },
+      ] },
+    ],
+  };
+
+  // ------------------------------------------------------------------ 400 level: the drawer
+  const drawer: Mission = {
+    id: 'the-drawer', title: 'THE DRAWER', brief: 'Take back the paper and the forms.', pay: 0, outcome: 'It was never Bright',
+    steps: [
+      { do: 'card', kicker: 'CHAPTER FOUR', title: 'THE DRAWER', sub: '400 level' },
+      { do: 'call', who: L('Favour', 'Dare'), initials: L('FA', 'DA'), after: 8, lines: m
+        ? [['Favour', 'Cole is selling the bag as his own invention. I was wrong. Get your keke. We have work.']]
+        : [['Dare', 'You hear? Cole dey sell our bag as him own. ...Come.']] },
+      { do: 'title' },
+      { do: 'use', at: 'room', text: 'Plan it in Dare\'s room at <b>{place}</b>.', prompt: 'Make the plan', lines: [
+        ['Favour', 'His office is empty on Friday night. The paper, the forms, out. Ten minutes.'],
+        ['Dare', 'Ten minutes. Nobody else hear this.'],
+        ['Chef', '(stirring) Una done?'],
+      ] },
+      { do: 'say', if: 'said-report', lines: [['Dare', 'You tell me report am since 100 level. I suppose hear word.']] },
+      { do: 'until', hour: 21, text: 'Wait for Friday night.' },
+      { do: 'go', at: ADMIN, text: 'Go to Cole\'s office, at the <b>{place}</b>.' },
+      { do: 'say', lines: [
+        [null, 'The lights are on. He is waiting inside, drinking tea.'],
+        ['Dr. Cole', 'Friday, ten minutes. You\'re early. Sit down.'],
+        [YOU, L('Na only Bright dey work for am. Na Bright.', 'Only Bright works for him. It has to be Bright.')],
+      ] },
+      { do: 'choose', title: 'Bright', sub: 'He is at the door, holding leather', options: [
+        { label: 'Say what you think of him', desc: 'It cannot be taken back.', lines: [[YOU, 'You sell us. For result.'], ['Bright', '...Na so you see me.']] },
+        { label: 'Say nothing until you know', desc: 'Hold your mouth.', set: 'bright-trust', lines: [['Bright', 'Ask who else dey that room.']] },
+      ] },
+      { do: 'talk', who: 'Chidi', at: ENG, text: 'Chidi says he has something. Go to the <b>{place}</b>.', lines: [
+        ['Chidi', 'I record this thing weeks ago. I no know wetin e mean. Look.'],
+        [null, 'Chef, coming out of Cole\'s office, counting money.'],
+      ] },
+      { do: 'talk', who: 'Chef', at: 'room#1', text: 'Find <b>Chef</b> outside <b>{place}</b>.', lines: [
+        ['Chef', 'You think say love dey cook that stew? Who you think dey buy the meat?'],
+        [YOU, L('Since when?', 'How long?')],
+        ['Chef', 'Since that night. Three carryover. Three. E clear all.'],
+      ] },
+    ],
+  };
+
+  const stitch: Mission = {
+    id: 'the-stitch', title: 'THE STITCH', brief: 'Bright was true. He left proof.', pay: 0, outcome: 'You can prove who made it',
+    steps: [
+      { do: 'talk', who: 'Bright', at: CAF + '#1', text: 'Go and find Bright at the <b>{place}</b>.', lines: [
+        ['Bright', 'I go him side to see wetin he get. Every bag I sew for am, I put the stitch.'],
+        ['Bright', 'Even the one wey he call "first prototype". My hand dey inside.'],
+        [YOU, L('Bright... I no deserve you.', 'I owe you an apology. I am bad at them.')],
+      ] },
+      { do: 'title' },
+      { do: 'use', at: ADMIN, text: 'Cole is showing the prototype at the <b>{place}</b>. Photograph the lining.', prompt: 'Photograph the stitch', lines: [[null, 'One small crooked stitch. The same as the bag in Favour\'s room.']] },
+      { do: 'say', if: 'ally-chidi', lines: [['Chidi', 'I don rebuild the one wey die on stage. E dey work pass before. Carry am.']] },
+      { do: 'say', if: 'ally-halima', lines: [['Halima', 'The story is written. You say the word and it is on every phone on this campus.']] },
+      { do: 'say', if: 'ally-tega', lines: [['Tega', 'I drew that logo two years before his "company" existed. It is dated.']] },
+      { do: 'say', if: 'ally-captain', lines: [['Captain', 'Jide\'s boys came for your stall. They met my whole defence.']] },
+      { do: 'say', unless: 'ally-captain', lines: [[null, 'At night Jide\'s boys turn your stall over. Nobody was watching it.']] },
+      { do: 'say', if: 'ally-aisha', lines: [['Aisha', 'Your stock is behind the fish farm. Nobody searches behind fish.']] },
+      { do: 'say', if: 'jide-out', lines: [['Jide', 'I go talk. E don use me reach. I go talk.']] },
+    ],
+  };
+
+  const chef: Option[] = [
+    { label: 'Eat one last plate with him', desc: 'He did it. He also cooked for you.', set: 'chef-plate', lines: [['Chef', 'E need salt.'], [YOU, L('E no need anything.', 'It is fine. Eat.')]] },
+    { label: 'Let him sit alone', desc: 'Some things are finished.', lines: [[null, 'He stirs the pot long after the food is ready.']] },
+  ];
+  const last: Mission = {
+    id: 'convocation', title: 'CONVOCATION', brief: 'Four years. One last choice.', pay: 10000, outcome: 'The story is told',
+    steps: [
+      { do: 'say', after: 6, lines: [['Mr. Lucas', '(text) The panel sits before convocation. After today I cannot help you. Choose.']] },
+      { do: 'title' },
+      { do: 'go', at: HALL, text: 'Go to the <b>{place}</b>.' },
+      { do: 'choose', title: 'What Do You Do?', sub: 'Dr. Cole is smiling in the front row', options: [
+        { label: 'Take the deal', desc: 'His money, and your paper back.', set: 'end-deal', lines: [['Dr. Cole', 'Sensible. I always liked you.']] },
+        { label: 'Put him on the big screen', desc: 'Everyone sees him. Everything comes out with him.', set: 'end-revenge', lines: [['Dr. Cole', 'Switch that off. SWITCH IT OFF.']] },
+        { label: 'Go to the panel together', desc: 'Say all of it, including your own part.', set: 'end-together', needs: ['lucas-trust', 'ally-muna', 'bright-trust', 'friend-trust'], locked: 'Mr. Lucas, Muna, Bright and your partner must all trust you.', lines: [['Mr. Lucas', 'Sit. Start from the photocopier.']] },
+      ] },
+      { do: 'say', if: 'end-deal', lines: [
+        [null, 'You graduate rich. Your name is on the programme, and his is on your bag.'],
+        [null, 'Next session, Jide is buying a fresher lunch.'],
+      ] },
+      { do: 'say', if: 'end-revenge', lines: [
+        [null, 'Dr. Cole falls in front of the whole school. Then Dare\'s signed paper comes up on the same screen.'],
+        ['Dare', 'E pain me. E still sweet me.'],
+        [null, 'Dare does not graduate.'],
+      ] },
+      { do: 'say', if: 'end-together', lines: [
+        ['Dare', 'I signed a paper I should have fought.'],
+        ['Favour', 'I put one name where there were three.'],
+        ['Muna', 'He told me to come alone too.'],
+        [null, 'Another girl stands. Then another. Then another.'],
+      ] },
+      { do: 'say', if: 'ally-femi', lines: [['Femi', 'I taught you to stop when you finish. You stopped. Well done.']] },
+      { do: 'say', if: 'end-together', lines: [[null, 'Each of you pays something. Dr. Cole loses everything. Your three names are read together.']] },
+      { do: 'choose', title: 'Chef', sub: 'One pot, two spoons', options: chef },
+      { do: 'say', lines: [
+        [null, 'A new session. Hundreds in the queue. The photocopier dies.'],
+        [null, 'A small fresher borrows a needle from the person behind.'],
+        ['Fresher', 'Hold am. I get two.'],
+      ] },
+      { do: 'card', kicker: 'THE END', title: 'CTA', sub: 'Every person in this story is invented.' },
+    ],
+  };
+
+  return [clearance, lodge, bag, note, favours, library, stage, owe, forms, oneName, corners, drawer, stitch, last];
+}
+
+/** The level a lead is in, from the missions behind them. */
+export const levelOf = (done: string[]) => (done.includes('three-corners') ? 400 : done.includes('seven-hundred-seats') ? 300 : done.includes('the-note') ? 200 : 100);

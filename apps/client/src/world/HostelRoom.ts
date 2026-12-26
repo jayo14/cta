@@ -1,3 +1,4 @@
+import { CAST } from '../gameplay/Chapters';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RAPIER, L, ALL, groups, type Physics } from '../physics/Physics';
@@ -11,7 +12,7 @@ import { lerp, clamp } from '../core/math';
 const W = 6, D = 7, H = 3;
 
 /**
- * The player's hostel room: a furnished, lit, physical interior with two roommates.
+ * The player's rented room at the lodge: a furnished, lit, physical interior.
  * It sits sealed under the hostel building, so the minimap, location and spawns still
  * follow the hostel above it.
  */
@@ -114,24 +115,14 @@ export class HostelRoom {
 
     this.clutter(g, m, female);
 
-    // roommates
-    const models = female ? ['woman_Casual', 'woman_Punk'] : ['man_Casual', 'man_Punk'];
-    const shirts = [0x2a9d8f, 0xe76f51];
-    const spots: [number, number, number, string][] = [
-      [-W / 2 + 1.05, -D / 2 + 1.25, Math.PI / 2, 'Sitting_Idle_Loop'],
-      [W / 2 - 1.5, -0.6, -Math.PI / 2 - 0.4, 'Idle_Talking_Loop'],
-    ];
-    await Promise.all(spots.map(async ([x, z, yaw, clip], i) => {
-      const h = new Humanoid(this.physics);
-      if (!(await h.init(`/assets/characters/npc/${models[i]}.glb`, female ? 1.66 : 1.76, new THREE.Color(shirts[i]), new THREE.Color().setScalar(i ? 0.7 : 0.95)))) return;
-      h.root.position.set(x, clip.startsWith('Sitting') ? 0.0 : 0, z);
-      h.yaw = yaw;
-      h.play(clip as any, 0, {});
-      if (h.has('Dance_Loop' as any) && i === 1 && Math.random() < 0.35) h.play('Dance_Loop' as any, 0);
-      g.add(h.root);
-      this.roommates.push(h);
-      this.collider([0.3, 0.9, 0.3], new THREE.Vector3(x, 0.9, z).add(this.origin), false);
-    }));
+    // Dare shares with Chef; Favour has the room to herself (her neighbour talks through the wall)
+    if (female) return;
+    const h = new Humanoid(this.physics), chef = CAST.Chef, x = -W / 2 + 1.05, z = -D / 2 + 1.25;
+    if (!(await h.init(`/assets/characters/npc/${chef.model}.glb`, chef.height, new THREE.Color(chef.shirt!), new THREE.Color().setScalar(0.9)))) return;
+    h.root.position.set(x, 0, z); h.yaw = Math.PI / 2; h.play('Sitting_Idle_Loop', 0, {});
+    g.add(h.root);
+    this.roommates.push(h);
+    this.collider([0.3, 0.9, 0.3], new THREE.Vector3(x, 0.9, z).add(this.origin), false);
   }
 
   private things = new THREE.Group();
@@ -285,7 +276,7 @@ export class HostelRoom {
     const o = new THREE.Mesh(geo, mat); o.position.set(...at); o.rotation.set(...rot); o.castShadow = o.receiveShadow = true; g.add(o); return o;
   }
 
-  /** Tobi's corner: a small generator in pieces on old newspaper, tools, a tyre and helmet from the okada park, a ball. */
+  /** Dare's corner: a small generator in pieces on old newspaper, tools, a tyre and helmet from the okada park, a ball. */
   private workshop(g: THREE.Object3D, m: Mats) {
     const std = (color: number, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
     const steel = std(0x9aa0a6, 0.35, 0.85), rubber = std(0x18191b, 0.95), red = std(0xb3261e, 0.45), oil = std(0x0d0c0b, 0.15);
@@ -316,7 +307,7 @@ export class HostelRoom {
     this.mesh(g, new THREE.SphereGeometry(0.11, 20, 14), new THREE.MeshStandardMaterial({ map: ballTex(), roughness: 0.6 }), [-1.35, 0.11, 2.25]);
   }
 
-  /** Amaka's corner: a one-woman business centre where the other bunk would be, tidy, wired and earning. */
+  /** Favour's corner: a one-woman business centre where the other bunk would be, tidy, wired and earning. */
   private printShop(g: THREE.Object3D, m: Mats) {
     const std = (color: number, roughness = 0.6, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
     const t = new THREE.Group(); t.position.set(W / 2 - 0.36, 0, -1.75); g.add(t);
@@ -370,7 +361,7 @@ function mats(female: boolean) {
   const std = (color: number, roughness = 0.8, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   const m = {
     floor: new THREE.MeshStandardMaterial({ map: floorTex(), roughness: 0.35 }),
-    wall: new THREE.MeshStandardMaterial({ map: female ? wallTex('#efe3d3', '#5d8f93', '#3d6468', ['JESUS IS LORD', 'WiFi: ask Amaka']) : wallTex('#e6dcc3', '#5f7f6c', '#3f574a', ['0803 ••• 4417', 'Tobi was here']), roughness: 0.92 }),
+    wall: new THREE.MeshStandardMaterial({ map: female ? wallTex('#efe3d3', '#5d8f93', '#3d6468', ['JESUS IS LORD', 'WiFi: ask Favour']) : wallTex('#e6dcc3', '#5f7f6c', '#3f574a', ['0803 ••• 4417', 'Tobi was here']), roughness: 0.92 }),
     ceiling: new THREE.MeshStandardMaterial({ map: ceilingTex(), roughness: 0.95 }),
     skirt: std(female ? 0x3d6468 : 0x3c4a40, 0.7),
     frame: std(female ? 0xd8d4cc : 0x2e4a6b, 0.45, 0.6),

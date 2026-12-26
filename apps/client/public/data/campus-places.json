@@ -1,5 +1,5 @@
 {
-  "_note": "Names for LASUSTECH campus buildings. Footprints are real (OpenStreetMap), but OSM doesn't name most campus buildings, so these names are best guesses from size and position. Correct any of them here: the key is the OSM way id. role drives gameplay (hostel = safehouse, cafeteria = food, etc.). floors overrides the height.",
+  "_note": "Names for LASUSTECH campus buildings. Footprints are real (OpenStreetMap), but OSM doesn't name most campus buildings, so these names are best guesses from size and position. LASUSTECH has no hostel: the lodge is an invented rented house outside First Gate. Correct any of them here: the key is the OSM way id. role drives gameplay (hostel = safehouse, cafeteria = food, etc.). floors overrides the height.",
   "buildings": {
     "746264218": { "name": "SENATE BUILDING", "role": "senate", "floors": 4, "style": "campusWhite" },
     "1102735836": { "name": "LIBRARY COMPLEX", "role": "library", "floors": 3, "style": "libraryGrey" },
@@ -12,9 +12,10 @@
     "1093017951": { "name": "MULTIPURPOSE HALL", "role": "hall", "floors": 2 },
     "778598797": { "name": "STUDENT UNION BUILDING / CAFETERIA", "role": "cafeteria", "floors": 2, "style": "campusCream" },
     "1057390597": { "name": "HEALTH CENTRE", "role": "health", "floors": 1, "style": "campusWhite" },
-    "778598799": { "name": "NEW HOSTEL (UNDER CONSTRUCTION)", "role": "construction", "floors": 3 },
-    "1100976968": { "name": "MALE HOSTEL", "role": "hostel", "floors": 3, "style": "campusCream" },
-    "1093017917": { "name": "FEMALE HOSTEL", "role": "hostel", "floors": 3, "style": "campusCream" },
+    "778598799": { "name": "NEW COMPLEX (UNDER CONSTRUCTION)", "role": "construction", "floors": 3 },
+    "1100976968": { "name": "ICT CENTRE", "role": "faculty", "floors": 3, "style": "campusCream" },
+    "1093017917": { "name": "ART & INDUSTRIAL DESIGN STUDIOS", "role": "faculty", "floors": 3, "style": "campusCream" },
+    "1132350416": { "name": "GOD'S TIME LODGE", "role": "hostel", "floors": 2 },
     "778619004": { "name": "BURSARY & ADMIN", "role": "admin", "floors": 2 },
     "778598780": { "name": "SCHOOL OF TECHNOLOGY", "role": "faculty", "floors": 3, "style": "techGrey" },
     "778598791": { "name": "PTDF BUILDING", "role": "faculty", "floors": 2 },

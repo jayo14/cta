@@ -1,5 +1,5 @@
 /**
- * The story runner: missions are lists of steps (see Act1.ts), played one at a time. It never touches the
+ * The story runner: missions are lists of steps (see Chapters.ts and People.ts), played one at a time. It never touches the
  * renderer; it asks a narrow host for places, people, menus and the phone, so a whole act can be played
  * through in a test. Every step can be saved at its start and none can be failed for good.
  */
@@ -47,10 +47,13 @@ export interface StoryHost {
   tail(): { dist: number; /** he is facing you with nothing in between */ seen: boolean; running: boolean; done: boolean } | null;
 }
 
-export interface Option { label: string; desc: string; cost?: number; set?: string; hours?: number; lines?: Line[] }
+/** `needs`: flags that must all be raised first; `locked` says what is missing. */
+export interface Option { label: string; desc: string; cost?: number; set?: string; hours?: number; lines?: Line[]; needs?: string[]; locked?: string }
 export type Step = { if?: string; unless?: string; /** flag raised when the step is done */ set?: string } & (
   | { do: 'call'; who: string; initials: string; after?: number; lines: Line[] }
   | { do: 'title' }
+  /** a title over the game: a new chapter, or a year gone by */
+  | { do: 'card'; kicker: string; title: string; sub?: string }
   | { do: 'say'; lines: Line[]; after?: number }
   | { do: 'go'; at: string; text: string }
   | { do: 'talk'; who: string; at: string; text: string; lines: Line[] }
@@ -78,9 +81,11 @@ export interface StorySave { mission: string; step: number; flags: string[]; tip
 export const REACH = 2.8;
 /** Metres a second a drop or a delivery allows for, and the slack on top (s). */
 export const DROP_PACE = 6, HAND_PACE = 3, SLACK = 35;
+/** How long a chapter's title stays before anything else happens (s). */
+export const CARD_SECS = 4.5;
 const say = (t: string) => Math.min(6500, Math.max(2300, 900 + t.replace(/<[^>]+>/g, '').length * 52));
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-export const title = (s: string) => s.toLowerCase().replace(/\s*\(.*\)/, '').replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\b(Of|And)\b/g, (m) => m.toLowerCase());
+export const title = (s: string) => s.toLowerCase().replace(/\s*\(.*\)/, '').replace(/(?<!')\b\w/g, (c) => c.toUpperCase()).replace(/\b(Of|And)\b/g, (m) => m.toLowerCase());
 
 export class Story {
   mi: number;
@@ -106,9 +111,10 @@ export class Story {
 
   constructor(private host: StoryHost, readonly missions: Mission[], saved?: { done: string[]; at?: StorySave }) {
     const at = saved?.at, i = at ? missions.findIndex((m) => m.id === at.mission) : -1;
-    if (at && i >= 0) { this.mi = i; this.si = Math.min(Math.max(0, at.step | 0), missions[i].steps.length - 1); this.tips = at.tips || 0; this.due = at.due; }
+    if (at && i >= 0) { this.mi = i; this.si = Math.min(Math.max(0, at.step | 0), missions[i].steps.length); this.tips = at.tips || 0; this.due = at.due; }
     else { const k = missions.findIndex((m) => !saved?.done.includes(m.id)); this.mi = k < 0 ? missions.length : k; }
-    for (const f of at?.flags ?? []) this.flags.add(f);
+    // an empty mission is a finished story; a mission nobody knows is a save from an older story, whose flags mean nothing here
+    if (at && (i >= 0 || at.mission === '')) for (const f of at.flags) this.flags.add(f);
     this.enter();
   }
 
@@ -122,10 +128,11 @@ export class Story {
   /** a mission is under way (the waypoint belongs to it) */
   get active() { const s = this.step; return !!s && !(s.do === 'call' && this.phase !== 'lines') && !(s.do === 'say' && this.si === 0); }
 
-  toJSON(): StorySave | undefined {
-    return this.mission && { mission: this.mission.id, step: this.si + (this.settled ? 1 : 0), flags: [...this.flags], tips: this.tips, due: this.due };
+  toJSON(): StorySave {
+    // the flags are kept when the last mission is over: they are what the player did
+    return { mission: this.mission?.id ?? '', step: this.mission ? this.si + (this.settled ? 1 : 0) : 0, flags: [...this.flags], tips: this.tips, due: this.due };
   }
-  private raise(f?: string) { if (f && !this.flags.has(f)) { this.flags.add(f); this.host.flag(f); } }
+  raise(f?: string) { if (f && !this.flags.has(f)) { this.flags.add(f); this.host.flag(f); } }
 
   // -------------------------------------------------------------- moving through the steps
   private next(skipped = false) {
@@ -133,14 +140,16 @@ export class Story {
     if (!skipped) this.raise(this.step?.set);
     this.settled = false; this.due = undefined; this.tries = 0;
     this.si++;
-    if (this.si >= m.steps.length) {
-      const total = m.pay + this.tips;
-      this.host.objective(null); this.host.waypoint(null);
-      this.host.card('MISSION PASSED', m.title, [total ? `+₦${total.toLocaleString('en-US')}` : '', m.outcome].filter(Boolean).join(' · '));
-      if (total) this.host.pay(total);
-      this.mi++; this.si = 0; this.tips = 0; this.shown = '';
-      if (m.end) { this.speak(m.end, () => this.enter()); return; }
-    }
+    this.enter();
+  }
+
+  private complete(m: Mission) {
+    const total = m.pay + this.tips;
+    this.host.objective(null); this.host.waypoint(null);
+    this.host.card('MISSION PASSED', m.title, [total ? `+₦${total.toLocaleString('en-US')}` : '', m.outcome].filter(Boolean).join(' · '));
+    if (total) this.host.pay(total);
+    this.mi++; this.si = 0; this.tips = 0; this.shown = '';
+    if (m.end) { this.speak(m.end, () => this.enter()); return; }
     this.enter();
   }
 
@@ -149,12 +158,15 @@ export class Story {
     const h = this.host, s = this.step;
     this.phase = 'idle'; this.t = 0; this.clock = 0; this.suspicion = 0; this.lost = 0; this.near = false; this.shown = '';
     h.menu(null);
+    // past the last step: also where a save lands that was made during a mission's closing words
+    if (this.mission && this.si >= this.mission.steps.length) { this.complete(this.mission); return; }
     if (!s) { h.objective(null); h.waypoint(null); return; }
     if ((s.if && !this.flags.has(s.if)) || (s.unless && this.flags.has(s.unless))) { this.next(true); return; }
     const go = (text: string, ref: string, kerb = false) => { const p = h.place(ref); this.show(text.replace('{place}', p ? title(p.name) : ref)); h.waypoint(p ? (kerb ? p.road : p.spot) : null); };
     switch (s.do) {
       case 'call': this.t = s.after ?? 12; this.rings = 0; h.objective(null); h.waypoint(null); break;
       case 'title': h.card('NEW MISSION', this.mission!.title, this.mission!.brief); this.next(); break;
+      case 'card': h.objective(null); h.waypoint(null); h.card(s.kicker, s.title, s.sub); this.t = CARD_SECS; break;
       case 'say': this.t = s.after ?? 0; h.objective(null); h.waypoint(null); break;
       case 'talk': h.cast(s.who, s.at); go(s.text, s.at); break;
       case 'go': case 'use': go(s.text, s.at); break;
@@ -174,6 +186,14 @@ export class Story {
       case 'exam': go('Write your exam at the <b>{place}</b>.', 'exam'); break;
     }
   }
+
+  /** Something else had the screen for a while: put this step's words and marker back. */
+  resume() {
+    if (this.phase === 'ringing') this.host.phone(null);
+    if (this.phase !== 'lines') this.enter();
+  }
+  /** Nothing under way that another job would break: no call, speech, ride, race against the clock or tail. */
+  get free() { return this.phase === 'idle' && !['drop', 'hand', 'tail', 'choose'].includes(this.step?.do ?? ''); }
 
   /** The player was caught or fainted: anything with people in it starts again. */
   setback() {
@@ -199,8 +219,9 @@ export class Story {
   private offer(s: Extract<Step, { do: 'choose' }>) {
     const h = this.host;
     h.menu({ title: s.title, sub: s.sub, items: s.options.map((o) => ({
-      label: o.label, desc: o.desc, right: o.cost ? `₦${o.cost.toLocaleString('en-US')}` : '',
+      label: o.label, desc: this.shut(o) ? o.locked ?? 'Not yet.' : o.desc, right: this.shut(o) ? 'Locked' : o.cost ? `₦${o.cost.toLocaleString('en-US')}` : '',
       fn: () => {
+        if (this.shut(o)) { h.notify(o.locked ?? 'Not yet.'); return; }
         if (o.cost && h.money() < o.cost) { h.notify(`You no get up to <b>₦${o.cost.toLocaleString('en-US')}</b>.`); return; }
         if (o.cost) h.pay(-o.cost);
         h.menu(null); this.raise(o.set); this.raise(s.set); this.settled = true;
@@ -209,6 +230,8 @@ export class Story {
       },
     })) });
   }
+
+  private shut(o: Option) { return !!o.needs?.some((f) => !this.flags.has(f)); }
 
   // -------------------------------------------------------------- what the player does
   answer() {
@@ -269,6 +292,7 @@ export class Story {
     if (!s) return;
     const close = (ref: string, r = REACH) => { const p = h.place(ref); return !!p && Math.hypot(px - p.spot.x, pz - p.spot.z) < r; };
     switch (s.do) {
+      case 'card': if (this.t <= 0) this.next(); break; // the chapter's name gets the screen to itself
       case 'call':
         if (this.t > 0) break;
         if (this.phase === 'ringing') { this.decline(); break; }
@@ -327,7 +351,7 @@ export class Story {
 
   private follow(dt: number, s: Extract<Step, { do: 'tail' }>) {
     const h = this.host, t = h.tail(); if (!t) return;
-    if (t.done) { this.suspicion = 0; this.next(); return; }
+    if (t.done) { this.suspicion = 0; h.walk(s.who, '', ''); this.next(); return; } // let him go, or the marker stays hidden
     // he notices what is in front of him, footsteps right behind him, and anybody running
     const rate = t.seen && t.dist < 24 ? 0.75 - t.dist * 0.018 : t.dist < 5 ? 0.45 : t.running && t.dist < 13 ? 0.4 : -0.16;
     this.suspicion = Math.min(1, Math.max(0, this.suspicion + rate * dt));

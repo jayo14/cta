@@ -9,8 +9,8 @@ import { BANNERS, COVER, TILES, art } from './titleArt';
 export interface Choice { gender: 'male' | 'female'; save?: SaveData }
 
 const LEADS = [
-  { g: 'male', art: 'tobi', name: 'Tobi Adeyemi', course: '100 level, Mechanical Engineering', text: 'Came to study engines. Heavy punches, long strides, and a shoulder that opens doors.' },
-  { g: 'female', art: 'amaka', name: 'Amaka Okafor', course: '100 level, Computer Science', text: 'Three copies of every document. Quick hands, a neat sidestep, and always a plan B.' },
+  { g: 'male', art: 'tobi', name: 'Dare Adeyemi', course: '100 level, Physics with Electronics', text: 'Fixes anything and cannot say no. Heavy punches, long strides, and a shoulder that opens doors.' },
+  { g: 'female', art: 'amaka', name: 'Favour Okafor', course: '100 level, Marketing', text: 'Strict, sharp and in a hurry. Quick hands, a neat sidestep, and always a plan B.' },
 ] as const;
 
 const FICTION = 'A work of fiction, not connected with the university or with Rockstar Games. Map data © OpenStreetMap contributors.';

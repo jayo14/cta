@@ -13,7 +13,7 @@ export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
   { title: 'On foot', rows: [
     ['W A S D', 'Move'], ['Shift', 'Sprint'], ['Space', 'Jump'], ['X', 'Walk'],
     ['LMB', 'Attack or shoot'], ['RMB  /  R', 'Aim'], ['Q', 'Reload pistol, or strike with fist or club'],
-    ['Shift + LMB', 'Bare hands, sprinting: your own move (Tobi barges, Amaka sidesteps and shoves)'],
+    ['Shift + LMB', 'Bare hands, sprinting: your own move (Dare barges, Favour sidesteps and shoves)'],
     ['1  2  3', 'Fist, club, Glock'], ['Tab (hold)', 'Weapon wheel'],
     ['F', 'Enter a vehicle'], ['E', 'Talk, buy, go to class'],
     ['RMB or R, then E', 'Carjack at gunpoint'],
@@ -181,6 +181,8 @@ export class HUD {
   mapOpen = false;
   onMapClick?: (w: { x: number; z: number } | null) => void;
   private bigView = { s: 1, ox: 0, oy: 0 };
+  /** parts of the campus nobody has opened yet: fogged, and their buildings unnamed */
+  fog: { x: number; z: number; r: number }[] = [];
   openMap(on: boolean) {
     this.mapOpen = on;
     this.el.bigmap.style.display = on ? 'block' : 'none';
@@ -202,6 +204,8 @@ export class HUD {
     g.save(); g.translate(v.ox, v.oy); g.scale(s, s);
     g.drawImage(this.base, 0, 0);
     const T = (x: number, z: number): [number, number] => [(x + WORLD_HALF.x) * this.PX, (z + WORLD_HALF.z) * this.PX];
+    g.fillStyle = 'rgba(8,10,14,.72)';
+    for (const f of this.fog) { const [a, b] = T(f.x, f.z); g.beginPath(); g.arc(a, b, f.r * this.PX, 0, Math.PI * 2); g.fill(); }
     if (route && route.length > 1) {
       g.strokeStyle = '#c45cf0'; g.lineWidth = 5 / s; g.lineJoin = 'round'; g.beginPath();
       route.forEach(([x, z], i) => { const [a, b] = T(x, z); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.stroke();
@@ -209,7 +213,8 @@ export class HUD {
     for (const b of blips) { const [a, bb] = T(b.x, b.z); g.fillStyle = b.color; g.beginPath(); g.arc(a, bb, (b.size ?? 3) * 1.6 / s, 0, Math.PI * 2); g.fill(); }
     g.save(); g.scale(1 / s, 1 / s);
     g.font = '600 12px Inter, Arial'; g.textAlign = 'center'; g.fillStyle = '#f3ead2'; g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineWidth = 3;
-    for (const l of this.labels) { const [a, b] = T(l.x, l.z); g.strokeText(l.name, a * s, b * s - 10); g.fillText(l.name, a * s, b * s - 10); }
+    for (const l of this.labels) { if (this.fog.some((f) => Math.hypot(f.x - l.x, f.z - l.z) < f.r * 0.6)) continue; const [a, b] = T(l.x, l.z); g.strokeText(l.name, a * s, b * s - 10); g.fillText(l.name, a * s, b * s - 10); }
+    for (const f of this.fog) { const [a, b] = T(f.x, f.z); g.strokeText('?', a * s, b * s + 4); g.fillText('?', a * s, b * s + 4); }
     g.restore();
     if (waypoint) { const [a, b] = T(waypoint.x, waypoint.z); this.pin(g, a, b, 1 / s, '#f5d742'); }
     const [ax, az] = T(px, pz);

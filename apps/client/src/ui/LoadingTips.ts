@@ -5,7 +5,7 @@ export const TIPS = [
   'Your <b>Sapa</b> bar drops over time. Press <b>E</b> at the cafeteria to buy food before e reach zero.',
   'Wahala stars fade if you stay out of sight. Security no fit chase you forever.',
   'Keke drivers no like stopping. Press <b>F</b> near one to jack it.',
-  'Sleep in your hostel room to skip the night and save your game.',
+  'Sleep in your room at the lodge to skip the night and save your game.',
   'Press <b>T</b> to skip an hour. Campus feels different at golden hour.',
   'Fingerposts at junctions point down the road that actually leads there.',
   'You can\'t save while security dey find you. Lose them first.',

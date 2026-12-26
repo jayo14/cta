@@ -2,8 +2,8 @@
  * The school side of the game as pure rules: courses, the weekly timetable, attendance, notes and grades.
  * What a lecturer teaches is what the exam asks, so turning up and listening is worth something.
  *
- * Course codes and titles follow the national 100-level curriculum; the timetable, the lecturers and the
- * rooms are invented for the game.
+ * The general courses follow the national 100-level curriculum; the department courses, the timetable,
+ * the lecturers and the rooms are invented for the game.
  */
 export type Lead = 'male' | 'female';
 
@@ -50,7 +50,7 @@ const PHY: Course = {
   ],
 };
 const GST: Course = {
-  code: 'GST 111', title: 'Communication in English', units: 2, lecturer: 'Mrs. Balogun', opener: 'Phones away. "U" is not a word. "Pls" is not a word.',
+  code: 'GST 111', title: 'Communication in English', units: 2, lecturer: 'Dr. Cole', opener: 'Five hundred of you! Relax, relax. I only bite people who write "pls".',
   facts: [
     f('A noun names a person, a place or a thing. "Queue" is a noun. You will learn it well here.', 'Which word is a noun?', 'queue', 'quickly', 'very', 'because'),
     f('The plural of "criterion" is "criteria". Not "criterions". Not ever.', 'The plural of "criterion" is…', 'criteria', 'criterions', 'criterias', 'criterium'),
@@ -60,34 +60,34 @@ const GST: Course = {
     f('"The committee is meeting": one committee, singular verb.', 'Choose the correct sentence.', 'The committee is meeting.', 'The committee are been meeting.', 'The committee were meets.', 'The committee am meeting.'),
   ],
 };
-const GET: Course = {
-  code: 'GET 101', title: 'Engineer in Society', units: 3, lecturer: 'Engr. Bakare', opener: 'Late is late. An engineer who is late is a bridge that is not there.',
+const ELE: Course = {
+  code: 'ELE 101', title: 'Basic Electronics', units: 3, lecturer: 'Engr. Bakare', opener: 'Late is late. A fuse that blows late is not a fuse.',
   facts: [
-    f('Stress is force divided by area. Yes, there is another kind. You will meet it in 300 level.', 'Stress is…', 'force ÷ area', 'force × area', 'area ÷ force', 'force × time'),
-    f('In Nigeria the body that registers engineers is COREN.', 'Which body registers engineers in Nigeria?', 'COREN', 'JAMB', 'NAFDAC', 'FRSC'),
-    f('A factor of safety means we build it stronger than it needs to be. People will always overload it.', 'A factor of safety is there so that a structure is…', 'stronger than it needs to be', 'cheaper to build', 'faster to paint', 'lighter to carry'),
-    f('A four-stroke engine goes: intake, compression, power, exhaust.', 'In a four-stroke engine, what follows compression?', 'Power', 'Intake', 'Exhaust', 'Cooling'),
-    f('Before you repair any machine, switch it off first. I have nine fingers. Ask me why.', 'The first step before repairing a machine is to…', 'switch it off', 'open it', 'pour oil on it', 'call the owner'),
-    f('A technologist applies it, a technician maintains it, an engineer signs for it.', 'Who signs for a design and carries the blame?', 'The engineer', 'The technician', 'The bricklayer', 'The client\'s cousin'),
+    f('Ohm: voltage is current times resistance. V equals I R. Tattoo it somewhere private.', 'Voltage equals…', 'current × resistance', 'current ÷ resistance', 'resistance ÷ current', 'current + resistance'),
+    f('A diode lets current pass one way only. Unlike some of you and the back door.', 'A diode lets current flow…', 'one way only', 'both ways equally', 'not at all', 'only in the dark'),
+    f('Resistors in series add up. Ten ohms and ten ohms is twenty.', 'Two 10 Ω resistors in series give…', '20 Ω', '5 Ω', '10 Ω', '100 Ω'),
+    f('A capacitor stores charge and lets it go later. Respect it, even when the light is off.', 'Which part stores electric charge?', 'A capacitor', 'A switch', 'A fuse', 'A wire'),
+    f('A fuse melts when too much current passes, so the rest of the circuit lives.', 'What is a fuse for?', 'To break the circuit when current is too high', 'To increase the voltage', 'To store energy', 'To make light'),
+    f('Resistance is measured in ohms.', 'The unit of resistance is the…', 'ohm', 'volt', 'ampere', 'watt'),
   ],
 };
-const COS: Course = {
-  code: 'COS 101', title: 'Introduction to Computing Sciences', units: 3, lecturer: 'Dr. Eze', opener: 'There are no computers in this lab. Imagine them. Good. Now log in.',
+const MKT: Course = {
+  code: 'MKT 101', title: 'Principles of Marketing', units: 3, lecturer: 'Dr. Eze', opener: 'Nobody is obliged to buy from you. Write that down first.',
   facts: [
-    f('Eight bits make one byte. Not seven. The eighth bit also paid fees.', 'How many bits are in one byte?', '8', '2', '10', '16'),
-    f('RAM forgets everything when light goes. That is why we say volatile.', 'Memory that is lost when the power goes is called…', 'volatile', 'permanent', 'optical', 'virtual'),
-    f('An algorithm is a finite list of steps. "Come back tomorrow" is not an algorithm: it never ends.', 'An algorithm must…', 'end after a finite number of steps', 'run for ever', 'be written in English', 'use the internet'),
-    f('Binary 101 is five: one four, no two, one one.', 'Binary 101 in decimal is…', '5', '3', '101', '6'),
-    f('The CPU carries out instructions. The monitor only shows you the shame.', 'Which part carries out instructions?', 'The CPU', 'The monitor', 'The keyboard', 'The printer'),
-    f('Ada Lovelace wrote the first published program, for a machine that was never finished.', 'Who is credited with the first published computer program?', 'Ada Lovelace', 'Bill Gates', 'Alan Turing', 'Mark Zuckerberg'),
+    f('The four Ps: product, price, place and promotion.', 'Which of these is one of the four Ps?', 'Place', 'Patience', 'Prayer', 'Paperwork'),
+    f('Your target market is the group of people you set out to sell to. "Everybody" is not a group.', 'A target market is…', 'the people you aim to sell to', 'the nearest open-air market', 'everyone on earth', 'your competitors'),
+    f('Profit is what comes in less what it cost you. Cost eight thousand, sell for twenty, keep twelve.', 'Cost ₦8,000, price ₦20,000. The profit on one is…', '₦12,000', '₦20,000', '₦28,000', '₦8,000'),
+    f('A brand is the name or mark that tells people the thing is yours.', 'A brand mainly helps a buyer to…', 'know whose product it is', 'pay less tax', 'weigh the goods', 'avoid paying'),
+    f('Market research is finding out what buyers want before you spend your money guessing.', 'Market research means…', 'finding out about buyers', 'advertising loudly', 'raising the price', 'copying a label'),
+    f('Other things equal, when the price goes up, people buy less.', 'Other things equal, a higher price usually means…', 'less is bought', 'more is bought', 'nothing changes', 'no profit is possible'),
   ],
 };
 
-const ENG = 'COLLEGE OF ENGINEERING & TECHNOLOGY', SCI = 'COLLEGE OF BASIC SCIENCES', LT = 'LECTURE THEATRE';
+const SCI = 'COLLEGE OF BASIC SCIENCES', APP = 'COLLEGE OF APPLIED SOCIAL SCIENCES', LT = 'LECTURE THEATRE';
 /** Where everyone writes the exam. */
 export const EXAM_HALL = LT;
 
-export const COURSES: Record<Lead, Course[]> = { male: [GET, MTH, PHY, GST], female: [COS, MTH, PHY, GST] };
+export const COURSES: Record<Lead, Course[]> = { male: [ELE, MTH, PHY, GST], female: [MKT, MTH, PHY, GST] };
 const own = (code: string, home: string): Slot[] => [
   { day: 1, hour: 8, code, at: home }, { day: 1, hour: 11, code: 'MTH 101', at: LT },
   { day: 2, hour: 9, code: 'PHY 101', at: SCI }, { day: 2, hour: 13, code: 'GST 111', at: LT },
@@ -95,7 +95,7 @@ const own = (code: string, home: string): Slot[] => [
   { day: 4, hour: 10, code: 'PHY 101', at: SCI }, { day: 4, hour: 14, code: 'GST 111', at: LT },
   { day: 5, hour: 9, code, at: home }, { day: 5, hour: 12, code: 'MTH 101', at: LT },
 ];
-export const TIMETABLE: Record<Lead, Slot[]> = { male: own('GET 101', ENG), female: own('COS 101', SCI) };
+export const TIMETABLE: Record<Lead, Slot[]> = { male: own('ELE 101', SCI), female: own('MKT 101', APP) };
 
 /** What the door of a lecture building offers right now. */
 export type Door =

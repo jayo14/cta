@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Story, title, type Place, type StoryHost, type StorySave } from '../gameplay/Story';
-import { act1 } from '../gameplay/Act1';
+import { NAMES, story as chapters } from '../gameplay/Chapters';
+import { people, waiting, type Person } from '../gameplay/People';
 import { Academics, clockText, DAYS, EXAM_HALL, NEEDED, weekday, type AcademicsSave, type Door } from '../gameplay/Academics';
 import { StoryStage } from './StoryStage';
 import { ExamScene, LectureScene, type HallStage } from './HallScenes';
@@ -379,7 +380,13 @@ export class Game {
       const g = this.stage.place('gate', () => undefined), v = this.freeKeke(); if (!g) return null;
       const at = v ? { x: v.position.x, z: v.position.z } : { x: g.x, z: g.z }; return { ...g, ...at, spot: { ...at, yaw: 0 }, road: at };
     }
-    return this.stage.place(ref, (r) => this.findPlace(r));
+    const [name, n] = ref.split('#'), at = this.stage.place(name, (r) => this.findPlace(r));
+    if (!at || !n) return at;
+    // another person at the same building stands a few steps along the wall, on alternate sides
+    const k = (+n % 2 ? 1 : -1) * Math.ceil(+n / 2) * 3.2, t = { x: Math.cos(at.spot.yaw), z: -Math.sin(at.spot.yaw) };
+    const clear = (d: number) => this.world.grid.get(at.spot.x + t.x * d, at.spot.z + t.z * d) < 2;
+    const d = [k, -k, k * 2, -k * 2].find(clear) ?? k;
+    return { ...at, spot: { ...at.spot, x: at.spot.x + t.x * d, z: at.spot.z + t.z * d } };
   }
   private freeKeke() {
     const g = this.stage.place('gate', () => undefined); if (!g) return undefined;
@@ -391,6 +398,9 @@ export class Game {
     const hud = this.hud;
     hud.onMapClick = (w) => { this.waypoint = w; this.route = null; this.routeT = 0; };
     this.stage = new StoryStage(this.physics, this.scene, this.world);
+    // a save from the older story keeps its money and clock, and begins this story (and its classes) from the start
+    const ids = new Set(chapters(this.gender).map((m) => m.id)), at = this.savedStory?.mission;
+    if (this.doneMissions.some((id) => !ids.has(id)) || (at && !ids.has(at))) { this.doneMissions = []; this.savedStory = this.savedSchool = undefined; }
     this.school = new Academics(this.gender, this.savedSchool);
     const host: StoryHost = {
       subtitle: (w, t, ms) => { hud.subtitle(w, t, ms); this.speaking = w; this.speakT = this.simTime + (ms ?? 3500) / 1000; },
@@ -424,7 +434,9 @@ export class Game {
       walk: (who, from, to) => { const a = this.place(from), b = this.place(to); if (a && b) void this.stage.walk(who, a, b); else this.stage.stopWalk(); },
       tail: () => this.stage.tailState(this.player.position, this.player.onFoot ? this.player.speed > 4.6 : true),
     };
-    this.story = new Story(host, act1(this.gender), { done: this.doneMissions, at: this.savedStory });
+    this.host = host; this.people = people(this.gender);
+    this.story = new Story(host, chapters(this.gender), { done: this.doneMissions, at: this.savedStory });
+    this.fogMap();
     this.lastHour = this.env.time;
   }
   private speaking: string | null = null;
@@ -432,8 +444,49 @@ export class Game {
 
   private onStoryFlag(f: string) {
     if (f === 'student' && this.school.since === null) this.school.since = this.day;
-    if (f === 'handout') { const c = this.school.courses[0]; this.school.write(c.code, c.facts.map((_, i) => i)); this.hud.notify(`Handbook: complete <b>${c.code}</b> notes added.`); }
-    if (f === 'act1') this.later(9, () => { this.hud.missionCard('END OF ACT ONE', 'JAMBITE', 'Second semester is coming. So is Sapa.', 8000); this.save(); });
+    if (f.startsWith('ally-')) { this.fogMap(); this.save(); }
+  }
+
+  // ------------------------------------------------------------------ the people of the departments
+  private host!: StoryHost;
+  private people: Person[] = [];
+  /** a person's own job, played over the main story, which waits */
+  private side: Story | null = null;
+  private sidePerson: Person | null = null;
+  private peopleT = 0;
+  /** whichever story has the screen */
+  private get tale() { return this.side ?? this.story; }
+  private fogMap() {
+    this.hud.fog = this.people.filter((p) => !this.story?.flags.has(`ally-${p.id}`)).flatMap((p) => { const at = this.place(p.opens.at); return at ? [{ x: at.x, z: at.z, r: p.opens.r }] : []; });
+  }
+  /** someone with a job for you who is waiting now, and not wanted by the main story at this moment */
+  private waiting() {
+    if (this.side) return [];
+    const s = this.story.step, busy = s && 'who' in s ? s.who : null;
+    return waiting(this.people, this.story.flags, busy);
+  }
+  private personHere(): Person | undefined {
+    if (!this.story.free || !this.player.onFoot || this.inRoom) return undefined;
+    const q = this.player.position;
+    return this.waiting().find((p) => { const at = this.place(p.at); return at && Math.hypot(at.spot.x - q.x, at.spot.z - q.z) < 2.6; });
+  }
+  private startSide(p: Person) {
+    this.sidePerson = p; const s = this.side = new Story(this.host, [p.mission]), q = this.player.position;
+    s.update(0, q.x, q.z); s.interact();
+  }
+  private updatePeople(dt: number) {
+    const side = this.side, p = this.sidePerson;
+    if (side && p && side.finished && !side.talking) {
+      this.side = null; this.sidePerson = null;
+      this.story.raise(`ally-${p.id}`); this.story.resume();
+      this.later(4, () => this.hud.missionCard('NEW AREA', p.opens.label.toUpperCase(), `${p.name}, ${p.dept}`, 5000));
+    }
+    if ((this.peopleT -= dt) > 0) return; this.peopleT = 1;
+    const q = this.player.position;
+    for (const w of this.waiting()) {
+      const at = this.place(w.at);
+      if (at && !this.stage.actor(w.name) && Math.hypot(at.spot.x - q.x, at.spot.z - q.z) < 60) void this.stage.stand(w.name, at, w.at);
+    }
   }
 
   /** Black out while `hours` go by. */
@@ -463,9 +516,9 @@ export class Game {
     if (d.phase === 'soon') { this.passTime(d.wait + 0.05); this.hud.notify(`You waited for <b>${c.code}</b>.`, 2500); return; }
     if (d.phase === 'open') { void this.enterHall(d); return; }
     this.roomMenu = { title: c.code, sub: 'The door is locked', sel: 0, story: true, items: [
-      { label: 'Ask Tunde to sign for you', right: '₦500', desc: 'You will be marked present. You will learn nothing, and somebody may notice the handwriting.', fn: () => {
-        if (this.money < 500) { this.hud.notify('Tunde: "No credit. I get family."'); return; }
-        this.money -= 500; this.closeRoomMenu(); this.school.signIn(d.slot, d.day); this.hud.subtitle('Tunde (Course Rep)', '(whispers) I sign am. Your signature na one straight line, no change am.');
+      { label: 'Ask Jide to sign for you', right: '₦500', desc: 'You will be marked present. You will learn nothing, and somebody may notice the handwriting.', fn: () => {
+        if (this.money < 500) { this.hud.notify('Jide: "No credit, my guy. I get family."'); return; }
+        this.money -= 500; this.closeRoomMenu(); this.school.signIn(d.slot, d.day); this.hud.subtitle('Jide (Head of Class)', '(whispers) I sign am. Your signature na one straight line, no change am.');
       } },
       { label: 'Leave it', desc: `${c.lecturer} locks the door 30 minutes in. Come earlier next time.`, fn: () => { this.closeRoomMenu(); this.hud.subtitle(c.lecturer, '(through the door) Late is late.'); } },
     ] };
@@ -481,9 +534,9 @@ export class Game {
     this.hall ??= new LectureHall(this.physics, new THREE.Vector3(b.center[0], -40, b.center[1]));
     await Promise.all([this.hall.build(this.scene), new Promise((r) => setTimeout(r, 600))]);
     const stage: HallStage = { hall: this.hall, physics: this.physics, player: this.player, cam: this.cam, hud: this.hud, ui: this.schoolUI, school: this.school,
-      name: this.gender === 'male' ? 'Tobi Adeyemi' : 'Amaka Okafor', play: (n, v, r) => this.audio.play(n, v, r) };
+      name: NAMES[this.gender], play: (n, v, r) => this.audio.play(n, v, r) };
     this.flow = 'hall'; this.world.group.visible = false; this.hud.prompt(null);
-    this.inHall = d ? new LectureScene(stage, d.slot) : new ExamScene(stage, this.story.flags.has('paidPlug') || this.school.proxy > 0, this.gender === 'male' ? 'MEE/100L/0117' : 'CSC/100L/0042');
+    this.inHall = d ? new LectureScene(stage, d.slot) : new ExamScene(stage, this.school.proxy > 0, this.gender === 'male' ? 'PHY/100L/0117' : 'MKT/100L/0042');
     this.hallSlot = d; this.hallBusy = false; this.hud.fade(false);
   }
   private hallBusy = false;
@@ -503,7 +556,7 @@ export class Game {
     });
   }
   private toggleBook(page = (this.schoolUI.page + 1) % 3) {
-    this.schoolUI.book(page, { school: this.school, day: this.day, hour: this.env.time, name: this.gender === 'male' ? 'Tobi Adeyemi' : 'Amaka Okafor', dept: this.gender === 'male' ? 'Mechanical Engineering' : 'Computer Science' });
+    this.schoolUI.book(page, { school: this.school, day: this.day, hour: this.env.time, name: NAMES[this.gender], dept: this.gender === 'male' ? 'Physics with Electronics' : 'Marketing' });
   }
 
   private toggleMap(on = !this.mapOpen) {
@@ -720,7 +773,8 @@ export class Game {
         else if (d <= 170 && this.story?.step?.do === 'drive' && !this.freeKeke()) this.fillPark(true);
       }
       if (input.wasPressed('KeyJ')) this.toggleBook();
-      const story = this.story;
+      if (this.story && !this.hallBusy) this.updatePeople(dt);
+      const story = this.story && this.tale;
       if (story?.ringing) {
         if (input.wasPressed('KeyE')) { input.consume('KeyE'); story.answer(); }
         else if (input.wasPressed('Backspace')) { input.consume('Backspace'); story.decline(); }
@@ -939,17 +993,15 @@ export class Game {
 
   private interact() {
     const pp = this.player.position;
-    if (this.roomMenu || this.story.talking || this.passing) return;
-    if (this.story.interact()) return;
+    if (this.roomMenu || this.tale.talking || this.passing) return;
+    if (this.tale.interact()) return;
+    const who = this.personHere(); if (who) { this.startSide(who); return; }
     if (this.inRoom) { this.openRoomMenu(); return; }
     const cd = this.classDoor(); if (cd) { this.useClassDoor(cd); return; }
     const h = this.hostelDoor();
     if (h) {
-      if (h.mine && !this.housed) this.hud.subtitle('Porter', 'Your name no dey my list. Who be you?');
-      else if (h.mine) this.enterRoom(h.at);
-      else this.hud.subtitle('Porter', pick(this.gender === 'male'
-        ? ['Oga, na female hostel be this! Comot before I report you.', 'Visiting hours don close. Go your side.', 'You wan make dem rusticate you? Waka!']
-        : ['Madam, na boys hostel be this. Wetin you dey find here?', 'Visiting hours don close. Go your side.', 'Abeg no cause wahala for my gate.']));
+      if (!this.housed) this.hud.subtitle('Caretaker', 'Who you dey find? I only collect key.');
+      else this.enterRoom(h.at);
       return;
     }
     // traders and okada riders at their posts
@@ -961,7 +1013,7 @@ export class Game {
       if (this.money < 500) { this.hud.notify('Mama Put: "No money, no food. Go hustle."'); return; }
       this.money -= 500; this.sapa = Math.min(1, this.sapa + 0.6); this.sapaWarned = false;
       this.hud.notify(`You bought <b>${pick(['amala & ewedu', 'jollof rice & turkey', 'eba & egusi', 'bread & beans', 'Indomie with egg'])}</b> for ₦500.`);
-      this.story.ate();
+      this.tale.ate();
       return;
     }
     // beg the nearest pedestrian
@@ -1090,17 +1142,14 @@ export class Game {
 
   // ------------------------------------------------------------------ hostel room
   /** a bed of your own: from the second mission on */
-  private get housed() { return this.story.flags.has('housed') || this.story.done.includes('squatter'); }
-  private myHostel(): Building | undefined {
-    const want = this.gender === 'male' ? 'MALE HOSTEL' : 'FEMALE HOSTEL';
-    return this.world.named.find((b) => b.role === 'hostel' && b.name === want) ?? this.world.named.find((b) => b.role === 'hostel');
-  }
+  private get housed() { return this.story.flags.has('housed') || this.story.done.includes('first-gate'); }
+  /** God's Time Lodge, the rented house outside First Gate */
+  private myHostel(): Building | undefined { return this.world.named.find((b) => b.role === 'hostel'); }
 
-  /** A hostel wall within reach of the player on foot: where its door is, and whether it is the player's hostel. */
-  private hostelDoor(): { at: THREE.Vector3; mine: boolean } | null {
+  /** The lodge wall, within reach of the player on foot: where its door is. */
+  private hostelDoor(): { at: THREE.Vector3 } | null {
     const pp = this.player.position;
     if (!this.player.onFoot) return null;
-    const mine = this.myHostel();
     for (const b of this.world.named) {
       if (b.role !== 'hostel') continue;
       if (Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) > Math.sqrt(b.area) + 20) continue;
@@ -1113,7 +1162,7 @@ export class Game {
         const qx = ax + dx * t, qz = az + dz * t, d = Math.hypot(pp.x - qx, pp.z - qz);
         if (d < best) { best = d; bx = qx; bz = qz; }
       }
-      if (best < 2.6) return { at: new THREE.Vector3(bx, 0, bz), mine: b === mine };
+      if (best < 2.6) return { at: new THREE.Vector3(bx, 0, bz),  };
     }
     return null;
   }
@@ -1131,7 +1180,7 @@ export class Game {
     this.roomDoor.set(wall.x + out.x * 1.6, 0.1, wall.z + out.z * 1.6);
     this.roomDoorYaw = Math.atan2(out.x, out.z);
     this.hud.fade(true);
-    if (!this.room) this.room = new HostelRoom(this.physics, new THREE.Vector3(hostel.center[0], -40, hostel.center[1]), this.gender === 'male' ? 'ROOM B12' : 'ROOM F07');
+    if (!this.room) this.room = new HostelRoom(this.physics, new THREE.Vector3(hostel.center[0], -40, hostel.center[1]), this.gender === 'male' ? 'ROOM 4' : 'ROOM 6');
     await Promise.all([this.room.build(this.scene, this.gender === 'female'), new Promise((r) => setTimeout(r, 450))]);
     this.tidyRoom();
     this.player.teleport(this.room.entry, this.room.entryYaw);
@@ -1139,7 +1188,7 @@ export class Game {
     this.inRoom = true; this.roomBusy = false; this.roomTalkT = rand(18, 30);
     this.player.noWeapons = true; this.cam.maxDist = 2.6; this.world.group.visible = false; this.room.setActive(true); this.cam.floorY = this.room.origin.y;
     this.hud.fade(false);
-    this.later(1.2, () => this.inRoom && this.hud.subtitle('Roommate', pick(ROOMMATES[this.gender].hello)));
+    this.later(1.2, () => this.inRoom && this.hud.subtitle(ROOMMATES[this.gender].who, pick(ROOMMATES[this.gender].hello)));
   }
 
   private leaveRoom() {
@@ -1157,7 +1206,7 @@ export class Game {
   }
 
   private openRoomMenu() {
-    this.roomMenu = { title: this.gender === 'male' ? 'Room B12' : 'Room F07', sub: 'Options', sel: 0, items: [
+    this.roomMenu = { title: this.gender === 'male' ? 'Room 4' : 'Room 6', sub: 'Options', sel: 0, items: [
       { label: 'Sleep', desc: 'Sleep until morning (or nap 4 hours). Restores health and saves your game.', fn: () => this.sleep() },
       { label: 'Change Clothes', desc: 'Pick an outfit from your bag.', right: '›', fn: () => this.outfitMenu() },
       { label: 'Bags', desc: 'Carry one, drop it, or order another from the boys who sell them on campus.', right: '›', fn: () => this.bagMenu() },
@@ -1251,7 +1300,7 @@ export class Game {
       this.roomBusy = false;
       this.hud.fade(false);
       this.hud.notify(`You slept ${Math.round(slept)} hours. It's ${this.env.hourString}.${saved ? ' Game saved.' : ''}`, 4000);
-      this.later(1.5, () => this.inRoom && this.hud.subtitle('Roommate', pick(ROOMMATES[this.gender].wake)));
+      this.later(1.5, () => this.inRoom && this.hud.subtitle(ROOMMATES[this.gender].who, pick(ROOMMATES[this.gender].wake)));
     });
   }
 
@@ -1271,7 +1320,7 @@ export class Game {
   private updateHail(dt: number) {
     if ((this.hailT -= dt) > 0) return;
     this.hailT = 3;
-    if (this.status < 0.55 || this.inRoom || this.player.state === 'driving' || this.roomMenu || this.passing || this.story.talking || this.story.ringing || this.wanted.level > 0) return;
+    if (this.status < 0.55 || this.inRoom || this.player.state === 'driving' || this.roomMenu || this.passing || this.tale.talking || this.tale.ringing || this.wanted.level > 0) return;
     const pp = this.player.position; if (!this.npcs.some((n) => n.upright && !n.post && n.state === 'walk' && n.position.distanceTo(pp) < 4)) return;
     this.hud.subtitle('Student', pick(LINES_HAIL), 2200); this.hailT = rand(60, 120);
   }
@@ -1282,7 +1331,7 @@ export class Game {
     if (this.inRoom) {
       this.room.update(dt, this.env.time);
       this.roomTalkT -= dt;
-      if (this.roomTalkT <= 0) { this.roomTalkT = rand(25, 45); this.hud.subtitle('Roommate', pick(ROOMMATES[this.gender].chat)); }
+      if (this.roomTalkT <= 0) { this.roomTalkT = rand(25, 45); this.hud.subtitle(ROOMMATES[this.gender].who, pick(ROOMMATES[this.gender].chat)); }
     }
   }
 
@@ -1480,7 +1529,7 @@ export class Game {
       this.flow = 'play';
       this.hud.banner(null); this.hud.fade(false);
       this.env.time = (this.env.time + 4) % 24;
-      this.story.setback();
+      this.tale.setback();
     }
   }
 
@@ -1579,7 +1628,7 @@ export class Game {
   private updateRoute(dt: number) {
     const w = this.waypoint, pp = this.player.position;
     if (!w) { this.route = null; return; }
-    if (Math.hypot(w.x - pp.x, w.z - pp.z) < 12 && !(this.story.active && w === this.storyMark)) { this.waypoint = null; this.route = null; return; }
+    if (Math.hypot(w.x - pp.x, w.z - pp.z) < 12 && !(this.tale.active && w === this.storyMark)) { this.waypoint = null; this.route = null; return; }
     this.routeT -= dt;
     if (this.route && this.routeT > 0 && Math.hypot(pp.x - this.routeFrom.x, pp.z - this.routeFrom.z) < 12) return;
     this.routeT = 1.5; this.routeFrom = { x: pp.x, z: pp.z };
@@ -1595,10 +1644,10 @@ export class Game {
       let best = '', bd = 70;
       for (const b of this.world.named) {
         const d = Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) - Math.sqrt(b.area) / 2;
-        if (d < bd) { bd = d; best = b.name!; }
+        if (d < bd && (b.role !== 'hostel' || d < 20)) { bd = d; best = b.name!; } // a rented house is no landmark
       }
       const inCampus = this.world.isInCampus(pp.x, pp.z);
-      const tc = (t: string) => t.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\b(Of|And)\b/g, (m) => m.toLowerCase());
+      const tc = (t: string) => t.toLowerCase().replace(/(?<!')\b\w/g, (c) => c.toUpperCase()).replace(/\b(Of|And)\b/g, (m) => m.toLowerCase());
       this.location = best ? `${tc(best)}${inCampus ? ', LASUSTECH' : ''}` : inCampus ? 'LASUSTECH Campus' : 'Ikorodu';
       if (this.inRoom && this.room) this.location = `${this.room.label}, ${tc(this.myHostel()?.name ?? 'Hostel')}`;
     }
@@ -1618,16 +1667,16 @@ export class Game {
         const caf = this.world.named.find((b) => b.role === 'cafeteria' && Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) < Math.sqrt(b.area) * 0.75 + 6);
         const hd = this.inRoom ? null : this.hostelDoor();
         if (this.inRoom) prompt = this.roomMenu || this.roomBusy ? null : '<kbd>E</kbd> Room options';
-        else if (hd) prompt = hd.mine && this.housed ? (this.wanted.level > 0 ? 'Lose the security first: the porter won\'t let you in.' : '<kbd>E</kbd> Enter your room') : '<kbd>E</kbd> Knock';
+        else if (hd) prompt = this.housed ? (this.wanted.level > 0 ? 'Lose the security first: the caretaker won\'t let you in.' : '<kbd>E</kbd> Enter your room') : '<kbd>E</kbd> Knock';
         else if (caf) prompt = '<kbd>E</kbd> Buy food (₦500)';
         else if (this.npcs.some((n) => n.upright && !n.post && n.state !== 'fight' && n.position.distanceTo(pp) < 2.2)) prompt = '<kbd>E</kbd> Beg for money';
       }
     }
     if (p.onFoot && this.flow === 'play') {
-      const cd = this.classDoor(), tell = this.story.prompt();
+      const cd = this.classDoor(), who = this.personHere(), tell = this.tale.prompt() ?? (who ? `<kbd>E</kbd> Talk to ${who.name}` : null);
       if (cd) prompt = cd.phase === 'open' ? `<kbd>E</kbd> Go in for ${cd.slot.code}` : cd.phase === 'late' ? `<kbd>E</kbd> ${cd.slot.code} has started: try the door` : `<kbd>E</kbd> Wait for ${cd.slot.code} (${cd.slot.hour}:00)`;
       if (tell) prompt = tell;
-      if (this.story.ringing || this.story.talking || this.roomMenu || this.passing) prompt = null;
+      if (this.tale.ringing || this.tale.talking || this.roomMenu || this.passing) prompt = null;
     }
     if (veh && veh.upsideDownTime > 1.5) prompt = '<kbd>R</kbd> Flip vehicle';
     if (p.aiming) prompt = this.stealTarget ? `<kbd>E</kbd> Steal the ${this.stealTarget.spec.label}` : null;

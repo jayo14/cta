@@ -28,13 +28,15 @@ export function canTakeAmmo(day: number, lastDay: number | undefined) { return l
 /** What the people sharing each lead's room say: coming in, passing time, waking up. */
 export const ROOMMATES = {
   male: {
-    hello: ['Guy, close that door. Mosquito don dey enter.', 'Tobi! Shey you buy anything?', 'You see the course rep? Dem say test na tomorrow.', 'Welcome back. NEPA never bring light since morning o.'],
-    chat: ['Tobi, carry your generator comot from road before I break leg.', 'Who take my bucket? I go curse am.', 'Sunday ball, we need striker. You dey come?', 'Baba Okada people ask of you for gate.', 'This fan no dey even do anything. Na hot air e dey blow.', 'Exam na next week and I never open book. God dey.'],
-    wake: ['You snore like that generator, you know?', 'Good morning. You fit lend me ₦200 till my alert land?', 'Rise and shine. Sapa no dey sleep.'],
+    who: 'Chef',
+    hello: ['Shut that door. My stew.', 'You don come. No touch my pot.', 'I never cook finish. Sit down there.'],
+    chat: ['Pepper don cost. Everything don cost.', 'Dare, your wire dey my onion again.', 'You dey go out? Buy me salt.', 'Who carry my big spoon?', 'Una get meeting again? Do am quiet.', 'This gas go finish today, I swear.'],
+    wake: ['You talk for sleep. Something about wire.', 'I don boil yam. E no reach two.', 'Morning. Bucket dey outside, water no dey.'],
   },
   female: {
-    hello: ['Babe, close that door abeg. Mosquito!', 'Amaka, three people come ask for printing. I tell them you dey come.', 'Welcome. I kept rice for you, no thank me.', 'Your customer dey vex. She say her passport no fine.'],
-    chat: ['Amaka, your printer don wake me again.', 'Portal still dey show me "payment not found". You fit check am?', 'Who finish my relaxer? I just dey ask politely.', 'Porter talk say no cooker. So we go use iron fry egg?', 'My data don finish. Abeg share hotspot, I go pay in gist.', 'That boy from Engineering greet you. I tell am say you dey busy.'],
-    wake: ['Good morning o. You type till 2am again?', 'Wake up, madam CEO. Bathroom queue don reach stairs.', 'You dey talk for sleep. Something about receipts.'],
+    who: 'Neighbour',
+    hello: ['(through the wall) Favour, na you? I get order for you!', '(at the door) Please, small salt.', '(through the wall) Light don go again o!'],
+    chat: ['(through the wall) How much be that bag again? Last price.', '(through the wall) Your customer come two times.', '(through the wall) Water dey run! Carry bucket now now!', '(through the wall) Caretaker say landlord dey abroad. Since when?', '(through the wall) You never sleep?', '(through the wall) That boy wey dey drive keke greet you.'],
+    wake: ['(through the wall) Good morning, madam CEO!', '(through the wall) Bathroom queue don start.', '(through the wall) You dey count money for sleep?'],
   },
 };
