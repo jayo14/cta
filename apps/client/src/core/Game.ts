@@ -352,8 +352,7 @@ export class Game {
     const o = this.opening; if (!o) return;
     const skip = ['Enter', 'NumpadEnter', 'Space'].some((k) => this.input.wasPressed(k));
     // the renderer's first frames are black while it warms up: hold the scene until there is a picture
-    if (!skip && o.update(this.frames > 24 ? dt : 0)) { for (const n of this.npcs) n.humanoid.root.visible = !o.empty; return; }
-    for (const n of this.npcs) n.humanoid.root.visible = true;
+    if (!skip && o.update(this.frames > 24 ? dt : 0)) return;
     if (o instanceof Film) {
       this.audio.setPaused(false);
       if (o.failed && !skip) { o.end(); this.opening = this.newOpening(); return; } // missing or unplayable file: play the scene

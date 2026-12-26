@@ -21,12 +21,10 @@ describe('opening scenes', () => {
       expect(sceneAt(s, total + 0.01)).toBeNull();
     });
   }
-  it('the night comes first, nobody meets the lead in it, and the day is back before the lead arrives', () => {
+  it('opens on the studio card, and every other shot has the lead in it', () => {
     for (const { shots } of Object.values(OPENINGS)) {
-      const day = shots.findIndex((x) => x.hour !== undefined && x.hour < 20), lead = shots.findIndex((x) => x.lead);
-      expect(shots[0].hour).toBeGreaterThan(20); expect(shots[0].card && shots[day].card).toBeTruthy(); // the clock only jumps behind a card
-      expect(lead).toBe(day + 1);
-      for (const x of shots) expect(!!x.card || !!x.lead || !!x.cast).toBe(true);
+      expect(shots[0].card?.big).toBe('CodeGallantX');
+      for (const x of shots.slice(1)) expect(x.lead).toBeDefined();
     }
   });
 });
