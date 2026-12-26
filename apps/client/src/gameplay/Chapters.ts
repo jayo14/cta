@@ -426,7 +426,7 @@ export function story(lead: Lead): Mission[] {
     { label: 'Let him sit alone', desc: 'Some things are finished.', lines: [[null, 'He stirs the pot long after the food is ready.', 6000, 'chef-alone']] },
   ];
   const last: Mission = {
-    id: 'convocation', title: 'CONVOCATION', brief: 'Four years. One last choice.', pay: 10000, outcome: 'The story is told',
+    id: 'convocation', title: 'CONVOCATION', brief: 'Four years. One last choice.', pay: 10000, outcome: 'The story is told', queue: { at: ADMIN, after: 'new-session' },
     steps: [
       { do: 'say', after: 6, lines: [['Mr. Lucas', '(text) The panel sits before convocation. After today I cannot help you. Choose.']] },
       { do: 'title' },
