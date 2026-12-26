@@ -669,7 +669,8 @@ export class Game {
   /** the line of people the story has standing at a building; it is only there while the lead is near enough to see it */
   private queue: { ref: string; line: Queue } | null = null;
   private updateQueue(dt: number) {
-    const ref = this.story.queue, p = this.player.position, q = this.queue, far = (x: number, z: number, d: number) => Math.hypot(x - p.x, z - p.z) > d;
+    const h = this.env.time, open = h > 5 && h < 21 && this.env.air.rain < 0.4; // they go home for the night, and when it pours
+    const ref = open ? this.story.queue : undefined, p = this.player.position, q = this.queue, far = (x: number, z: number, d: number) => Math.hypot(x - p.x, z - p.z) > d;
     if (q) { q.line.update(dt, p); if (far(q.line.at.x, q.line.at.z, q.ref === ref ? 260 : 80)) { q.line.dispose(); this.queue = null; } return; } // nobody vanishes in front of you
     const b = ref && this.findPlace(ref), at = ref && this.place(ref); if (!b || !at || far(b.center[0], b.center[1], 200)) return;
     this.queue = { ref, line: new Queue(this.physics, this.scene, b, at.spot, QUEUE[this.quality]) };
