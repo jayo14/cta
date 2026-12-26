@@ -195,6 +195,7 @@ export class Player {
     }
 
     if (input.wasPressed('KeyF')) this.onUse?.();
+    if (!this.onFoot) return; // sitting in a vehicle now: leave the seat and the pose alone
 
     this.body.move(this.moveVel.x, this.moveVel.z, dt);
     h.root.position.copy(this.body.feet);
