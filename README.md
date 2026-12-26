@@ -28,7 +28,7 @@ Add `?autostart&gender=female&q=low` to the URL to skip the menu.
 | F | enter or carjack a vehicle | F | exit (bail out at speed) |
 | E | talk / beg / buy food | R | flip upright |
 | X | walk toggle | | |
-| Shift + LMB, bare hands | your lead's own move: Tobi barges, Amaka sidesteps and shoves | | |
+| Shift + LMB, bare hands | your lead's own move: Dare barges, Favour sidesteps and shoves | | |
 
 A new game opens with a short scene; Enter skips it. To swap in your own banners, title picture or opening film, see [docs/art](docs/art/README.md).
 

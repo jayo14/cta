@@ -1,10 +1,20 @@
 # The story
 
-> **Start here: [The whole story, in plain English](11-full-plot.md).** It is the current plot: who everybody is, both sides from start to finish, the choices, four endings, and the voices to cast. It replaces the names, twists and endings in files 1 to 10, which are kept for reference and still use the older ones.
+> **The current story is [11-full-plot.md](11-full-plot.md), in plain English, and it is in the game.** The real school is described in [LASUSTECH Ikorodu, as it is now](../reference/lasustech-today.md). Files 1 to 10 below are older drafts with older names and twists.
 
-> **The current story is [11-full-plot.md](11-full-plot.md).** Files 1 to 10 are older drafts. The real school is described in [LASUSTECH Ikorodu, as it is now](../reference/lasustech-today.md).
+## How the plot is played
+| In the plot | In the game |
+|---|---|
+| Four levels | Four chapters, 14 missions for each lead, in `gameplay/Chapters.ts` |
+| Dr. Cole, Jide, Chef, Chidi, Mr. Lucas, Bright | On campus, talking in subtitles. Dr. Cole also teaches GST 111; Chef shares Dare's room |
+| Choices | Remembered; several change later lines |
+| Friends across departments | Eight short jobs, in `gameplay/People.ts`; each clears a fogged part of the big map and gives that person a part later |
+| The last choice | Deal, revenge or together. Together needs Mr. Lucas, Muna, Bright and your partner to trust you |
 
-The complete narrative blueprint: two students, four years, one campus.
+Still simpler than the plot: no voices; faces do not move; the big scenes (the stage, the drawer, the panel) are told in subtitles; classes and exams are 100 level only, even in later chapters; the places the friends open are map areas, not new buildings; and the "First Gate" of the game is the modelled West Gate 1.
+
+## The older blueprint
+Two students, four years, one campus.
 
 **Tobi**, 17, trusts people and never paper. **Amaka**, 19, trusts paper and never people. Over four years each learns the half the other already has. *Growing up is finding out which bills are yours to pay.*
 
