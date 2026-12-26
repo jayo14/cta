@@ -149,7 +149,7 @@ export function buildStreetDressing(streets: Street[], roads: RoadGraph, physics
   }
 
   const kerbMat = new THREE.MeshStandardMaterial({ map: stripeTexture(), roughness: 0.85 });
-  const walkMat = new THREE.MeshStandardMaterial({ map: pavingTexture(), roughness: 0.9 });
+  const walkMat = new THREE.MeshStandardMaterial({ map: pavingTexture(), roughness: 0.9, name: 'surface:concrete' });
   const paintMat = new THREE.MeshStandardMaterial({
     color: 0xe9e7df, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
   });

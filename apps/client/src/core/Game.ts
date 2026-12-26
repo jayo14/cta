@@ -41,6 +41,7 @@ import { loadCars } from '../vehicles/CarModels';
 import { loadKeke } from '../vehicles/KekeModel';
 import { Vehicle, passengerCar, type VehicleKind } from '../vehicles/Vehicle';
 import { TrafficManager, type AIDriver } from '../vehicles/Traffic';
+import { road } from '../vehicles/Drive';
 import { Wanted, type Crime } from '../gameplay/Wanted';
 import { loadAnimSource } from '../anim/AnimLibrary';
 import { writeSave, type SaveData } from '../gameplay/Save';
@@ -157,6 +158,7 @@ export class Game {
     this.player.onShoot = () => this.playerShoot();
     this.scene.add(this.player.gun);
     this.fx = new ShotFX(this.scene);
+    road.at = (x, z) => this.world.surfaces.at(x, z);
   }
 
   /** Restore a saved game (called after loading, before start). */
