@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Sway, SWAY, drapeSkirt } from '../anim/Sway';
 import { solveLimb } from '../anim/Restyle';
 import { MOVE_SETS } from '../anim/MoveSets';
-import { WARDROBE, look } from '../gameplay/Wardrobe';
+import { BAGS, CARRIES, WARDROBE, begChance, look, status, statusName } from '../gameplay/Wardrobe';
 
 const rig = () => { const p = new THREE.Bone(), b = new THREE.Bone(); p.add(b); return { p, b }; };
 const tilt = (b: THREE.Object3D) => THREE.MathUtils.radToDeg(b.quaternion.angleTo(new THREE.Quaternion()));
@@ -51,6 +51,12 @@ describe('move sets', () => {
 describe('wardrobes', () => {
   it('each lead has their own seven, and old or broken saves still dress them', () => {
     for (const g of ['male', 'female'] as const) { expect(WARDROBE[g]).toHaveLength(7); expect(look(g, 6).name).toBeTruthy(); expect(look(g, 99)).toBe(WARDROBE[g][0]); expect(new Set(WARDROBE[g].map((o) => o.name)).size).toBe(7); }
-    expect(WARDROBE.male.some((o) => o.bag?.kind === 'crossbody')).toBe(false);
+    // he starts the game with nothing on his back; she starts with her tote, and he is never offered one
+    expect(CARRIES.male.worn).toBeNull(); expect(CARRIES.female.worn).toBe('tote'); expect(CARRIES.male.all).not.toContain('tote');
+    for (const c of Object.values(CARRIES)) { expect(c.owned.length).toBeGreaterThan(0); for (const b of c.owned) expect(c.all).toContain(b); }
+  });
+  it('dressing up raises status, and a rich look earns less from begging', () => {
+    for (const g of ['male', 'female'] as const) for (const l of WARDROBE[g]) { const bare = status(l, null), best = status(l, 'leather'); expect(best).toBeGreaterThan(bare); expect(bare).toBeGreaterThanOrEqual(0); expect(best).toBeLessThanOrEqual(1); expect(begChance(best)).toBeLessThan(begChance(bare)); expect(begChance(best)).toBeGreaterThan(0); }
+    expect(statusName(1)).not.toBe(statusName(0)); expect(BAGS.leather.price).toBeGreaterThan(BAGS.slim.price);
   });
 });
