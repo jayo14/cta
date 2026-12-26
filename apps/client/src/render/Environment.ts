@@ -1,17 +1,23 @@
 import * as THREE from 'three';
 import { SkyDome } from './SkyDome';
+import { FIRST_DAY, moonAt, moonLit, starFrame, sunAt } from '../core/Calendar';
 import { clamp, lerp } from '../core/math';
 
+/** On a moonless night what little light there is comes down from the glow over the town. */
+const TOWN = new THREE.Vector3(-0.42, 0.82, 0.38).normalize();
+
 /**
- * Time of day: sun/moon lighting, physical sky, image-based lighting, fog.
- * Lagos is ~6.6°N, so the sun rises ~6:45 and sets ~18:45. Its noon altitude follows the season:
- * 90° − |6.6° − declination| gives about 60° in December and 73° in June, so the sun is modelled at
- * 65°, a season-averaged value. A sun nearly overhead flattens every surface and kills shadows.
+ * The clock and everything it moves: the day and the hour, the sun and the moon where they really stand
+ * over Ikorodu (core/Calendar.ts), the sky, image-based lighting and fog. The clock never stops while the
+ * game is played, and nothing here is allowed to jump with it: light, colour and clouds go little by little.
  */
 export class Environment {
   sky = new SkyDome();
+  /** the sun, and at night whatever lights the dark: the moon, or the glow of the town on moonless nights */
   sun = new THREE.DirectionalLight(0xffffff, 3);
   hemi = new THREE.HemisphereLight(0xbfd8ff, 0x6b5a45, 0.6);
+  /** Days since the game's calendar begins (core/Calendar.ts) */
+  day = FIRST_DAY;
   /** Hours, 0–24 */
   time = 17.3; // late afternoon: the sun is behind the player and full on West Gate 1
   /** QA multipliers on the lighting terms (1 = as designed). Used for controlled lighting experiments. */
@@ -22,45 +28,26 @@ export class Environment {
   secondsPerHour = 60;
   private pmrem: THREE.PMREMGenerator;
   private envScene = new THREE.Scene();
-  private envRT?: THREE.WebGLRenderTarget;
-  private lastEnvTime = -99;
+  private cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: false });
+  private eye = new THREE.CubeCamera(0.1, 10, this.cube);
+  private envRT: THREE.WebGLCubeRenderTarget | null = null;
+  /** the moment and the sky's brightness the image-based light was last made for */
+  private baked = { at: -99, level: 1, ago: 0 };
   private sunDir = new THREE.Vector3();
+  private moonDir = new THREE.Vector3();
+  /** hours since the calendar began, last frame */
+  private seen = NaN;
+  /** how far a cloud has moved in front of the sun, 0..1, following slowly */
+  private shade = 0;
+  private lamp: 'sun' | 'moon' | 'town' = 'sun';
+  private lampLevel = 1;
   /** 0 at night, 1 at full day */
   daylight = 1;
   fog: THREE.Fog;
   shadowTarget = new THREE.Vector3();
-  private nightDome: THREE.Mesh;
-
-  /** Night sky: deep blue zenith, sodium-orange light pollution on the horizon (Lagos never gets truly dark), stars. */
-  private makeNightDome() {
-    const mat = new THREE.ShaderMaterial({
-      side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
-      uniforms: { opacity: { value: 0 } },
-      vertexShader: `varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `
-        uniform float opacity; varying vec3 vDir;
-        float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
-        void main() {
-          float h = clamp(vDir.y, 0.0, 1.0);
-          vec3 zenith = vec3(0.012, 0.022, 0.06), mid = vec3(0.03, 0.05, 0.11), glow = vec3(0.22, 0.12, 0.06);
-          vec3 c = mix(mid, zenith, smoothstep(0.05, 0.6, h));
-          c += glow * exp(-h * 9.0);
-          vec3 cell = floor(vDir * 380.0);
-          float s = step(0.9975, hash(cell)) * smoothstep(0.15, 0.5, h);
-          c += vec3(s) * 0.6;
-          gl_FragColor = vec4(c, opacity);
-        }`,
-    });
-    const m = new THREE.Mesh(new THREE.SphereGeometry(3500, 32, 16), mat);
-    m.renderOrder = -1; m.frustumCulled = false;
-    return m;
-  }
 
   constructor(private scene: THREE.Scene, private renderer: THREE.WebGLRenderer, shadowRes: number) {
     scene.add(this.sky.mesh);
-    this.nightDome = this.makeNightDome();
-    scene.add(this.nightDome);
-
     this.envScene.add(this.sky.envMesh);
     this.pmrem = new THREE.PMREMGenerator(renderer);
 
@@ -90,29 +77,34 @@ export class Environment {
     (this.sun.shadow as { map: unknown }).map = null;
   }
 
+  /** `dt` 0 holds the clock. */
   update(dt: number, focus: THREE.Vector3) {
-    this.time = (this.time + dt / this.secondsPerHour) % 24;
+    this.time += dt / this.secondsPerHour;
+    if (this.time >= 24) { this.time -= 24; this.day++; }
+    const now = this.day * 24 + this.time, moved = Number.isNaN(this.seen) ? 0 : now - this.seen, skipped = Math.abs(moved) > 0.1 || Number.isNaN(this.seen);
+    this.seen = now;
 
-    // Sun path: rises in the east (+x), sets in the west (-x), tilted south (+z). The vertical term is
-    // scaled so the noon altitude is 65° (tan 65° ≈ 2.14 = 0.858 / 0.4).
-    const dayT = (this.time - 6.75) / 12; // 0 at sunrise, 1 at sunset
-    const ang = dayT * Math.PI;
-    this.sunDir.set(Math.cos(ang), Math.sin(ang) * 0.858, 0.4).normalize();
-    const elev = this.sunDir.y;
-    const isDay = elev > -0.05;
-    // When night, light comes from the moon on the opposite arc.
-    const lightDir = isDay ? this.sunDir.clone() : new THREE.Vector3(-Math.cos(ang), Math.max(0.35, -Math.sin(ang) * 0.858), -0.2).normalize();
+    sunAt(this.day, this.time, this.sunDir); moonAt(this.day, this.time, this.moonDir);
+    const elev = this.sunDir.y, isDay = elev > -0.045;
+    const moonShine = moonLit(this.day, this.time) * THREE.MathUtils.smoothstep(this.moonDir.y, -0.02, 0.25);
 
     this.daylight = clamp((elev + 0.08) / 0.35, 0, 1);
     const golden = clamp(1 - Math.abs(elev) / 0.7, 0, 1) * (isDay ? 1 : 0);
 
+    // One lamp stands for sun, moon and town glow. It changes hands only when it is dark, so its shadows never jump
+    const night = clamp((-0.05 - elev) / 0.12, 0, 1), best = isDay ? 'sun' : moonShine > 0.3 ? 'moon' : 'town';
+    if (skipped) { this.lamp = best; this.lampLevel = 1; }
+    else if (best !== this.lamp) { this.lampLevel -= dt / 2; if (this.lampLevel <= 0 || this.lamp === 'sun') { this.lamp = best; this.lampLevel = 0; } }
+    else this.lampLevel = Math.min(1, this.lampLevel + dt / 2);
+
     // Sun light. A Lambert surface returns albedo × intensity / π, so π is a "white = 1" noon sun.
     const sunUp = THREE.MathUtils.smoothstep(elev, -0.04, 0.3);
     const sunColor = new THREE.Color().setRGB(1, lerp(0.95, 0.6, golden), lerp(0.86, 0.3, golden));
+    const cloud = this.sky.cloudAt(this.sunDir) * 0.55; this.shade = skipped ? cloud : this.shade + (cloud - this.shade) * (1 - Math.exp(-dt * 0.9));
     this.sun.color.copy(isDay ? sunColor : new THREE.Color(0x8fa6d8));
-    this.sun.intensity = (isDay ? Math.PI * 0.98 * sunUp : 0.9 * clamp((-0.05 - elev) / 0.12, 0, 1)) * this.tune.sun;
-    this.sun.position.copy(focus).addScaledVector(lightDir, 250);
-    // Snap the shadow camera to texels to reduce shimmering
+    this.sun.intensity = (this.lamp === 'sun' ? Math.PI * 0.98 * sunUp * (1 - this.shade) : (this.lamp === 'moon' ? 0.95 * moonShine : 0.32) * night) * this.lampLevel * this.tune.sun;
+    const from = this.lamp === 'sun' ? this.sunDir : this.lamp === 'moon' ? this.moonDir : TOWN;
+    this.sun.position.copy(focus).addScaledVector(from, 250);
     this.sun.target.position.copy(focus);
     this.sun.target.updateMatrixWorld();
 
@@ -122,33 +114,34 @@ export class Environment {
     this.hemi.color.setHSL(0.61, 0.55, lerp(0.5, 0.75, this.daylight));
     this.hemi.groundColor.setHSL(0.07, 0.35, lerp(0.12, 0.3, this.daylight));
 
-    // Light bounced off laterite, grass and tarmac: what fills the undersides of things
-    const bounce = new THREE.Color(0.2, 0.165, 0.11).multiply(sunColor).multiplyScalar(sunUp * (0.35 + 0.65 * clamp(elev / 0.6, 0, 1)));
-    bounce.r += 0.07 * this.daylight; bounce.g += 0.065 * this.daylight; bounce.b += 0.055 * this.daylight;
-    this.sky.update(this.sunDir, this.time, bounce, this.tune.sky);
-
-    // Fog is the sky's own horizon colour, so distance melts into the sky instead of greying out
-    this.fog.color.copy(new THREE.Color(0x0b0f18)).lerp(this.sky.horizon, clamp(this.daylight * 1.4, 0, 1));
-    this.fog.near = lerp(80, 160, this.daylight);
-    this.fog.far = lerp(700, 1900, this.daylight);
-    this.renderer.setClearColor(this.fog.color);
-    (this.nightDome.material as THREE.ShaderMaterial).uniforms.opacity.value = clamp(1 - this.daylight * 2.2, 0, 1);
-    this.nightDome.position.copy(focus);
-
     // Eyes and cameras adapt to the dark: exposure lifts smoothly from dusk into night
     const dark = clamp((0.5 - this.daylight) / 0.45, 0, 1);
     // and a little when the sun is low, as a camera set for the scene and not for the sky would
     const low = isDay ? 1 - THREE.MathUtils.smoothstep(elev, 0.12, 0.45) : 0;
     this.exposure = Math.max(1 + 0.45 * low, lerp(1, 2.1, dark * dark * (3 - 2 * dark))) * this.tune.exp;
 
-    // Refresh image-based lighting every ~10 in-game minutes
-    if (Math.abs(this.time - this.lastEnvTime) > 0.16) {
-      this.lastEnvTime = this.time;
-      this.envRT?.dispose();
-      this.envRT = this.pmrem.fromScene(this.envScene as any, 0, 0.1, 1000);
-      this.scene.environment = this.envRT.texture;
-    }
-    this.scene.environmentIntensity = this.tune.ibl;
+    // Light bounced off laterite, grass and tarmac: what fills the undersides of things
+    const bounce = new THREE.Color(0.2, 0.165, 0.11).multiply(sunColor).multiplyScalar(sunUp * (0.35 + 0.65 * clamp(elev / 0.6, 0, 1)));
+    bounce.r += 0.07 * this.daylight; bounce.g += 0.065 * this.daylight; bounce.b += 0.055 * this.daylight;
+    this.sky.update({ sun: this.sunDir, moon: this.moonDir, moonShine, stars: starFrame(this.day, this.time), hours: moved, coverage: 0.55, ground: bounce, scale: this.tune.sky, exposure: this.exposure });
+
+    // Fog is the sky's own horizon colour, so distance melts into the sky instead of greying out
+    this.fog.color.copy(new THREE.Color(0x0b0f18)).lerp(this.sky.horizon, clamp(this.daylight * 1.4, 0, 1));
+    this.fog.near = lerp(80, 160, this.daylight);
+    this.fog.far = lerp(700, 1900, this.daylight);
+    this.renderer.setClearColor(this.fog.color);
+
+    // Image-based light is costly to make, so it is made anew only every few seconds (more often while the
+    // sky changes fast) and its strength follows the sky's brightness in between
+    const b = this.baked, ratio = this.sky.level / b.level; b.ago += dt;
+    if (skipped || Math.abs(now - b.at) > (Math.abs(elev) < 0.35 ? 0.1 : 0.25) || (b.ago > 2 && Math.abs(ratio - 1) > 0.12)) { this.bake(); b.at = now; b.level = this.sky.level; b.ago = 0; }
+    this.scene.environmentIntensity = this.tune.ibl * clamp(this.sky.level / b.level, 0.3, 3);
+  }
+
+  private bake() {
+    this.eye.update(this.renderer, this.envScene);
+    this.envRT = this.pmrem.fromCubemap(this.cube.texture, this.envRT) as THREE.WebGLCubeRenderTarget;
+    this.scene.environment = this.envRT.texture;
   }
 
   get isNight() { return this.daylight < 0.25; }
