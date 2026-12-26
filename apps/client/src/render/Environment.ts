@@ -118,14 +118,14 @@ export class Environment {
     this.sun.intensity = (this.lamp === 'sun' ? Math.PI * 0.98 * sunUp * (1 - this.shade) * clear * (1 + 0.05 * air.heat) : (this.lamp === 'moon' ? 0.95 * moonShine * clear : 0.32) * night) * this.lampLevel * this.tune.sun;
     this.sun.shadow.intensity = 1 - Math.max(air.dust * 0.5, air.gloom * 0.6); // light that comes from everywhere throws soft, pale shadows
     let from = this.lamp === 'sun' ? this.sunDir : this.lamp === 'moon' ? this.moonDir : TOWN;
-    if (this.flash > 0.02 && !isDay) { from = this.bolt; this.sun.color.setRGB(0.8, 0.88, 1); this.sun.intensity = 3.2 * this.flash; this.sun.shadow.intensity = 1; }
+    if (this.flash > 0.02 && !isDay) { from = this.bolt; this.sun.color.setRGB(0.7, 0.83, 1); this.sun.intensity = 2 * this.flash; this.sun.shadow.intensity = 1; }
     this.sun.position.copy(focus).addScaledVector(from, 250);
     this.sun.target.position.copy(focus);
     this.sun.target.updateMatrixWorld();
 
     // Daytime fill comes from the sky itself (image-based light below). The hemisphere light only
     // stands in for street glow at night, when the dome is nearly black.
-    this.hemi.intensity = (lerp(0.6, 0.06, this.daylight) + this.flash * lerp(0.9, 1.5, this.daylight)) * this.tune.hemi;
+    this.hemi.intensity = (lerp(0.6, 0.06, this.daylight) + this.flash * lerp(0.4, 0.85, this.daylight)) * this.tune.hemi;
     this.hemi.color.setHSL(0.61, 0.55, lerp(0.5, 0.75, this.daylight));
     this.hemi.groundColor.setHSL(0.07, 0.35, lerp(0.12, 0.3, this.daylight));
 
@@ -153,7 +153,7 @@ export class Environment {
     // sky changes fast) and its strength follows the sky's brightness in between
     const b = this.baked, ratio = this.sky.level / b.level; b.ago += dt;
     if (skipped || Math.abs(now - b.at) > (Math.abs(elev) < 0.35 ? 0.1 : 0.25) || (b.ago > 2 && Math.abs(ratio - 1) > 0.12)) { this.bake(); b.at = now; b.level = this.sky.level; b.ago = 0; }
-    this.scene.environmentIntensity = this.tune.ibl * clamp(this.sky.level / b.level, 0.3, 3) * (1 + 1.6 * this.flash);
+    this.scene.environmentIntensity = this.tune.ibl * clamp(this.sky.level / b.level, 0.3, 3) * (1 + lerp(0.7, 1.1, this.daylight) * this.flash);
   }
 
   private bake() {

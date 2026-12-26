@@ -26,6 +26,7 @@ const SECTIONS: [string, Row[]][] = [
   ]],
   ['Interface', [
     { kind: 'toggle', key: 'subtitles', label: 'Subtitles' },
+    { kind: 'toggle', key: 'flashes', label: 'Lightning flashes' },
   ]],
 ];
 

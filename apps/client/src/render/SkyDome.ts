@@ -160,7 +160,7 @@ export class SkyDome {
             cloud += night * (vec3(0.042, 0.052, 0.07) * moonShine * (0.35 + 0.65 * lit) * (1.0 + 2.0 * pow(toMoon, 12.0)) + vec3(0.07, 0.042, 0.024) * exp(-h * 2.5));
             // under a thunderstorm the deck hangs in dark and light folds
             cloud *= 1.0 - storm * smoothstep(0.62, 0.36, bank * 0.7 + n * 0.3) * 0.5;
-            cloud += flash * vec3(0.85, 0.92, 1.15) * (0.12 + 1.5 * pow(max(dot(d, bolt), 0.0), 7.0)) * (0.35 + 1.1 * n);
+            cloud += flash * vec3(0.8, 0.9, 1.18) * mix(1.0, 0.5, night) * (0.1 + 1.5 * pow(max(dot(d, bolt), 0.0), 9.0)) * (0.3 + 1.2 * n);
             c = mix(c, cloud, cover * 0.9);
             #ifndef ENV
               c += sunDisc * smoothstep(0.99985 - 0.0001 * dust, 0.99995, toSun) * (1.0 - cover * 0.9);
