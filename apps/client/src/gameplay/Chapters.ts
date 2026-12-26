@@ -2,7 +2,8 @@ import type { Lead } from './Academics';
 import type { Mission, Option, Step } from './Story';
 
 /**
- * The story of docs/story/11-full-plot.md, level by level, for either lead.
+ * The story of docs/story/11-full-plot.md, level by level, for either lead. It runs from October 2026 to
+ * October 2031, on the days the school's own calendar gives it (docs/reference/lasustech-today.md).
  * Everyone here is invented. Nothing sexual is ever shown or named, and nobody can fail for good.
  */
 export const NAMES: Record<Lead, string> = { male: 'Dare Adeyemi', female: 'Favour Okafor' };
@@ -109,6 +110,7 @@ export function story(lead: Lead): Mission[] {
   const bag: Mission = {
     id: 'first-bag', title: 'THE FIRST BAG', brief: 'A leather backpack that charges your phone.', pay: 3000, outcome: 'Three friends, one business',
     steps: [
+      { do: 'date', on: '2026-11-02', hour: 7 }, // lectures begin
       { do: 'say', after: 3, set: 'student', lines: [['Jide', '(text) Timetable don drop. Press J. Dr. Cole course no dey miss, e go sweet you.']] },
       { do: 'title' },
       { do: 'talk', who: 'Bright', at: CAF + '#1', text: 'Bright wants to show you something at the <b>{place}</b>.', lines: [
@@ -148,6 +150,7 @@ export function story(lead: Lead): Mission[] {
       { do: 'say', after: 5, lines: [['Jide', '(text) Exam list don drop! Three attendance before you enter hall. No dull.']] },
       { do: 'title' },
       { do: 'lectures', count: 3 },
+      { do: 'date', on: '2027-02-15', hour: 7.5 }, // first-semester exams
       { do: 'exam',
         fail: [['Jide', 'My guy, you dey look the screen like film. Resit na tomorrow.']],
         caught: [['Invigilator', 'Pack your things.'], ['Jide', 'I don beg them. You fit resit tomorrow. You owe me o.']] },
@@ -189,6 +192,7 @@ export function story(lead: Lead): Mission[] {
   const favours: Mission = m ? {
     id: 'almost-even', title: 'ALMOST EVEN', brief: 'Dr. Cole only needs a small favour.', pay: 3000, outcome: 'You are never even',
     steps: [
+      { do: 'date', on: '2027-12-06', hour: 7.2 },
       { do: 'card', kicker: 'CHAPTER TWO', title: 'THE FAVOURS', sub: '200 level', set: 'saw-ch2' },
       { do: 'call', who: 'Dr. Cole', initials: 'DC', after: 8, lines: [['Dr. Cole', 'My mechanic has failed me. Bring a keke to the gate. We\'re almost even, you and I.']] },
       { do: 'title' },
@@ -207,6 +211,7 @@ export function story(lead: Lead): Mission[] {
   } : {
     id: 'come-alone', title: 'SAY IT HERE', brief: 'Dr. Cole has noticed you.', pay: 3000, outcome: 'He will not forget that',
     steps: [
+      { do: 'date', on: '2027-12-06', hour: 7.2 },
       { do: 'card', kicker: 'CHAPTER TWO', title: 'THE FAVOURS', sub: '200 level', set: 'saw-ch2' },
       { do: 'title' },
       { do: 'hand', who: 'Femi', name: 'your customer, Femi', at: HALL, item: 'bag order', tip: 700,
@@ -255,6 +260,7 @@ export function story(lead: Lead): Mission[] {
   const stage: Mission = {
     id: 'seven-hundred-seats', title: 'SEVEN HUNDRED SEATS', brief: 'The business contest. Do not mess this up.', pay: 0, outcome: 'Somebody cut a wire',
     steps: [
+      { do: 'date', on: '2028-05-12', hour: 9 }, // Students' Union Week
       { do: 'call', who: L('Favour', 'Bright'), initials: L('FA', 'BR'), after: 10, lines: m
         ? [['Favour', 'Contest is today. Multipurpose Hall. Wear something with buttons.']]
         : [['Bright', 'I don pack the bag. Jide help me carry am go the hall.']] },
@@ -277,6 +283,7 @@ export function story(lead: Lead): Mission[] {
   const owe: Mission = {
     id: 'you-owe-me', title: 'YOU OWE ME', brief: 'The old man knows your full name.', pay: 0, outcome: 'You work for him now',
     steps: [
+      { do: 'date', on: '2029-03-26', hour: 8 },
       { do: 'card', kicker: 'CHAPTER THREE', title: 'THE OTHER MAN', sub: '300 level' },
       { do: 'call', who: 'Unknown number', initials: '??', after: 8, lines: [['Old man', `${NAMES[lead]}. Come to the library. Don't make me come to you.`]] },
       { do: 'title' },
@@ -322,6 +329,7 @@ export function story(lead: Lead): Mission[] {
   const oneName: Mission = {
     id: 'one-name', title: 'ONE NAME', brief: 'This time you win.', pay: 8000, outcome: 'Winner: one founder',
     steps: [
+      { do: 'date', on: '2029-05-11', hour: 9 },
       { do: 'say', after: 6, lines: [['Favour', m ? 'We are going back to that contest. With a wire nobody can cut.' : 'We are going back to that contest, and nobody touches that bag but us.']] },
       { do: 'title' },
       { do: 'go', at: HALL, text: 'Back to the <b>{place}</b>.' },
@@ -349,6 +357,7 @@ export function story(lead: Lead): Mission[] {
   const corners: Mission = {
     id: 'three-corners', title: 'THREE CORNERS', brief: 'The results are out. Bright\'s are bad.', pay: 0, outcome: 'Jide says it is a shame. Chef makes jollof.',
     steps: [
+      { do: 'date', on: '2029-08-06', hour: 10 },
       { do: 'say', after: 5, lines: [['Jide', '(text) My guy... you don see Bright result? Shame o.']] },
       { do: 'title' },
       { do: 'talk', who: 'Bright', at: CAF + '#1', text: 'Find Bright at the <b>{place}</b>.', lines: [
@@ -367,6 +376,7 @@ export function story(lead: Lead): Mission[] {
   const drawer: Mission = {
     id: 'the-drawer', title: 'THE DRAWER', brief: 'Take back the paper and the forms.', pay: 0, outcome: 'It was never Bright',
     steps: [
+      { do: 'date', on: '2030-04-26', hour: 15 }, // a Friday
       { do: 'card', kicker: 'CHAPTER FOUR', title: 'THE DRAWER', sub: '400 level' },
       { do: 'call', who: L('Favour', 'Dare'), initials: L('FA', 'DA'), after: 8, lines: m
         ? [['Favour', 'Cole is selling the bag as his own invention. I was wrong. Get your keke. We have work.']]
@@ -404,6 +414,7 @@ export function story(lead: Lead): Mission[] {
   const stitch: Mission = {
     id: 'the-stitch', title: 'THE STITCH', brief: 'Bright was true. He left proof.', pay: 0, outcome: 'You can prove who made it',
     steps: [
+      { do: 'date', on: '2030-04-29', hour: 9 },
       { do: 'talk', who: 'Bright', at: CAF + '#1', text: 'Go and find Bright at the <b>{place}</b>.', lines: [
         ['Bright', 'I go him side to see wetin he get. Every bag I sew for am, I put the stitch.'],
         ['Bright', 'Even the one wey he call "first prototype". My hand dey inside.'],
@@ -428,6 +439,7 @@ export function story(lead: Lead): Mission[] {
   const last: Mission = {
     id: 'convocation', title: 'CONVOCATION', brief: 'Four years. One last choice.', pay: 10000, outcome: 'The story is told', queue: { at: ADMIN, after: 'new-session' },
     steps: [
+      { do: 'date', on: '2031-01-30', hour: 8 }, // the week the school keeps for it
       { do: 'say', after: 6, lines: [['Mr. Lucas', '(text) The panel sits before convocation. After today I cannot help you. Choose.']] },
       { do: 'title' },
       { do: 'go', at: HALL, text: 'Go to the <b>{place}</b>.' },
@@ -466,7 +478,7 @@ export function story(lead: Lead): Mission[] {
       // whichever way it went, Chef is still there when the hall is empty
       { do: 'say', cue: 'chef', lines: [[null, 'By evening the hall is empty. Almost.', 6500, 'chef']] },
       { do: 'choose', cue: 'chef-choice', title: 'Chef', sub: 'One pot, two spoons', options: chef },
-      { do: 'set', scene: null, at: ADMIN, set: 'new-session' },
+      { do: 'set', scene: null, at: ADMIN, on: '2031-10-20', hour: 9, set: 'new-session' },
       { do: 'say', after: 2, with: [['Fresher', ADMIN + '#1']], lines: [
         [null, 'A new session. Hundreds in the queue. The photocopier dies.'],
         [null, 'A small fresher borrows a needle from the person behind.'],

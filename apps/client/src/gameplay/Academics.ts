@@ -103,7 +103,7 @@ export type Door =
   | { phase: 'soon'; slot: Slot; day: number; wait: number };
 
 export interface Results { rows: { code: string; units: number; ca: number; exam: number; total: number; grade: string }[]; average: number; gpa: number }
-export interface AcademicsSave { since: number | null; attended: Record<string, number>; bonus: Record<string, number>; notes: Record<string, number[]>; proxy: number; last: string; results?: Results }
+export interface AcademicsSave { since: number | null; attended: Record<string, number>; bonus: Record<string, number>; notes: Record<string, number[]>; proxy: number; last: string; /** classes that went by in time the story skipped */ off?: number; results?: Results }
 
 /** The five-point scale: letter and points for a mark out of 100. */
 export function grade(mark: number): { letter: string; points: number } {
@@ -124,6 +124,7 @@ export class Academics {
   /** times someone else signed the register for them */
   proxy = 0;
   private last = '';
+  private off = 0;
   results?: Results;
 
   constructor(lead: Lead, saved?: AcademicsSave) {
@@ -131,23 +132,25 @@ export class Academics {
     if (saved) {
       this.since = saved.since ?? null; this.attended = { ...saved.attended }; this.bonus = { ...saved.bonus };
       this.notes = Object.fromEntries(Object.entries(saved.notes ?? {}).map(([k, v]) => [k, [...v]]));
-      this.proxy = saved.proxy ?? 0; this.last = saved.last ?? ''; this.results = saved.results;
+      this.proxy = saved.proxy ?? 0; this.last = saved.last ?? ''; this.off = saved.off ?? 0; this.results = saved.results;
     }
   }
-  toJSON(): AcademicsSave { return { since: this.since, attended: this.attended, bonus: this.bonus, notes: this.notes, proxy: this.proxy, last: this.last, results: this.results }; }
+  toJSON(): AcademicsSave { return { since: this.since, attended: this.attended, bonus: this.bonus, notes: this.notes, proxy: this.proxy, last: this.last, off: this.off, results: this.results }; }
 
   course(code: string) { return this.courses.find((c) => c.code === code)!; }
   get total() { return Object.values(this.attended).reduce((a, b) => a + b, 0); }
   private key(day: number, s: Slot) { return `${day}@${s.hour}`; }
 
-  /** Lectures of a course (or all) that have ended since this student started. */
-  held(day: number, hour: number, code?: string) {
+  /** Lectures that have ended since this student started. */
+  held(day: number, hour: number) { return Math.max(this.count(day, hour) - this.off, this.total); } // signed in before the doors closed
+  private count(day: number, hour: number) {
     if (this.since === null) return 0;
     let n = 0;
-    for (let d = this.since; d <= day; d++) for (const s of this.slots)
-      if (s.day === weekday(d) && (!code || s.code === code) && (d < day || hour >= s.hour + GRACE)) n++;
-    return Math.max(n, code ? this.attended[code] ?? 0 : this.total); // signed in before the doors closed
+    for (let d = this.since; d <= day; d++) for (const s of this.slots) if (s.day === weekday(d) && (d < day || hour >= s.hour + GRACE)) n++;
+    return n;
   }
+  /** The story went from one moment to a later one: the classes in between are not the player's to have missed. */
+  skip(from: { day: number; hour: number }, to: { day: number; hour: number }) { this.off += this.count(to.day, to.hour) - this.count(from.day, from.hour); }
 
   /** The next lecture still possible to attend: which one, and on what day. */
   next(day: number, hour: number): { slot: Slot; day: number } {

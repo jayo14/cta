@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CAST, levelOf, story } from '../gameplay/Chapters';
 import { people, waiting } from '../gameplay/People';
 import { Academics, TIMETABLE, type Lead } from '../gameplay/Academics';
+import { dayOf, FIRST_DAY, longDate } from '../core/Calendar';
 import { CUES } from '../core/Convocation';
 import { Story, type MenuItem, type Place, type StoryHost, type StorySave } from '../gameplay/Story';
 
@@ -14,18 +15,20 @@ const place = (ref: string): Place => {
 /** A host that remembers everything and lets a robot play. */
 function world(lead: Lead, money = 2500) {
   const w = {
-    money, day: 0, hour: 17.3, room: false, menu: null as { items: MenuItem[] } | null, log: [] as string[], cast: new Set<string>(), way: null as { x: number; z: number } | null,
+    money, day: FIRST_DAY, hour: 17.3, dates: [] as string[], room: false, menu: null as { items: MenuItem[] } | null, log: [] as string[], cast: new Set<string>(), way: null as { x: number; z: number } | null,
     riding: null as { kind: string; speed: number } | null, staged: null as string | null, cues: [] as string[], board: null as string | null, tail: { dist: 15, seen: false, running: false, done: false }, exams: 0, flags: [] as string[], school: new Academics(lead), objective: null as string | null,
   };
+  const jump = (day: number, hour: number) => { expect(day * 24 + hour).toBeGreaterThan(w.day * 24 + w.hour); w.school.skip({ day: w.day, hour: w.hour }, { day, hour }); w.day = day; w.hour = hour; w.dates.push(longDate(day)); };
   const host: StoryHost = {
     subtitle: (who, t) => w.log.push(`${who}: ${t}`), objective: (o) => { w.objective = o; }, card: (k, t) => w.log.push(`card:${k}:${t}`), phone: () => {},
     waypoint: (p) => { w.way = p; }, pay: (n) => { w.money += n; expect(w.money).toBeGreaterThanOrEqual(0); }, money: () => w.money, notify: (t) => w.log.push(t), place,
     cast: (who, ref) => { expect(CAST[who], who).toBeDefined(); if (ref) w.cast.add(who); else w.cast.delete(who); }, board: (b) => { w.board = b; },
     menu: (m) => { w.menu = m; }, now: () => ({ day: w.day, hour: w.hour }), pass: (h) => { w.hour += h; if (w.hour >= 24) { w.hour -= 24; w.day++; } },
+    date: (day, hour) => { jump(day, hour); return true; },
     ride: () => w.riding, inRoom: () => w.room,
     lecture: () => { const n = w.school.next(w.day, w.hour); return { text: n.slot.code, ref: n.slot.at }; }, attended: () => w.school.total,
     exam: () => { w.exams++; }, flag: (f) => { w.flags.push(f); if (f === 'student') w.school.since = w.day; }, walk: () => {}, tail: () => w.tail,
-    set: (scene, at) => { if (!scene && at) expect(place(at).name).toBeTruthy(); w.staged = scene; w.cues = scene ? [] : w.cues; }, staged: () => w.staged, cue: (id) => { expect(w.staged, id).not.toBeNull(); w.cues.push(id); },
+    set: (scene, at, when) => { if (!scene && at) expect(place(at).name).toBeTruthy(); if (when && when.day > w.day) jump(when.day, when.hour); w.staged = scene; w.cues = scene ? [] : w.cues; }, staged: () => w.staged, cue: (id) => { expect(w.staged, id).not.toBeNull(); w.cues.push(id); },
   };
   return { w, host };
 }
@@ -170,7 +173,7 @@ describe('the story', () => {
   });
 
   it('lets a line be hurried, and only a line', () => {
-    const { w, host } = world('male'), s = new Story(host, story('male'), { done: [], at: { mission: 'convocation', step: 3, flags: [], tips: 0 } });
+    const { w, host } = world('male'), step = story('male').at(-1)!.steps.findIndex((x) => x.do === 'set'), s = new Story(host, story('male'), { done: [], at: { mission: 'convocation', step, flags: [], tips: 0 } });
     s.update(0.1, 0, 0); s.update(0.1, 0, 0); s.update(0.1, 0, 0); const first = w.cues.length;
     s.update(0.1, 0, 0); expect(w.cues.length).toBe(first);
     s.hurry(); s.update(0.1, 0, 0); expect(w.cues.length).toBe(first + 1);
@@ -226,12 +229,28 @@ describe('the story', () => {
   });
 
   it('leaves a chapter title up before the mission starts', () => {
-    const { w, host } = world('female'), s = new Story(host, story('female'), { done: [], at: { mission: 'come-alone', step: 0, flags: [], tips: 0 } });
+    const { w, host } = world('female'), s = new Story(host, story('female'), { done: [], at: { mission: 'come-alone', step: 1, flags: [], tips: 0 } });
     const cards = () => w.log.filter((l) => l.startsWith('card:')).length;
     for (let t = 0; t < 4; t += 0.25) s.update(0.25, 0, 0);
     expect(cards()).toBe(1);
     for (let t = 0; t < 1; t += 0.25) s.update(0.25, 0, 0);
     expect(w.log).toContain('card:NEW MISSION:SAY IT HERE'); expect(s.flags.has('saw-ch2')).toBe(true);
+  });
+
+  it('goes through five years in order, on days that fit what is said', () => {
+    for (const lead of LEADS) {
+      const { w } = play(lead);
+      expect(w.dates).toEqual(['Monday 2 November 2026', 'Monday 15 February 2027', 'Monday 6 December 2027', 'Friday 12 May 2028', 'Monday 26 March 2029', 'Friday 11 May 2029',
+        'Monday 6 August 2029', 'Friday 26 April 2030', 'Monday 29 April 2030', 'Thursday 30 January 2031', 'Monday 20 October 2031']);
+      expect(w.school.held(w.day, w.hour) - w.school.total).toBeLessThan(40); // five years, but nobody is marked absent for the parts that were skipped
+    }
+  });
+  it('lets a date that has gone by be, and waits for one that cannot come yet', () => {
+    const { w, host } = world('male'), at = { mission: 'first-bag', step: 0, flags: [], tips: 0 }; w.day = dayOf('2027-03-01');
+    expect(new Story(host, story('male'), { done: [], at }).si).toBe(1); expect(w.dates).toEqual([]);
+    const b = world('male'), s = new Story({ ...b.host, date: () => false }, story('male'), { done: [], at });
+    for (let t = 0; t < 30; t += 0.25) s.update(0.25, 0, 0);
+    expect(s.si).toBe(0);
   });
 
   it('counts the level up as the chapters pass', () => {

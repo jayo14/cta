@@ -1,3 +1,5 @@
+import { dayOf } from '../core/Calendar';
+
 /**
  * The story runner: missions are lists of steps (see Chapters.ts and People.ts), played one at a time. It never touches the
  * renderer; it asks a narrow host for places, people, menus and the phone, so a whole act can be played
@@ -35,6 +37,8 @@ export interface StoryHost {
   now(): { day: number; hour: number };
   /** black out while `hours` go by */
   pass(hours: number): void;
+  /** black out and go on at this hour of a later day, at the lead's own door; false if it cannot be done just now */
+  date(day: number, hour: number): boolean;
   ride(): { kind: string; speed: number } | null;
   inRoom(): boolean;
   /** the next class: words for the objective, and where */
@@ -44,8 +48,8 @@ export interface StoryHost {
   flag(f: string): void;
   /** start a character walking from one place to another (null: stop), then how the tail is going */
   walk(who: string, from: string, to: string): void;
-  /** go into a built scene (or out of it, with null, to stand at `at`); `staged` says which one is open */
-  set(scene: string | null, at?: string): void;
+  /** go into a built scene (or out of it, with null, to stand at `at` on a later day); `staged` says which one is open */
+  set(scene: string | null, at?: string, when?: { day: number; hour: number }): void;
   staged(): string | null;
   /** cut to a shot of the open scene */
   cue(id: string): void;
@@ -59,6 +63,8 @@ export type Step = { /** a flag, or several that must all be up */ if?: string |
   | { do: 'title' }
   /** a title over the game: a new chapter, or a year gone by */
   | { do: 'card'; kicker: string; title: string; sub?: string }
+  /** the story goes on at a later date, YYYY-MM-DD; one already gone by is let be */
+  | { do: 'date'; on: string; hour: number }
   | { do: 'say'; lines: Line[]; after?: number }
   | { do: 'go'; at: string; text: string }
   | { do: 'talk'; who: string; at: string; text: string; lines: Line[] }
@@ -79,7 +85,7 @@ export type Step = { /** a flag, or several that must all be up */ if?: string |
   | { do: 'tail'; who: string; from: string; to: string; text: string; caught: Line[]; giveUp: Line[] }
   | { do: 'exam'; fail: Line[]; caught: Line[] }
   /** the steps from here to the next `set` play inside a built scene; null leaves it and stands the lead at `at` */
-  | { do: 'set'; scene: string | null; at?: string }
+  | { do: 'set'; scene: string | null; at?: string; on?: string; hour?: number }
 );
 export interface Mission {
   id: string; title: string; brief: string; pay: number; outcome: string; steps: Step[]; end?: Line[];
@@ -92,8 +98,8 @@ export interface StorySave { mission: string; step: number; flags: string[]; tip
 export const REACH = 2.8;
 /** Metres a second a drop or a delivery allows for, and the slack on top (s). */
 export const DROP_PACE = 6, HAND_PACE = 3, SLACK = 35;
-/** How long a chapter's title stays before anything else happens (s). */
-export const CARD_SECS = 4.5;
+/** How long a chapter's title stays before anything else happens, and how long the end of a mission is left to sink in before the date moves on (s). */
+export const CARD_SECS = 4.5, DATE_WAIT = 6;
 const say = (t: string) => Math.min(6500, Math.max(2300, 900 + t.replace(/<[^>]+>/g, '').length * 52));
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export const title = (s: string) => s.toLowerCase().replace(/\s*\(.*\)/, '').replace(/(?<!')\b\w/g, (c) => c.toUpperCase()).replace(/\b(Of|And)\b/g, (m) => m.toLowerCase());
@@ -149,7 +155,7 @@ export class Story {
   /** someone is speaking, or a scene is playing out */
   get talking() { return this.phase === 'lines'; }
   /** a mission is under way (the waypoint belongs to it) */
-  get active() { const s = this.step; return !!s && !(s.do === 'call' && this.phase !== 'lines') && !(s.do === 'say' && this.si === 0); }
+  get active() { const s = this.step; return !!s && s.do !== 'date' && !(s.do === 'call' && this.phase !== 'lines') && !(s.do === 'say' && this.mission!.steps.slice(0, this.si).every((x) => x.do === 'date')); }
 
   toJSON(): StorySave {
     // the flags are kept when the last mission is over: they are what the player did
@@ -193,6 +199,7 @@ export class Story {
       case 'title': h.card('NEW MISSION', this.mission!.title, this.mission!.brief); this.next(); break;
       case 'card': h.objective(null); h.waypoint(null); h.card(s.kicker, s.title, s.sub); this.t = CARD_SECS; break;
       case 'say': this.t = s.after ?? 0; h.objective(null); h.waypoint(null); break;
+      case 'date': h.objective(null); h.waypoint(null); if (this.reached(s)) this.next(); else this.t = this.mi || this.si ? DATE_WAIT : 0; break;
       case 'talk': h.cast(s.who, s.at); go(s.text, s.at); break;
       case 'go': case 'use': go(s.text, s.at); break;
       case 'enter': go(s.text, 'room'); break;
@@ -209,9 +216,10 @@ export class Story {
       case 'hand': h.cast(s.who, s.at); this.clock = this.limit(null, s.at, HAND_PACE); go('', s.at); break;
       case 'tail': h.walk(s.who, s.from, s.to); h.waypoint(h.place(s.from)?.spot ?? null); this.show(s.text); break;
       case 'exam': go('Write your exam at the <b>{place}</b>.', 'exam'); break;
-      case 'set': h.objective(null); h.waypoint(null); h.set(s.scene, s.at); break;
+      case 'set': h.objective(null); h.waypoint(null); h.set(s.scene, s.at, s.on ? { day: dayOf(s.on), hour: s.hour ?? 9 } : undefined); break;
     }
   }
+  private reached(s: { on: string; hour: number }) { const { day, hour } = this.host.now(); return day * 24 + hour >= dayOf(s.on) * 24 + s.hour - 0.01; }
   /** Skip what is being said now. */
   hurry() { if (this.phase === 'lines') this.t = 0; }
 
@@ -328,6 +336,10 @@ export class Story {
         h.phone({ caller: s.who, initials: s.initials, status: 'Incoming call…', ringing: true });
         break;
       case 'say': if (this.t <= 0) this.speak(s.lines, () => this.next()); break;
+      case 'date':
+        if (this.reached(s)) this.next();
+        else if (this.t <= 0 && h.date(dayOf(s.on), s.hour)) this.t = 5; // asked for: it comes about in the dark
+        break;
       case 'talk': case 'exam': {
         this.near = close(s.do === 'exam' ? 'exam' : s.at, s.do === 'exam' ? 5 : REACH);
         if (s.do === 'exam') this.show(this.examOpen ? `Write your exam at the <b>${title(h.place('exam')?.name ?? 'hall')}</b>.` : 'The exam hall opens at <b>8:00</b> in the morning. Sleep, or read your notes (<kbd>J</kbd>).');

@@ -20,6 +20,14 @@ export const shortDate = (day: number) => { const d = dateOf(day); return `${WEE
 /** "Monday 19 October 2026" */
 export const longDate = (day: number) => { const d = dateOf(day); return `${WEEK[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
 
+const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+/** "Two weeks later", for so many days gone by. */
+export function later(days: number) {
+  const say = (n: number, unit: string) => `${COUNT[n] ?? n} ${unit}${n === 1 ? '' : 's'} later`;
+  if (days <= 1) return days < 1 ? 'Later that day' : 'The next day';
+  return days < 12 ? say(days, 'day') : days < 45 ? say(Math.round(days / 7), 'week') : days < 340 ? say(Math.round(days / 30.44), 'month') : say(Math.round(days / 365.25), 'year');
+}
+
 // ------------------------------------------------------------------ the sky over 6.6° N, 3.5° E, an hour ahead of UTC
 const RAD = Math.PI / 180, LAT = 6.6 * RAD, LON = 3.5, ZONE = 1, SIN = Math.sin(LAT), COS = Math.cos(LAT);
 export interface Vec { x: number; y: number; z: number }
