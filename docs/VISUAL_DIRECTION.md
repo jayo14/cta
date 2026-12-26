@@ -62,7 +62,7 @@ The midday mean falls because the clipped white is gone. That is the trade we ma
 2. **Afternoon sun glare.** White is 3.89% at 16:30 and 6.04% at 18:00 in the player view. The sky term controls it. Not fixed.
 3. **Dawn has more near-white and hot pixels.** Player view at 07:30: white 1.71% → 3.31%, hot 3.71% → 4.52%. Photo view: hot 3.75% → 7.28%. Not investigated.
 4. **Night is dark.** Crush is 34.7% in the player view and 24.7% in the photo view at 19:12.
-5. **Ambient occlusion and bloom are not verified.** The black-frame guard checks the frame once, at frame 120. In the software-rendered QA runs it found a black frame and disabled AO, so the QA frames were rendered without AO. Its effect is not measured.
+5. ~~Ambient occlusion and bloom are not verified.~~ Neither had ever been on screen: the scene was not drawn before the ambient-occlusion pass, so the black-frame guard switched them off. Fixed in December 2026 (see `docs/GAME_AUDIT.md`). The QA frames above were taken without them.
 6. ~~Protagonist models are missing.~~ Fixed: both leads are the owner's own sculpts (see `docs/qa/protagonists/`).
 7. **No hardware GPU timings.** Everything was rendered in software (SwiftShader).
 8. **Only ACES Filmic was tested.** AGX and NEUTRAL were not.

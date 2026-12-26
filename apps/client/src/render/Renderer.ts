@@ -68,8 +68,10 @@ export class Renderer {
   private buildComposer() {
     const { renderer, scene, camera, quality } = this;
     this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
+    this.composer.addPass(new RenderPass(scene, camera)); // N8AOPostPass only darkens a picture that is already there
     if (quality !== 'low' && !this.aoDisabled) {
       this.ao = new N8AOPostPass(scene, camera, window.innerWidth, window.innerHeight);
+      this.ao.configuration.transparencyAware = false; // it would walk the whole scene and draw all glass twice more, every frame
       this.ao.configuration.aoRadius = 2.5;
       this.ao.configuration.distanceFalloff = 1.0;
       this.ao.configuration.intensity = 2.2;
@@ -77,8 +79,6 @@ export class Renderer {
       this.ao.configuration.gammaCorrection = false;
       this.ao.setQualityMode(quality === 'high' ? 'Medium' : 'Performance');
       this.composer.addPass(this.ao as any);
-    } else {
-      this.composer.addPass(new RenderPass(scene, camera));
     }
     // Bloom is for real HDR light (lamps, glints), not for every white wall: the threshold sits above 1.
     const exposure = new ExposureEffect();
@@ -95,8 +95,8 @@ export class Renderer {
   }
 
   /**
-   * Safety net: some GPU/driver combos (SwiftShader among them) render N8AO's or bloom's output as pure
-   * black. Sample the canvas a few frames in; if it is black, drop AO, and if it is still black, bloom.
+   * Safety net: should some graphics card fail at an extra pass, a plain picture beats a black one. Sample
+   * the canvas a few frames in; if it is black, drop AO, and if it is still black, bloom.
    */
   private checkOutput() {
     const gl = this.renderer.getContext();

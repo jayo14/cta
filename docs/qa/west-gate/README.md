@@ -1,7 +1,7 @@
 # Entrance slice: West Gate 1, entrance road, planting, vehicles, people
 
 Captured headless (SwiftShader, 1280x720, Medium; the two "before" frames 960x540, Low, build b381804).
-Ambient occlusion and bloom are switched off by the black-frame guard on SwiftShader, so these frames do not show them.
+Ambient occlusion and bloom were switched off by the black-frame guard when these frames were taken, so they do not show them. (The black frames were a bug in our own chain, fixed in December 2026.)
 
 | File | View |
 |---|---|
