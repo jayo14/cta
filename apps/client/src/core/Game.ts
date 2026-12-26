@@ -1680,7 +1680,7 @@ export class Game {
     }
     if (veh && veh.upsideDownTime > 1.5) prompt = '<kbd>R</kbd> Flip vehicle';
     if (p.aiming) prompt = this.stealTarget ? `<kbd>E</kbd> Steal the ${this.stealTarget.spec.label}` : null;
-    else if (!prompt && p.onFoot && this.flow === 'play' && this.vehicles.some((v) => v.driver === 'ai' && v.position.distanceTo(pp) < 12 && Math.abs(v.speed) < 9))
+    else if (!prompt && p.onFoot && this.flow === 'play' && !this.tale.talking && !this.roomMenu && this.vehicles.some((v) => v.driver === 'ai' && v.position.distanceTo(pp) < 12 && Math.abs(v.speed) < 9))
       prompt = 'Hold <kbd>RMB</kbd> or <kbd>R</kbd> to aim, then press <kbd>E</kbd> to steal.';
     this.hud.prompt(prompt);
 
