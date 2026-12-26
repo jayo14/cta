@@ -30,7 +30,7 @@ export class FollowCamera {
 
   constructor(public camera: THREE.PerspectiveCamera, private physics: Physics) {}
 
-  update(dt: number, input: Input, focus: THREE.Vector3, opts: { vehicleYaw?: number; vehicleSpeed?: number; vehicleSize?: number; excludeBody?: any; moveVel?: THREE.Vector3 }) {
+  update(dt: number, input: Input, focus: THREE.Vector3, opts: { vehicleYaw?: number; vehicleSpeed?: number; vehicleSize?: number; /** which way it is travelling, when that differs from where it points */ vehicleCourse?: number; excludeBody?: any; moveVel?: THREE.Vector3 }) {
     if (this.photo) {
       this.camera.position.copy(this.photo.pos);
       this.camera.lookAt(this.photo.look);
@@ -51,7 +51,9 @@ export class FollowCamera {
       height = size * 0.35 + 0.8; shoulder = 0;
       // auto chase: swing behind the vehicle when the player isn't steering the camera
       if (this.idle > 1.0 && Math.abs(opts.vehicleSpeed ?? 0) > 2) {
-        const behind = (opts.vehicleSpeed ?? 0) >= 0 ? opts.vehicleYaw + Math.PI : opts.vehicleYaw;
+        // in a slide, look more along the road than along the bonnet, so the angle shows
+        const heading = opts.vehicleYaw + wrapAngle((opts.vehicleCourse ?? opts.vehicleYaw) - opts.vehicleYaw) * 0.6;
+        const behind = (opts.vehicleSpeed ?? 0) >= 0 ? heading + Math.PI : opts.vehicleYaw;
         this.yaw += wrapAngle(behind - this.yaw) * damp(3, dt);
         this.pitch += (-0.2 - this.pitch) * damp(2, dt);
       }

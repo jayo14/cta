@@ -19,7 +19,7 @@ export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
     ['RMB or R, then E', 'Carjack at gunpoint'],
   ] },
   { title: 'Driving', rows: [
-    ['W  /  S', 'Accelerate, brake'], ['A  D', 'Steer'], ['Space', 'Handbrake'],
+    ['W  /  S', 'Accelerate, brake'], ['A  D', 'Steer'], ['Space', 'Handbrake: pull it and steer to slide the tail out, then steer the other way to catch it'],
     ['H', 'Horn'], ['F', 'Get out (bail out at speed)'], ['R', 'Flip upright'],
   ] },
   { title: 'Everywhere', rows: [
@@ -94,7 +94,7 @@ export class HUD {
         <canvas id="minimap" width="440" height="440"></canvas>
         <div class="bars"><div id="hp"><i></i></div><div id="sapa"><i></i></div><div id="stam"><i></i></div></div>
       </div>
-      <div class="vehicle" id="vehicle"><div id="speedo"></div><div id="vname"></div><div id="vhealth"><i></i></div></div>
+      <div class="vehicle" id="vehicle"><div id="speedo"></div><div id="revs"><b></b><span><i></i></span></div><div id="vname"></div><div id="vhealth"><i></i></div></div>
       <div id="prompt"></div>
       <div id="subtitle"></div>
       <div id="mcard"></div>
@@ -119,7 +119,7 @@ export class HUD {
         <div class="pnote" id="pnote"></div></div>`;
     document.body.appendChild(this.root);
     const fade = document.createElement('div'); fade.id = 'fade'; document.body.appendChild(fade);
-    for (const id of ['money', 'stars', 'time', 'loc', 'speedo', 'vname', 'vhealth', 'vehicle', 'prompt', 'banner', 'feed', 'controls', 'hint', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote',
+    for (const id of ['money', 'stars', 'time', 'loc', 'speedo', 'revs', 'vname', 'vhealth', 'vehicle', 'prompt', 'banner', 'feed', 'controls', 'hint', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote',
       'weapon', 'ammo', 'crosshair', 'objective', 'subtitle', 'mcard', 'phone', 'pname', 'pstatus', 'pavatar', 'pbtns', 'pclock', 'bigmap', 'rmenu', 'rhead', 'rsub', 'rcount', 'ritems', 'rdesc', 'wicon', 'wwheel', 'wring', 'wname'])
       this.el[id] = this.root.querySelector('#' + id)!;
     this.el.fade = fade;
@@ -307,7 +307,8 @@ export class HUD {
 
   update(s: {
     money: number; stars: number; flashing: boolean; time: string; location: string; health: number; sapa: number; stamina: number;
-    vehicle?: { name: string; kmh: number; health: number }; locked: boolean;
+    /** gear as the driver reads it (R, N, 1 upwards) and revs as a share of the limit */
+    vehicle?: { name: string; kmh: number; health: number; gear: string; revs: number }; locked: boolean;
     weapon?: { id: string; name: string; mag: number; reserve: number; aiming: boolean; reloading: boolean; show: boolean };
     reticle?: { gun: boolean; onPerson: boolean; kick: number };
   }) {
@@ -338,6 +339,8 @@ export class HUD {
       this.el.vehicle.style.display = 'flex';
       this.el.speedo.innerHTML = `${Math.round(s.vehicle.kmh)}<small>km/h</small>`;
       this.el.vname.textContent = s.vehicle.name;
+      this.el.revs.firstElementChild!.textContent = s.vehicle.gear;
+      const bar = this.el.revs.lastElementChild!.firstElementChild as HTMLElement; bar.style.width = Math.min(100, s.vehicle.revs * 100) + '%'; bar.classList.toggle('red', s.vehicle.revs > 0.9);
       (this.el.vhealth.firstElementChild as HTMLElement).style.width = s.vehicle.health * 100 + '%';
     } else { this.el.vehicle.style.display = 'none'; }
     this.el.clicktoplay.style.display = s.locked || this.paused ? 'none' : 'block';

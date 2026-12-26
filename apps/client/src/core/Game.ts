@@ -1578,21 +1578,22 @@ export class Game {
     const p = this.player;
     for (const v of this.vehicles) { v.lightsOn = this.env.daylight < 0.45 && (!!v.driver); v.render(this.physics.alpha); }
     this.tyres.update(dt, this.vehicles, this.cam.camera.position, 0.05 + 0.95 * this.env.daylight, road.wet);
+    this.audio.skid(this.tyres.squeal, this.tyres.rumble);
 
     const veh = p.state === 'driving' ? p.vehicle : null;
     if (veh) {
-      const size = veh.spec.half[2] * 2;
+      const size = veh.spec.half[2] * 2, at = veh.root.position, nose = new THREE.Vector3(0, 0, 1).applyQuaternion(veh.root.quaternion), vel = veh.velocity, train = veh.drive.train;
       this.cam.mode = 'vehicle';
       this.cam.fovKick = clamp(Math.abs(veh.speed) * 0.35, 0, 14);
-      this.cam.update(dt, this.input, veh.position, { vehicleYaw: veh.yaw, vehicleSpeed: veh.speed, vehicleSize: size, excludeBody: veh.body });
-      this.audio.setEngine(veh.spec.kind === 'keke' ? 'engine-motorcycle' : 'engine', clamp(Math.abs(veh.speed) / veh.spec.topSpeed, 0, 1), veh.input.throttle);
+      this.cam.update(dt, this.input, at, { vehicleYaw: Math.atan2(nose.x, nose.z), vehicleSpeed: veh.speed, vehicleSize: size, vehicleCourse: veh.speed > 4 ? Math.atan2(vel.x, vel.z) : undefined, excludeBody: veh.body });
+      this.audio.setEngine(veh.spec.kind === 'keke' ? 'engine-motorcycle' : 'engine', clamp((train.rpm - train.engine.idle) / (train.engine.limit - train.engine.idle), 0, 1), train.load);
       this.audio.horn(veh.horn, veh.spec.kind === 'keke');
       // headlight
       const on = this.env.daylight < 0.45;
       this.headlight.intensity = on ? 60 : 0;
       if (on) {
-        this.headlight.position.copy(veh.position).addScaledVector(veh.forward, veh.spec.half[2]).add(new THREE.Vector3(0, 0.6, 0));
-        this.headlight.target.position.copy(this.headlight.position).addScaledVector(veh.forward, 10).add(new THREE.Vector3(0, -1.5, 0));
+        this.headlight.position.copy(at).addScaledVector(nose, veh.spec.half[2]).add(new THREE.Vector3(0, 0.6, 0));
+        this.headlight.target.position.copy(this.headlight.position).addScaledVector(nose, 10).add(new THREE.Vector3(0, -1.5, 0));
       }
     } else {
       this.cam.mode = 'foot';
@@ -1702,7 +1703,8 @@ export class Game {
         show: p.aiming || this.weaponShowT > 0 || this.wheelOpen } : undefined,
       reticle: p.onFoot && this.flow === 'play' && !this.roomMenu && !this.wheelOpen
         ? { gun: p.aiming, onPerson: (this.frames & 3) === 0 ? (this.aimOnPerson = this.personUnderDot()) : this.aimOnPerson, kick: this.shotKick } : undefined,
-      vehicle: veh ? { name: veh.spec.label, kmh: Math.abs(veh.speed) * 3.6, health: veh.health / 1000 } : undefined,
+      vehicle: veh ? { name: veh.spec.label, kmh: Math.abs(veh.speed) * 3.6, health: veh.health / 1000, revs: veh.drive.train.rpm / veh.drive.train.engine.limit,
+        gear: veh.drive.train.gear < 0 ? 'R' : Math.abs(veh.speed) < 0.3 && !veh.input.throttle ? 'N' : String(veh.drive.train.gear) } : undefined,
     });
   }
 }

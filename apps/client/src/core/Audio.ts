@@ -11,6 +11,7 @@ export class Audio {
   private duck: GainNode;
   private buffers = new Map<string, AudioBuffer>();
   private engine?: { src: AudioBufferSourceNode; gain: GainNode; name: string };
+  private skids?: { squeal: GainNode; rumble: GainNode; pitch: AudioParam };
   private hornOsc?: { o1: OscillatorNode; o2: OscillatorNode; g: GainNode };
   private ambience?: AudioBufferSourceNode;
   /** the looped ambience bed's own gain (the soundscape fades it with the time of day) */
@@ -78,8 +79,26 @@ export class Audio {
       src.connect(gain).connect(this.bus.vehicles); src.start();
       this.engine = { src, gain, name };
     }
-    this.engine.src.playbackRate.setTargetAtTime(0.7 + rpm01 * 1.4, this.ctx.currentTime, 0.05);
+    this.engine.src.playbackRate.setTargetAtTime(0.65 + rpm01 * 1.5, this.ctx.currentTime, 0.05);
     this.engine.gain.gain.setTargetAtTime(0.25 + load * 0.25, this.ctx.currentTime, 0.1);
+  }
+
+  /** Tyres letting go, as two loops that fade in and out: a squeal on hard road and a rumble on loose ground (0 to 1 each). */
+  skid(squeal: number, rumble: number) {
+    const c = this.ctx, b = this.buffers.get('skid');
+    if (!this.skids) {
+      if (!b || c.state !== 'running' || (squeal < 0.05 && rumble < 0.05)) return;
+      const loop = (buf: AudioBuffer, from: number, to: number, end: AudioNode) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.loopStart = from; s.loopEnd = to; s.connect(end); s.start(0, from); return s; };
+      const mk = () => { const g = c.createGain(); g.gain.value = 0; g.connect(this.bus.vehicles); return g; };
+      const sq = mk(), ru = mk(), low = c.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 520; low.connect(ru);
+      const noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = noise.getChannelData(0); let w = 0;
+      for (let i = 0; i < d.length; i++) { w = w * 0.94 + (Math.random() * 2 - 1) * 0.34; d[i] = w; }
+      const src = loop(b, 0.3, 3.2, sq); loop(noise, 0, 2, low);
+      this.skids = { squeal: sq, rumble: ru, pitch: src.playbackRate };
+    }
+    const t = c.currentTime;
+    this.skids.squeal.gain.setTargetAtTime(Math.min(1, squeal) ** 1.4 * 0.55, t, 0.05); this.skids.rumble.gain.setTargetAtTime(Math.min(1, rumble) * 0.8, t, 0.08);
+    this.skids.pitch.setTargetAtTime(0.86 + squeal * 0.24, t, 0.08);
   }
 
   horn(on: boolean, high = false) {
