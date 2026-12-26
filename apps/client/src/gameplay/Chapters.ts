@@ -324,7 +324,7 @@ export function story(lead: Lead): Mission[] {
       { do: 'say', after: 6, lines: [['Favour', m ? 'We are going back to that contest. With a wire nobody can cut.' : 'We are going back to that contest, and nobody touches that bag but us.']] },
       { do: 'title' },
       { do: 'go', at: HALL, text: 'Back to the <b>{place}</b>.' },
-      { do: 'say', lines: [[null, 'The bag charges a phone, a laptop and a judge\'s tablet. They stand up to clap. You win.']] },
+      { do: 'say', with: [[L('Favour', 'Dare'), HALL + '#2']], lines: [[null, 'The bag charges a phone, a laptop and a judge\'s tablet. They stand up to clap. You win.']] },
       ...(m ? [
         { do: 'say', lines: [['Judge', 'Congratulations to the founder of this company: Favour Okafor.'], ['Dare', '...The founder?']] },
         { do: 'choose', title: 'One Name', sub: 'She will not look at you', options: [
@@ -409,14 +409,14 @@ export function story(lead: Lead): Mission[] {
         [YOU, L('Bright... I no deserve you.', 'I owe you an apology. I am bad at them.')],
       ] },
       { do: 'title' },
-      { do: 'use', at: ADMIN, text: 'Cole is showing the prototype at the <b>{place}</b>. Photograph the lining.', prompt: 'Photograph the stitch', lines: [[null, 'One small crooked stitch. The same as the bag in Favour\'s room.']] },
+      { do: 'use', at: ADMIN, with: [['Dr. Cole', ADMIN + '#1']], text: 'Cole is showing the prototype at the <b>{place}</b>. Photograph the lining.', prompt: 'Photograph the stitch', lines: [[null, 'One small crooked stitch. The same as the bag in Favour\'s room.']] },
       { do: 'say', if: 'ally-chidi', lines: [['Chidi', 'I don rebuild the one wey die on stage. E dey work pass before. Carry am.']] },
       { do: 'say', if: 'ally-halima', lines: [['Halima', 'The story is written. You say the word and it is on every phone on this campus.']] },
       { do: 'say', if: 'ally-tega', lines: [['Tega', 'I drew that logo two years before his "company" existed. It is dated.']] },
       { do: 'say', if: 'ally-captain', lines: [['Captain', 'Jide\'s boys came for your stall. They met my whole defence.']] },
       { do: 'say', unless: 'ally-captain', lines: [[null, 'At night Jide\'s boys turn your stall over. Nobody was watching it.']] },
       { do: 'say', if: 'ally-aisha', lines: [['Aisha', 'Your stock is behind the fish farm. Nobody searches behind fish.']] },
-      { do: 'say', if: 'jide-out', lines: [['Jide', 'I go talk. E don use me reach. I go talk.']] },
+      { do: 'say', if: 'jide-out', with: [['Jide', ADMIN + '#2']], lines: [['Jide', 'I go talk. E don use me reach. I go talk.']] },
     ],
   };
 
