@@ -145,14 +145,15 @@ export class HostelRoom {
   /** Lights only shine while the player is inside. */
   setActive(on: boolean) { this.group.visible = on; }
 
-  update(dt: number, hour: number) {
+  /** `gloom` darkens what comes in at the window, `flash` is lightning outside it; 0 to 1 each. */
+  update(dt: number, hour: number, gloom = 0, flash = 0) {
     if (!this.built) return;
     this.t += dt;
     this.fan.rotation.y -= dt * 9;
     for (const h of this.roommates) h.update(dt);
     // daylight through the louvres
-    const day = clamp((Math.sin(((hour - 6) / 12) * Math.PI) + 0.15) * 1.4, 0, 1);
-    this.sky.color.setRGB(lerp(0.03, 0.85, day), lerp(0.05, 0.92, day), lerp(0.12, 1.0, day));
+    const day = clamp((Math.sin(((hour - 6) / 12) * Math.PI) + 0.15) * 1.4, 0, 1) * (1 - 0.55 * gloom);
+    this.sky.color.setRGB(lerp(0.03, 0.85, day) + flash * 0.9, lerp(0.05, 0.92, day) + flash, lerp(0.12, 1.0, day) + flash * 1.1);
     // NEPA: the tube flickers now and then
     if (this.flicker <= 0 && Math.random() < dt * 0.04) this.flicker = 0.6;
     let on = 1;

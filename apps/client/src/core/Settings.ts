@@ -19,6 +19,8 @@ export interface SettingsData {
   volAmbience: number;
   volUI: number;
   subtitles: boolean;
+  /** lightning flickers; off, it is one slow, dim glow */
+  flashes: boolean;
   showFps: boolean;
 }
 
@@ -27,7 +29,7 @@ export const SETTINGS_KEY = 'cta.settings';
 export const DEFAULTS: SettingsData = {
   quality: 'medium', renderScale: 1, fov: 60, mouse: 1, invertY: false,
   volMaster: 0.8, volSfx: 0.9, volVehicles: 0.8, volAmbience: 0.7, volUI: 0.8,
-  subtitles: true, showFps: false,
+  subtitles: true, flashes: true, showFps: false,
 };
 
 const LIMITS: Partial<Record<keyof SettingsData, [number, number]>> = {
