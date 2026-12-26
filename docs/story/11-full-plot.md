@@ -2,6 +2,8 @@
 
 *From the first day to convocation. No game knowledge needed. Spoilers everywhere. Every person here is invented.*
 
+**Language:** this is a university, so everybody speaks good English: students, lecturers, security, traders. Pidgin is only used where the author asks for it, and nobody speaks it yet.
+
 ## In three lines
 Three freshers build a bag that charges your phone. A lecturer traps one of them and sets out to take it. Somebody very close has been telling him everything.
 
@@ -13,7 +15,7 @@ Three freshers build a bag that charges your phone. A lecturer traps one of them
 | **Favour** | 19. Strict, sharp, in a hurry | You play her |
 | **Bright** | Quiet. Sews leather bags | The third friend |
 | **Dr. Cole** | A lecturer everybody likes in the first week | **The villain** |
-| **Jide** | Head of Class. Shares his food, calls you "my guy" | Cole's man |
+| **Jide** | Head of Class. Shares his food, always has a seat for you | Cole's man |
 | **Chef** | Dare's roommate. Only cares about his pot | ??? (see Chapter 4) |
 | **Chidi** | Mechatronics. Proud, annoying, better than Dare | A rival who turns out loyal to the end |
 | **Mr. Lucas** | A quiet older man in a faded shirt, always near the library | Somebody you wrong, then have to work for |
@@ -25,13 +27,13 @@ Three freshers build a bag that charges your phone. A lecturer traps one of them
 
 **Clearance.** Hundreds in the queue, and the only photocopier dies. **Dare** opens it with a needle borrowed from the boy behind him, **Bright**. **Favour** takes over the queue before it turns into a fight. It works. That is how the three meet.
 
-In the rush, an old man in a faded shirt is in the way. *"Baba, shift."* He shifts, and looks at them a little too long.
+In the rush, an old man in a faded shirt is in the way. *"Old man, you're in the way."* He steps aside, and looks at them a little too long.
 
 **First week.** Jide finds them a bench in a class of 500 and buys them lunch. Dare moves in with Chef, who says four things all evening, three of them about his pot. Dr. Cole walks into the hall and makes five hundred people laugh.
 
-**The first bag.** Bright sews it, Dare hides a charger inside, Favour sells it before it's finished. Bright puts one small crooked stitch under the lining. *"So I go know say na my hand."*
+**The first bag.** Bright sews it, Dare hides a charger inside, Favour sells it before it's finished. Bright puts one small crooked stitch under the lining. *"So I will always know it came from my hand."*
 
-**A mechatronics boy** looks at the charger and laughs. *"This thing go burn somebody."* That's Chidi. Dare can't stand him.
+**A mechatronics boy** looks at the charger and laughs. *"It is going to burn somebody."* That's Chidi. Dare can't stand him.
 
 **The exam.** A folded note appears under Dare's desk. He hasn't even seen it when Dr. Cole picks it up. In the office, Cole is kind.
 
@@ -51,7 +53,7 @@ Dare is innocent. He's 17, his mother's picture is on his phone, and **he signs.
 
 He smiles for a long time. Later that week she sees a girl, **Muna**, come out of his office and walk past everybody without seeing them. Favour says nothing to anyone. She waits for her the next day. *(The story never shows or names what Cole asks of students. Players will understand.)*
 
-**The man by the library.** Jide leans in: *"That old man? He dey write your name give panel."* Dare is frightened and tired of being frightened. One night, during a blackout, he goes after him.
+**The man by the library.** Jide leans in: *"That old man? He is giving your name to the panel."* Dare is frightened and tired of being frightened. One night, during a blackout, he goes after him.
 
 > **Dare's choice:** let the air out of his tyres, or lock him in the store room till morning.
 
@@ -85,9 +87,9 @@ Who told? Only Bright works for Cole. It has to be Bright. Dare says things to h
 
 Chef. Who was there the night Dare told them about the paper. Who heard every plan for three years. Who always had meat, never read, and never had a carryover.
 
-> **Chef:** "You think say love dey cook that stew? Who you think dey buy the meat? Three carryover, Dare. Three. E clear all."
+> **Chef:** "Did you think love was cooking that stew? Who did you think was buying the meat? I had three carryovers, Dare. Three. He cleared them all."
 
-*Play it a second time and the clues are everywhere: his phone always face down, his walks at 9 p.m., the way he asks "Una done?" right after you finish talking.*
+*Play it a second time and the clues are everywhere: his phone always face down, his walks at 9 p.m., the way he asks "Are you finished?" right after you finish talking.*
 
 **Bright was true.** He went to Cole to get close. Inside every bag he sewed for Cole there is one small crooked stitch, and Cole's "first prototype" has it too. **The proof was in Bright's hand all along.**
 
@@ -126,13 +128,13 @@ The relationships feed one another. Fix Ibk's laptop and he finds the old contes
 # Voices to cast
 | Part | Voice | Test line |
 |---|---|---|
-| **Dare** | Warm and quick, can go quiet | "Where I go sign, sir?" |
+| **Dare** | Warm and quick, can go quiet | "Where do I sign, sir?" |
 | **Favour** | Low, clear, never shouts | "Say it here, sir." |
-| **Bright** | Soft, leaves gaps | "So I go know say na my hand." |
+| **Bright** | Soft, leaves gaps | "So I will always know it came from my hand." |
 | **Dr. Cole** | Friendly, unhurried, never raises it | "I'm only trying to help you." |
-| **Jide** | Big smile in the voice | "My guy! You never chop?" |
-| **Chef** | Slow, grumpy, sounds bored | "Una done? Move from my pot." |
-| **Chidi** | Cocky | "This thing go burn somebody." |
+| **Jide** | Big smile in the voice | "There you are! Have you eaten?" |
+| **Chef** | Slow, grumpy, sounds bored | "Are you finished? Move away from my pot." |
+| **Chidi** | Cocky | "It is going to burn somebody." |
 | **Mr. Lucas** | Dry, quiet, older | "You owe me. I don't want money." |
 | **Halima** | Fast, curious | "Say that again, I'm recording." |
 | **Muna** | Small, then steady | "He told me to come alone too." |

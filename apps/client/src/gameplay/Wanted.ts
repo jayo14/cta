@@ -1,5 +1,5 @@
 /**
- * "Wahala level": the campus security wanted system (0–5 stars).
+ * The alert level: the campus security wanted system (0–5 stars).
  * Crimes raise heat; staying out of security's sight for long enough clears it.
  */
 export type Crime = 'assault' | 'knockout' | 'carjack' | 'hitPedestrian' | 'killPedestrian' | 'resist' | 'theft' | 'shooting';

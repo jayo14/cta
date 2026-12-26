@@ -14,12 +14,12 @@ export const MALE_MODELS = ['man_Casual', 'man_Casual2', 'man_Worker', 'man_Punk
 export const FEMALE_MODELS = ['woman_Casual', 'woman_Formal', 'woman_Worker', 'woman_Punk', 'woman_Adventurer', 'woman_Suit'];
 export const SHIRTS = [0xf2f0ea, 0xe4e1d8, 0x1f2d4a, 0x2b2d31, 0x7f8a93, 0x9fb7cf, 0x1d5e33, 0x7a1f26, 0x264653, 0xd9a441, 0x2f6f74, 0x4a3a5e, 0xb9552f, 0xc9c2ae];
 
-export const LINES_BEG_YES = ['Take ₦{n}, go buy pure water.', 'Ehen, small thing. ₦{n}.', 'You dey owe me o! ₦{n}.', 'God dey. Take ₦{n}.'];
-export const LINES_BEG_NO = ['Abeg comot for my front!', 'Na me be your papa?', 'I no get change.', 'Sapa dey hold me too, my guy.', 'Go and meet your course rep.'];
-export const LINES_BEG_RICH = ['With that bag? You dey whine me.', 'Na you suppose dash me something.', 'See steeze, e still dey beg.', 'Sell the bag first, then come back.'];
-export const LINES_HAIL = ['See steeze!', 'Big person, I see you.', 'Omo, where you buy that thing?', 'Correct person.'];
-export const LINES_HIT = ['Ah! You don craze?!', 'Na fight you want?', 'Security! Security!', 'Who send you?!', 'You go see!'];
-export const LINES_FLEE = ['Wahala dey o!', 'Run o!', 'Jesus!', 'Who dey drive like this?!'];
+export const LINES_BEG_YES = ['Here, take ₦{n}.', 'I can spare ₦{n}. That is all I have.', '₦{n}. You owe me, and I will remember.', 'Take ₦{n}. Eat something.'];
+export const LINES_BEG_NO = ['Sorry, I don\'t have any change.', 'Not today, please.', 'I am as broke as you are.', 'Excuse me, I have a class.', 'Ask your course rep.'];
+export const LINES_BEG_RICH = ['With a bag like that? Are you serious?', 'You should be lending me money.', 'Dressed like that, and you need change?', 'Sell the bag first, then ask me.'];
+export const LINES_HAIL = ['I love that outfit!', 'Look at you!', 'Where did you buy that?', 'Very sharp!'];
+export const LINES_HIT = ['Hey! What is wrong with you?!', 'Do you want a fight?', 'Security! Security!', 'What did I do to you?!', 'You will regret that!'];
+export const LINES_FLEE = ['Look out!', 'Run!', 'Somebody call security!', 'Who drives like that?!'];
 
 /** A campus pedestrian (students, staff, traders) or security guard. */
 const UP = new THREE.Vector3(0, 1, 0);

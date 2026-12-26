@@ -199,7 +199,7 @@ export class ConvocationHall {
     if (what === 'messages') {
       back('#0b141a', '#0f1d24'); g.fillStyle = '#1f2c34'; g.fillRect(0, 0, W, 104); g.fillStyle = '#5b6b75'; g.beginPath(); g.arc(80, 52, 32, 0, 7); g.fill(); g.textAlign = 'left'; g.fillStyle = '#ffffff'; font(48); g.fillText('Dr. Cole', 136, 40); font(28, 500); g.fillStyle = '#9fb2bd'; g.fillText('to 14 students', 136, 80);
       const msg = (y: number, text: string, t: string) => { font(50, 600); const w = g.measureText(text).width + 170; g.fillStyle = '#233138'; g.beginPath(); g.roundRect(60, y, w, 96, 18); g.fill(); g.fillStyle = '#f2f6f8'; g.fillText(text, 88, y + 48); font(26, 500); g.fillStyle = '#8fa3ad'; g.fillText(t, 60 + w - 92, y + 72); };
-      msg(136, 'Come to my office. Alone.', '19:42'); msg(254, 'Do not tell anybody.', '19:43'); msg(372, 'You want to pass, or you don\'t?', '19:51'); msg(490, 'I am only trying to help you.', '20:06');
+      msg(136, 'Come to my office. Alone.', '19:42'); msg(254, 'Do not tell anybody.', '19:43'); msg(372, 'Do you want to pass, or not?', '19:51'); msg(490, 'I am only trying to help you.', '20:06');
     }
     if (what === 'paper') {
       back('#20262b', '#12161a'); g.save(); g.translate(W / 2, H / 2); g.rotate(-0.025); g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 40; g.fillStyle = '#f3efe2'; g.fillRect(-430, -300, 860, 600); g.shadowBlur = 0; g.fillStyle = '#26282a'; font(54); g.fillText('STATEMENT', 0, -236); g.textAlign = 'left'; font(40, 500);

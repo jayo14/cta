@@ -258,7 +258,7 @@ export class Story {
       label: o.label, desc: this.shut(o) ? o.locked ?? 'Not yet.' : o.desc, right: this.shut(o) ? 'Locked' : o.cost ? `₦${o.cost.toLocaleString('en-US')}` : '',
       fn: () => {
         if (this.shut(o)) { h.notify(o.locked ?? 'Not yet.'); return; }
-        if (o.cost && h.money() < o.cost) { h.notify(`You no get up to <b>₦${o.cost.toLocaleString('en-US')}</b>.`); return; }
+        if (o.cost && h.money() < o.cost) { h.notify(`You need <b>₦${o.cost.toLocaleString('en-US')}</b> for that.`); return; }
         if (o.cost) h.pay(-o.cost);
         h.menu(null); this.raise(o.set); this.raise(s.set); this.settled = true;
         if (o.hours) h.pass(o.hours);
@@ -279,7 +279,7 @@ export class Story {
   decline() {
     const s = this.step; if (this.phase !== 'ringing' || s?.do !== 'call') return;
     this.phase = 'idle'; this.t = 45; this.host.phone(null);
-    this.host.notify(`Missed call: <b>${s.who}</b>. E go call back.`);
+    this.host.notify(`Missed call: <b>${s.who}</b>. They will call back.`);
   }
   /** a plate of food was paid for */
   ate() { if (this.step?.do === 'eat' && this.phase === 'idle') this.next(); }
@@ -383,7 +383,7 @@ export class Story {
     }
     this.clock -= dt;
     if (this.t <= 0) { const l = this.lines.shift(); if (l) { const ms = l[2] || say(l[1]); h.subtitle(l[0], l[1], ms); this.t = ms / 1000 + 1.5; } }
-    this.show(riding ? `Drop <b>${s.name}</b> at the <b>${title(p.name)}</b>.` : `Get back in the keke: <b>${s.name}</b> dey wait.`, this.clock);
+    this.show(riding ? `Drop <b>${s.name}</b> at the <b>${title(p.name)}</b>.` : `Get back in the keke: <b>${s.name}</b> is waiting.`, this.clock);
     if (!stopped) return;
     const ok = this.clock > 0; if (ok) this.tips += s.tip;
     this.settled = true; h.board(null); h.cast(s.who, s.to, true); this.show(''); h.waypoint(null);
@@ -397,11 +397,11 @@ export class Story {
     const rate = t.seen && t.dist < 24 ? 0.75 - t.dist * 0.018 : t.dist < 5 ? 0.45 : t.running && t.dist < 13 ? 0.4 : -0.16;
     this.suspicion = Math.min(1, Math.max(0, this.suspicion + rate * dt));
     this.lost = t.dist > 65 ? this.lost + dt : 0;
-    const warn = this.suspicion > 0.45 ? 'He dey suspect you. Hang back.' : this.lost > 0 ? 'You are losing him.' : '';
+    const warn = this.suspicion > 0.45 ? 'He suspects something. Hang back.' : this.lost > 0 ? 'You are losing him.' : '';
     this.show(`${s.text}${warn ? ` <em>${warn}</em>` : ''}<span class="sus"><i style="width:${Math.round(this.suspicion * 20) * 5}%"></i></span>`);
     if (this.suspicion < 1 && this.lost < 8) return;
     this.tries++;
-    const lines = this.tries >= 3 ? s.giveUp : this.suspicion >= 1 ? s.caught : ([['You', 'He don vanish. Make I go back, start again.']] as Line[]);
+    const lines = this.tries >= 3 ? s.giveUp : this.suspicion >= 1 ? s.caught : ([['You', 'He is gone. I will have to start again.']] as Line[]);
     const tries = this.tries; this.show('');
     this.speak(lines, () => { if (tries >= 3) { h.walk(s.who, '', ''); this.next(); } else { this.enter(); this.tries = tries; } });
   }

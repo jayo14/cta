@@ -1,6 +1,6 @@
 # CTA — Campus Theft Auto
 
-A browser-native 3D open-world game set on the real LASUSTECH campus in Ikorodu, Lagos. You start as a broke 100-level Jambite and hustle on foot and by keke through sapa, bureaucracy and campus security.
+A browser-native 3D open-world game set on the real LASUSTECH campus in Ikorodu, Lagos. You start as a 100-level fresher with very little money and make your way, on foot and by keke, through clearance, lectures and campus security.
 
 **Status:** playable vertical slice. See [docs/PLAN.md](docs/PLAN.md) for the plan and what's built.
 

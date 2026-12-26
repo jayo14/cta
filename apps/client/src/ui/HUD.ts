@@ -97,7 +97,7 @@ export class HUD {
       <div id="objective"></div>
       <div class="status">
         <div class="cash" id="money">₦0</div>
-        <div class="srow"><span class="stars" id="stars" title="Wahala level"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></span></div>
+        <div class="srow"><span class="stars" id="stars" title="Alert level"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></span></div>
         <div class="srow"><span class="date" id="date"></span><span class="clock" id="time">00:00</span></div>
         <div class="srow sky" id="sky"><span class="word" id="skyword"></span><i id="skyicon"></i><b id="skytemp"></b></div>
         <div class="weapon" id="weapon"><span id="wicon"></span><span id="ammo"></span></div>

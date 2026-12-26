@@ -2,7 +2,7 @@
 
 > **Out of date.** The current story is [story/11-full-plot.md](story/11-full-plot.md). This page keeps the first idea of the game.
 
-**Tone:** a Nollywood comedy crossed with a crime caper. It is warm about campus life and sharp about bureaucracy and power. There is no gore and no sexual content. Dialogue is mostly Nigerian Pidgin and English, with some Yoruba and Igbo where it fits a character. Every real institution is treated affectionately; all characters are **fictional**, and no real staff, students or officials are depicted.
+**Tone:** a Nollywood comedy crossed with a crime caper. It is warm about campus life and sharp about bureaucracy and power. There is no gore and no sexual content. Dialogue is good English. Every real institution is treated affectionately; all characters are **fictional**, and no real staff, students or officials are depicted.
 
 ## Premise
 It is the first semester after LASPOTECH became LASUSTECH. Everything has a new name, new fees and new forms, and nobody knows which office signs what. **Tobi** and **Amaka** arrive the same week. A missing-fees scandal unfolds around the Bursary, and the two are pulled into it from opposite sides: Tobi through the okada and keke underground, and Amaka through the printing shops and the portal "plugs".

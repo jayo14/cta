@@ -133,7 +133,7 @@ export class ExamScene extends HallScene {
   constructor(s: HallStage, watched: boolean, private matric: string) {
     super(s, 'Invigilator');
     this.exam = new Exam(setPaper(s.school.courses, s.school.notes), watched);
-    s.hall.computers(true); s.hall.write('CBT EXAMINATION: 100 LEVEL', ['Phones off. All of them. Yes, that one too.', 'No talking, no chewing, no "I dey come"', 'Your neighbour is also guessing']);
+    s.hall.computers(true); s.hall.write('CBT EXAMINATION: 100 LEVEL', ['Phones off. All of them. Yes, that one too.', 'No talking, no chewing, no stepping out', 'Your neighbour is also guessing']);
     this.staff.root.position.set(1.5, 0, -4.1); this.staff.yaw = -Math.PI / 2; s.player.humanoid.root.visible = false;
   }
   update(dt: number, input: Input) {

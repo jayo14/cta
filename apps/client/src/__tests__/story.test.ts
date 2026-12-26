@@ -217,7 +217,7 @@ describe('the story', () => {
     w.tail = { dist: 8, seen: true, running: false, done: false };
     for (let t = 0; t < 60 && s.si === si; t += 0.25) s.update(0.25, 0, 0);
     expect(s.step!.do).toBe('use');
-    expect(w.log.filter((l) => /borrow money/.test(l))).toHaveLength(2);
+    expect(w.log.filter((l) => /need a loan/.test(l))).toHaveLength(2);
   });
 
   it('lets go of whoever was followed, however the tail ends', () => {
