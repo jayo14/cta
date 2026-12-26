@@ -132,7 +132,7 @@ export function hold(kind: string): ((a: Air) => Air) | null {
     clear: { cloud: 0.35 }, cloudy: { cloud: 0.8 }, drizzle: { gloom: 0.75, rain: 0.25, wet: 1, pools: 0.4 }, rain: { gloom: 0.95, rain: 0.65, wet: 1, pools: 0.8, wind: 0.35 },
     storm: { gloom: 1, rain: 1, storm: 1, wet: 1, pools: 1, wind: 1 }, after: { cloud: 0.5, wet: 0.9, pools: 1 }, heat: { cloud: 0.25, heat: 1, temp: 36.5 }, haze: { cloud: 0.4, dust: 1, wind: 0.35 },
   };
-  const k = kinds[kind]; return k ? (a) => ({ ...a, ...base, ...k }) : null;
+  const k = kinds[kind]; return k ? (a) => ({ ...a, ...base, temp: a.temp + (a.gloom - (k.gloom ?? 0)) * 2.2 + (a.rain - (k.rain ?? 0)) * 1.8, ...k }) : null; // rain cools the air here too
 }
 
 /** Where the wind blows to, as a direction on the map: storms come from the east, the monsoon from the south-west, harmattan from the north-east. */

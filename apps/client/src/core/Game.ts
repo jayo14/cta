@@ -53,7 +53,7 @@ import { Wanted, type Crime } from '../gameplay/Wanted';
 import { loadAnimSource } from '../anim/AnimLibrary';
 import { writeSave, type SaveData } from '../gameplay/Save';
 import { dayOf, FIRST_DAY, later, longDate, shortDate } from './Calendar';
-import { driverSpeed, hold, outdoors, SKIES, windTo } from '../gameplay/Weather';
+import { describe, driverSpeed, hold, outdoors, SKIES, windTo } from '../gameplay/Weather';
 import { clamp, pick, rand } from './math';
 
 interface Pickup { mesh: THREE.Object3D; value: number; t: number }
@@ -1664,7 +1664,7 @@ export class Game {
   }
 
   private updateSapa(dt: number) {
-    this.sapa = Math.max(0, this.sapa - dt / 720);
+    this.sapa = Math.max(0, this.sapa - (dt / 720) * (1 + 0.35 * this.env.air.heat * this.env.daylight)); // a hot day takes it out of you
     if (this.sapa <= 0) {
       this.player.takeDamage(dt * 0.6);
       if (!this.sapaWarned) { this.sapaWarned = true; this.hud.notify('😩 <b>Sapa don hold you.</b> Go chop for the Cafeteria (press <kbd>E</kbd> there).', 6000); }
@@ -1758,7 +1758,7 @@ export class Game {
     this.lightning.update(dt, this.r.camera, this.env, a, inside);
     this.r.heat = inside ? 0 : a.heat * this.env.daylight;
     const [bx, bz] = windTo(a); this.world.breeze.blow.value.set(bx, bz, a.wind);
-    AIDriver.care = driverSpeed(a); NPC.rain = a.rain;
+    AIDriver.care = driverSpeed(a); NPC.rain = a.rain; this.player.heat = inside ? 0 : a.heat * this.env.daylight;
     // a room has a zinc roof; a car's drums more quietly, a keke's canvas less still
     const w = this.soundscape.weather, v = this.player.vehicle; w.rain = a.rain; w.wind = a.wind; w.wet = a.wet; w.roof = this.inRoom || this.flow === 'hall' ? 1 : v ? (v.spec.kind === 'keke' ? 0.35 : 0.6) : 0;
   }
@@ -1839,7 +1839,7 @@ export class Game {
     this.hud.drawMap(pp.x, pp.z, heading, this.cam.yaw, blips, this.waypoint, this.route);
 
     this.hud.update({
-      money: this.money, stars: this.wanted.level, flashing: this.wanted.evading, time: this.env.hourString, date: shortDate(this.day),
+      money: this.money, stars: this.wanted.level, flashing: this.wanted.evading, time: this.env.hourString, date: shortDate(this.day), sky: { ...describe(this.env.air, this.env.isNight), temp: this.env.air.temp },
       location: this.location, health: clamp(p.health, 0, 100), sapa: this.sapa, stamina: p.stamina, locked: this.input.locked,
       weapon: p.onFoot ? { id: p.inv.current, name: p.inv.spec.name, mag: p.pistol.mag, reserve: p.pistol.reserve, aiming: p.aiming, reloading: p.pistol.reloading,
         show: p.aiming || this.weaponShowT > 0 || this.wheelOpen } : undefined,

@@ -167,6 +167,11 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px 2px; border-radi
 @keyframes flash { 50% { color: var(--red); } }
 #hud .clock { font: 700 14px var(--ui); color: var(--text); font-variant-numeric: tabular-nums; }
 #hud .date { font: 600 13px var(--ui); color: var(--muted); }
+#hud .sky { gap: 5px; margin-top: 3px; font: 600 13px var(--ui); color: var(--text); }
+#hud .sky i { display: flex; }
+#hud .sky b { font-weight: 700; font-variant-numeric: tabular-nums; }
+#hud .sky .word { opacity: 0; color: var(--muted); white-space: nowrap; transition: opacity .6s; }
+#hud .sky.on .word { opacity: 1; }
 #hud .weapon { display: none; align-items: center; justify-content: flex-end; gap: var(--s2); margin-top: var(--s1); font: 600 12px var(--ui); color: var(--muted); }
 #hud .weapon svg { display: block; opacity: .9; }
 
