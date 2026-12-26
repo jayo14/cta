@@ -6,6 +6,8 @@ import { Academics, clockText, DAYS, EXAM_HALL, NEEDED, weekday, type AcademicsS
 import { StoryStage } from './StoryStage';
 import { ExamScene, LectureScene, type HallStage } from './HallScenes';
 import { LectureHall } from '../world/LectureHall';
+import { ConvocationHall } from '../world/ConvocationHall';
+import { Convocation } from './Convocation';
 import { SchoolUI } from '../ui/School';
 import { ShotFX } from '../render/ShotFX';
 import { TyreFX } from '../render/TyreFX';
@@ -49,11 +51,13 @@ import { writeSave, type SaveData } from '../gameplay/Save';
 import { clamp, pick, rand } from './math';
 
 interface Pickup { mesh: THREE.Object3D; value: number; t: number }
-type Flow = 'scene' | 'play' | 'hall' | 'busted' | 'wasted';
+type Flow = 'scene' | 'play' | 'hall' | 'set' | 'busted' | 'wasted';
 
 /** pedestrians around the player at the busiest moment (a class change); the schedule scales this down */
 const NPC_TARGET: Record<Quality, number> = { low: 18, medium: 32, high: 44 };
 const TRAFFIC_TARGET: Record<Quality, number> = { low: 7, medium: 12, high: 16 };
+/** how much of the back of the convocation hall is taken */
+const HALL_FULL: Record<Quality, number> = { low: 0.35, medium: 0.6, high: 1 };
 
 const LEAD_HEIGHT = { male: 1.78, female: 1.68 };
 const leadModel = (g: 'male' | 'female') => `/assets/characters/protagonist/${g}.glb`;
@@ -437,6 +441,9 @@ export class Game {
       exam: () => void this.enterHall(null),
       flag: (f) => this.onStoryFlag(f),
       walk: (who, from, to) => { const a = this.place(from), b = this.place(to); if (a && b) void this.stage.walk(who, a, b); else this.stage.stopWalk(); },
+      set: (scene, at) => { this.wantSet = { scene, at }; },
+      staged: () => (this.convocation ? 'convocation' : null),
+      cue: (id) => this.convocation?.cut(id),
       tail: () => this.stage.tailState(this.player.position, this.player.onFoot ? this.player.speed > 4.6 : true),
     };
     this.host = host; this.people = people(this.gender);
@@ -560,6 +567,56 @@ export class Game {
       this.sapa = Math.max(0.05, this.sapa - 0.06); this.hud.fade(false); this.save();
     });
   }
+
+  // ------------------------------------------------------------------ the convocation
+  /** where the story wants to be: inside a built scene, or out of it again at a place */
+  private wantSet: { scene: string | null; at?: string } | null = null;
+  private convocation: Convocation | null = null;
+  private setBusy = false;
+  private updateSet() {
+    const w = this.wantSet; if (!w || this.setBusy) return;
+    if (!!w.scene === !!this.convocation) { this.wantSet = null; return; }
+    if (!w.scene) this.leaveSet(w.at);
+    else if (this.flow === 'play' && !this.inRoom && !this.hallBusy && (this.player.onFoot || this.player.vehicle)) void this.enterSet();
+  }
+  private async enterSet() {
+    const p = this.player, v = p.vehicle; this.setBusy = true;
+    if (v) { v.body.setLinvel({ x: 0, y: 0, z: 0 }, true); p.exitVehicle(this.scene); this.audio.setEngine(null); }
+    this.wanted.clear(); for (const g of this.guards) g.dispose(); this.guards = [];
+    this.closeRoomMenu(); this.toggleBook(0); this.save(); // quit in there and the story comes back to this door
+    p.scripted = true; this.hud.fade(true); this.hud.prompt(null);
+    const b = this.findPlace('exam') ?? this.world.named[0], hall = new ConvocationHall(this.physics, new THREE.Vector3(b.center[0], -80, b.center[1]));
+    const c = new Convocation(hall, this.physics, this.cam, this.gender);
+    await Promise.all([c.build(this.scene, HALL_FULL[this.quality]), new Promise((r) => setTimeout(r, 700))]);
+    this.flow = 'set'; this.showOutside(false); hall.group.visible = true;
+    this.env.time = 10; this.lit = { ...this.env.tune }; Object.assign(this.env.tune, { sun: 0, hemi: 0, ibl: 0.3 });
+    this.convocation = c; c.cut('wide'); this.soundscape.inside = { claps: 0, murmur: 1 };
+    this.later(0.8, () => { this.setBusy = false; this.hud.fade(false); }); // its first frames build every shader: let them pass in the dark
+  }
+  private lit: Environment['tune'] | null = null;
+  /** Everything of the campus, drawn or put away. Its people stop where they are. */
+  private showOutside(on: boolean) {
+    this.world.group.visible = on; this.env.sun.castShadow = on; this.player.humanoid.root.visible = on;
+    for (const a of [...this.npcs, ...this.guards]) a.humanoid.root.visible = on; for (const v of this.vehicles) v.root.visible = on;
+    document.body.classList.toggle('in-hall', !on);
+  }
+  private leaveSet(at?: string) {
+    this.setBusy = true; this.hud.fade(true);
+    this.later(1.2, () => {
+      const p = this.player, c = this.convocation!, to = at ? this.place(at) : null;
+      c.dispose(); this.convocation = null; this.soundscape.inside = null;
+      this.showOutside(true); if (this.lit) Object.assign(this.env.tune, this.lit); this.lit = null;
+      p.scripted = false; p.humanoid.play('Idle_Loop', 0);
+      if (to) { // a few steps out from the wall, looking along it at whoever is waiting there
+        const n = { x: Math.sin(to.spot.yaw), z: Math.cos(to.spot.yaw) }, out = [6, 5, 4, 3, 0].find((d) => this.world.grid.get(to.spot.x + n.x * d, to.spot.z + n.z * d) < 2) ?? 0;
+        const x = to.spot.x + n.x * out, z = to.spot.z + n.z * out, look = this.place(`${at}#1`)?.spot ?? to.spot, yaw = Math.atan2(look.x - x, look.z - z);
+        p.teleport(new THREE.Vector3(x, 0.2, z), yaw); this.cam.yaw = yaw + Math.PI; this.cam.pitch = -0.06;
+      } else p.teleport(p.body.feet.clone(), p.humanoid.yaw);
+      this.env.time = 9; this.flow = 'play'; // another morning
+      this.later(0.8, () => { this.setBusy = false; this.hud.fade(false); this.save(); });
+    });
+  }
+
   private toggleBook(page = (this.schoolUI.page + 1) % 3) {
     this.schoolUI.book(page, { school: this.school, day: this.day, hour: this.env.time, name: NAMES[this.gender], dept: this.gender === 'male' ? 'Physics with Electronics' : 'Marketing' });
   }
@@ -769,7 +826,7 @@ export class Game {
     }
     if (this.placeEditor) this.placeEditor.update(input.wasPressed('KeyB'));
     if (input.wasPressed('KeyP') || input.wasPressed('F1')) { input.consume('F1'); this.hud.helpVisible = !this.hud.helpVisible; }
-    if (input.wasPressed('KeyT')) { this.env.time = (this.env.time + 1) % 24; this.hud.notify(`Time skipped to ${this.env.hourString}`, 1500); }
+    if (input.wasPressed('KeyT') && this.flow !== 'set') { this.env.time = (this.env.time + 1) % 24; this.hud.notify(`Time skipped to ${this.env.hourString}`, 1500); }
     if (this.flow === 'play') {
       this.countDays();
       if (this.world.gate && (this.parkT -= dt) <= 0) {
@@ -792,8 +849,14 @@ export class Game {
       }
       if (this.storyMenu && !this.roomMenu && !this.roomBusy) { const m = this.storyMenu; this.roomMenu = { ...m, sel: 0, story: true, keep: true }; this.menuAt = p.position.clone(); }
     } else if (this.flow === 'hall') this.updateHall(dt);
+    else if (this.flow === 'set') {
+      if (!this.roomMenu && !this.setBusy && ['KeyE', 'Enter', 'Space'].some((k) => input.wasPressed(k))) this.tale.hurry();
+      if (!this.setBusy) this.tale.update(dt, p.position.x, p.position.z);
+      if (this.storyMenu && !this.roomMenu) { this.roomMenu = { ...this.storyMenu, sel: 0, story: true, keep: true }; this.menuAt = p.position.clone(); }
+    }
+    this.updateSet();
     for (const t of this.timers.filter((x) => x.t <= this.simTime)) { this.timers.splice(this.timers.indexOf(t), 1); t.fn(); }
-    if (!this.roomMenu && p.onFoot) for (let k = 0; k < ORDER.length; k++) if (input.wasPressed('Digit' + (k + 1))) this.equip(ORDER[k]);
+    if (!this.roomMenu && p.onFoot && this.flow === 'play') for (let k = 0; k < ORDER.length; k++) if (input.wasPressed('Digit' + (k + 1))) this.equip(ORDER[k]);
     this.cam.aim = p.aiming && p.aimHeld;
     this.stealTarget = p.aiming ? this.aimedVehicle() : null;
     if (this.stealTarget && input.wasPressed('KeyE')) { input.consume('KeyE'); this.gunpointJack(this.stealTarget); }
@@ -801,7 +864,7 @@ export class Game {
     if (input.wasPressed('KeyE') && p.onFoot && !this.roomBusy && this.flow === 'play' && !this.hallBusy) this.interact();
 
     const pp = p.position;
-    for (const n of this.npcs) n.update(dt, this.world.roads, pp, p.onFoot);
+    if (this.flow !== 'set') for (const n of this.npcs) n.update(dt, this.world.roads, pp, p.onFoot);
     for (const g of this.guards) {
       if (this.wanted.level > 0 && g.upright && g.state !== 'chase' && g.state !== 'hit') g.state = 'chase';
       g.update(dt, this.world.roads, pp, p.onFoot);
@@ -813,14 +876,14 @@ export class Game {
     this.pickupCash(pp);
     this.updateWanted(dt);
     this.updateFlow(dt);
-    this.updateSapa(dt);
+    if (this.flow !== 'set' && this.flow !== 'scene') this.updateSapa(dt); // nobody faints of hunger in a cutscene
 
     // autosave while things are calm
     this.saveT -= dt;
     if (this.saveT <= 0) { this.saveT = 30; if (this.wanted.level === 0 && this.player.onFoot) this.save(); }
 
     this.spawnT -= dt;
-    if (this.spawnT <= 0) { this.spawnT = 0.5; this.manageSpawns(); }
+    if (this.spawnT <= 0) { this.spawnT = 0.5; if (this.flow !== 'set') this.manageSpawns(); }
     input.endFrame();
   }
 
@@ -1325,7 +1388,7 @@ export class Game {
   private updateHail(dt: number) {
     if ((this.hailT -= dt) > 0) return;
     this.hailT = 3;
-    if (this.status < 0.55 || this.inRoom || this.player.state === 'driving' || this.roomMenu || this.passing || this.tale.talking || this.tale.ringing || this.wanted.level > 0) return;
+    if (this.flow !== 'play' || this.status < 0.55 || this.inRoom || this.player.state === 'driving' || this.roomMenu || this.passing || this.tale.talking || this.tale.ringing || this.wanted.level > 0) return;
     const pp = this.player.position; if (!this.npcs.some((n) => n.upright && !n.post && n.state === 'walk' && n.position.distanceTo(pp) < 4)) return;
     this.hud.subtitle('Student', pick(LINES_HAIL), 2200); this.hailT = rand(60, 120);
   }
@@ -1511,7 +1574,7 @@ export class Game {
 
   private updateFlow(dt: number) {
     const p = this.player;
-    if (this.flow === 'scene' || this.flow === 'hall') return;
+    if (this.flow === 'scene' || this.flow === 'hall' || this.flow === 'set') return;
     if (this.flow === 'play' && p.state === 'down') this.startFlow('wasted');
     if (this.flow === 'play' && p.health <= 0 && p.state === 'foot') { p.ragdoll(new THREE.Vector3(), new THREE.Vector3(0, 20, 0)); }
     if (this.flow === 'play') return;
@@ -1605,10 +1668,11 @@ export class Game {
     // AI horns
     for (const d of this.traffic.drivers) if (d.honk && d.vehicle.position.distanceTo(p.position) < 25 && Math.random() < 0.02) this.audio.play('skid', 0.05, 2.5, 'vehicles');
 
+    if (this.convocation) { this.convocation.update(dt); this.soundscape.inside!.claps = this.convocation.claps; }
     this.updateSoundscape(dt);
     this.fx.update(dt);
     this.updateRoom(dt); this.updateHail(dt);
-    this.env.update(dt, p.position);
+    this.env.update(this.flow === 'set' ? 0 : dt, p.position); // the clock waits for a scene
     this.r.exposure = this.env.exposure;
     this.world.updateLights(this.env.daylight, this.r.camera.position, dt, this.env.time);
     this.updateActorShadows(dt);
