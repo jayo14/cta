@@ -1,5 +1,7 @@
 # CTA — Story Bible
 
+> **Out of date.** The current story is [story/11-full-plot.md](story/11-full-plot.md). This page keeps the first idea of the game.
+
 **Tone:** a Nollywood comedy crossed with a crime caper. It is warm about campus life and sharp about bureaucracy and power. There is no gore and no sexual content. Dialogue is mostly Nigerian Pidgin and English, with some Yoruba and Igbo where it fits a character. Every real institution is treated affectionately; all characters are **fictional**, and no real staff, students or officials are depicted.
 
 ## Premise
