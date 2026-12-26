@@ -48,7 +48,10 @@ function join(sets: THREE.BufferGeometry[][]) {
 }
 
 // ------------------------------------------------------------------ the body underneath
-/** The standing figure as triangles in the wearer's own space (metres, +Z forward), without the arms. */
+/** Where the hair lies in the one picture a passer-by wears (tools/characters: SLOTS): u and v of its near and far corner. */
+const HAIR = [432 / 1024, 736 / 1024, 832 / 1024, 1];
+
+/** The standing figure as triangles in the wearer's own space (metres, +Z forward), without the arms, the head or the hair: a bag hangs from shoulders, not from braids. */
 interface Figure { host: THREE.SkinnedMesh; toLocal: THREE.Matrix4; tri: Float32Array; pos: Float32Array; weights: [number, number][][]; at: (b?: THREE.Object3D) => THREE.Vector3; }
 
 function figure(root: THREE.Object3D, model: THREE.Object3D, map: SlotMap): Figure | null {
@@ -56,19 +59,21 @@ function figure(root: THREE.Object3D, model: THREE.Object3D, map: SlotMap): Figu
   model.traverse((o) => { const s = o as THREE.SkinnedMesh; if (s.isSkinnedMesh && s.visible && s.name !== 'bag') meshes.push(s); });
   const host = meshes.sort((a, b) => b.skeleton.bones.length - a.skeleton.bones.length)[0]; if (!host) return null;
   const inv = root.matrixWorld.clone().invert(), index = new Map(host.skeleton.bones.map((b, i) => [b.name, i]));
-  const arms = new Set<string>(); for (const k of ['upperarmL', 'upperarmR'] as const) map[k]?.traverse((o) => arms.add(o.name));
+  const arms = new Set<string>(); for (const k of ['upperarmL', 'upperarmR', 'head'] as const) map[k]?.traverse((o) => arms.add(o.name));
   const tri: number[] = [], pos: number[] = [], weights: [number, number][][] = []; let toLocal = new THREE.Matrix4();
   const v = new THREE.Vector3();
   for (const m of meshes) {
     // skinned vertices live in the space of whatever holds the skeleton
     const top = m.skeleton.bones.find((b) => !(b.parent as THREE.Bone)?.isBone)!, M = inv.clone().multiply(top.parent!.matrixWorld).multiply(m.bindMatrix);
     if (m === host) toLocal = M;
-    const p = m.geometry.attributes.position, si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, idx = m.geometry.index, base = pos.length / 3, arm: boolean[] = [];
+    const p = m.geometry.attributes.position, si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, uv = m.geometry.attributes.uv, idx = m.geometry.index, base = pos.length / 3, arm: boolean[] = [];
+    const allHair = /hair|braid/i.test(`${m.name} ${(m.material as THREE.Material).name ?? ''}`), someHair = m.name === 'person' && !!uv;
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i).applyMatrix4(M); pos.push(v.x, v.y, v.z);
       const w: [number, number][] = []; let a = 0;
       for (let k = 0; k < 4; k++) { const q = sw.getComponent(i, k), b = m.skeleton.bones[si.getComponent(i, k)]?.name; if (q <= 0 || !b) continue; if (arms.has(b)) a += q; else w.push([index.get(b) ?? 0, q]); }
-      weights.push(w); arm.push(a > 0.55);
+      const hair = allHair || (someHair && uv.getX(i) > HAIR[0] && uv.getY(i) > HAIR[1] && uv.getX(i) < HAIR[2]);
+      weights.push(hair ? [] : w); arm.push(hair || a > 0.55);
     }
     const n = idx ? idx.count : p.count;
     for (let i = 0; i < n; i += 3) { const a = idx ? idx.getX(i) : i, b = idx ? idx.getX(i + 1) : i + 1, c = idx ? idx.getX(i + 2) : i + 2; if (!arm[a] && !arm[b] && !arm[c]) tri.push(base + a, base + b, base + c); }
@@ -115,6 +120,17 @@ export function layStrap(tri: Float32Array, stops: Stop[], lift: number, n: numb
   const norm = out.map((o, i) => o.addScaledVector(tan[i], -o.dot(tan[i])).normalize());
   for (let it = 0; it < 6; it++) { const was = norm.map((q) => q.clone()); for (let i = 1; i < n - 1; i++) norm[i].copy(was[i - 1]).add(was[i]).add(was[i + 1]).addScaledVector(tan[i], -(was[i - 1].dot(tan[i]) + was[i + 1].dot(tan[i]))).normalize(); }
   return { pts, tan, norm };
+}
+
+/** Turn a strap about its own length until it lies on what is under both its edges: shoulders slope, so a strap on them does too. */
+function layFlat(line: ReturnType<typeof layStrap>, tri: Float32Array, width: number) {
+  const { pts, tan, norm } = line, n = pts.length; let turn: number[] = pts.map((p, i) => {
+    const b = tan[i].clone().cross(norm[i]).normalize(), at = (s: number) => { const h = cast(tri, p.clone().addScaledVector(b, s * width * 0.42).addScaledVector(norm[i], 0.06), norm[i].clone().negate()); return h !== null && h < 0.12 ? 0.06 - h : null; }, l = at(-1), r = at(1);
+    return l === null || r === null ? 0 : Math.max(-0.7, Math.min(0.7, Math.atan2(r - l, width * 0.84)));
+  });
+  for (let it = 0; it < 10; it++) turn = turn.map((q, i) => (turn[Math.max(0, i - 1)] + 2 * q + turn[Math.min(n - 1, i + 1)]) / 4);
+  pts.forEach((_, i) => norm[i].applyAxisAngle(tan[i], turn[i]).normalize());
+  return line;
 }
 
 /** Give a line width and thickness. `shape(u)` returns [width, thickness] along it; padded where thick, webbing where thin. */
@@ -289,10 +305,13 @@ function filled(bag: THREE.BufferGeometry, inside?: THREE.BufferGeometry) { if (
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+/** How far the top of a backpack sits below the top of the shoulders, metres: level with the shoulder blades, where students wear it. */
+export const PACK_DROP = 0.125;
+
 function fitPack(bag: BagModel, fig: Figure, map: SlotMap, lite: boolean): Fitted | null {
   const { tri } = fig, chest = fig.at(map.spine3), hips = fig.at(map.hips), J = Math.abs(fig.at(map.upperarmL).x) || 0.17, zc = chest.z;
   const top = cast(tri, V(J * 0.55, chest.y + 0.6, zc), V(0, -1, 0)); if (top === null) return null;
-  const shoulder = chest.y + 0.6 - top, y0 = shoulder - 0.08; // worn properly: the top of the bag just under the shoulders
+  const shoulder = chest.y + 0.6 - top, y0 = shoulder - PACK_DROP;
   // rest it against the back: the tilt that leaves the least air, touching but never inside
   const back: [number, number][] = []; for (let y = y0 - 0.05; y > y0 - bag.h + 0.02; y -= 0.035) for (const x of [-0.08, 0, 0.08]) { const h = cast(tri, V(x, y, zc - 0.6), V(0, 0, 1)); if (h !== null) back.push([y - y0, zc - 0.6 + h]); }
   if (back.length < 6) return null;
@@ -313,6 +332,7 @@ function fitPack(bag: BagModel, fig: Figure, map: SlotMap, lite: boolean): Fitte
       { from: V(s * J * 2.4, (under + low) / 2 + 0.0, zc - 0.14), to: V(0, (under + low) / 2, zc) },
       pin(end, V(s, 0, 0.2)),
     ], 0.0015, lite ? 16 : 72);
+    layFlat(line, tri, 0.06);
     // padded to the ribs, then webbing through a slider and back under the arm
     straps.push(ribbon(line, lite ? null : tri, (u) => { const k = smooth(0.60, 0.655, u); return [0.060 + 0.004 * smooth(0, 0.2, u) - k * 0.039, 0.0115 * smooth(-0.04, 0.05, u) - k * 0.0095]; }, (u, e) => (u > 0.64 ? 0.03 : e ? 0.026 : 0.05), lite));
     if (!lite) { straps.push(buckle(line, 0.652, 0.034, 0.024, 0.004), buckle(line, 0.40, 0.05, 0.010, 0.0135)); }
