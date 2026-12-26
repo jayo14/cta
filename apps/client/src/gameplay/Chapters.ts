@@ -39,7 +39,7 @@ export function story(lead: Lead): Mission[] {
 
   // ------------------------------------------------------------------ 100 level: the trap
   const clearance: Mission = {
-    id: 'clearance', title: 'CLEARANCE', brief: 'Hundreds in the queue. One photocopier.', pay: 2000, outcome: 'You are cleared. You also have friends.',
+    id: 'clearance', title: 'CLEARANCE', brief: 'Hundreds in the queue. One photocopier.', pay: 2000, outcome: 'You are cleared. You also have friends.', queue: { at: ADMIN },
     steps: [
       { do: 'say', after: 6, lines: [[YOU, L('Clearance. Original, photocopy, five passport. Make I no forget anything.', 'Clearance. Originals, photocopies, and photocopies of the photocopies.')]] },
       { do: 'card', kicker: 'CHAPTER ONE', title: 'THE TRAP', sub: '100 level' },
@@ -466,7 +466,7 @@ export function story(lead: Lead): Mission[] {
       // whichever way it went, Chef is still there when the hall is empty
       { do: 'say', cue: 'chef', lines: [[null, 'By evening the hall is empty. Almost.', 6500, 'chef']] },
       { do: 'choose', cue: 'chef-choice', title: 'Chef', sub: 'One pot, two spoons', options: chef },
-      { do: 'set', scene: null, at: ADMIN },
+      { do: 'set', scene: null, at: ADMIN, set: 'new-session' },
       { do: 'say', after: 2, with: [['Fresher', ADMIN + '#1']], lines: [
         [null, 'A new session. Hundreds in the queue. The photocopier dies.'],
         [null, 'A small fresher borrows a needle from the person behind.'],

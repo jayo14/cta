@@ -7,6 +7,7 @@ import { StoryStage } from './StoryStage';
 import { ExamScene, LectureScene, type HallStage } from './HallScenes';
 import { LectureHall } from '../world/LectureHall';
 import { ConvocationHall } from '../world/ConvocationHall';
+import { Queue } from '../world/Queue';
 import { Convocation } from './Convocation';
 import { SchoolUI } from '../ui/School';
 import { ShotFX } from '../render/ShotFX';
@@ -58,6 +59,8 @@ const NPC_TARGET: Record<Quality, number> = { low: 18, medium: 32, high: 44 };
 const TRAFFIC_TARGET: Record<Quality, number> = { low: 7, medium: 12, high: 16 };
 /** how much of the back of the convocation hall is taken */
 const HALL_FULL: Record<Quality, number> = { low: 0.35, medium: 0.6, high: 1 };
+/** how many people stand in a queue */
+const QUEUE: Record<Quality, number> = { low: 40, medium: 70, high: 110 };
 
 const LEAD_HEIGHT = { male: 1.78, female: 1.68 };
 const leadModel = (g: 'male' | 'female') => `/assets/characters/protagonist/${g}.glb`;
@@ -615,6 +618,16 @@ export class Game {
       this.env.time = 9; this.flow = 'play'; // another morning
       this.later(0.8, () => { this.setBusy = false; this.hud.fade(false); this.save(); });
     });
+  }
+
+  // ------------------------------------------------------------------ the queue
+  /** the line of people the story has standing at a building; it is only there while the lead is near enough to see it */
+  private queue: { ref: string; line: Queue } | null = null;
+  private updateQueue(dt: number) {
+    const ref = this.story.queue, p = this.player.position, q = this.queue, far = (x: number, z: number, d: number) => Math.hypot(x - p.x, z - p.z) > d;
+    if (q) { q.line.update(dt, p); if (far(q.line.at.x, q.line.at.z, q.ref === ref ? 260 : 80)) { q.line.dispose(); this.queue = null; } return; } // nobody vanishes in front of you
+    const b = ref && this.findPlace(ref), at = ref && this.place(ref); if (!b || !at || far(b.center[0], b.center[1], 200)) return;
+    this.queue = { ref, line: new Queue(this.physics, this.scene, b, at.spot, QUEUE[this.quality]) };
   }
 
   private toggleBook(page = (this.schoolUI.page + 1) % 3) {
@@ -1669,6 +1682,7 @@ export class Game {
     for (const d of this.traffic.drivers) if (d.honk && d.vehicle.position.distanceTo(p.position) < 25 && Math.random() < 0.02) this.audio.play('skid', 0.05, 2.5, 'vehicles');
 
     if (this.convocation) { this.convocation.update(dt); this.soundscape.inside!.claps = this.convocation.claps; }
+    else this.updateQueue(dt);
     this.updateSoundscape(dt);
     this.fx.update(dt);
     this.updateRoom(dt); this.updateHail(dt);

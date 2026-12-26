@@ -135,6 +135,12 @@ describe('the story', () => {
     }
   });
 
+  it('has a queue at Admin on clearance day, and again when the new session starts', () => {
+    const list = story('male'), at = (mission: string, step: number, flags: string[] = []) => new Story(world('male').host, list, { done: list.slice(0, list.findIndex((m) => m.id === mission)).map((m) => m.id), at: { mission, step, flags, tips: 0 } }).queue;
+    expect(at('clearance', 2)).toBe('BURSARY & ADMIN'); expect(at('first-gate', 1)).toBeNull(); expect(at('convocation', 1)).toBeNull();
+    const last = list.at(-1)!, out = last.steps.findIndex((x) => x.do === 'set' && !x.scene); expect(last.steps[out].set).toBe('new-session');
+    expect(at('convocation', out + 1, ['new-session'])).toBe('BURSARY & ADMIN');
+  });
   it('stages every line of the convocation, one ending at a time', () => {
     const good = { 'What Do You Do?': 2, 'The Money': 0, Backstage: 0, 'Mr. Lucas': 0, 'One Name': 0 };
     for (const lead of LEADS) {
