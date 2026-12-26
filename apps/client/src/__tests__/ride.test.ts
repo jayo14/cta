@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { L, Physics, RAPIER, groups } from '../physics/Physics';
+import { SPECS, Vehicle } from '../vehicles/Vehicle';
+import { Player } from '../actors/Player';
+
+/** somebody with no model: remembers where they were put and which clip they were given */
+const dummy = () => ({ root: new THREE.Group(), map: {}, yaw: 0, currentName: '', progress: 1, seated: undefined, ragdoll: {}, update() {}, unseat() {}, play(name: string) { this.currentName = name; } });
+const keys = (...down: string[]) => ({ isDown: (k: string) => down.includes(k), wasPressed: (k: string) => down.includes(k), axis: () => 0, mouseDown: [false, false, false], mousePressed: [false, false, false], consume() {} });
+
+describe('getting into a vehicle', () => {
+  it('puts the driver on the seat, and leaves them there', async () => {
+    const physics = new Physics(); await physics.init();
+    physics.world.createCollider(RAPIER.ColliderDesc.cuboid(500, 1, 500).setTranslation(0, -1, 0).setCollisionGroups(groups(L.WORLD, 0xffff)));
+    const player = new Player(physics, new THREE.Vector3(300, 0, 200)), who = dummy(); (player as any).humanoid = who;
+    const cam = { basis: () => ({ forward: new THREE.Vector3(0, 0, -1), right: new THREE.Vector3(1, 0, 0) }), yaw: 0, pitch: 0 } as any;
+    for (const kind of ['saloon', 'korope', 'danfo'] as const) {
+      const v = new Vehicle(physics, kind, new THREE.Vector3(302, 1, 200), 0, 0xffffff, 1); player.onUse = () => player.enterVehicle(v);
+      player.update(1 / 60, keys('KeyF') as any, cam); // the same step that presses F
+      player.update(1 / 60, keys() as any, cam);
+      expect(player.state, kind).toBe('driving'); expect(who.root.parent, kind).toBe(v.root); expect(who.currentName, kind).toBe('Driving_Loop');
+      expect(who.root.position.x, kind).toBeCloseTo(SPECS[kind].seat.x); expect(who.root.position.z, kind).toBeCloseTo(SPECS[kind].seat.z);
+      player.exitVehicle(new THREE.Scene() as any); v.dispose();
+    }
+  });
+});
