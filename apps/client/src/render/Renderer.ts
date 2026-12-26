@@ -6,6 +6,7 @@ import {
 import { N8AOPostPass } from 'n8ao';
 import { readCounters, type RenderCounters } from '../ui/PerfOverlay';
 import { ExposureEffect } from './ExposureEffect';
+import { HeatEffect } from './HeatEffect';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -20,6 +21,9 @@ export class Renderer {
   fx?: { exposure: ExposureEffect; bloom: BloomEffect; tone: ToneMappingEffect; grade: HueSaturationEffect; contrast: BrightnessContrastEffect; vignette: VignetteEffect };
   /** scene exposure (linear multiplier before tone mapping), set per frame by the time-of-day model */
   exposure = 1;
+  /** shimmer over hot ground, 0..1; needs the depth of the picture, so not on low */
+  heat = 0;
+  private shimmer?: HeatEffect;
   private aoDisabled = false;
   private bloomDisabled = false;
   private hasBloom = false;
@@ -89,7 +93,8 @@ export class Renderer {
     const vignette = new VignetteEffect({ darkness: 0.45, offset: 0.3 });
     this.fx = { exposure, bloom, tone, grade, contrast, vignette };
     this.hasBloom = quality !== 'low' && !this.bloomDisabled;
-    const effects: any[] = this.hasBloom ? [exposure, bloom, tone, grade, contrast, vignette] : [exposure, tone, grade, contrast, vignette];
+    this.shimmer = quality === 'low' ? undefined : new HeatEffect();
+    const effects: any[] = [...(this.shimmer ? [this.shimmer] : []), exposure, ...(this.hasBloom ? [bloom] : []), tone, grade, contrast, vignette];
     this.composer.addPass(new EffectPass(camera, ...effects));
     this.composer.addPass(new EffectPass(camera, new SMAAEffect()));
   }
@@ -127,6 +132,7 @@ export class Renderer {
   render(dt: number) {
     this.renderer.info.reset();
     if (this.fx) this.fx.exposure.exposure = this.exposure;
+    this.shimmer?.set(this.heat, dt, this.camera);
     this.composer.render(dt);
     this.counters = readCounters(this.renderer);
     this.frameNo++;

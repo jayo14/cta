@@ -1755,6 +1755,7 @@ export class Game {
     const inside = this.inRoom || this.flow === 'hall' || this.flow === 'set';
     this.rain.update(dt, this.r.renderer, this.r.camera, a, this.env.sky.horizon, 1 - this.env.daylight, this.world.lampsNow, inside);
     this.lightning.update(dt, this.r.camera, this.env, a, inside);
+    this.r.heat = inside ? 0 : a.heat * this.env.daylight;
     // a room has a zinc roof; a car's drums more quietly, a keke's canvas less still
     const w = this.soundscape.weather, v = this.player.vehicle; w.rain = a.rain; w.wind = a.wind; w.wet = a.wet; w.roof = this.inRoom || this.flow === 'hall' ? 1 : v ? (v.spec.kind === 'keke' ? 0.35 : 0.6) : 0;
   }
