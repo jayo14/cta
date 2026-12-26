@@ -13,7 +13,7 @@ import { applyOverrides, loadOverrides } from '../ui/PlaceEditor';
 import { buildLibrary, type Landmark } from './Library';
 import { buildEastGate } from './EastGate';
 import { buildWestGate, type GateModel } from './WestGate';
-import { leafMaterial, plant } from './Trees';
+import { barkMaterial, leafMaterial, plant, type Breeze } from './Trees';
 import { Ground } from './Ground';
 import { Surfaces } from './Surfaces';
 import { Foliage } from './Foliage';
@@ -205,7 +205,8 @@ export class OSMWorld {
   ground!: Ground;
   private wornAreas: { ring: V2[]; wear: number }[] = [];
   private gateLamps: THREE.Vector3[] = [];
-  private wind = { value: 0 };
+  /** what the plants feel of the wind (see Weather.windTo); the clock runs faster the harder it blows */
+  readonly breeze: Breeze = { clock: { value: 0 }, blow: { value: new THREE.Vector3(0.8, -0.6, 0.15) } };
 
   constructor(private physics: Physics, private scene: THREE.Scene, public profile: GraphicsProfile = PROFILES.medium) {
     scene.add(this.group);
@@ -841,9 +842,9 @@ export class OSMWorld {
     for (const [x, z] of this.gate?.trees ?? []) { shade.push(tr(x, z, 1.1)); trunk(x, z, 0.35); }
 
     const P = this.profile, tree = { near: P.foliageNear, far: P.foliageFar, shadow: P.foliageShadow }, low = { near: P.groundCover, far: P.groundCover, shadow: 0 };
-    const leaf = leafMaterial(this.wind);
-    plant('shade', shade, this.foliage, leaf, tree); plant('mast', mast, this.foliage, leaf, tree); plant('palm', palms, this.foliage, leaf, tree);
-    plant('shrub', shrubs, this.foliage, leaf, low); plant('hedge', hedges, this.foliage, leaf, tree);
+    const leaf = leafMaterial(this.breeze), bark = barkMaterial(this.breeze);
+    plant('shade', shade, this.foliage, leaf, bark, tree); plant('mast', mast, this.foliage, leaf, bark, tree); plant('palm', palms, this.foliage, leaf, bark, tree);
+    plant('shrub', shrubs, this.foliage, leaf, bark, low); plant('hedge', hedges, this.foliage, leaf, bark, tree);
     this.foliage.finalize();
     const areas = this.wornAreas.map((a) => ({ ...a, x0: Math.min(...a.ring.map((p) => p[0])), x1: Math.max(...a.ring.map((p) => p[0])), z0: Math.min(...a.ring.map((p) => p[1])), z1: Math.max(...a.ring.map((p) => p[1])) }));
     this.ground.setWear((x, z) => {
@@ -901,7 +902,7 @@ export class OSMWorld {
   updateLights(daylight: number, focus: THREE.Vector3, dt = 0, hour = 12) {
     this.library?.update(hour);
     this.foliage.update(dt, focus);
-    this.ground.update(dt, focus); this.wind.value += dt;
+    this.ground.update(dt, focus); this.breeze.clock.value = (this.breeze.clock.value + dt * (0.75 + 1.5 * this.breeze.blow.value.z)) % 6283;
     this.buildingLOD?.update(dt, focus);
     this.eastGate?.update(dt);
     const night = 1 - Math.min(1, daylight * 2.5);

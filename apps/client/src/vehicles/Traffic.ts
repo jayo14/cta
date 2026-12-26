@@ -8,11 +8,13 @@ import { MALE_MODELS, FEMALE_MODELS, SHIRTS, skinTone } from '../actors/NPC';
 
 export type DriverMode = 'cruise' | 'chase' | 'parked';
 
-/** An AI driver controlling a vehicle along the road graph. */
 /** How many ride in the back of a keke met on the road. Drivers wait until they are nearly full. */
 const RIDERS = [0, 1, 2, 2, 3, 3];
 
+/** An AI driver controlling a vehicle along the road graph. */
 export class AIDriver {
+  /** the share of their usual speed everybody keeps today (see Weather.driverSpeed) */
+  static care = 1;
   humanoid: Humanoid | null = null;
   riders: Humanoid[] = [];
   private gone = false; private watched = true;
@@ -105,7 +107,7 @@ export class AIDriver {
       const ndx = nN.x - toN.x, ndz = nN.z - toN.z, nl = Math.hypot(ndx, ndz) || 1;
       const turn = 1 - (dx * ndx + dz * ndz) / (len * nl); // 0 straight .. 2 U-turn
       if (remaining < 25) desired = Math.min(desired, clamp(this.limit * (1 - turn * 0.55), 3.5, this.limit));
-      this.limit = e.width >= 8 ? 14 : e.width >= 6 ? 11 : 8;
+      this.limit = (e.width >= 8 ? 14 : e.width >= 6 ? 11 : 8) * AIDriver.care;
     }
 
     // steering toward the target in local space (+x is left)

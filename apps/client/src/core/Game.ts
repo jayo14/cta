@@ -47,13 +47,13 @@ import { NPC, LINES_BEG_NO, LINES_BEG_RICH, LINES_BEG_YES, LINES_FLEE, LINES_HAI
 import { loadCars } from '../vehicles/CarModels';
 import { loadKeke } from '../vehicles/KekeModel';
 import { Vehicle, passengerCar, type VehicleKind } from '../vehicles/Vehicle';
-import { TrafficManager, type AIDriver } from '../vehicles/Traffic';
+import { TrafficManager, AIDriver } from '../vehicles/Traffic';
 import { road } from '../vehicles/Drive';
 import { Wanted, type Crime } from '../gameplay/Wanted';
 import { loadAnimSource } from '../anim/AnimLibrary';
 import { writeSave, type SaveData } from '../gameplay/Save';
 import { dayOf, FIRST_DAY, later, longDate, shortDate } from './Calendar';
-import { hold, SKIES } from '../gameplay/Weather';
+import { driverSpeed, hold, SKIES, windTo } from '../gameplay/Weather';
 import { clamp, pick, rand } from './math';
 
 interface Pickup { mesh: THREE.Object3D; value: number; t: number }
@@ -1700,7 +1700,8 @@ export class Game {
     this.simStats.push(performance.now() - simT0);
     if (this.bench) this.updateBench(dt);
     const p = this.player;
-    for (const v of this.vehicles) { v.lightsOn = this.env.daylight < 0.45 && (!!v.driver); v.render(this.physics.alpha); }
+    const lamps = this.env.daylight < 0.45 || this.env.murk > 0.45; // after dark, and in rain or haze
+    for (const v of this.vehicles) { v.lightsOn = lamps && !!v.driver; v.render(this.physics.alpha); }
     this.tyres.update(dt, this.vehicles, this.cam.camera.position, 0.05 + 0.95 * this.env.daylight, road.wet);
     this.audio.skid(this.tyres.squeal, this.tyres.rumble);
 
@@ -1713,9 +1714,8 @@ export class Game {
       this.audio.setEngine(veh.spec.kind === 'keke' ? 'engine-motorcycle' : 'engine', clamp((train.rpm - train.engine.idle) / (train.engine.limit - train.engine.idle), 0, 1), train.load);
       this.audio.horn(veh.horn, veh.spec.kind === 'keke');
       // headlight
-      const on = this.env.daylight < 0.45;
-      this.headlight.intensity = on ? 60 : 0;
-      if (on) {
+      this.headlight.intensity = lamps ? 60 : 0;
+      if (lamps) {
         this.headlight.position.copy(at).addScaledVector(nose, veh.spec.half[2]).add(new THREE.Vector3(0, 0.6, 0));
         this.headlight.target.position.copy(this.headlight.position).addScaledVector(nose, 10).add(new THREE.Vector3(0, -1.5, 0));
       }
@@ -1756,6 +1756,8 @@ export class Game {
     this.rain.update(dt, this.r.renderer, this.r.camera, a, this.env.sky.horizon, 1 - this.env.daylight, this.world.lampsNow, inside);
     this.lightning.update(dt, this.r.camera, this.env, a, inside);
     this.r.heat = inside ? 0 : a.heat * this.env.daylight;
+    const [bx, bz] = windTo(a); this.world.breeze.blow.value.set(bx, bz, a.wind);
+    AIDriver.care = driverSpeed(a);
     // a room has a zinc roof; a car's drums more quietly, a keke's canvas less still
     const w = this.soundscape.weather, v = this.player.vehicle; w.rain = a.rain; w.wind = a.wind; w.wet = a.wet; w.roof = this.inRoom || this.flow === 'hall' ? 1 : v ? (v.spec.kind === 'keke' ? 0.35 : 0.6) : 0;
   }

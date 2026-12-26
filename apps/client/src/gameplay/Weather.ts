@@ -135,6 +135,19 @@ export function hold(kind: string): ((a: Air) => Air) | null {
   const k = kinds[kind]; return k ? (a) => ({ ...a, ...base, ...k }) : null;
 }
 
+/** Where the wind blows to, as a direction on the map: storms come from the east, the monsoon from the south-west, harmattan from the north-east. */
+export function windTo(a: Air): [number, number] {
+  const x = lerp(lerp(0.75, -0.95, a.storm), -0.7, a.dust), z = lerp(lerp(-0.6, 0.2, a.storm), 0.7, a.dust), l = Math.hypot(x, z) || 1;
+  return [x / l, z / l];
+}
+/** How many of the people who would be outside still are: few in a downpour, and in great heat they keep to the shade. */
+export const outdoors = (a: Air) => clamp01(1 - 0.6 * a.rain - 0.15 * a.storm - 0.25 * a.heat);
+/**
+ * How much of their usual speed drivers keep. The American road office measures 10 to 25% off on wet city roads, and
+ * 10 to 12% off where visibility is low.
+ */
+export const driverSpeed = (a: Air) => 1 - Math.max(0.1 * a.wet + 0.15 * a.rain, 0.12 * a.dust);
+
 /** What a person would call it, for the screen. */
 export function describe(a: Air, night: boolean): { icon: 'sun' | 'moon' | 'cloud' | 'rain' | 'storm' | 'haze' | 'heat'; word: string } {
   if (a.rain > 0.06) return a.storm > 0.4 ? { icon: 'storm', word: 'Storm' } : { icon: 'rain', word: a.rain > 0.45 ? 'Heavy rain' : 'Rain' };
