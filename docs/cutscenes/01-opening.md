@@ -1,8 +1,8 @@
-# The opening: *Cleared*
+# The opening: *Already taken*
 
-One clearance hall, one morning, two films. **Dare's is about 80 seconds, Favour's about 72.** Shots 1 and 2 are shared. Each lead can be seen in the background of the other's film.
+One morning, two films. **Dare finds somebody using his name. Favour finds somebody in her room.** Dare's is about 80 seconds, Favour's about 78. Shots 1 and 2 are shared, and for one moment they pass each other in the hall.
 
-Both end outside the gate, behind the lead's shoulder, exactly where play begins. The cut into the game is hidden.
+Both end at First Gate, behind the lead's shoulder, exactly where play begins. The cut into the game is hidden.
 
 ---
 ## Paste these into every prompt
@@ -25,7 +25,10 @@ Both end outside the gate, behind the lead's shoulder, exactly where play begins
 **OFFICER**
 > OFFICER: Nigerian woman, about 50, reading glasses on a chain, navy blouse, wrapped hair, tired and exact, seated behind a wooden desk stacked with brown files.
 
-**Pictures to attach:** Dare from `docs/art/people/tobi.jpg`, Favour from `docs/art/people/amaka.jpg` (old file names, same people). Bright, Chairman and the Officer need a picture first. The pictures of Dare and Favour were made before the new bags: tell the generator to follow the words above for bags. Use:
+**STEPHANIE**
+> STEPHANIE: Nigerian young woman, 19, dark brown skin, neat shoulder-length braids, small gold earrings, calm polite smile, modest loose pastel-pink long dress, house slippers.
+
+**Pictures to attach:** Dare from `docs/art/people/tobi.jpg`, Favour from `docs/art/people/amaka.jpg` (old file names, same people). Bright, Chairman, Stephanie and the Officer need a picture first. The pictures of Dare and Favour were made before the new bags: tell the generator to follow the words above for bags. Use:
 > Character sheet on plain grey: front, three-quarter, side and close-up of the face, even light, neutral expression. [paste the CHARACTER line]
 
 ---
@@ -36,7 +39,7 @@ Both end outside the gate, behind the lead's shoulder, exactly where play begins
 
 - **Sound:** stamp, stamp, stamp, in a slow rhythm. A standing fan ticking. A crowd murmuring behind.
 - **Voice (Officer, off screen):** "Next." … "Next."
-- **On screen [ADD IN EDIT]:** *Clearance. Day 9.*
+- **On screen [ADD IN EDIT]:** *Clearance week. LASUSTECH, Ikorodu.*
 
 ### Shot 2. The queue (8 s)
 > LOOK. The camera glides slowly along a long queue of about forty Nigerian students in a crowded hall, at chest height. They hold brown files and clear plastic folders. One fans herself with a file. One sleeps standing up. A mother holds an umbrella indoors. Two boys argue about whose turn it is. Small torn squares of paper in every hand. The camera keeps moving past them towards a row of desks at the far end.
@@ -110,7 +113,7 @@ Use `docs/art/frames/tobi-6-gate.jpg` as the **last frame**. It still shows the 
 > LOOK, outdoors, afternoon sun. DARE, seen from behind. He looks at a small slip of paper, puts it in his pocket and turns to face the blue arched university gate. Students walk past him into the campus. The camera moves slowly in behind his right shoulder and stops.
 
 - **Voice (Dare, to himself):** "So who be me?"
-- **On screen [ADD IN EDIT]:** the slip, for one second: **TEMPORARY**
+- **On screen [ADD IN EDIT]:** the slip, in the officer's handwriting, for one second: **PARENTS + ORIGINALS. 1 WEEK.**
 - **On screen [ADD IN EDIT]:** the game's title, in the last 3 seconds
 
 ---
@@ -123,46 +126,55 @@ Shots 1 and 2, then:
 - **Voice (boy):** "Ah-ah! Who be this one?"
 - **Voice (Favour):** "Number two hundred and thirteen. You're two-forty."
 
-### Shot 4F. At the table (8 s)
-> LOOK. FAVOUR and OFFICER. Side view across the desk. FAVOUR stays standing although there is a chair. She puts one file on the desk and keeps her hand flat on top of it. The OFFICER looks at the hand, then at her. FAVOUR lifts the hand. The OFFICER opens a register and runs a finger down the page.
+### Shot 4F. Four minutes (8 s)
+> LOOK. FAVOUR and OFFICER. Side view across the desk. FAVOUR stays standing although there is a chair. She puts down a thick, perfectly neat file with coloured tabs. The OFFICER turns the pages looking for a mistake and does not find one. She looks almost disappointed. She lifts the stamp and brings it down.
 
-- **Voice (Officer):** "Sit down."
-- **Voice (Favour):** "I won't be long, ma."
+- **Voice (Officer):** "Photocopy of birth certificate?"
+- **Voice (Favour):** "Page four, ma. Page five is the photocopy of the photocopy."
+- **Voice (Officer):** "…Next."
 
-### Shot 5F. In full (8 s)
-> LOOK. FAVOUR. Close-up. She takes a breath and begins to speak, ready for a fight. She is interrupted and stops with her mouth slightly open. Her eyes narrow. She closes her mouth.
-
-- **Voice (Favour):** "About the fees. I have half. You'll get the rest in…"
-- **Voice (Officer, off screen):** "Why are you explaining? You have paid. In full."
-- **Sound:** the crowd fades. Only the fan.
-
-### Shot 6F. The stamp comes down (6 s)
-> LOOK. Extreme close-up. A rubber stamp hangs in the air above a clean white form. It waits. Behind it, out of focus, a young woman's hand holds a thick brown envelope, and slowly pushes it back down into a brown leather tote bag, beside a silver laptop. The stamp comes down.
-
-- **Voice (Favour):** "…Thank you, ma."
-- **Direction:** the choice of her whole story is the envelope going back into the bag.
-
-### Shot 7F. The next table (8 s)
-> LOOK. FAVOUR turns from the desk holding her stamped form and walks quickly towards the camera, not pleased. Behind her, at the next desk, a tall boy in a white T-shirt leans over an open file and shakes his head at an officer. FAVOUR looks back at him for a moment, then keeps walking.
+### Shot 5F. The next table (6 s)
+> LOOK. FAVOUR turns from the desk with her file under her arm and walks quickly towards the camera, already looking at her phone. Behind her, at the next desk, a tall boy in a white T-shirt leans over an open file and shakes his head at an officer. FAVOUR glances back at him for a moment, then keeps walking.
 
 - **Voice (Dare, distant):** "Ma… that one no be me."
 - **Direction:** the only time the two films touch.
 
 ### Black (4 s, made in the edit)
 **CodeGallantX presents**
+- **Sound:** one stamp, very loud. Then the noise of the road outside.
 
-### Shot 8F. No (8 s)
-> LOOK, but outdoors in bright noon sun. FAVOUR walks fast out of a large blue arched gate, phone to her ear. CHAIRMAN pushes himself off the wall, smiling, and starts to walk beside her. She says one word and doesn't look at him. He stops. She keeps going. He watches her, still smiling, interested.
+### Shot 6F. No (8 s)
+> LOOK, but outdoors in bright noon sun. FAVOUR walks fast out of a large blue arched gate, pulling a travelling bag, phone to her ear. CHAIRMAN pushes himself off the wall, smiling, and starts to walk beside her. She says one word and doesn't look at him. He stops. She keeps going. He watches her, still smiling, interested.
 
-- **Voice (Favour, into the phone):** "They accepted it, Mummy. No. Don't tell Uncle anything."
+- **Voice (Favour, into the phone):** "I paid for it myself, Mummy. Tell Uncle nothing."
 - **Voice (Chairman):** "Fine girl, you need somebody to…"
 - **Voice (Favour):** "No."
+- **Direction:** he already knows what she's about to find. Let him enjoy it a little.
 
-### Shot 9F. The gate (8 s)
+### Shot 7F. Room 6 (8 s)
+> LOOK, in the shaded outdoor corridor of a two-storey Nigerian student lodge, cream walls, brown doors, a line of drying clothes. FAVOUR stops at a door and puts down her bag. For the first time she almost smiles. She takes a key from her tote bag, holds it for a second, and puts it in the lock. It turns. Before she can push, the handle moves by itself.
+
+- **Sound:** a generator far off. The key. Then the handle.
+- **Direction:** this small smile is the happiest she'll be for a while. Give it time.
+
+### Shot 8F. "Can I help you?" (8 s)
+> LOOK, at the same lodge doorway. The brown door opens inwards. STEPHANIE stands there with a mug of tea, perfectly at home. Behind her: a made bed, a rug, curtains, a mirror. FAVOUR is outside, her key still in her hand. They look at each other. Neither moves.
+
+- **Voice (Stephanie):** "Can I help you?"
+- **Voice (Favour):** "You're in my room."
+- **Voice (Stephanie):** "No. *You're* in my door."
+
+### Shot 9F. Two receipts (6 s)
+> LOOK. Close-up from above. Two young women's hands lay two small paper receipts side by side on a tiled floor. The papers are the same size, with the same blue pen, and the same large curling signature. One hand goes still.
+
+- **Sound:** a recorded phone voice: "The number you have dialled is switched off."
+- **On screen [ADD IN EDIT]:** both receipts: **GOD'S TIME LODGE, ROOM 6. PAID.** Same date.
+
+### Shot 10F. The gate (8 s)
 Use `docs/art/frames/amaka-6-gate.jpg` as the **last frame**. It still shows the old bag, so ask me for a new one before you generate this shot.
-> LOOK, outdoors, afternoon sun. FAVOUR, seen from behind, faces the blue arched university gate. She shifts the tote bag higher on her shoulder. Students walk past her into the campus. The camera moves slowly in behind her right shoulder and stops.
+> LOOK, outdoors, afternoon sun. FAVOUR, seen from behind, stands facing the blue arched university gate with a folded receipt in her hand. She puts it in the tote bag and shifts the bag higher on her shoulder. Students walk past her. The camera moves slowly in behind her right shoulder and stops.
 
-- **Voice (Favour, to herself):** "Nobody does anything for free. Who paid?"
+- **Voice (Favour, to herself):** "Somebody has my money. Somebody has a name."
 - **On screen [ADD IN EDIT]:** the game's title, in the last 3 seconds
 
 ---
@@ -176,7 +188,8 @@ Record each line three times, a hand's width from the phone, in a room with a ma
 | **Officer** | Bored. The scene works because she isn't being dramatic |
 | **Chairman** | A big brother's voice. Kind |
 | **Bright** | Warm. He means it |
+| **Stephanie** | Sweet and slow. She isn't fighting. She lives there |
 | **The boy who jumps the queue, one student in the queue** | They can double up with the others |
 
 ## Test first
-Make **Dare's shot 4** and **Favour's shot 6F** before anything else. If the smile and the envelope work, the rest will.
+Make **Dare's shot 4** and **Favour's shot 8F** before anything else. If the smile and the door work, the rest will.

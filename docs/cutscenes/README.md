@@ -8,16 +8,16 @@ The in-game camera is good at places, walking, kekes and wide shots. The game's 
 | Arrivals, walking and driving, phone calls, jokes, short talks with subtitles | Any scene that depends on a face, on hands doing something, or on a crowded room |
 
 **Scenes that need Flow** (one file each; the first is written):
-1. [The opening: *Cleared*](01-opening.md)
-2. The result board: two Dare Adeyemis
-3. The bursary window (Favour)
-4. The birthday text on the roof
+1. [The opening: *Already taken*](01-opening.md)
+2. "You collected it already": the ID card with Bright's face (Dare)
+3. The sewing box (Favour)
+4. Seven hundred seats: "And your name, please?"
 5. Bright tells the truth
 6. The empty workshop: one needle
-7. "Ask your madam who paid her school fees"
-8. Favour and Dare's father
+7. "Ask your madam how long she has known"
+8. Favour and Dare's father: "Sorry"
 9. The hearing
-10. The last clearance queue, and Razor
+10. The last clearance queue, and Razor; and the woman in new lace, for the ending where nobody speaks
 
 ## How to work in Flow
 - **Clips are short:** Google's guide for its Veo 3.1 model lists 4, 6 or 8 seconds, and up to three reference pictures. Every shot here fits in 8 seconds. Generate 8 and trim to the length given.

@@ -2,6 +2,8 @@
 
 > **Start here: [The whole story, in plain English](11-full-plot.md).** It is the current plot: who everybody is, both sides from start to finish, the choices, four endings, and the voices to cast. It replaces the names, twists and endings in files 1 to 10, which are kept for reference and still use the older ones.
 
+> **The real school behind it:** [LASUSTECH Ikorodu, as it is now](../reference/lasustech-today.md). Where files 1 to 10 disagree with it, it wins.
+
 The complete narrative blueprint: two students, four years, one campus.
 
 **Tobi**, 17, trusts people and never paper. **Amaka**, 19, trusts paper and never people. Over four years each learns the half the other already has. *Growing up is finding out which bills are yours to pay.*
