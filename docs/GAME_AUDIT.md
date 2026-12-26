@@ -89,7 +89,7 @@ Each cell is the worst of four views, one per compass direction, with the camera
 Budgets (`TECHNICAL_ARCHITECTURE.md`): Low ≤500 draws and ≤1.5M tris; High ≤1500 and ≤6M. Triangles are within budget on every tier. Draws are within budget everywhere except one view: Low, looking out from the gate, at **543 vs 500** (9% over). The rest of that view is the parked keke rank and the near buildings. Next steps: instance the parked kekes, and a distance LOD for vehicles.
 
 Notes:
-- On SwiftShader, N8AO renders black for its first frames. The renderer's output check (frames 20, 120, then every 900) falls back to a plain render pass. This is why High sometimes reports a 40-draw black frame in scripted captures; ignore those samples. Whether the same happens on real GPUs is unknown.
+- Medium and High used to start with black frames, after which the renderer's output check switched ambient occlusion off. This was put down to software rendering; it was a bug in our chain. N8AO's pass for this library darkens a picture that is already drawn, and nothing drew it. Fixed in December 2026: both tiers now render with ambient occlusion and bloom, in software too. Pictures and figures taken before that show the game without either.
 - The `?bench` route stands at four campus spots, turns the camera 360° at each and writes `window.benchResult`. Real-GPU FPS still has to be measured on the target hardware.
 
 ## 4. Biggest weaknesses, ranked

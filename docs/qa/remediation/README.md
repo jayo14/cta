@@ -80,6 +80,8 @@ Crush moves by about 1.3 points between runs of the same build, so differences s
 
 `Renderer.checkOutput()` reads back 12 sample points once, at frame 120. If they are all black, it disables ambient occlusion; if the frame is still black, it disables bloom. It is a workaround for software rendering. It is not expected to fire on a hardware GPU, but that has not been tested.
 
+**Correction, December 2026:** the black frames came from our own chain, not from software rendering. The scene was never drawn before the ambient-occlusion pass. With that fixed the guard no longer fires on Medium or High.
+
 Events in this record:
 
 | Run | Events |

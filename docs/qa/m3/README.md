@@ -37,3 +37,5 @@ Captured headless (Chromium + SwiftShader). Scripts drove the real UI: they clic
 ## Bug found and fixed
 
 Switching quality at runtime to Medium or High rendered black on SwiftShader. The cause was the **bloom** pass, not AO. The black-frame check now drops AO first and bloom second. It re-checks 3 frames after each rebuild rather than 20, which matters at 1–2 FPS in software rendering. Real GPUs are unaffected because the check only acts on an all-black frame.
+
+**Correction, December 2026:** the real cause was a missing scene pass in front of ambient occlusion, on every machine. It is fixed; see `docs/GAME_AUDIT.md`.
