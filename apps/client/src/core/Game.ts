@@ -12,6 +12,7 @@ import { Convocation } from './Convocation';
 import { SchoolUI } from '../ui/School';
 import { ShotFX } from '../render/ShotFX';
 import { TyreFX } from '../render/TyreFX';
+import { water, wetWorld } from '../render/Water';
 import { PlaceEditor } from '../ui/PlaceEditor';
 import { PerfOverlay, FrameStats } from '../ui/PerfOverlay';
 import { PROFILES } from '../render/Profiles';
@@ -120,7 +121,7 @@ export class Game {
     this.env = new Environment(this.scene, this.r.renderer, this.quality === 'high' ? 4096 : this.quality === 'medium' ? 2048 : 1024);
     await Promise.all([loadCars(), loadKeke()]);
     this.world = new OSMWorld(this.physics, this.scene, PROFILES[this.quality]);
-    await this.world.load(progress);
+    await this.world.load(progress); wetWorld(this.world.group);
     this.crowd = new CampusCrowd(this.world.roads, this.world.named);
     this.vendors = new Vendors(this.world.posts, (post) => this.spawnVendor(post));
     if (new URLSearchParams(location.search).has('placeedit')) {
@@ -518,9 +519,6 @@ export class Game {
   }
   private passing = false;
   private parkT = 0;
-  /** The clock turns the day over at midnight by itself; this does it when the hour was moved on past midnight: by sleep, a job, a ride. */
-  private lastHour = 0;
-  private lastDay = FIRST_DAY;
   /** Hold the sky to one kind of weather, or (null) let the day have its own. */
   tryWeather(kind: string | null) { this.env.held = kind ? hold(kind) : null; }
   private trying = 0;
@@ -532,6 +530,9 @@ export class Game {
     this.trying = SKIES.indexOf(q.get('weather') ?? '') + 1; this.tryWeather(SKIES[this.trying - 1] ?? null);
   }
 
+  /** The clock turns the day over at midnight by itself; this does it when the hour was moved on past midnight: by sleep, a job, a ride. */
+  private lastHour = 0;
+  private lastDay = FIRST_DAY;
   private countDays() { if (this.env.time < this.lastHour - 1e-4 && this.day === this.lastDay) this.day++; this.lastHour = this.env.time; this.lastDay = this.day; }
 
   /** The story goes on at a later date: black out, say what day it is, and begin it at the lead's own door. */
@@ -1729,6 +1730,7 @@ export class Game {
     this.updateRoom(dt); this.updateHail(dt);
     this.env.update(this.flow === 'set' ? 0 : dt, p.position); // the clock waits for a scene
     this.r.exposure = this.env.exposure;
+    this.updateWeather(dt);
     this.world.updateLights(this.env.daylight, this.r.camera.position, dt, this.env.time);
     this.updateActorShadows(dt);
     this.updateHUD(dt);
@@ -1738,6 +1740,12 @@ export class Game {
       pixelRatio: this.r.renderer.getPixelRatio(), npcs: this.npcs.length, vehicles: this.vehicles.length,
       extra: `foliage  ${this.world.foliage.stats.cellsNear} near / ${this.world.foliage.stats.cellsFar} far cells` + (this.bench ? `\nbench    ${this.bench.stops[this.bench.i]?.label ?? 'done'}` : '') });
     this.input.endRender();
+  }
+
+  /** The air of this moment, handed to the ground, the tyres and the wind. */
+  private updateWeather(dt: number) {
+    const a = this.env.air;
+    water.wet.value = road.wet = a.wet; water.pools.value = a.pools; water.rain.value = a.rain; water.heat.value = a.heat; water.time.value = (water.time.value + dt) % 3600;
   }
 
   private blips() {

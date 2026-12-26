@@ -63,7 +63,7 @@ export class Ground {
     const L = new THREE.TextureLoader();
     const tile = (t: THREE.Texture, metres: number, srgb: boolean) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.setScalar(1 / metres); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
     const fallback = tile(groundTexture(), 45, true);
-    const mat = new THREE.MeshStandardMaterial({ map: fallback, roughness: 1 });
+    const mat = new THREE.MeshStandardMaterial({ map: fallback, roughness: 1 }); mat.name = 'ground';
     L.load('/assets/textures/grass/color.jpg', (t) => { mat.map = tile(t, 2.4, true); mat.needsUpdate = true; fallback.dispose(); });
     L.load('/assets/textures/grass/normal.jpg', (t) => { this.relief = tile(t, 2.4, false); mat.normalScale.setScalar(0.8); this.setSimple(this.simple); });
     L.load('/assets/textures/soil/color.jpg', (t) => { this.uniforms.soilMap.value = tile(t, 1, true); this.uniforms.soilReady.value = 1; });
@@ -98,7 +98,7 @@ export class Ground {
   /** Low graphics: no relief map and fewer texture reads per pixel (the ground fills half the screen). */
   setSimple(on: boolean) {
     this.simple = on; const m = this.material;
-    m.normalMap = on ? null : this.relief; m.defines = { ...m.defines }; if (on) m.defines.SIMPLE = 1; else delete m.defines.SIMPLE;
+    m.normalMap = on ? null : this.relief; m.defines = { ...m.defines }; if (on) m.defines.SIMPLE = m.defines.W_PLAIN = 1; else { delete m.defines.SIMPLE; delete m.defines.W_PLAIN; }
     m.needsUpdate = true;
   }
 
