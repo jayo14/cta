@@ -1,5 +1,7 @@
 # Cutscenes
 
+> **Out of date:** this follows an older plot. It will be rewritten once the new story in `docs/story/11-full-plot.md` is approved.
+
 ## Who makes what
 The in-game camera is good at places, walking, kekes and wide shots. The game's faces do not move: no talking mouths, no tears, no glance that changes everything. So:
 

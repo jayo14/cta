@@ -1,5 +1,7 @@
 # The opening: *Already taken*
 
+> **Out of date:** this follows an older plot. It will be rewritten once the new story in `docs/story/11-full-plot.md` is approved.
+
 One morning, two films. **Dare finds somebody using his name. Favour finds somebody in her room.** Dare's is about 80 seconds, Favour's about 78. Shots 1 and 2 are shared, and for one moment they pass each other in the hall.
 
 Both end at First Gate, behind the lead's shoulder, exactly where play begins. The cut into the game is hidden.
