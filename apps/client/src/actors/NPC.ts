@@ -3,6 +3,7 @@ import { SIDEWALK_OFFSET } from '../world/StreetDressing';
 import { Humanoid } from './Humanoid';
 import { CharacterBody } from './CharacterBody';
 import { BAGS, type BagKind } from '../gameplay/Wardrobe';
+import type { Shelter } from './Umbrella';
 import type { Physics } from '../physics/Physics';
 import type { RoadGraph } from '../world/RoadGraph';
 import { damp, pick, rand, wrapAngle } from '../core/math';
@@ -28,6 +29,11 @@ const CROWD_BAGS: Record<'male' | 'female', BagKind[]> = { male: ['slim', 'slim'
 export function skinTone() { const v = rand(0.5, 1); return new THREE.Color().setRGB(v, v * rand(0.94, 1), v * rand(0.9, 1)); }
 
 export class NPC {
+  /** how hard it rains on everybody who is outside, 0 to 1 (the game sets it) */
+  static rain = 0;
+  /** What this one does about it. Umbrellas are fewer than they were (most now carry a thin nylon coat, or nothing). */
+  private readonly caught = { by: rand(0.08, 0.3), has: (Math.random() < 0.34 ? 'umbrella' : Math.random() < 0.4 ? 'book' : null) as Shelter | null, run: rand(2.8, 3.5), seed: Math.random() };
+  private wet = false;
   humanoid: Humanoid;
   body: CharacterBody;
   state: NPCState = 'walk';
@@ -137,6 +143,10 @@ export class NPC {
     let speed = 0;
     let anim: 'walk' | 'run' | 'idle' | 'talk' = 'idle';
     const pos = this.body.feet;
+    // rain: up go the umbrellas and the books; whoever has no umbrella runs once it falls in earnest
+    const c = this.caught, wet = !this.post && NPC.rain > c.by * (this.wet ? 0.6 : 1), dry = c.has === 'umbrella' || this.security;
+    if (wet !== this.wet) { this.wet = wet; if (!this.security) h.shelter(wet ? c.has : null, c.seed); if (wet && this.state === 'idle') this.timer = Math.min(this.timer, rand(0.3, 2)); }
+    const hurry = wet && !dry && NPC.rain > 0.3;
 
     switch (this.state) {
       case 'walk': {
@@ -159,9 +169,10 @@ export class NPC {
           // mostly the shortest way; now and then a different turn, as people do
           const ne = toward >= 0 && Math.random() > 0.06 ? toward : roads.nextEdge(from, this.edge, Math.random, false);
           this.edge = ne; this.toNode = roads.other(ne, from);
-          if (!this.goal && Math.random() < 0.04) { this.state = 'idle'; this.timer = rand(3, 9); }
+          if (!this.goal && !hurry && Math.random() < 0.04) { this.state = 'idle'; this.timer = rand(3, 9); }
         }
-        speed = this.walkSpeed; anim = 'walk';
+        // Hong Kong street counts: 1.22 m/s on dry days, 0.85 in the rain under umbrellas; the rest get out of it
+        if (hurry) { speed = c.run; anim = 'run'; } else { speed = this.walkSpeed * (wet && dry ? 0.8 : 1); anim = 'walk'; }
         break;
       }
       case 'idle':

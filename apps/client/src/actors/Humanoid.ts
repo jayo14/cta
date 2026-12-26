@@ -6,6 +6,7 @@ import type { MoveSet } from '../anim/MoveSets';
 import { mapSkeleton, type SlotMap } from '../anim/Retarget';
 import { holdPose, measureBuild, type Build } from './Seating';
 import { solveLimb } from '../anim/Restyle';
+import { makeShelter, type Shelter } from './Umbrella';
 import { SWAY, Sway, drapeSkirt } from '../anim/Sway';
 import type { BagKind, LaptopKind, Look } from '../gameplay/Wardrobe';
 import { loadBag, putOn, type Worn } from './Bags';
@@ -269,6 +270,7 @@ export class Humanoid {
       if (seat) { if (this.currentName === seat.clip) { seat.undo = holdPose(this.map); seat.fit(); } else this.seated = undefined; }
     }
     if (this.worn) this.holdBag(dt);
+    if (this.over) this.holdOver(dt);
     if (this.skirt) drapeSkirt(...this.skirt);
     for (const s of this.sways) s.update(dt);
   }
@@ -290,6 +292,33 @@ export class Humanoid {
     const x = w.outside!, dz = THREE.MathUtils.clamp((h.z - s.z) * 0.35, -0.10, 0.12), to = new THREE.Vector3(x + 0.045, 0, s.z + 0.05 + dz); to.y = s.y - Math.sqrt(Math.max(0.01, (reach * 0.985) ** 2 - (to.x - s.x) ** 2 - (to.z - s.z) ** 2));
     solveLimb(upperarmL, forearmL, handL, this.root.localToWorld(to), new THREE.Vector3(0.6, 0, -1).applyQuaternion(root));
     [upperarmL, forearmL].forEach((b, i) => { b.quaternion.copy(was[i].slerp(b.quaternion, this.armOut)); });
+  }
+
+  private over: { kind: Shelter; thing: THREE.Group; up: number; on: boolean } | null = null;
+  /** Hold something over the head against the rain, or put it away again (null). `seed` picks its colours. */
+  shelter(kind: Shelter | null, seed = 0) {
+    if (!this.ready) return;
+    if (this.over) { this.over.on = !!kind; return; }
+    if (!kind) return;
+    const thing = makeShelter(kind, seed); thing.visible = false; this.root.add(thing); this.over = { kind, thing, up: 0, on: true };
+  }
+  /** After the pose: bring the right fist up and set what it holds in it. */
+  private holdOver(dt: number) {
+    const o = this.over!, { upperarmR, forearmR, handR, head } = this.map;
+    const free = !this.ragdoll.active && !this.upper && !this.seated && /^(Idle|Walk|Jog|Sprint|Turn)/.test(this.currentName);
+    o.up = THREE.MathUtils.clamp(o.up + (o.on && free ? dt : -dt) * 2.4, 0, 1); o.thing.visible = o.up > 0.05;
+    if (!o.on && !o.up) { o.thing.removeFromParent(); this.over = null; return; }
+    if (!o.thing.visible || !upperarmR || !forearmR || !handR || !head) return;
+    const was = [upperarmR, forearmR].map((b) => b.quaternion.clone()), turn = this.root.getWorldQuaternion(new THREE.Quaternion());
+    this.root.updateWorldMatrix(true, true);
+    const at = (b: THREE.Object3D) => this.root.worldToLocal(b.getWorldPosition(new THREE.Vector3())), s = at(upperarmR), h = at(head), top = h.y + (this.build?.crown ?? 0.22);
+    const rain = o.kind === 'umbrella', to = rain ? new THREE.Vector3(s.x * 0.62, s.y - 0.16, s.z + 0.27) : new THREE.Vector3(h.x - 0.115, top + 0.01, h.z + 0.11);
+    solveLimb(upperarmR, forearmR, handR, this.root.localToWorld(to.clone()), (rain ? new THREE.Vector3(-0.55, -1, -0.15) : new THREE.Vector3(-1, -0.1, 0.45)).applyQuaternion(turn));
+    const k = o.up * o.up * (3 - 2 * o.up); [upperarmR, forearmR].forEach((b, i) => { b.quaternion.copy(was[i].slerp(b.quaternion, k)); });
+    const fist = at(handR), open = 0.1 + 0.9 * k;
+    // the umbrella leans back over the head from the fist in front of it; the book lies on top
+    if (rain) { o.thing.position.copy(fist); o.thing.rotation.set(Math.atan2(h.z + 0.02 - fist.z, 0.95), 0, Math.atan2(fist.x - h.x * 0.5, 1.5)); o.thing.children[0].scale.set(open, 1, open); }
+    else { o.thing.position.set(THREE.MathUtils.lerp(fist.x, h.x + 0.005, k), Math.max(fist.y, top + 0.035 * k), THREE.MathUtils.lerp(fist.z, h.z + 0.04, k)); o.thing.rotation.set(0.14, Math.PI / 2, 0); }
   }
 
   /** Switch to physics. velocity = current movement, impulse = the hit. */
