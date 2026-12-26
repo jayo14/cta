@@ -1,6 +1,6 @@
 # Second draft: *Cleared*
 
-**Status: proposal.** It changes the opening, the names and the big twists of files 1 to 9. Those files still hold the first draft. They get rewritten to match once the names and twists here are agreed.
+**Status: replaced by [the full plot](11-full-plot.md).** It changes the opening, the names and the big twists of files 1 to 9. Those files still hold the first draft. They get rewritten to match once the names and twists here are agreed.
 
 ## What changes
 - **No bag of money at midnight.** Nobody is at the gate at that hour. The story starts where every fresher starts: **clearance**.

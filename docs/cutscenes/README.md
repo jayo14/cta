@@ -9,15 +9,15 @@ The in-game camera is good at places, walking, kekes and wide shots. The game's 
 
 **Scenes that need Flow** (one file each; the first is written):
 1. [The opening: *Cleared*](01-opening.md)
-2. Two Damilares: the result board
-3. The receipt (Favour)
-4. Eighteen: the birthday text
-5. The empty bed: the hostel stairs
-6. Four seconds: Favour and her brother
-7. Chef
-8. The hearing
-9. The graduating list
-10. Sign-out, and Razor
+2. The result board: two Dare Adeyemis
+3. The bursary window (Favour)
+4. The birthday text on the roof
+5. Bright tells the truth
+6. The empty workshop: one needle
+7. "Ask your madam who paid her school fees"
+8. Favour and Dare's father
+9. The hearing
+10. The last clearance queue, and Razor
 
 ## How to work in Flow
 - **Clips are short:** Google's guide for its Veo 3.1 model lists 4, 6 or 8 seconds, and up to three reference pictures. Every shot here fits in 8 seconds. Generate 8 and trim to the length given.

@@ -1,6 +1,6 @@
 # The story
 
-> **A second draft is proposed:** new names, a new opening at clearance, and a chain of twists. Read [10. Second draft](10-second-draft.md) first. Files 1 to 9 still hold the first draft and will be rewritten once it is agreed.
+> **Start here: [The whole story, in plain English](11-full-plot.md).** It is the current plot: who everybody is, both sides from start to finish, the choices, four endings, and the voices to cast. It replaces the names, twists and endings in files 1 to 10, which are kept for reference and still use the older ones.
 
 The complete narrative blueprint: two students, four years, one campus.
 

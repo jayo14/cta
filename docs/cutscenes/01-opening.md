@@ -11,18 +11,21 @@ Both end outside the gate, behind the lead's shoulder, exactly where play begins
 > Realistic live-action film, 35mm lens, natural late-morning light through louvre windows, warm and slightly dusty air, a busy Nigerian university hall, real skin texture, gentle handheld camera, muted blue and cream walls. No text on screen, no captions, no logos, no music.
 
 **DARE**
-> DARE: Nigerian boy, 17, tall and slim, short low-cut black hair, dark brown skin, open friendly face, plain white round-neck T-shirt, dark navy jeans, black clogs, black backpack on both shoulders.
+> DARE: Nigerian boy, 17, tall and slim, short low-cut black hair, dark brown skin, open friendly face, plain white round-neck T-shirt, dark navy jeans, black clogs. No bag.
 
 **FAVOUR**
-> FAVOUR: Nigerian young woman, 19, medium brown skin, neat short cornrow braids, calm watchful eyes, loose cream T-shirt, knee-length blue denim skirt, white clogs, tan leather crossbody bag.
+> FAVOUR: Nigerian young woman, 19, medium brown skin, neat short cornrow braids, sharp impatient eyes, chin up, loose cream T-shirt, knee-length blue denim skirt, white clogs, a structured brown leather tote bag on her left shoulder with the end of a silver laptop standing out of the top.
 
 **BRIGHT**
 > BRIGHT: Nigerian boy, 18, average height, round face, small gap in his front teeth, low haircut, dark brown skin, faded green polo shirt buttoned to the neck, black trousers, brown sandals.
 
+**CHAIRMAN**
+> CHAIRMAN: Nigerian man, mid-twenties, medium height, clean-shaven, low haircut, dark brown skin, warm wide smile, spotless ironed pale-grey kaftan, two phones in one hand, leather sandals.
+
 **OFFICER**
 > OFFICER: Nigerian woman, about 50, reading glasses on a chain, navy blouse, wrapped hair, tired and exact, seated behind a wooden desk stacked with brown files.
 
-**Pictures to attach:** Dare from `docs/art/people/tobi.jpg`, Favour from `docs/art/people/amaka.jpg` (old file names, same people). Bright and the Officer need a picture first. Use:
+**Pictures to attach:** Dare from `docs/art/people/tobi.jpg`, Favour from `docs/art/people/amaka.jpg` (old file names, same people). Bright, Chairman and the Officer need a picture first. The pictures of Dare and Favour were made before the new bags: tell the generator to follow the words above for bags. Use:
 > Character sheet on plain grey: front, three-quarter, side and close-up of the face, even light, neutral expression. [paste the CHARACTER line]
 
 ---
@@ -45,7 +48,7 @@ Both end outside the gate, behind the lead's shoulder, exactly where play begins
 ## Dare's film
 
 ### Shot 3. Number 214 (8 s)
-> LOOK. DARE. Medium shot. He stands in the queue hugging a brown file, shifting from foot to foot. He pats his pockets, front, back, then his bag. He has no pen. He looks around, embarrassed, and half laughs. A hand comes in from behind him, holding out a blue biro.
+> LOOK. DARE. Medium shot. He stands in the queue hugging a brown file, shifting from foot to foot. He pats his pockets, front, then back. He has no pen. He looks around, embarrassed, and half laughs. A hand comes in from behind him, holding out a blue biro.
 
 - **Sound:** crowd. A photocopier somewhere.
 - **Voice (Dare):** "Abeg, who get biro?"
@@ -70,7 +73,7 @@ Both end outside the gate, behind the lead's shoulder, exactly where play begins
 > LOOK. OFFICER. Close-up. She runs a finger down a handwritten register. The finger stops. She frowns, goes back up a line, and comes down again. Slowly she takes off her glasses and looks straight ahead at the person in front of her.
 
 - **Sound:** the crowd fades until only the fan is left.
-- **Voice (Officer):** "Adeyemi. Damilare."
+- **Voice (Officer):** "Dare Adeyemi."
 - **Voice (Dare, off screen):** "Yes, ma."
 - **Voice (Officer):** "You have been cleared already. On Tuesday."
 
@@ -79,7 +82,7 @@ Both end outside the gate, behind the lead's shoulder, exactly where play begins
 
 - **Sound:** the file sliding. Nothing else.
 - **Voice (Dare):** "Ma… that one no be me."
-- **On screen [ADD IN EDIT]:** the name **ADEYEMI DAMILARE** on the form
+- **On screen [ADD IN EDIT]:** the name **ADEYEMI DARE** on the form
 - **Direction:** the collar is *green*, buttoned to the neck. Don't point it out.
 
 ### Shot 8. Then who are you (6 s)
@@ -92,51 +95,55 @@ Both end outside the gate, behind the lead's shoulder, exactly where play begins
 **CodeGallantX presents**
 - **Sound:** one stamp, very loud. Then the noise of the road outside.
 
-### Shot 9. Temporary (8 s)
-> LOOK, but outdoors in bright noon sun. DARE. He walks out from under a large blue arched gate towards the camera, holding a small slip of paper and a phone to his ear. Kekes and students pass behind him. He stops. He looks at the slip.
+### Shot 9. Somebody (8 s)
+> LOOK, but outdoors in bright noon sun. DARE and CHAIRMAN. DARE walks out from under a large blue arched gate towards the camera, lowering a phone from his ear. CHAIRMAN is leaning on the wall in the shade, watching his face. He straightens, smiles, and falls into step beside him. Kekes and students pass behind them.
 
 - **Sound:** kekes, horns, a hawker calling "Pure water!"
-- **Voice (Mummy, phone):** "Dare, have they cleared you?"
-- **Voice (Dare):** "…Yes, ma. They have cleared me."
-- **On screen [ADD IN EDIT]:** the slip: **TEMPORARY**
+- **Voice (Dare, into the phone):** "Yes, ma. They have cleared me."
+- **Voice (Chairman):** "Who send you?"
+- **Voice (Dare):** "Nobody."
+- **Voice (Chairman):** "Ah. Now somebody don send you."
+- **Direction:** he must be likeable. The player should be glad to meet him.
 
 ### Shot 10. The gate (8 s)
-Use `docs/art/frames/tobi-6-gate.jpg` as the **last frame**.
-> LOOK, outdoors, afternoon sun. DARE, seen from behind. He lowers the phone, puts the slip in his pocket and turns to face the blue arched university gate. Students walk past him into the campus. The camera moves slowly in behind his right shoulder and stops.
+Use `docs/art/frames/tobi-6-gate.jpg` as the **last frame**. It still shows the old bag, so ask me for a new one before you generate this shot.
+> LOOK, outdoors, afternoon sun. DARE, seen from behind. He looks at a small slip of paper, puts it in his pocket and turns to face the blue arched university gate. Students walk past him into the campus. The camera moves slowly in behind his right shoulder and stops.
 
 - **Voice (Dare, to himself):** "So who be me?"
+- **On screen [ADD IN EDIT]:** the slip, for one second: **TEMPORARY**
 - **On screen [ADD IN EDIT]:** the game's title, in the last 3 seconds
 
 ---
 ## Favour's film
 Shots 1 and 2, then:
 
-### Shot 3F. Rehearsal (8 s)
-> LOOK. FAVOUR. Medium shot. She stands very straight in the queue with a clear plastic folder, perfectly arranged. Her lips move: she is practising a speech under her breath. She touches the closed bag at her side, checking that something is still there. In the background, out of focus, a tall boy in a white T-shirt with a black backpack pats his pockets.
+### Shot 3F. No strolling (8 s)
+> LOOK. FAVOUR. The camera walks backwards in front of her as she comes down the side of the hall, fast, past the whole queue. A boy tries to slip into the line ahead of an old woman. FAVOUR doesn't slow down: she takes him by the sleeve, puts him back where he was, and takes her own place. In the background, out of focus, a tall boy in a white T-shirt pats his pockets.
 
-- **Voice (Favour, whispering):** "Good morning, ma. I have half. My father's pension… no. Good morning, ma. I have half."
+- **Voice (boy):** "Ah-ah! Who be this one?"
+- **Voice (Favour):** "Number two hundred and thirteen. You're two-forty."
 
 ### Shot 4F. At the table (8 s)
-> LOOK. FAVOUR and OFFICER. Side view across the desk. FAVOUR lays three neat sets of documents side by side. The OFFICER looks at the three sets, then at her, almost impressed. She opens a register and runs a finger down the page.
+> LOOK. FAVOUR and OFFICER. Side view across the desk. FAVOUR stays standing although there is a chair. She puts one file on the desk and keeps her hand flat on top of it. The OFFICER looks at the hand, then at her. FAVOUR lifts the hand. The OFFICER opens a register and runs a finger down the page.
 
-- **Voice (Officer):** "Three copies?"
-- **Voice (Favour):** "In case you lose two, ma."
+- **Voice (Officer):** "Sit down."
+- **Voice (Favour):** "I won't be long, ma."
 
 ### Shot 5F. In full (8 s)
-> LOOK. FAVOUR. Close-up. She takes a breath and begins to speak. She is interrupted and stops with her mouth slightly open. Her eyes move once to the side, thinking fast. She closes her mouth.
+> LOOK. FAVOUR. Close-up. She takes a breath and begins to speak, ready for a fight. She is interrupted and stops with her mouth slightly open. Her eyes narrow. She closes her mouth.
 
-- **Voice (Favour):** "Ma, please, about the school fees, I want to explain…"
-- **Voice (Officer, off screen):** "Explain what? You have paid. In full. Since August."
+- **Voice (Favour):** "About the fees. I have half. You'll get the rest in…"
+- **Voice (Officer, off screen):** "Why are you explaining? You have paid. In full."
 - **Sound:** the crowd fades. Only the fan.
 
 ### Shot 6F. The stamp comes down (6 s)
-> LOOK. Extreme close-up. A rubber stamp hangs in the air above a clean white form. It waits. Behind it, out of focus, a young woman's hand rests on a tan leather bag, and slowly closes the clasp. The stamp comes down.
+> LOOK. Extreme close-up. A rubber stamp hangs in the air above a clean white form. It waits. Behind it, out of focus, a young woman's hand holds a thick brown envelope, and slowly pushes it back down into a brown leather tote bag, beside a silver laptop. The stamp comes down.
 
 - **Voice (Favour):** "…Thank you, ma."
-- **Direction:** the choice of her whole story is the hand closing the bag.
+- **Direction:** the choice of her whole story is the envelope going back into the bag.
 
 ### Shot 7F. The next table (8 s)
-> LOOK. FAVOUR turns from the desk holding her stamped form and walks towards the camera. Behind her, at the next desk, a tall boy in a white T-shirt with a black backpack leans over an open file and shakes his head at an officer. FAVOUR looks back at him for a moment, then keeps walking.
+> LOOK. FAVOUR turns from the desk holding her stamped form and walks quickly towards the camera, not pleased. Behind her, at the next desk, a tall boy in a white T-shirt leans over an open file and shakes his head at an officer. FAVOUR looks back at him for a moment, then keeps walking.
 
 - **Voice (Dare, distant):** "Ma… that one no be me."
 - **Direction:** the only time the two films touch.
@@ -144,30 +151,32 @@ Shots 1 and 2, then:
 ### Black (4 s, made in the edit)
 **CodeGallantX presents**
 
-### Shot 8F. Did they take it (8 s)
-> LOOK, but outdoors in bright noon sun. FAVOUR stands in the shade beside a large blue arched gate, phone to her ear, watching the traffic. She looks down into her open bag: a thick brown envelope. She closes it quickly and looks up.
+### Shot 8F. No (8 s)
+> LOOK, but outdoors in bright noon sun. FAVOUR walks fast out of a large blue arched gate, phone to her ear. CHAIRMAN pushes himself off the wall, smiling, and starts to walk beside her. She says one word and doesn't look at him. He stops. She keeps going. He watches her, still smiling, interested.
 
-- **Voice (Mummy, phone):** "Somto, did they accept the half?"
-- **Voice (Favour):** "…Yes, Mummy. They accepted it."
+- **Voice (Favour, into the phone):** "They accepted it, Mummy. No. Don't tell Uncle anything."
+- **Voice (Chairman):** "Fine girl, you need somebody to…"
+- **Voice (Favour):** "No."
 
 ### Shot 9F. The gate (8 s)
-Use `docs/art/frames/amaka-6-gate.jpg` as the **last frame**.
-> LOOK, outdoors, afternoon sun. FAVOUR, seen from behind, faces the blue arched university gate. She squares her shoulders. Students walk past her into the campus. The camera moves slowly in behind her right shoulder and stops.
+Use `docs/art/frames/amaka-6-gate.jpg` as the **last frame**. It still shows the old bag, so ask me for a new one before you generate this shot.
+> LOOK, outdoors, afternoon sun. FAVOUR, seen from behind, faces the blue arched university gate. She shifts the tote bag higher on her shoulder. Students walk past her into the campus. The camera moves slowly in behind her right shoulder and stops.
 
-- **Voice (Favour, to herself):** "Nobody does anything for free. So who paid?"
+- **Voice (Favour, to herself):** "Nobody does anything for free. Who paid?"
 - **On screen [ADD IN EDIT]:** the game's title, in the last 3 seconds
 
 ---
 ## Voices to record
-Five people. Record each line three times, a hand's width from the phone, in a room with a mattress or curtains, one file per person.
+Record each line three times, a hand's width from the phone, in a room with a mattress or curtains, one file per person.
 
-| Voice | Lines | Note |
-|---|---|---|
-| **Dare** | 7 | Light and quick until shot 7, then small |
-| **Favour** | 6 | Never raises her voice |
-| **Officer** | 7, and two "Next." | Bored. The scene works because she isn't being dramatic |
-| **Bright** | 1 | Warm. He means it |
-| **Two mothers, one student in the queue** | 1 each | The mothers through a phone. They can double up with the others |
+| Voice | Note |
+|---|---|
+| **Dare** | Light and quick until shot 7, then small |
+| **Favour** | Fast and flat. Never raises her voice |
+| **Officer** | Bored. The scene works because she isn't being dramatic |
+| **Chairman** | A big brother's voice. Kind |
+| **Bright** | Warm. He means it |
+| **The boy who jumps the queue, one student in the queue** | They can double up with the others |
 
 ## Test first
-Make **Dare's shot 4** and **Favour's shot 6F** before anything else. If the smile and the hand work, the rest will.
+Make **Dare's shot 4** and **Favour's shot 6F** before anything else. If the smile and the envelope work, the rest will.
