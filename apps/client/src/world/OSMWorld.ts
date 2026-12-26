@@ -15,6 +15,7 @@ import { buildEastGate } from './EastGate';
 import { buildWestGate, type GateModel } from './WestGate';
 import { leafMaterial, plant } from './Trees';
 import { Ground } from './Ground';
+import { Surfaces } from './Surfaces';
 import { Foliage } from './Foliage';
 import { PROFILES, type GraphicsProfile } from '../render/Profiles';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -171,6 +172,8 @@ export class OSMWorld {
   roadMats: THREE.MeshStandardMaterial[] = [];
   roads = new RoadGraph();
   grid = new Grid(3);
+  /** what wheels and feet are on */
+  surfaces = new Surfaces(WORLD_HALF);
   spawn = new THREE.Vector3();
   places!: Places;
   streetLamps: THREE.Vector3[] = [];
@@ -248,6 +251,7 @@ export class OSMWorld {
     }
     onProgress('Planting trees…'); await this.buildVegetation();
     onProgress('Street lights…'); await this.buildStreetLights();
+    this.surfaces.read(this.group); this.surfaces.bare = (x, z) => this.ground.bare(x, z);
     this.pickSpawn();
   }
 
@@ -383,7 +387,7 @@ export class OSMWorld {
   private buildAreas(features: Feature[]) {
     const pitchMat = new THREE.MeshStandardMaterial({ color: 0x4f7d2e, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 });
     const concrete = new THREE.MeshStandardMaterial({ map: concreteTexture('#8d8a84'), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1 });
-    (concrete.map as THREE.Texture).repeat.set(1 / 6, 1 / 6);
+    (concrete.map as THREE.Texture).repeat.set(1 / 6, 1 / 6); concrete.name = 'surface:concrete';
     for (const f of features) {
       const kind = f.tags.leisure || f.tags.amenity || f.tags.landuse;
       let mat: THREE.Material | null = null;

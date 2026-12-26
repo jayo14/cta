@@ -51,6 +51,7 @@ export class Ground {
     focus: { value: new THREE.Vector2() }, reach: { value: 30 }, time: { value: 0 },
   };
 
+  private worn?: { data: Uint8Array; w: number; h: number };
   private material: THREE.MeshStandardMaterial;
   private relief: THREE.Texture | null = null;
   private simple = false;
@@ -103,10 +104,16 @@ export class Ground {
 
   /** Call once the map's occupancy is final. */
   setWear(at: WearSource['at']) {
-    const { data, w, h } = wearField({ half: this.half, at });
+    const { data, w, h } = (this.worn = wearField({ half: this.half, at }));
     const t = new THREE.DataTexture(data, w, h, THREE.RedFormat);
     t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
     this.uniforms.wearMap.value = t;
+  }
+
+  /** How bare the ground is at a point, 0 (lawn) to 1 (earth). */
+  bare(x: number, z: number) {
+    const f = this.worn, i = Math.floor((x + this.half.x) / CELL), j = Math.floor((z + this.half.z) / CELL);
+    return !f || i < 0 || j < 0 || i >= f.w || j >= f.h ? 0 : f.data[j * f.w + i] / 255;
   }
 
   /** One draw call of grass tufts on a wrapping grid around the camera. `count` 0 removes them. */
