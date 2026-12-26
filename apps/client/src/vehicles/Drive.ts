@@ -29,6 +29,8 @@ export class Drive {
   /** per wheel: where it touches (world) and on what */
   readonly patch: THREE.Vector3[]; readonly ground: Surface[];
   steer = 0;
+  /** the most the front wheels will turn at this speed (rad), which is what full steering asks for */
+  limit = 0.5;
   /** how far the tail points away from where it is going (rad, left positive); past about .2 it is a slide */
   tail = 0;
   /** centre of mass in the body's frame, and inertia about its axes */
@@ -36,7 +38,9 @@ export class Drive {
   private helm = 0; private gas = 0; private stop = 0; private hand = 0;
   /** rear tyres that let go bite again only after a moment; stability control stays off that long too */
   private loose = 0; private free = 0;
-  private readonly base: number; private readonly rearZ: number; private readonly still: number[]; private readonly own: boolean[]; private readonly drivenCount: number;
+  /** how fast the path itself is bending (rad/s), from last step's tyre forces */
+  private course = 0;
+  private readonly base: number; private readonly rearZ: number; private readonly frontZ: number; private readonly still: number[]; private readonly own: boolean[]; private readonly drivenCount: number;
   private readonly dir: THREE.Vector3[]; private readonly side: THREE.Vector3[]; private readonly arm: THREE.Vector3[];
   private readonly drive: Float64Array; private readonly brakes: Float64Array; private readonly touch: boolean[];
   private readonly muX: Float64Array; private readonly muY: Float64Array; private readonly slide: Float64Array;
@@ -48,7 +52,7 @@ export class Drive {
     this.patch = v(); this.dir = v(); this.side = v(); this.arm = v(); this.ground = w.map(() => 'asphalt' as Surface); this.touch = w.map(() => false);
     const front = Math.max(...zs), rear = Math.min(...zs); this.base = front - rear;
     // the centre sits where the axle loads balance, at its real height over the road
-    this.com.z = rear + this.base * h.front; this.rearZ = rear - this.com.z;
+    this.com.z = rear + this.base * h.front; this.rearZ = rear - this.com.z; this.frontZ = front - this.com.z;
     // road vehicles resist turning about as much as if half their weight sat over each axle; rolling, like a box their size
     const [hx, hy] = spec.half, turn = h.mass * (front - this.com.z) * (this.com.z - rear);
     this.inertia.set(turn * 0.95, turn, (h.mass / 3) * (hy * hy + hx * hx) * 1.2);
@@ -71,10 +75,9 @@ export class Drive {
     const along = V.z, speed = Math.hypot(V.x, V.z);
 
     // ---- pedals: feet take a moment; pressing the brake at a standstill reverses, as in most driving games
-    let gas = inp.throttle, stop = 0, back = false;
-    if (inp.throttle > 0 && along < -0.6) { stop = inp.throttle; gas = 0; back = true; }
-    else if (inp.brake > 0 && along > 0.6) stop = inp.brake;
-    else if (inp.brake > 0 && !inp.throttle) { gas = inp.brake; back = true; }
+    let gas = 0, stop = 0, back = this.train.gear < 0;
+    if (inp.throttle > 0) { back = false; if (along < -0.6) stop = inp.throttle; else gas = inp.throttle; }
+    else if (inp.brake > 0) { if (along > 0.6) stop = inp.brake; else { gas = inp.brake; back = true; } }
     if (!inp.throttle && !inp.brake && speed < 0.6) stop = 0.4;
     const top = back ? h.backing : h.governor, cut = top ? clamp((top - Math.abs(along)) / 0.6, 0, 1) : 1;
     this.gas += clamp(gas - this.gas, -8 * dt, 6 * dt); this.stop += clamp(stop - this.stop, -10 * dt, 7 * dt);
@@ -103,12 +106,18 @@ export class Drive {
     this.tail = speed > 1.5 ? Math.atan2(V.x + W.y * this.rearZ, Math.max(Math.abs(along), 1.5)) : 0;
     const bend = Math.atan((most * this.base) / Math.max(speed * speed, 0.01)) + hold * lerp(1, 0.7, clamp((speed - 14) / 30, 0, 1));
     const tilt = clamp((Math.abs(UP.x) - 0.13) / 0.1, 0, 0.85); // three wheels: ease off when the inside one lifts
-    const limit = Math.min(h.lock, bend * (1 + 0.35 * this.hand)) * (h.drift ? 1 : 1 - tilt);
+    const limit = this.limit = Math.min(h.lock, bend * (1 + 0.35 * this.hand)) * (h.drift ? 1 : 1 - tilt);
     this.helm += clamp(inp.steer - this.helm, -dt * (inp.steer === 0 ? 7 : 5), dt * (inp.steer === 0 ? 7 : 5));
-    const out = Math.abs(this.tail) - hold * 1.15, into = inp.steer * this.tail < 0;
-    // steering into a slide holds it near 40 degrees; letting go or steering out of it catches it
-    const follow = along > 3 && out > 0 ? Math.sign(this.tail) * out * (into ? lerp(0.5, 1.15, clamp((Math.abs(this.tail) - 0.5) / 0.4, 0, 1)) : 1) : 0;
-    const aim = clamp(this.helm * limit + follow, -h.lock, h.lock), swing = 5.5 * dt;
+    // In a slide the hands steer by where the front axle is heading, and lead or lag that by up to one tyre's worth of grip to
+    // bring the nose round at the rate that suits the angle wanted: steering into the slide holds it, letting go straightens up,
+    // steering the other way catches it. The handbrake asks for a wider angle, which is what makes a handbrake turn.
+    const out = Math.abs(this.tail) - hold * 1.15, into = inp.steer * this.tail < 0, widest = h.drift ? 0.45 + (0.5 + 0.6 * this.hand) * h.drift : 0;
+    let aim = this.helm * limit;
+    if (along > 3 && out > 0) {
+      const heading = Math.atan2(V.x + W.y * this.frontZ, Math.max(along, 1.5)), want = this.course + 3.4 * (this.tail + this.helm * widest);
+      aim += (heading + clamp((want - W.y) * 0.3, -hold * 1.3, hold * 1.3) - aim) * Math.min(1, out / 0.12);
+    }
+    aim = clamp(aim, -h.lock, h.lock); const swing = 5.5 * dt;
     this.steer += clamp(aim - this.steer, -swing, swing);
 
     // ---- a tail that lets go
@@ -121,8 +130,10 @@ export class Drive {
     // ---- engine to the driven wheels
     let turning = 0; for (let i = 0; i < n; i++) if (this.own[i]) turning += this.omega[i] / this.drivenCount;
     const radius = s.wheels[n - 1].radius, declutch = this.stop > 0.3 || (this.hand > 0.5 && !gas && h.driven !== 'front');
-    let torque = this.train.step(dt, declutch ? 0 : this.gas, turning, along / radius, back);
+    let torque = this.train.step(dt, declutch ? 0 : this.gas, turning, along / radius, back, this.hand > 0.2 || Math.abs(this.tail) > 0.3);
     if (declutch) torque = 0; else if (torque > 0 !== back) torque *= cut;
+    // with the engine at the back, a driver feathers the gas as the tail goes wide: full power there only spins it round
+    if (h.driven !== 'front' && along > 3) torque *= 1 - 0.85 * clamp((Math.abs(this.tail) - widest * 0.8) / 0.3, 0, 1);
     const flywheel = (this.train.inertia / this.drivenCount) * (declutch || this.train.shifting > 0 || turning * radius < 3 ? 0.12 : 1);
     const want = (along * Math.tan(this.steer)) / this.base, spinning = W.y - clamp(want, -most / Math.max(speed, 1), most / Math.max(speed, 1));
     // stability control: turning faster than the wheels ask, or the tail stepping out
@@ -145,7 +156,7 @@ export class Drive {
     }
 
     // ---- tyres, in small steps so grip answers to the slip it causes
-    const dh = dt / SUB;
+    const dh = dt / SUB; let bent = 0;
     for (let k = 0; k < SUB; k++) {
       push.set(0, 0, 0); twist.set(0, 0, 0);
       for (let i = 0; i < n; i++) {
@@ -160,9 +171,12 @@ export class Drive {
         this.omega[i] = wheelOut.omega; this.slip[i] = wheelOut.slip; this.rub[i] = Math.hypot(wheelOut.omega * wd.radius - wheel.along, wheel.across);
         F.copy(f).multiplyScalar(wheelOut.fx).addScaledVector(l, wheelOut.fy); push.add(F); twist.add(S.crossVectors(p, F));
       }
+      bent += (V.z * push.x - V.x * push.z) / (m * SUB * Math.max(V.x * V.x + V.z * V.z, 4));
       V.addScaledVector(push, dh / m);
       W.x += (twist.x / I.x) * dh; W.y += (twist.y / I.y) * dh; W.z += (twist.z / I.z) * dh;
     }
+
+    this.course = bent;
 
     // ---- air, a hand to stay level, and some say in the air after a jump
     const v = V.length(); V.multiplyScalar(1 - Math.min(1, ((0.5 * AIR * h.cda * v) / m) * dt));
@@ -179,7 +193,7 @@ export class Drive {
   }
 
   /** After being picked up and set down: wheels stopped, straight ahead. */
-  settle() { this.omega.fill(0); this.slip.fill(0); this.rub.fill(0); this.skid.fill(0); this.steer = this.helm = this.gas = this.stop = this.loose = this.free = this.tail = 0; }
+  settle() { this.omega.fill(0); this.slip.fill(0); this.rub.fill(0); this.skid.fill(0); this.steer = this.helm = this.gas = this.stop = this.loose = this.free = this.tail = this.course = 0; }
   /** Rolling along already, as traffic placed on the road is. */
   roll(speed: number) { this.spec.wheels.forEach((w, i) => (this.omega[i] = speed / w.radius)); }
 }

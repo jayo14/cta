@@ -155,7 +155,6 @@ export class Vehicle {
   private was = new THREE.Vector3(); private wasTurned = new THREE.Quaternion(); private stepped = false;
   /** Largest change of velocity in the last step (m/s), for crash detection */
   impact = 0;
-  private hit = 0;
   upsideDownTime = 0;
   id: number;
   static nextId = 1;
@@ -255,7 +254,7 @@ export class Vehicle {
     if (this.body.isSleeping() && !this.driver) return;
 
     // what the last step did to its speed beyond its own tyres: a crash
-    this.impact = _p.set(v.x, v.y, v.z).distanceTo(this.lastVel); this.hit = Math.max(this.hit, this.impact);
+    this.impact = _p.set(v.x, v.y, v.z).distanceTo(this.lastVel);
     if (this.impact > 4) this.damage((this.impact - 4) * 25);
 
     this.ctrl.updateVehicle(dt, undefined, groups(L.VEHICLE, L.WORLD | L.VEHICLE | L.PROP), (c) => c.parent() !== this.body);
@@ -264,9 +263,6 @@ export class Vehicle {
 
     this.upsideDownTime = _p.set(0, 1, 0).applyQuaternion(this.wasTurned).y < 0.2 ? this.upsideDownTime + dt : 0;
   }
-
-  /** Hardest knock since last asked (m/s); reading it clears it. */
-  takeHit() { const h = this.hit; this.hit = 0; return h; }
 
   get grounded() { return this.spec.wheels.some((_, i) => this.ctrl.wheelIsInContact(i)); }
 
