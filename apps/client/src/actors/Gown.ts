@@ -39,6 +39,10 @@ function bodies(root: THREE.Object3D, model: THREE.Object3D, map: SlotMap): Body
 interface Slice { x: number; f: number; b: number }
 const isArm = (s: Slot | null) => !!s && /^(upperarm|forearm|hand)/.test(s);
 
+function slicer(all: Body[]) {
+  const memo = new Map<number, Slice | null>();
+  return (y: number) => { const k = Math.round(y * 200); let s = memo.get(k); if (s === undefined) memo.set(k, (s = slice(all, k / 200))); return s; };
+}
 function slice(all: Body[], y: number): Slice | null {
   let x = 0, f = -9, b = 9;
   for (const { pos, slot, tri } of all) for (let i = 0; i < tri.length; i += 3) {
@@ -71,9 +75,9 @@ function cut(all: Body[], at: (s: Slot) => THREE.Vector3, seated: boolean) {
   };
   // ---- body of the gown, ring by ring from the neck to the hem
   const chest = arm.y - 0.1 * tall / 1.75, ys = [top, top - 0.022, top - 0.05, arm.y + 0.03, arm.y, arm.y - 0.05, chest, (chest + hips.y) / 2 + 0.08, (chest + hips.y) / 2 - 0.02, hips.y + 0.03, hips.y - 0.07, hips.y - 0.17, (hips.y + knee.y) / 2 - 0.06, knee.y + 0.05, knee.y - 0.05, (knee.y + hem) / 2, hem];
-  let last: Slice = { x: 0, f: -9, b: 9 }; const rows: number[] = [];
+  let last: Slice = { x: 0, f: -9, b: 9 }; const rows: number[] = [], body = slicer(all);
   ys.forEach((y, j) => {
-    const s = slice(all, y) ?? last, low = smooth(hips.y + 0.05, hem, y), hang = y < chest + 0.02, ease = j < 2 ? 0.012 : j < 4 ? 0.016 : 0.03;
+    const s = body(y) ?? last, low = smooth(hips.y + 0.05, hem, y), hang = y < chest + 0.02, ease = j < 2 ? 0.012 : j < 4 ? 0.016 : 0.03;
     // cloth falls straight from its widest point; it never goes back in
     const r: Slice = { x: s.x + ease + low * 0.055, f: s.f + ease + low * 0.06, b: s.b - ease - low * 0.085 };
     if (hang) { r.x = Math.max(r.x, last.x - 0.004); r.f = Math.max(r.f, last.f - 0.006); r.b = Math.min(r.b, last.b + 0.006); }
@@ -85,7 +89,8 @@ function cut(all: Body[], at: (s: Slot) => THREE.Vector3, seated: boolean) {
       // folds, deeper towards the hem and none across the shoulders
       const fold = 1 + (0.012 * smooth(arm.y, chest - 0.1, y) + 0.05 * low) * (Math.sin(a * 9 + 0.7) + 0.5 * Math.sin(a * 14 + 2.1));
       const front = Math.max(0, 1 - Math.abs(a - Math.PI) / 0.62), v = V(bx * r.x * fold, y, zc + bz * zr * fold);
-      v.y = Math.min(y, top - front * 0.15 * (tall / 1.75) - j * 0.012); // the neck opens in a V
+      v.y = Math.min(y, top - front * 0.125 * (tall / 1.75) - j * 0.012); // the neck opens in a V, and its edge lies on the chest
+      if (v.y < y - 0.004) { const c2 = body(v.y); if (c2) v.z = Math.max(v.z, (c2.f + c2.b) / 2 + bz * ((c2.f - c2.b) / 2 + 0.02 + 0.012 * front)); }
       const w: [Slot, number][] = [];
       if (y > hips.y - 0.02) {
         const side = smooth(arm.x * 0.55, arm.x * 0.95, Math.abs(v.x)) * smooth(chest - 0.02, arm.y, y) * 0.6, S = v.x > 0 ? 'shoulderL' : 'shoulderR';
