@@ -2,8 +2,9 @@ import type { OSMWorld } from '../world/OSMWorld';
 import { WORLD_HALF } from '../world/OSMWorld';
 
 /**
- * DOM heads-up display. Hierarchy, most important first: the road and the player, then the radar and the
- * vehicle readout, then the status panel (money, wanted level, clock). Prompts appear only when they apply;
+ * DOM heads-up display. Hierarchy, most important first: the road and the player, then the radar, then the
+ * status panel (money, wanted level, clock). A vehicle's name comes up for a moment on getting in; its speed is
+ * on its own dashboard, never on the screen. Prompts appear only when they apply;
  * the full control list lives on a screen (F1), not on the play field.
  */
 type Blip = { x: number; z: number; color: string; size?: number };
@@ -32,6 +33,8 @@ export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
 const HINT_MS = 9000;
 /** How long the area name stays on screen after entering an area (ms). */
 const ZONE_MS = 3800;
+/** How long a vehicle's name stays on screen after getting in (ms). */
+export const RIDE_MS = 3000;
 
 /** the weather in the status panel, drawn like the weapon icons */
 const CLOUD = '<path d="M5.2 12.6h7.4a2.7 2.7 0 0 0 .4-5.4A4 4 0 0 0 5.3 6.3a3.2 3.2 0 0 0-.1 6.3z" fill="currentColor"/>', RAYS = '<path d="M9 1.6v1.9M9 14.5v1.9M1.6 9h1.9M14.5 9h1.9M3.8 3.8l1.3 1.3M12.9 12.9l1.3 1.3M3.8 14.2l1.3-1.3M12.9 5.1l1.3-1.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>';
@@ -109,7 +112,7 @@ export class HUD {
         <canvas id="minimap" width="440" height="440"></canvas>
         <div class="bars"><div id="hp"><i></i></div><div id="sapa"><i></i></div><div id="stam"><i></i></div></div>
       </div>
-      <div class="vehicle" id="vehicle"><div id="speedo"></div><div id="revs"><b></b><span><i></i></span></div><div id="vname"></div><div id="vhealth"><i></i></div></div>
+      <div id="ride"><b></b><span></span></div>
       <div id="prompt"></div>
       <div id="subtitle"></div>
       <div id="mcard"></div>
@@ -134,7 +137,7 @@ export class HUD {
         <div class="pnote" id="pnote"></div></div>`;
     document.body.appendChild(this.root);
     const fade = document.createElement('div'); fade.id = 'fade'; document.body.appendChild(fade);
-    for (const id of ['money', 'stars', 'time', 'date', 'sky', 'skyword', 'skyicon', 'skytemp', 'loc', 'speedo', 'revs', 'vname', 'vhealth', 'vehicle', 'prompt', 'banner', 'feed', 'controls', 'hint', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote',
+    for (const id of ['money', 'stars', 'time', 'date', 'sky', 'skyword', 'skyicon', 'skytemp', 'loc', 'ride', 'prompt', 'banner', 'feed', 'controls', 'hint', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote',
       'weapon', 'ammo', 'crosshair', 'objective', 'subtitle', 'mcard', 'phone', 'pname', 'pstatus', 'pavatar', 'pbtns', 'pclock', 'bigmap', 'rmenu', 'rhead', 'rsub', 'rcount', 'ritems', 'rdesc', 'wicon', 'wwheel', 'wring', 'wname'])
       this.el[id] = this.root.querySelector('#' + id)!;
     this.el.fade = fade;
@@ -322,8 +325,8 @@ export class HUD {
 
   update(s: {
     money: number; stars: number; flashing: boolean; time: string; date: string; sky: { icon: string; word: string; temp: number }; location: string; health: number; sapa: number; stamina: number;
-    /** gear as the driver reads it (R, N, 1 upwards) and revs as a share of the limit */
-    vehicle?: { name: string; kmh: number; health: number; gear: string; revs: number }; locked: boolean;
+    /** what the player is driving; null on foot */
+    vehicle: { id: number; name: string; type: string } | null; locked: boolean;
     weapon?: { id: string; name: string; mag: number; reserve: number; aiming: boolean; reloading: boolean; show: boolean };
     reticle?: { gun: boolean; onPerson: boolean; kick: number };
   }) {
@@ -350,14 +353,7 @@ export class HUD {
     (this.el.hp.firstElementChild as HTMLElement).style.width = s.health + '%';
     (this.el.sapa.firstElementChild as HTMLElement).style.width = s.sapa * 100 + '%';
     (this.el.stam.firstElementChild as HTMLElement).style.width = s.stamina * 100 + '%';
-    if (s.vehicle) {
-      this.el.vehicle.style.display = 'flex';
-      this.el.speedo.innerHTML = `${Math.round(s.vehicle.kmh)}<small>km/h</small>`;
-      this.el.vname.textContent = s.vehicle.name;
-      this.el.revs.firstElementChild!.textContent = s.vehicle.gear;
-      const bar = this.el.revs.lastElementChild!.firstElementChild as HTMLElement; bar.style.width = Math.min(100, s.vehicle.revs * 100) + '%'; bar.classList.toggle('red', s.vehicle.revs > 0.9);
-      (this.el.vhealth.firstElementChild as HTMLElement).style.width = s.vehicle.health * 100 + '%';
-    } else { this.el.vehicle.style.display = 'none'; }
+    this.updateRide(s.vehicle);
     this.el.clicktoplay.style.display = s.locked || this.paused ? 'none' : 'block';
     this.el.controls.style.display = this.helpVisible ? 'flex' : 'none';
   }
@@ -383,6 +379,17 @@ export class HUD {
     this.el.loc.textContent = name;
     this.el.loc.classList.add('on');
     this.zoneT = setTimeout(() => this.el.loc.classList.remove('on'), ZONE_MS);
+  }
+
+  /** The name of the vehicle just entered, for three seconds. */
+  private lastRide = 0;
+  private rideT?: ReturnType<typeof setTimeout>;
+  private updateRide(v: { id: number; name: string; type: string } | null) {
+    if ((v?.id ?? 0) === this.lastRide) return;
+    this.lastRide = v?.id ?? 0; clearTimeout(this.rideT);
+    this.el.ride.classList.toggle('on', !!v); if (!v) return;
+    this.el.ride.firstElementChild!.textContent = v.name; this.el.ride.lastElementChild!.textContent = v.type === v.name ? '' : v.type;
+    this.rideT = setTimeout(() => this.el.ride.classList.remove('on'), RIDE_MS);
   }
 
   /** Weapon wheel (hold Tab); null hides it. */

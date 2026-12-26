@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { L, Physics, RAPIER, groups } from '../physics/Physics';
 import { SPECS, Vehicle } from '../vehicles/Vehicle';
 import { Player } from '../actors/Player';
+import hud from '../ui/HUD.ts?raw';
 
 /** somebody with no model: remembers where they were put and which clip they were given */
 const dummy = () => ({ root: new THREE.Group(), map: {}, yaw: 0, currentName: '', progress: 1, seated: undefined, ragdoll: {}, update() {}, unseat() {}, play(name: string) { this.currentName = name; } });
@@ -22,5 +23,10 @@ describe('getting into a vehicle', () => {
       expect(who.root.position.x, kind).toBeCloseTo(SPECS[kind].seat.x); expect(who.root.position.z, kind).toBeCloseTo(SPECS[kind].seat.z);
       player.exitVehicle(new THREE.Scene() as any); v.dispose();
     }
+  });
+  it('shows a name for every vehicle and no speed', () => {
+    for (const s of Object.values(SPECS)) { expect(s.name.length, s.kind).toBeGreaterThan(2); expect(s.type.length, s.kind).toBeGreaterThan(2); }
+    expect(new Set(Object.values(SPECS).map((s) => s.name)).size).toBe(Object.keys(SPECS).length);
+    expect(hud).not.toMatch(/km\/h|kmh|speedo/i); expect(hud).toMatch(/RIDE_MS = 3000/);
   });
 });

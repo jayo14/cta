@@ -1845,8 +1845,7 @@ export class Game {
         show: p.aiming || this.weaponShowT > 0 || this.wheelOpen } : undefined,
       reticle: p.onFoot && !p.aboard && this.flow === 'play' && !this.roomMenu && !this.wheelOpen // for people on their feet: never in or on a vehicle
         ? { gun: p.aiming, onPerson: (this.frames & 3) === 0 ? (this.aimOnPerson = this.personUnderDot()) : this.aimOnPerson, kick: this.shotKick } : undefined,
-      vehicle: veh ? { name: veh.spec.label, kmh: Math.abs(veh.speed) * 3.6, health: veh.health / 1000, revs: veh.drive.train.rpm / veh.drive.train.engine.limit,
-        gear: veh.drive.train.gear < 0 ? 'R' : Math.abs(veh.speed) < 0.3 && !veh.input.throttle ? 'N' : String(veh.drive.train.gear) } : undefined,
+      vehicle: veh && { id: veh.id, name: veh.spec.name, type: veh.spec.type },
     });
   }
 }

@@ -17,6 +17,8 @@ export type VehicleKind = 'keke' | CarId | 'danfo';
 interface WheelDef { x: number; z: number; radius: number; steer: boolean; rear: boolean }
 export interface VehicleSpec {
   kind: VehicleKind; label: string;
+  /** what comes up on the screen on getting in: its name, and what sort of vehicle it is */
+  name: string; type: string;
   half: [number, number, number];       // chassis collider half-extents
   /** upper body collider: half-extents, then its centre's height and z; by default a saloon's cabin */
   cabin?: [number, number, number, number, number];
@@ -37,7 +39,7 @@ export const KEKE_BENCH = { rear_left: new THREE.Vector3(0.325, 0.33, -0.45), re
 export const SPECS: Record<VehicleKind, VehicleSpec> = {
   // TVS King: 1.990 m wheelbase, 1.150 m rear track, 4.00-8 tyres, 347 kg empty; the weight sits towards the engine at the back
   keke: {
-    kind: 'keke', label: 'Keke', half: [0.62, 0.32, 1.28],
+    kind: 'keke', label: 'Keke', name: 'Keke Marwa', type: 'Tricycle', half: [0.62, 0.32, 1.28],
     wheels: [
       { x: 0, z: 1.195, radius: 0.205, steer: true, rear: false },
       { x: 0.575, z: -0.795, radius: 0.205, steer: false, rear: true },
@@ -53,7 +55,7 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     passengerFit: (n) => ({ feet: new THREE.Vector3(0.085, -0.128, -0.13), pitch: n === 1 ? 0.03 : -0.21, roof: 1.21, splay: 0.03, onKnees: true }),
   },
   saloon: {
-    kind: 'saloon', label: 'Saloon car', half: [0.88, 0.32, 2.25],
+    kind: 'saloon', label: 'Saloon car', name: 'Big Daddy', type: 'Saloon', half: [0.88, 0.32, 2.25],
     wheels: [
       { x: 0.78, z: 1.36, radius: 0.325, steer: true, rear: false },
       { x: -0.78, z: 1.36, radius: 0.325, steer: true, rear: false },
@@ -67,7 +69,7 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
   },
   // Highlander 2004-07: 2.715 m wheelbase, 225/70R16 tyres, about 1,700 kg
   suv: {
-    kind: 'suv', label: 'SUV', half: [0.9, 0.36, 2.28],
+    kind: 'suv', label: 'SUV', name: 'Mainlander', type: 'SUV', half: [0.9, 0.36, 2.28],
     wheels: [
       { x: 0.785, z: 1.3575, radius: 0.361, steer: true, rear: false },
       { x: -0.785, z: 1.3575, radius: 0.361, steer: true, rear: false },
@@ -81,7 +83,7 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
   },
   // Highlander 2008-10: 2.790 m wheelbase, wider track, 245/65R17 tyres, about 1,800 kg
   suv08: {
-    kind: 'suv08', label: 'SUV', half: [0.93, 0.37, 2.36],
+    kind: 'suv08', label: 'SUV', name: 'Mainlander II', type: 'SUV', half: [0.93, 0.37, 2.36],
     wheels: [
       { x: 0.814, z: 1.395, radius: 0.362, steer: true, rear: false },
       { x: -0.814, z: 1.395, radius: 0.362, steer: true, rear: false },
@@ -95,7 +97,7 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
   },
   // Korope: a Suzuki Every van, 2.350 m wheelbase, 1.290 m track, 145R12 tyres, 660 cc and about 830 kg: light, narrow and tall
   korope: {
-    kind: 'korope', label: 'Korope', half: [0.7, 0.34, 1.7], cabin: [0.62, 0.48, 1.3, 0.76, -0.4],
+    kind: 'korope', label: 'Korope', name: 'Korope', type: 'Minibus shuttle', half: [0.7, 0.34, 1.7], cabin: [0.62, 0.48, 1.3, 0.76, -0.4],
     wheels: [
       { x: 0.645, z: 1.175, radius: 0.262, steer: true, rear: false },
       { x: -0.645, z: 1.175, radius: 0.262, steer: true, rear: false },
@@ -108,7 +110,7 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
     passengerSeats: [new THREE.Vector3(-0.33, 0.22, 0.47), new THREE.Vector3(0.33, 0.35, -0.68), new THREE.Vector3(-0.33, 0.35, -0.68)],
   },
   danfo: {
-    kind: 'danfo', label: 'Danfo', half: [1.0, 0.55, 2.6],
+    kind: 'danfo', label: 'Danfo', name: 'Danfo', type: 'Commercial bus', half: [1.0, 0.55, 2.6],
     wheels: [
       { x: 0.86, z: 1.75, radius: 0.38, steer: true, rear: false },
       { x: -0.86, z: 1.75, radius: 0.38, steer: true, rear: false },
@@ -159,7 +161,6 @@ export class Vehicle {
   id: number;
   static nextId = 1;
   wheelbase: number;
-  smoke?: THREE.Points;
 
   constructor(private physics: Physics, kind: VehicleKind, pos: THREE.Vector3, yaw: number, color?: number, plate = Math.floor(Math.random() * PLATES)) {
     this.id = Vehicle.nextId++;
