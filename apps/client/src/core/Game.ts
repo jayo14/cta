@@ -8,6 +8,7 @@ import { ExamScene, LectureScene, type HallStage } from './HallScenes';
 import { LectureHall } from '../world/LectureHall';
 import { SchoolUI } from '../ui/School';
 import { ShotFX } from '../render/ShotFX';
+import { TyreFX } from '../render/TyreFX';
 import { PlaceEditor } from '../ui/PlaceEditor';
 import { PerfOverlay, FrameStats } from '../ui/PerfOverlay';
 import { PROFILES } from '../render/Profiles';
@@ -158,6 +159,7 @@ export class Game {
     this.player.onShoot = () => this.playerShoot();
     this.scene.add(this.player.gun);
     this.fx = new ShotFX(this.scene);
+    this.tyres = new TyreFX(this.scene);
     road.at = (x, z) => this.world.surfaces.at(x, z);
   }
 
@@ -214,6 +216,7 @@ export class Game {
   private routeFrom = { x: 0, z: 0 };
   mapOpen = false;
   private fx!: ShotFX;
+  private tyres!: TyreFX;
   private timers: { t: number; fn: () => void }[] = [];
   private stealTarget: Vehicle | null = null;
   /** developer overlay (F3 / ?dev) and the stats behind it */
@@ -1573,7 +1576,8 @@ export class Game {
     this.simStats.push(performance.now() - simT0);
     if (this.bench) this.updateBench(dt);
     const p = this.player;
-    for (const v of this.vehicles) { v.lightsOn = this.env.daylight < 0.45 && (!!v.driver); v.render(); }
+    for (const v of this.vehicles) { v.lightsOn = this.env.daylight < 0.45 && (!!v.driver); v.render(this.physics.alpha); }
+    this.tyres.update(dt, this.vehicles, this.cam.camera.position, 0.05 + 0.95 * this.env.daylight, road.wet);
 
     const veh = p.state === 'driving' ? p.vehicle : null;
     if (veh) {
