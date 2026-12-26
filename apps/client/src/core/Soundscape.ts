@@ -13,18 +13,29 @@ export function dayAmount(hour: number) {
   return Math.min(up, down);
 }
 
-export interface MixInput { hour: number; crowd: number; genDist: number; /** in a hall full of people, 0..1 each; nothing of the outside is heard */ inside?: { claps: number; murmur: number } | null }
-export interface Mix { bed: number; birds: number; crickets: number; crowd: number; generator: number; claps: number }
+export interface MixInput {
+  hour: number; crowd: number; genDist: number;
+  /** in a hall full of people, 0..1 each; nothing of the outside is heard */
+  inside?: { claps: number; murmur: number } | null;
+  /** the weather, 0..1 each (gameplay/Weather.ts) */
+  rain?: number; wind?: number; wet?: number;
+  /** how much of a roof is overhead: 1 in a room, less in a vehicle */
+  roof?: number;
+}
+export interface Mix { bed: number; birds: number; crickets: number; crowd: number; generator: number; claps: number; /** rain: the hiss of all of it, single drops near by, and drumming on the roof */ wash: number; drops: number; zinc: number; wind: number; frogs: number }
 
 /** Target gains for each layer (pure, so it can be tested). */
-export function soundscapeMix({ hour, crowd, genDist, inside }: MixInput): Mix {
-  if (inside) return { bed: 0, birds: 0, crickets: 0, generator: 0, crowd: inside.murmur * 0.3 * (1 - 0.7 * inside.claps), claps: inside.claps * 0.8 };
-  const day = dayAmount(hour);
+export function soundscapeMix({ hour, crowd, genDist, inside, rain = 0, wind = 0, wet = 0, roof = 0 }: MixInput): Mix {
+  const none = { wash: 0, drops: 0, zinc: 0, wind: 0, frogs: 0 };
+  if (inside) return { ...none, bed: 0, birds: 0, crickets: 0, generator: 0, crowd: inside.murmur * 0.3 * (1 - 0.7 * inside.claps), claps: inside.claps * 0.8 };
+  const day = dayAmount(hour), dry = Math.max(0, 1 - rain * 3);
   return {
-    bed: 0.12 + 0.18 * day,
-    birds: day * (hour < 9.5 ? 1 : 0.45), // dawn chorus, quieter later
-    crickets: (1 - day) * 0.55,
-    crowd: Math.min(1, crowd / 12) * 0.5,
+    wash: rain ** 0.75 * (1 - 0.55 * roof), drops: Math.min(1, rain * 2.2) * (1 - roof) * 0.8, zinc: rain ** 0.7 * roof, wind: Math.max(0, wind - 0.25) ** 1.4 * (1 - 0.5 * roof),
+    frogs: (1 - day) * Math.max(0, wet - rain * 2.5) * (1 - 0.6 * roof), // the first dry hour after rain at night belongs to them
+    bed: (0.12 + 0.18 * day) * (0.35 + 0.65 * dry),
+    birds: day * (hour < 9.5 ? 1 : 0.45) * dry, // dawn chorus, quieter later
+    crickets: (1 - day) * 0.55 * dry,
+    crowd: Math.min(1, crowd / 12) * 0.5 * (0.4 + 0.6 * dry),
     // inverse-distance falloff, inaudible beyond ~45 m
     generator: genDist > 45 ? 0 : Math.min(1, 4 / Math.max(genDist, 4)) * (1 - genDist / 45) * 0.6,
     claps: 0,
@@ -52,7 +63,66 @@ export function applause(rate: number, seconds: number, hands: number, rnd: () =
   return [L, R];
 }
 
-function noiseBuffer(ctx: AudioContext, seconds: number, brown = false) {
+/**
+ * Rain as a loop whose end runs into its start, made of single drops: on the ground each is a short falling
+ * blip, on a zinc roof each makes the sheet ring for a moment.
+ */
+export function patter(rate: number, seconds: number, perSecond: number, zinc: boolean, rnd: () => number = Math.random): [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>] {
+  const n = Math.floor(rate * seconds), L = new Float32Array(n), R = new Float32Array(n);
+  for (let k = 0; k < perSecond * seconds; k++) {
+    const at = Math.floor(rnd() * n), loud = 0.05 + 0.95 * rnd() ** (zinc ? 3 : 5), pan = rnd(), gl = loud * Math.cos((pan * Math.PI) / 2), gr = loud * Math.sin((pan * Math.PI) / 2);
+    const f = zinc ? 420 + 3300 * rnd() ** 1.7 : 1700 + 4600 * rnd(), ring = zinc ? 0.007 + 0.02 * rnd() : 0.0022 + 0.003 * rnd(), len = Math.floor(rate * ring * 5); let phase = rnd() * 6.28;
+    for (let i = 0; i < len; i++) {
+      const t = i / rate, bend = zinc ? 1 : 1 - 0.45 * (i / len); phase += (2 * Math.PI * f * bend) / rate;
+      const y = (Math.sin(phase) + (zinc ? 0.6 * Math.sin(phase * 2.76) + (i < rate * 0.0015 ? (rnd() * 2 - 1) * 1.6 : 0) : 0)) * Math.exp(-t / ring) * Math.min(1, i / (rate * 0.0004)), j = (at + i) % n;
+      L[j] += y * gl; R[j] += y * gr;
+    }
+  }
+  let top = 1e-6; for (let i = 0; i < n; i++) top = Math.max(top, Math.abs(L[i]), Math.abs(R[i]));
+  for (let i = 0; i < n; i++) { L[i] /= top; R[i] /= top; }
+  return [L, R];
+}
+
+const SOUND = 343;
+/**
+ * Thunder as the lightning itself makes it: every piece of the channel cracks at the same moment with a short
+ * N-shaped wave, and each crack arrives when its own distance lets it. Pieces that lie equally far away come in
+ * together as a clap; a channel that leads away rolls on for as long as it is deep. (The model is Ribner and
+ * Roy's of 1982, as J. Dunkin sets it out in "Digital Simulation of Thunder from Three-Dimensional Lightning".)
+ * Air swallows the high notes on the way, so far thunder only rumbles.
+ *
+ * `at` holds x, y, z of the channel's points in turn, in metres from the listener. `wait` is seconds from flash to sound.
+ */
+export function thunder(rate: number, channels: { at: ArrayLike<number>; power: number }[], rnd: () => number = Math.random): { wait: number; near: number; sound: [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>] } {
+  let near = Infinity, deep = 0;
+  for (const { at } of channels) for (let i = 0; i < at.length; i += 3) { const d = Math.hypot(at[i], at[i + 1], at[i + 2]); near = Math.min(near, d); deep = Math.max(deep, d); }
+  const n = Math.floor(rate * Math.min(16, (deep - near) / SOUND + 3)), out: [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>] = [new Float32Array(n), new Float32Array(n)];
+  for (const { at, power } of channels) for (let i = 3; i < at.length; i += 3) {
+    const dx = at[i] - at[i - 3], dy = at[i + 1] - at[i - 2], dz = at[i + 2] - at[i - 1], len = Math.hypot(dx, dy, dz) || 1, x = at[i] - dx / 2, y = at[i + 1] - dy / 2, z = at[i + 2] - dz / 2, d = Math.hypot(x, y, z) || 1;
+    // a piece seen from its side is heard whole; one that points at the listener smears out and fades
+    const along = Math.abs(dx * x + dy * y + dz * z) / (len * d), amp = (power * len * (1 - 0.85 * along) * (0.5 + rnd())) / d, T = Math.floor(rate * (0.003 + 0.004 * power + 0.0025 * rnd()) * (1 + d / 4000));
+    const from = Math.floor(((d - near) / SOUND + 0.02) * rate), pan = 0.5 + 0.42 * (x / d), gl = amp * Math.cos((pan * Math.PI) / 2), gr = amp * Math.sin((pan * Math.PI) / 2);
+    for (let k = 0; k < T && from + k < n; k++) { const p = 1 - (2 * k) / T; out[0][from + k] += p * gl; out[1][from + k] += p * gr; }
+  }
+  const a = Math.exp((-2 * Math.PI * (380 + 9000 * Math.exp(-near / 750))) / rate), b = Math.exp((-2 * Math.PI * 150) / rate), c = Math.exp((-2 * Math.PI * 42) / rate), e = Math.exp((-2 * Math.PI * 420) / rate); let top = 1e-9;
+  // hills and houses send it back a few times, duller every time
+  const echo = [0.31, 0.57, 0.94, 1.42].map((s, i) => [Math.floor(s * (0.85 + 0.3 * rnd()) * rate), 0.34 * 0.72 ** i] as const);
+  for (const ch of out) {
+    let l1 = 0, l2 = 0, low = 0, e1 = 0, sub = 0, sub2 = 0; const dry = ch.slice();
+    for (let i = 0; i < n; i++) {
+      let back = 0; for (const [s, g] of echo) if (i >= s) back += dry[i - s] * g;
+      l1 += (1 - a) * (dry[i] - l1); l2 += (1 - a) * (l1 - l2); e1 += (1 - e) * (back - e1); low += (1 - b) * (dry[i] + back - low);
+      // what no loudspeaker can play is taken out, or it would push the rest down
+      let y = l2 + e1 + low * 1.5; sub += (1 - c) * (y - sub); y -= sub; sub2 += (1 - c) * (y - sub2); y -= sub2;
+      ch[i] = y * Math.min(1, (n - i) / (rate * 1.2)); top = Math.max(top, Math.abs(ch[i]));
+    }
+  }
+  // the claps stand far above the rolling in the raw sum; ears and loudspeakers hear them closer together
+  for (const ch of out) for (let i = 0; i < n; i++) { const v = ch[i] / top; ch[i] = Math.sign(v) * Math.abs(v) ** 0.72; }
+  return { wait: Math.max(0, near / SOUND - 0.02), near, sound: out };
+}
+
+function noiseBuffer(ctx: BaseAudioContext, seconds: number, brown = false) {
   const n = Math.floor(ctx.sampleRate * seconds), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
   let last = 0;
   for (let i = 0; i < n; i++) {
@@ -77,7 +147,12 @@ export class Soundscape {
   private birdLevel = 0;
   started = false;
   /** last applied mix, for the dev overlay and tests */
-  mix: Mix = { bed: 0, birds: 0, crickets: 0, crowd: 0, generator: 0, claps: 0 };
+  mix: Mix = { bed: 0, birds: 0, crickets: 0, crowd: 0, generator: 0, claps: 0, wash: 0, drops: 0, zinc: 0, wind: 0, frogs: 0 };
+  /** what the weather is doing and how much roof is overhead; the game keeps it up to date */
+  weather = { rain: 0, wind: 0, wet: 0, roof: 0 };
+  private rain: { wash: GainNode; tone: BiquadFilterNode; drops: GainNode; zinc: GainNode; dull: BiquadFilterNode; wind: GainNode; howl: BiquadFilterNode } | null = null;
+  private gust = 0.5;
+  private nextFrog = 0;
 
   constructor(private audio: Audio) {
     this.ctx = audio.ctx;
@@ -135,6 +210,37 @@ export class Soundscape {
     s.connect(soft); soft.connect(this.claps); soft.connect(room).connect(wet).connect(this.claps); s.start();
   }
 
+  /** Rain and wind, made the first time either is heard. All loops, all run all the time after that; only their loudness moves. */
+  private startWeather() {
+    const c = this.ctx, gain = (to: AudioNode) => { const g = c.createGain(); g.gain.value = 0; g.connect(to); return g; };
+    const loop = (l: Float32Array<ArrayBuffer>, r: Float32Array<ArrayBuffer>, rate: number, to: AudioNode) => { const b = c.createBuffer(2, l.length, rate); b.copyToChannel(l, 0); b.copyToChannel(r, 1); const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.connect(to); s.start(); };
+    const filter = (type: BiquadFilterType, f: number, q = 0.7) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+    // the hiss: noise that falls off towards the top, a little different in each ear, duller when it is far off or behind a wall
+    const wash = gain(this.out), tone = filter('lowpass', 5000, 0.4), body = filter('highshelf', 1500); body.gain.value = -7; tone.connect(body).connect(wash);
+    const hiss = [0, 1].map(() => { const d = new Float32Array(c.sampleRate * 5); let p = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; p = p * 0.86 + w * 0.14; d[i] = p * 0.75 + w * 0.12; } return d; }); loop(hiss[0], hiss[1], c.sampleRate, tone);
+    const drops = gain(this.out), dull = filter('lowpass', 7000), zinc = gain(dull); dull.connect(this.out);
+    loop(...patter(22050, 6.3, 190, false), 22050, drops); loop(...patter(22050, 5.7, 420, true), 22050, zinc);
+    // wind: a band of noise that wanders up and down with the gusts
+    const wind = gain(this.out), howl = filter('bandpass', 420, 0.8), air = c.createBufferSource(); air.buffer = noiseBuffer(c, 7, true); air.loop = true; air.connect(howl).connect(wind); air.start();
+    this.rain = { wash, tone, drops, zinc, dull, wind, howl };
+  }
+
+  /** The thunder of one strike: the channel's points as seen from the listener. It comes when sound has had time to arrive. */
+  thunder(channels: { at: ArrayLike<number>; power: number }[]) {
+    if (!this.started || this.ctx.state !== 'running' || this.inside) return;
+    const c = this.ctx, { wait, near, sound } = thunder(22050, channels), b = c.createBuffer(2, sound[0].length, 22050); b.copyToChannel(sound[0], 0); b.copyToChannel(sound[1], 1);
+    const s = c.createBufferSource(), g = c.createGain(), wall = c.createBiquadFilter(); s.buffer = b; wall.type = 'lowpass'; wall.frequency.value = 7000 - 6300 * this.weather.roof;
+    g.gain.value = Math.min(1, 620 / near) ** 0.8 * (1 - 0.4 * this.weather.roof); s.connect(wall).connect(g).connect(this.out); s.start(c.currentTime + wait);
+  }
+
+  /** A toad in the wet grass: a short run of pulses through one low note. */
+  private croak(pan: number, level: number) {
+    const c = this.ctx, t = c.currentTime + Math.random() * 0.3, f = 420 + Math.random() * 900, pulses = 5 + Math.floor(Math.random() * 14), rate = 16 + Math.random() * 26, o = c.createOscillator(), g = c.createGain(), p = c.createStereoPanner();
+    o.type = 'triangle'; o.frequency.value = f; p.pan.value = pan; g.gain.value = 0; o.connect(g).connect(p).connect(this.out);
+    for (let i = 0; i < pulses; i++) { const at = t + i / rate; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.045 * level * Math.sin(((i + 0.7) / (pulses + 0.4)) * Math.PI), at + 0.35 / rate); g.gain.linearRampToValueAtTime(0, at + 0.9 / rate); }
+    o.start(t); o.stop(t + pulses / rate + 0.1);
+  }
+
   private chirp(pan: number, level: number) {
     const c = this.ctx, t = c.currentTime;
     const notes = 2 + Math.floor(Math.random() * 4), base = 2600 + Math.random() * 1800;
@@ -156,7 +262,7 @@ export class Soundscape {
   update(dt: number, hour: number, crowd: number, nearestGen: [number, number] | null, camYaw: number) {
     if (!this.started || this.ctx.state !== 'running') return;
     const genDist = nearestGen ? Math.hypot(nearestGen[0], nearestGen[1]) : Infinity;
-    const m = soundscapeMix({ hour, crowd, genDist, inside: this.inside });
+    const w = this.weather, m = soundscapeMix({ hour, crowd, genDist, inside: this.inside, ...w });
     if (this.inside && !this.clapping) this.startClaps();
     this.mix = m;
     const t = this.ctx.currentTime;
@@ -170,6 +276,14 @@ export class Soundscape {
       const rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
       this.genPan.pan.setTargetAtTime(Math.max(-0.9, Math.min(0.9, (nearestGen[0] * rx + nearestGen[1] * rz) / Math.max(genDist, 1))), t, 0.1);
     }
+    if (!this.rain && m.wash + m.wind > 0.01) this.startWeather();
+    if (this.rain) {
+      const r = this.rain, go = (p: AudioParam, v: number, slow = 0.5) => p.setTargetAtTime(v, t, slow);
+      this.gust += (Math.random() - this.gust) * Math.min(1, dt * 0.9); // comes and goes over a second or two
+      go(r.wash.gain, m.wash * 0.62); go(r.tone.frequency, (1600 + 6400 * w.rain) * (1 - 0.82 * w.roof)); go(r.drops.gain, m.drops * 0.34); go(r.zinc.gain, m.zinc * 0.55); go(r.dull.frequency, 2600 + 3800 * (1 - w.roof));
+      go(r.wind.gain, m.wind * (0.45 + 1.1 * this.gust) * 0.8, 0.9); go(r.howl.frequency, 260 + 520 * this.gust * (0.4 + w.wind), 0.9);
+    }
+    this.nextFrog -= dt; if (m.frogs > 0.05 && this.nextFrog <= 0) { this.nextFrog = 0.15 + (Math.random() * 1.6) / (0.3 + m.frogs); this.croak(Math.random() * 1.8 - 0.9, m.frogs * (0.25 + 0.75 * Math.random() ** 2)); }
     this.birdLevel = m.birds;
     this.nextBird -= dt;
     if (this.nextBird <= 0) {
