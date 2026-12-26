@@ -20,6 +20,8 @@ export const CAST: Record<string, { model: string; height: number; shirt: number
   Chef: { model: 'man_Worker', height: 1.72, shirt: 0x8a5a2b },
   Chidi: { model: 'man_Punk', height: 1.77, shirt: 0x2f6fb0 },
   'Mr. Lucas': { model: 'man_Farmer', height: 1.73, shirt: 0x8d8a7d },
+  /** Mr. Lucas before anybody knows his name */
+  'Old man': { model: 'man_Farmer', height: 1.73, shirt: 0x8d8a7d },
   Caretaker: { model: 'man_Worker', height: 1.7, shirt: 0x5d6b3a },
   Halima: { model: 'woman_Casual', height: 1.66, shirt: 0xb33a5b },
   Muna: { model: 'woman_Formal', height: 1.64, shirt: 0x6b4a78 },
@@ -45,6 +47,8 @@ export function story(lead: Lead): Mission[] {
       { do: 'say', lines: [
         [null, 'The queue goes round the building twice. Then the only photocopier coughs, and dies.'],
         ['Student', 'E don spoil! We go sleep here today!'],
+      ] },
+      { do: 'talk', who: 'Old man', at: ADMIN + '#2', text: 'An old man is standing in your way at the <b>{place}</b>.', lines: [
         [null, 'In front of you stands an old man in a faded shirt, very still.'],
       ] },
       { do: 'choose', title: 'The Old Man', sub: 'He is in your way', options: [
@@ -60,7 +64,7 @@ export function story(lead: Lead): Mission[] {
         ['Favour', 'Give him your needle. I will handle the crowd.'],
         ['Bright', 'Hold am. I get two. I be Bright.'],
       ]) },
-      { do: 'use', at: ADMIN, text: L('Repair the photocopier at the <b>{place}</b>.', 'Take over the queue at the <b>{place}</b>.'), prompt: L('Open the copier', 'Shout "ONE LINE!"'), hours: 1, lines: L<[string | null, string][]>([
+      { do: 'use', at: ADMIN, with: [[L('Favour', 'Dare'), ADMIN + '#3']], text: L('Repair the photocopier at the <b>{place}</b>.', 'Take over the queue at the <b>{place}</b>.'), prompt: L('Open the copier', 'Shout "ONE LINE!"'), hours: 1, lines: L<[string | null, string][]>([
         [null, 'A crushed staple in the feeder. One twist of the needle, and the green light comes back.'],
         ['Favour', 'You. Keep your hand there. Next person, ONE line. I said one.'],
         ['Halima', 'Smile. No, don\'t smile. That is better. Campus news.'],
@@ -238,7 +242,7 @@ export function story(lead: Lead): Mission[] {
         ] },
         { do: 'use', at: LIB, text: 'Do it. Go to the <b>{place}</b>.', prompt: 'Do it', lines: [[null, 'No light, no witnesses. You run all the way to First Gate.']] },
       ] as Step[] : [
-        { do: 'talk', who: 'Mr. Lucas', at: LIB, text: 'Face the old man at the <b>{place}</b>.', lines: [['Old man', 'Good afternoon.'], ['Favour', 'You have been writing my name.']] },
+        { do: 'talk', who: 'Old man', at: LIB, text: 'Face the old man at the <b>{place}</b>.', lines: [['Old man', 'Good afternoon.'], ['Favour', 'You have been writing my name.']] },
         { do: 'choose', title: 'The Old Man', sub: 'People are watching', options: [
           { label: 'Shout so everyone hears', desc: 'Shame him.', set: 'shamed', lines: [['Favour', 'Grown man, following students! Everybody look at him!'], [null, 'He picks up his papers and says nothing at all.']] },
           { label: 'Photograph him and his notes', desc: 'Keep your own file.', set: 'snapped', lines: [['Old man', 'Good picture?'], ['Favour', 'Good enough for a report.']] },
@@ -255,7 +259,7 @@ export function story(lead: Lead): Mission[] {
         : [['Bright', 'I don pack the bag. Jide help me carry am go the hall.']] },
       { do: 'title' },
       { do: 'go', at: HALL, text: 'Get to the <b>{place}</b>.' },
-      { do: 'say', lines: [
+      { do: 'say', with: L<[string, string][]>([['Favour', HALL + '#2'], ['Bright', HALL + '#1']], [['Bright', HALL + '#1']]), lines: [
         ['Favour', 'Charge your phone on your back. Never beg for a socket again. My name is Favour, and you will want two.'],
         [null, 'The judges are leaning in. Then smoke comes out of the bag, and seven hundred people laugh.'],
         ['Judge', 'Is it meant to do that?'],
@@ -375,12 +379,12 @@ export function story(lead: Lead): Mission[] {
       { do: 'say', if: 'said-report', lines: [['Dare', 'You tell me report am since 100 level. I suppose hear word.']] },
       { do: 'until', hour: 21, text: 'Wait for Friday night.' },
       { do: 'go', at: ADMIN, text: 'Go to Cole\'s office, at the <b>{place}</b>.' },
-      { do: 'say', lines: [
+      { do: 'say', with: [['Dr. Cole', ADMIN + '#1']], lines: [
         [null, 'The lights are on. He is waiting inside, drinking tea.'],
         ['Dr. Cole', 'Friday, ten minutes. You\'re early. Sit down.'],
         [YOU, L('Na only Bright dey work for am. Na Bright.', 'Only Bright works for him. It has to be Bright.')],
       ] },
-      { do: 'choose', title: 'Bright', sub: 'He is at the door, holding leather', options: [
+      { do: 'choose', with: [['Bright', ADMIN + '#2']], title: 'Bright', sub: 'He is at the door, holding leather', options: [
         { label: 'Say what you think of him', desc: 'It cannot be taken back.', lines: [[YOU, 'You sell us. For result.'], ['Bright', '...Na so you see me.']] },
         { label: 'Say nothing until you know', desc: 'Hold your mouth.', set: 'bright-trust', lines: [['Bright', 'Ask who else dey that room.']] },
       ] },
@@ -426,7 +430,7 @@ export function story(lead: Lead): Mission[] {
       { do: 'say', after: 6, lines: [['Mr. Lucas', '(text) The panel sits before convocation. After today I cannot help you. Choose.']] },
       { do: 'title' },
       { do: 'go', at: HALL, text: 'Go to the <b>{place}</b>.' },
-      { do: 'choose', title: 'What Do You Do?', sub: 'Dr. Cole is smiling in the front row', options: [
+      { do: 'choose', with: [['Dr. Cole', HALL + '#1'], ['Mr. Lucas', HALL + '#2']], title: 'What Do You Do?', sub: 'Dr. Cole is smiling in the front row', options: [
         { label: 'Take the deal', desc: 'His money, and your paper back.', set: 'end-deal', lines: [['Dr. Cole', 'Sensible. I always liked you.']] },
         { label: 'Put him on the big screen', desc: 'Everyone sees him. Everything comes out with him.', set: 'end-revenge', lines: [['Dr. Cole', 'Switch that off. SWITCH IT OFF.']] },
         { label: 'Go to the panel together', desc: 'Say all of it, including your own part.', set: 'end-together', needs: ['lucas-trust', 'ally-muna', 'bright-trust', 'friend-trust'], locked: 'Mr. Lucas, Muna, Bright and your partner must all trust you.', lines: [['Mr. Lucas', 'Sit. Start from the photocopier.']] },
@@ -440,7 +444,7 @@ export function story(lead: Lead): Mission[] {
         ['Dare', 'E pain me. E still sweet me.'],
         [null, 'Dare does not graduate.'],
       ] },
-      { do: 'say', if: 'end-together', lines: [
+      { do: 'say', if: 'end-together', with: [['Muna', HALL + '#3'], [L('Favour', 'Dare'), HALL + '#4']], lines: [
         ['Dare', 'I signed a paper I should have fought.'],
         ['Favour', 'I put one name where there were three.'],
         ['Muna', 'He told me to come alone too.'],
@@ -448,7 +452,8 @@ export function story(lead: Lead): Mission[] {
       ] },
       { do: 'say', if: 'ally-femi', lines: [['Femi', 'I taught you to stop when you finish. You stopped. Well done.']] },
       { do: 'say', if: 'end-together', lines: [[null, 'Each of you pays something. Dr. Cole loses everything. Your three names are read together.']] },
-      { do: 'choose', title: 'Chef', sub: 'One pot, two spoons', options: chef },
+      // Dr. Cole is gone by now, whichever way it went; Chef takes the place beside you
+      { do: 'choose', with: [['Dr. Cole', ''], ['Chef', HALL + '#1']], title: 'Chef', sub: 'One pot, two spoons', options: chef },
       { do: 'say', lines: [
         [null, 'A new session. Hundreds in the queue. The photocopier dies.'],
         [null, 'A small fresher borrows a needle from the person behind.'],

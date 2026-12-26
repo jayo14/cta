@@ -49,7 +49,7 @@ export interface StoryHost {
 
 /** `needs`: flags that must all be raised first; `locked` says what is missing. */
 export interface Option { label: string; desc: string; cost?: number; set?: string; hours?: number; lines?: Line[]; needs?: string[]; locked?: string }
-export type Step = { if?: string; unless?: string; /** flag raised when the step is done */ set?: string } & (
+export type Step = { if?: string; unless?: string; /** flag raised when the step is done */ set?: string; /** who else is standing there to be seen: [who, place] */ with?: [string, string][] } & (
   | { do: 'call'; who: string; initials: string; after?: number; lines: Line[] }
   | { do: 'title' }
   /** a title over the game: a new chapter, or a year gone by */
@@ -162,6 +162,7 @@ export class Story {
     if (this.mission && this.si >= this.mission.steps.length) { this.complete(this.mission); return; }
     if (!s) { h.objective(null); h.waypoint(null); return; }
     if ((s.if && !this.flags.has(s.if)) || (s.unless && this.flags.has(s.unless))) { this.next(true); return; }
+    for (const [who, at] of s.with ?? []) h.cast(who, at);
     const go = (text: string, ref: string, kerb = false) => { const p = h.place(ref); this.show(text.replace('{place}', p ? title(p.name) : ref)); h.waypoint(p ? (kerb ? p.road : p.spot) : null); };
     switch (s.do) {
       case 'call': this.t = s.after ?? 12; this.rings = 0; h.objective(null); h.waypoint(null); break;
