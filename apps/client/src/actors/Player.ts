@@ -49,6 +49,8 @@ export class Player {
   pistol = new Pistol();
   gun = pistolMesh();
   aiming = false;
+  /** carried by somebody else: on the back of an okada, or in a passenger seat */
+  riding = false;
   /** Aim button held (as opposed to the brief raise when hip-firing) */
   aimHeld = false;
   private hipT = 0;
@@ -92,6 +94,8 @@ export class Player {
     return this.body.feet.clone();
   }
   get onFoot() { return this.state === 'foot'; }
+  /** in or on a vehicle, at the wheel or not */
+  get aboard() { return this.state === 'driving' || !!this.vehicle || this.riding; }
   /** Mid-sidestep: punches miss. */
   get dodging() { return !!this.sig && this.sig.t < this.moves!.signature.dodge; }
   get speed() { return this.moveVel.length(); }

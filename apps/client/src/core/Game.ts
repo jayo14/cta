@@ -785,16 +785,16 @@ export class Game {
       if (!rp) return;
       this.money -= fare;
       this.hud.subtitle('Okada man', pick(['Hold me well o!', 'Oya, we dey go.', 'No shake, I sabi road.']));
-      this.hud.fade(true);
-      setTimeout(() => {
+      const me = this.player; me.riding = me.scripted = this.passing = true; this.hud.fade(true); // on the back seat: no walking off, no aiming, no paying twice
+      this.later(0.65, () => {
         const side = rp.width / 2 + 1.4;
         this.player.teleport(new THREE.Vector3(rp.p[0] - rp.dir[1] * side, 0.4, rp.p[1] + rp.dir[0] * side), this.cam.yaw);
         // the ride at ~9 m/s; a quarter of that on the compressed game clock, so a cross-campus trip costs ~20 min
         this.env.time = (this.env.time + dist / 9 / this.env.secondsPerHour / 4) % 24;
         this.waypoint = null; this.route = null;
-        this.hud.fade(false);
+        me.riding = me.scripted = this.passing = false; this.hud.fade(false);
         this.hud.notify(`The okada dropped you off. Fare: <b>₦${fare}</b>.`, 3000);
-      }, 650);
+      });
       return;
     }
     const w = WARES[post.kind];
@@ -1843,7 +1843,7 @@ export class Game {
       location: this.location, health: clamp(p.health, 0, 100), sapa: this.sapa, stamina: p.stamina, locked: this.input.locked,
       weapon: p.onFoot ? { id: p.inv.current, name: p.inv.spec.name, mag: p.pistol.mag, reserve: p.pistol.reserve, aiming: p.aiming, reloading: p.pistol.reloading,
         show: p.aiming || this.weaponShowT > 0 || this.wheelOpen } : undefined,
-      reticle: p.onFoot && this.flow === 'play' && !this.roomMenu && !this.wheelOpen
+      reticle: p.onFoot && !p.aboard && this.flow === 'play' && !this.roomMenu && !this.wheelOpen // for people on their feet: never in or on a vehicle
         ? { gun: p.aiming, onPerson: (this.frames & 3) === 0 ? (this.aimOnPerson = this.personUnderDot()) : this.aimOnPerson, kick: this.shotKick } : undefined,
       vehicle: veh ? { name: veh.spec.label, kmh: Math.abs(veh.speed) * 3.6, health: veh.health / 1000, revs: veh.drive.train.rpm / veh.drive.train.engine.limit,
         gear: veh.drive.train.gear < 0 ? 'R' : Math.abs(veh.speed) < 0.3 && !veh.input.throttle ? 'N' : String(veh.drive.train.gear) } : undefined,
