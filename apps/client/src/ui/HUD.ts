@@ -33,6 +33,19 @@ const HINT_MS = 9000;
 /** How long the area name stays on screen after entering an area (ms). */
 const ZONE_MS = 3800;
 
+/** the weather in the status panel, drawn like the weapon icons */
+const CLOUD = '<path d="M5.2 12.6h7.4a2.7 2.7 0 0 0 .4-5.4A4 4 0 0 0 5.3 6.3a3.2 3.2 0 0 0-.1 6.3z" fill="currentColor"/>', RAYS = '<path d="M9 1.6v1.9M9 14.5v1.9M1.6 9h1.9M14.5 9h1.9M3.8 3.8l1.3 1.3M12.9 12.9l1.3 1.3M3.8 14.2l1.3-1.3M12.9 5.1l1.3-1.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>';
+const LOW = '<g transform="translate(0 -2.6)">' + CLOUD + '</g>', sky = (body: string, tint = '') => `<svg width="18" height="18" viewBox="0 0 18 18" fill="none"${tint ? ` style="color:${tint}"` : ''} aria-hidden="true">${body}</svg>`;
+const SKY_ICONS: Record<string, string> = {
+  sun: sky(RAYS + '<circle cx="9" cy="9" r="3.4" fill="currentColor"/>', '#ffd45e'),
+  moon: sky('<path d="M14.6 11.2A6.4 6.4 0 0 1 6.8 3.4a6.4 6.4 0 1 0 7.8 7.8z" fill="currentColor"/>', '#cfd8ea'),
+  cloud: sky(CLOUD, '#cfd4da'),
+  rain: sky(LOW + '<path d="M6 12.6l-.9 2.6M9.4 12.6l-.9 2.6M12.8 12.6l-.9 2.6" stroke="#7cc0ff" stroke-width="1.5" stroke-linecap="round"/>', '#cfd4da'),
+  storm: sky(LOW + '<path d="M9.9 11.2 7.4 14h2.2l-1 2.8 3-3.6H9.4l1.3-2z" fill="#ffd45e"/>', '#aab1ba'),
+  haze: sky('<circle cx="9" cy="5.6" r="2.7" fill="currentColor"/><path d="M2.4 10.2h13.2M4.2 13h9.6M6 15.8h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>', '#d9b98a'),
+  heat: sky(RAYS + '<circle cx="9" cy="9" r="3.4" fill="currentColor"/>', '#ff8a3c'),
+};
+
 export class HUD {
   root: HTMLDivElement;
   private el: Record<string, HTMLElement> = {};
@@ -86,6 +99,7 @@ export class HUD {
         <div class="cash" id="money">₦0</div>
         <div class="srow"><span class="stars" id="stars" title="Wahala level"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></span></div>
         <div class="srow"><span class="date" id="date"></span><span class="clock" id="time">00:00</span></div>
+        <div class="srow sky" id="sky"><span class="word" id="skyword"></span><i id="skyicon"></i><b id="skytemp"></b></div>
         <div class="weapon" id="weapon"><span id="wicon"></span><span id="ammo"></span></div>
       </div>
       <div id="hint"><kbd>F1</kbd> Controls</div>
@@ -120,7 +134,7 @@ export class HUD {
         <div class="pnote" id="pnote"></div></div>`;
     document.body.appendChild(this.root);
     const fade = document.createElement('div'); fade.id = 'fade'; document.body.appendChild(fade);
-    for (const id of ['money', 'stars', 'time', 'date', 'loc', 'speedo', 'revs', 'vname', 'vhealth', 'vehicle', 'prompt', 'banner', 'feed', 'controls', 'hint', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote',
+    for (const id of ['money', 'stars', 'time', 'date', 'sky', 'skyword', 'skyicon', 'skytemp', 'loc', 'speedo', 'revs', 'vname', 'vhealth', 'vehicle', 'prompt', 'banner', 'feed', 'controls', 'hint', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote',
       'weapon', 'ammo', 'crosshair', 'objective', 'subtitle', 'mcard', 'phone', 'pname', 'pstatus', 'pavatar', 'pbtns', 'pclock', 'bigmap', 'rmenu', 'rhead', 'rsub', 'rcount', 'ritems', 'rdesc', 'wicon', 'wwheel', 'wring', 'wname'])
       this.el[id] = this.root.querySelector('#' + id)!;
     this.el.fade = fade;
@@ -307,7 +321,7 @@ export class HUD {
   }
 
   update(s: {
-    money: number; stars: number; flashing: boolean; time: string; date: string; location: string; health: number; sapa: number; stamina: number;
+    money: number; stars: number; flashing: boolean; time: string; date: string; sky: { icon: string; word: string; temp: number }; location: string; health: number; sapa: number; stamina: number;
     /** gear as the driver reads it (R, N, 1 upwards) and revs as a share of the limit */
     vehicle?: { name: string; kmh: number; health: number; gear: string; revs: number }; locked: boolean;
     weapon?: { id: string; name: string; mag: number; reserve: number; aiming: boolean; reloading: boolean; show: boolean };
@@ -332,7 +346,7 @@ export class HUD {
     for (let i = 0; i < 5; i++) stars[i].className = i < s.stars ? 'on' : '';
     this.el.stars.classList.toggle('flash', s.flashing);
     this.el.time.textContent = s.time; if (this.el.date.textContent !== s.date) this.el.date.textContent = s.date;
-    this.updateZone(s.location);
+    this.updateZone(s.location); this.updateSky(s.sky);
     (this.el.hp.firstElementChild as HTMLElement).style.width = s.health + '%';
     (this.el.sapa.firstElementChild as HTMLElement).style.width = s.sapa * 100 + '%';
     (this.el.stam.firstElementChild as HTMLElement).style.width = s.stamina * 100 + '%';
@@ -351,6 +365,16 @@ export class HUD {
   /** The area name appears when the player enters an area, then fades; it is not permanent. */
   private lastZone = '';
   private zoneT?: ReturnType<typeof setTimeout>;
+  private skyShown = ''; private skyT: ReturnType<typeof setTimeout> | undefined;
+  /** Icon and temperature all the time; the word for it only for a while after it changes. */
+  private updateSky(s: { icon: string; word: string; temp: number }) {
+    const t = `${Math.round(s.temp)}°`; if (this.el.skytemp.textContent !== t) this.el.skytemp.textContent = t;
+    if (this.skyShown === s.word) return;
+    const first = !this.skyShown; this.skyShown = s.word; this.el.skyicon.innerHTML = SKY_ICONS[s.icon] ?? ''; this.el.skyword.textContent = s.word; this.el.sky.title = s.word;
+    if (first) return;
+    this.el.sky.classList.add('on'); clearTimeout(this.skyT); this.skyT = setTimeout(() => this.el.sky.classList.remove('on'), 7000);
+  }
+
   private updateZone(name: string) {
     if (name === this.lastZone) return;
     this.lastZone = name;

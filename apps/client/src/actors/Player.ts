@@ -32,6 +32,8 @@ export class Player {
   vehicle: Vehicle | null = null;
   health = 100;
   stamina = 1;
+  /** how hard the sun beats down, 0 to 1: running tires you sooner and you get your breath back later */
+  heat = 0;
   private moveVel = new THREE.Vector3();
   private punchSide = 0;
   private punchTimer = 0;
@@ -121,7 +123,7 @@ export class Player {
     if (moving) wish.normalize();
 
     const sprinting = input.isDown('ShiftLeft') && moving && this.stamina > 0.05 && !this.walkToggle;
-    this.stamina = clamp(this.stamina + (sprinting ? -0.12 : 0.18) * dt, 0, 1);
+    this.stamina = clamp(this.stamina + (sprinting ? -0.12 * (1 + 0.6 * this.heat) : 0.18 * (1 - 0.4 * this.heat)) * dt, 0, 1);
     const punching = this.punchTimer > 0;
     const spec = this.inv.spec;
     const canGun = !!spec.gun && this.body.grounded && !punching && !this.noWeapons;
