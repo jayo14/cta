@@ -65,6 +65,10 @@ export interface SkyState {
   scale: number;
   /** the camera's exposure: a sky looked at with eyes opened for the dusk must not wash out */
   exposure: number;
+  /** the weather, 0..1 each: the rain deck, how much of a thunderstorm it is, desert dust, the white glare of great heat */
+  gloom: number; storm: number; dust: number; heat: number;
+  /** lightning: how bright just now, and where it is */
+  flash: number; bolt: THREE.Vector3;
 }
 
 /**
@@ -89,6 +93,7 @@ export class SkyDome {
     cloudLit: { value: new THREE.Color() }, cloudShade: { value: new THREE.Color() }, ground: { value: new THREE.Color() },
     sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunDisc: { value: new THREE.Color() }, moonDir: { value: new THREE.Vector3(0, 1, 0) }, moonShine: { value: 0 },
     starFrame: { value: new THREE.Matrix3() }, night: { value: 0 }, twinkle: { value: 0 },
+    veil: { value: 0 }, dust: { value: 0 }, storm: { value: 0 }, flash: { value: 0 }, bolt: { value: new THREE.Vector3(0, 1, 0) },
     noise: { value: noiseTexture() }, slide: { value: READS.map(() => new THREE.Vector2()) }, coverage: { value: 0.5 }, scale: { value: 1 }, seen: { value: 1 },
   };
 
@@ -100,7 +105,7 @@ export class SkyDome {
         gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0)).xyww; }`,
       fragmentShader: /* glsl */`
         uniform vec3 zenith, horizon, glow, cloudLit, cloudShade, ground, sunDir, sunDisc, moonDir;
-        uniform sampler2D noise; uniform vec2 slide[4]; uniform float coverage, scale, seen, night, moonShine, twinkle; uniform mat3 starFrame;
+        uniform sampler2D noise; uniform vec2 slide[4]; uniform float coverage, scale, seen, night, moonShine, twinkle, veil, dust, storm, flash; uniform vec3 bolt; uniform mat3 starFrame;
         varying vec3 vDir;
         float density(vec2 p) { return texture2D(noise, p + slide[1]).r * 0.68 + texture2D(noise, p * 3.1 + slide[2]).r * 0.32; }
         #ifndef ENV
@@ -126,17 +131,19 @@ export class SkyDome {
           c += glow * (pow(toSun, 5.0) * 0.45 + pow(toSun, 48.0) * 0.55) * (1.0 - 0.5 * h);
           if (night > 0.0) {
             vec3 dark = mix(vec3(0.03, 0.05, 0.11), vec3(0.012, 0.022, 0.06), smoothstep(0.05, 0.6, h)) + vec3(0.22, 0.12, 0.06) * exp(-h * 9.0);
-            dark += vec3(0.05, 0.065, 0.1) * moonShine * (0.18 + pow(toMoon, 24.0) * 0.6 + pow(toMoon, 600.0) * 1.8);
+            dark += vec3(0.05, 0.065, 0.1) * moonShine * (0.18 + pow(toMoon, 24.0) * 0.6 + pow(toMoon, 600.0) * 1.8) * (1.0 - 0.7 * veil);
+            // dust and low cloud send the town's light back down
+            dark = mix(dark, vec3(0.085, 0.062, 0.042) * (0.7 + 0.9 * exp(-h * 3.0)), 0.75 * veil);
             c = mix(c, dark, night);
           }
           #ifndef ENV
             // the moon, a ball lit from where the sun is; bigger than life, as skies in pictures have it
             vec3 off = d - moonDir * toMoon; float r = length(off) / 0.0165, face = toMoon > 0.9 ? 1.0 - smoothstep(0.94, 1.0, r) : 0.0;
-            if (night > 0.02 && face < 1.0) c += stars(starFrame * d) * night * night * smoothstep(0.06, 0.5, h) * (1.0 - face) * (1.0 - 0.55 * moonShine);
+            if (night > 0.02 && face < 1.0) c += stars(starFrame * d) * night * night * smoothstep(0.06, 0.5, h) * (1.0 - face) * (1.0 - 0.55 * moonShine) * (1.0 - veil) * (1.0 - veil);
             if (face > 0.0) {
               vec3 ball = off / 0.0165 - moonDir * sqrt(max(0.0, 1.0 - r * r)), side = normalize(cross(vec3(0.0, 1.0, 0.0), moonDir));
               float lit = smoothstep(-0.04, 0.22, dot(ball, sunDir)), sea = texture2D(noise, vec2(dot(off, side), dot(off, cross(moonDir, side))) * 7.0 + 0.23).r;
-              c += vec3(1.0, 0.95, 0.86) * (0.62 + 0.5 * smoothstep(0.62, 0.36, sea)) * face * mix(0.3, 0.95, night) * lit;
+              c += vec3(1.0, 0.95, 0.86) * (0.62 + 0.5 * smoothstep(0.62, 0.36, sea)) * face * mix(0.3, 0.95, night) * lit * (1.0 - 0.72 * veil);
             }
           #endif
           if (d.y > 0.005) {
@@ -147,13 +154,16 @@ export class SkyDome {
             float cover = smoothstep(1.0 - coverage, 1.3 - coverage, 0.5 + (n * 0.62 + bank * 0.38 - 0.47) * 2.6);
             // denser toward the sun = that side is in the cloud's own shade
             float lit = clamp(0.6 + (n - density(p + sunDir.xz * 0.03)) * 4.5 + toSun * 0.3 - (cover - 0.6) * 0.35, 0.0, 1.0);
-            cover *= smoothstep(0.02, 0.14, d.y);
+            cover *= smoothstep(0.02, 0.14, d.y) * (1.0 - 0.88 * dust);
             vec3 cloud = mix(cloudShade, cloudLit, lit);
             // at night: lit by the moon from above and the town from below
             cloud += night * (vec3(0.042, 0.052, 0.07) * moonShine * (0.35 + 0.65 * lit) * (1.0 + 2.0 * pow(toMoon, 12.0)) + vec3(0.07, 0.042, 0.024) * exp(-h * 2.5));
+            // under a thunderstorm the deck hangs in dark and light folds
+            cloud *= 1.0 - storm * smoothstep(0.62, 0.36, bank * 0.7 + n * 0.3) * 0.5;
+            cloud += flash * vec3(0.85, 0.92, 1.15) * (0.12 + 1.5 * pow(max(dot(d, bolt), 0.0), 7.0)) * (0.35 + 1.1 * n);
             c = mix(c, cloud, cover * 0.9);
             #ifndef ENV
-              c += sunDisc * smoothstep(0.99985, 0.99995, toSun) * (1.0 - cover * 0.9);
+              c += sunDisc * smoothstep(0.99985 - 0.0001 * dust, 0.99995, toSun) * (1.0 - cover * 0.9);
             #endif
           }
           #ifdef ENV
@@ -188,21 +198,31 @@ export class SkyDome {
     return THREE.MathUtils.smoothstep(0.5 + (n * 0.62 + read(3, x, y) * 0.38 - 0.47) * 2.6, 1 - c, 1.3 - c) * THREE.MathUtils.smoothstep(d.y, 0.02, 0.14) * 0.9;
   }
 
+  private tint = new THREE.Color();
   update(s: SkyState) {
     const u = this.uniforms, e = s.sun.y;
     let i = 0; while (i < KEYS.length - 2 && e > KEYS[i + 1][0]) i++;
     const [e0, a] = KEYS[i], [e1, b] = KEYS[i + 1], t = THREE.MathUtils.smoothstep(e, e0, e1);
     for (const k of ['zenith', 'horizon', 'glow', 'cloudLit', 'cloudShade'] as const)
       u[k].value.setRGB(...(a[k].map((v, j) => v + (b[k][j] - v) * t) as [number, number, number]));
+    // the weather repaints the dome: flat grey under rain, straw-coloured with dust, bleached in the heat
+    const day = THREE.MathUtils.smoothstep(e, -0.14, 0.24), to = (c: THREE.Color, r: number, g: number, b: number, k: number) => c.lerp(this.tint.setRGB(r * day, g * day, b * day), k);
+    if (s.heat > 0) { to(u.zenith.value, 0.3, 0.45, 0.66, s.heat * 0.55); to(u.horizon.value, 0.9, 0.87, 0.78, s.heat * 0.7); to(u.cloudLit.value, 1.08, 1.05, 1, s.heat * 0.5); u.glow.value.lerp(this.tint.setRGB(0.5, 0.47, 0.38), s.heat * 0.5 * day); }
+    if (s.dust > 0) { const k = s.dust * 0.94; to(u.zenith.value, 0.46, 0.42, 0.36, k); to(u.horizon.value, 0.7, 0.61, 0.48, k); to(u.cloudLit.value, 0.66, 0.6, 0.5, k); to(u.cloudShade.value, 0.5, 0.45, 0.38, k); u.glow.value.lerp(this.tint.setRGB(0.42, 0.33, 0.2).multiplyScalar(day), k); }
+    if (s.gloom > 0) {
+      const g = s.gloom, d = 1 - 0.46 * s.storm; u.glow.value.multiplyScalar(1 - 0.97 * g);
+      to(u.zenith.value, 0.33 * d, 0.36 * d, 0.4 * d, g); to(u.horizon.value, 0.5 - 0.1 * s.storm, 0.53 - 0.09 * s.storm, 0.56 - 0.09 * s.storm, g); to(u.cloudLit.value, 0.53 * d, 0.56 * d, 0.6 * d, g); to(u.cloudShade.value, 0.27 * d, 0.3 * d, 0.34 * d, g);
+    }
+    u.veil.value = Math.max(s.gloom, s.dust * 0.92); u.dust.value = s.dust; u.storm.value = s.storm; u.flash.value = s.flash; u.bolt.value.copy(s.bolt);
     u.sunDir.value.copy(s.sun); u.moonDir.value.copy(s.moon); u.moonShine.value = s.moonShine; u.ground.value.copy(s.ground); u.scale.value = s.scale; u.seen.value = 1 / (1 + 0.7 * Math.max(0, s.exposure - 1) * (1 - THREE.MathUtils.smoothstep(-e, 0.02, 0.2)));
     u.starFrame.value.set(...(s.stars as [number, number, number, number, number, number, number, number, number]));
     u.night.value = THREE.MathUtils.smoothstep(-e, 0.0, 0.17);
-    const disc = THREE.MathUtils.smoothstep(e, -0.04, 0.02) * 7;
+    const disc = THREE.MathUtils.smoothstep(e, -0.04, 0.02) * 7 * (1 - 0.86 * s.dust) * (1 - s.gloom); // through dust it is a pale coin you can look at
     u.sunDisc.value.setRGB(disc, disc * THREE.MathUtils.lerp(0.55, 0.95, THREE.MathUtils.smoothstep(e, 0.05, 0.4)), disc * THREE.MathUtils.lerp(0.2, 0.85, THREE.MathUtils.smoothstep(e, 0.05, 0.4)));
     // clouds move with the clock
     if (s.hours > 0) { this.slide(Math.min(s.hours, 30)); u.twinkle.value = (u.twinkle.value + Math.min(s.hours, 0.01) * 60) % 1000; }
     this.horizon.copy(u.horizon.value).lerp(u.cloudShade.value, 0.15).multiplyScalar(s.scale * u.seen.value);
-    u.coverage.value = s.coverage; const share = THREE.MathUtils.clamp(s.coverage * 1.3 - 0.35, 0, 1);
+    const cover = (u.coverage.value = THREE.MathUtils.lerp(s.coverage, 1.45, s.gloom)); const share = THREE.MathUtils.clamp(cover * 1.3 - 0.35, 0, 1);
     this.level = (luma(u.zenith.value) * 0.45 + luma(u.horizon.value) * 0.55) * (1 - share) + (luma(u.cloudLit.value) + luma(u.cloudShade.value)) * 0.5 * share + 0.012;
   }
 }

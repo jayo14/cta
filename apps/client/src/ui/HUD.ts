@@ -23,7 +23,7 @@ export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
     ['H', 'Horn'], ['F', 'Get out (bail out at speed)'], ['R', 'Flip upright'],
   ] },
   { title: 'Everywhere', rows: [
-    ['M', 'Map (click to set a waypoint)'], ['J', 'Handbook: timetable, attendance, notes, results'], ['T', 'Skip one hour'],
+    ['M', 'Map (click to set a waypoint)'], ['J', 'Handbook: timetable, attendance, notes, results'], ['T', 'Skip one hour'], ['Shift + T', 'Try another kind of weather'],
     ['F1', 'This screen'], ['Esc', 'Pause menu'], ['F3', 'Performance readout'],
   ] },
 ];

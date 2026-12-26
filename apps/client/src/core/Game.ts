@@ -49,7 +49,8 @@ import { road } from '../vehicles/Drive';
 import { Wanted, type Crime } from '../gameplay/Wanted';
 import { loadAnimSource } from '../anim/AnimLibrary';
 import { writeSave, type SaveData } from '../gameplay/Save';
-import { FIRST_DAY, later, longDate, shortDate } from './Calendar';
+import { dayOf, FIRST_DAY, later, longDate, shortDate } from './Calendar';
+import { hold, SKIES } from '../gameplay/Weather';
 import { clamp, pick, rand } from './math';
 
 interface Pickup { mesh: THREE.Object3D; value: number; t: number }
@@ -344,7 +345,7 @@ export class Game {
       if (locked) { this.wasLocked = true; this.pause(false); } else if (this.wasLocked && !this.mapOpen) this.pause(true);
     });
     window.addEventListener('blur', () => { if (this.wasLocked) this.pause(true); });
-    this.setupStory();
+    this.setupStory(); this.preset(new URLSearchParams(location.search));
     if (this.resumed) { this.hud.notify(`Welcome back. You get ₦${this.money.toLocaleString()}.`, 5000); this.audio.startAmbience(); this.soundscape.start(); this.loop(); return; }
     this.audio.startAmbience();
     this.soundscape.start();
@@ -357,7 +358,7 @@ export class Game {
     this.loop();
   }
   private newOpening() {
-    const g = this.world.gate!;
+    const g = this.world.gate!; this.tryWeather('clear'); // the scenes are lit for a fair sky; the day's own weather comes with the game
     return new Opening({ physics: this.physics, scene: this.scene, gate: g.root, mirror: Math.sign(g.start[0]) || 1, player: this.player, cam: this.cam, env: this.env, audio: this.audio, gender: this.gender });
   }
 
@@ -373,7 +374,7 @@ export class Game {
       this.audio.setPaused(false);
       if (o.failed && !skip) { o.end(); this.opening = this.newOpening(); return; } // missing or unplayable file: play the scene
     }
-    o.end(); this.opening = null; this.flow = 'play';
+    o.end(); this.opening = null; this.flow = 'play'; this.tryWeather(SKIES[this.trying - 1] ?? null);
     this.player.teleport(this.world.spawn, this.world.spawnYaw + Math.PI);
     this.cam.yaw = this.world.spawnYaw; this.cam.pitch = -0.04; this.day = this.lastDay = FIRST_DAY; this.lastHour = this.env.time;
     this.welcome();
@@ -520,6 +521,17 @@ export class Game {
   /** The clock turns the day over at midnight by itself; this does it when the hour was moved on past midnight: by sleep, a job, a ride. */
   private lastHour = 0;
   private lastDay = FIRST_DAY;
+  /** Hold the sky to one kind of weather, or (null) let the day have its own. */
+  tryWeather(kind: string | null) { this.env.held = kind ? hold(kind) : null; }
+  private trying = 0;
+  /** ?weather=storm&hour=20&date=2030-04-26 opens the game at any hour of any day, or under one kind of weather. */
+  private preset(q: URLSearchParams) {
+    const hour = parseFloat(q.get('hour') ?? ''), day = dayOf(q.get('date') ?? '');
+    if (Number.isFinite(day)) this.day = this.lastDay = day;
+    if (Number.isFinite(hour)) this.env.time = this.lastHour = clamp(hour, 0, 23.99);
+    this.trying = SKIES.indexOf(q.get('weather') ?? '') + 1; this.tryWeather(SKIES[this.trying - 1] ?? null);
+  }
+
   private countDays() { if (this.env.time < this.lastHour - 1e-4 && this.day === this.lastDay) this.day++; this.lastHour = this.env.time; this.lastDay = this.day; }
 
   /** The story goes on at a later date: black out, say what day it is, and begin it at the lead's own door. */
@@ -865,7 +877,10 @@ export class Game {
     }
     if (this.placeEditor) this.placeEditor.update(input.wasPressed('KeyB'));
     if (input.wasPressed('KeyP') || input.wasPressed('F1')) { input.consume('F1'); this.hud.helpVisible = !this.hud.helpVisible; }
-    if (input.wasPressed('KeyT') && this.flow !== 'set') { this.env.time = (this.env.time + 1) % 24; this.hud.notify(`Time skipped to ${this.env.hourString}`, 1500); }
+    if (input.wasPressed('KeyT') && this.flow !== 'set') {
+      if (input.isDown('ShiftLeft') || input.isDown('ShiftRight')) { this.trying = (this.trying + 1) % (SKIES.length + 1); this.tryWeather(SKIES[this.trying - 1] ?? null); this.hud.notify(this.trying ? `Weather held: ${SKIES[this.trying - 1]}` : 'Weather of the day', 1500); }
+      else { this.env.time = (this.env.time + 1) % 24; this.hud.notify(`Time skipped to ${this.env.hourString}`, 1500); }
+    }
     if (this.flow === 'play') {
       this.countDays();
       if (this.world.gate && (this.parkT -= dt) <= 0) {
