@@ -321,7 +321,7 @@ export class Game {
     if (on) { this.audio.setEngine(null); this.audio.horn(false); }
     this.hud.showPause(on, (a) => {
       if (a === 'resume') { this.r.renderer.domElement.requestPointerLock?.(); this.pause(false); }
-      if (a === 'save') this.hud.pauseNote(this.wanted.level > 0 ? 'You can\'t save while security dey find you.' : this.save() ? 'Game saved.' : 'Could not save.');
+      if (a === 'save') this.hud.pauseNote(this.wanted.level > 0 ? 'You can\'t save while security is looking for you.' : this.save() ? 'Game saved.' : 'Could not save.');
       if (a === 'help') this.hud.helpVisible = !this.hud.helpVisible;
       if (a === 'settings') this.openSettings();
       if (a) this.audio.uiTick(a === 'resume');
@@ -388,7 +388,7 @@ export class Game {
   }
 
   private welcome() {
-    this.hud.notify(`<b>Welcome to LASUSTECH.</b> You be 100-level Jambite with ₦${this.money.toLocaleString()} for pocket. Sapa dey wait you.`, 7000);
+    this.hud.notify(`<b>Welcome to LASUSTECH.</b> You are a 100-level fresher with ₦${this.money.toLocaleString()} to your name. Make it last.`, 7000);
     this.hud.notify('Find a <b>keke</b> and press <kbd>F</kbd> to drive. Press <kbd>F1</kbd> for the controls.', 9000);
   }
 
@@ -570,13 +570,13 @@ export class Game {
   }
   private useClassDoor(d: Door) {
     const c = this.school.course(d.slot.code);
-    if (this.wanted.level > 0) { this.hud.subtitle(c.lecturer, 'You bring security to my class? Out!'); return; }
+    if (this.wanted.level > 0) { this.hud.subtitle(c.lecturer, 'You have brought security to my class? Out!'); return; }
     if (d.phase === 'soon') { this.passTime(d.wait + 0.05); this.hud.notify(`You waited for <b>${c.code}</b>.`, 2500); return; }
     if (d.phase === 'open') { void this.enterHall(d); return; }
     this.roomMenu = { title: c.code, sub: 'The door is locked', sel: 0, story: true, items: [
       { label: 'Ask Jide to sign for you', right: '₦500', desc: 'You will be marked present. You will learn nothing, and somebody may notice the handwriting.', fn: () => {
-        if (this.money < 500) { this.hud.notify('Jide: "No credit, my guy. I get family."'); return; }
-        this.money -= 500; this.closeRoomMenu(); this.school.signIn(d.slot, d.day); this.hud.subtitle('Jide (Head of Class)', '(whispers) I sign am. Your signature na one straight line, no change am.');
+        if (this.money < 500) { this.hud.notify('Jide: "I don\'t give credit, my friend."'); return; }
+        this.money -= 500; this.closeRoomMenu(); this.school.signIn(d.slot, d.day); this.hud.subtitle('Jide (Head of Class)', '(whispers) Signed. Your signature is one straight line. Never change it.');
       } },
       { label: 'Leave it', desc: `${c.lecturer} locks the door 30 minutes in. Come earlier next time.`, fn: () => { this.closeRoomMenu(); this.hud.subtitle(c.lecturer, '(through the door) Late is late.'); } },
     ] };
@@ -778,13 +778,13 @@ export class Game {
     npc.humanoid.play('Idle_Talking_Loop', 0.2);
     if (post.kind === 'okada') {
       const pp = this.player.position;
-      if (!this.waypoint) { this.hud.subtitle('Okada man', pick(OKADA_LINES)); this.hud.notify('Set a waypoint on the map (<b>M</b>) and an okada will take you there.', 3500); return; }
+      if (!this.waypoint) { this.hud.subtitle('Okada rider', pick(OKADA_LINES)); this.hud.notify('Set a waypoint on the map (<b>M</b>) and an okada will take you there.', 3500); return; }
       const dist = Math.hypot(this.waypoint.x - pp.x, this.waypoint.z - pp.z), fare = okadaFare(dist);
-      if (this.money < fare) { this.hud.subtitle('Okada man', `Na ₦${fare}. You no get am? Waka!`); return; }
+      if (this.money < fare) { this.hud.subtitle('Okada rider', `It is ₦${fare}. Come back when you have it.`); return; }
       const rp = this.world.roads.nearestPoint(this.waypoint.x, this.waypoint.z, 8);
       if (!rp) return;
       this.money -= fare;
-      this.hud.subtitle('Okada man', pick(['Hold me well o!', 'Oya, we dey go.', 'No shake, I sabi road.']));
+      this.hud.subtitle('Okada rider', pick(['Hold on tightly!', 'Here we go.', 'Relax. I know the road.']));
       const me = this.player; me.riding = me.scripted = this.passing = true; this.hud.fade(true); // on the back seat: no walking off, no aiming, no paying twice
       this.later(0.65, () => {
         const side = rp.width / 2 + 1.4;
@@ -799,7 +799,7 @@ export class Game {
     }
     const w = WARES[post.kind];
     const can = w.items.filter((it) => it.price <= this.money);
-    if (!can.length) { this.hud.subtitle(w.seller, pick(['No money, no market. Go hustle.', 'You wan beg? I no dey give credit.', 'Come back when you get money.'])); return; }
+    if (!can.length) { this.hud.subtitle(w.seller, pick(['Sorry, I don\'t sell on credit.', 'That is not enough money.', 'Come back when you have the money.'])); return; }
     const it = pick(can);
     this.money -= it.price; this.sapa = Math.min(1, this.sapa + it.sapa); if (this.sapa > 0.3) this.sapaWarned = false;
     this.hud.notify(`You bought <b>${it.name}</b> for ₦${it.price}.`);
@@ -1004,7 +1004,7 @@ export class Game {
       void this.ridersRun(v, drv?.clear() ?? 0);
       this.jackedDriver(v);
       this.crime('carjack', v.position);
-      this.hud.subtitle('You', pick(['Comot! This keke na my own now.', 'Oya come down!', 'Sorry o, emergency!']), 2500, '#7ee081');
+      this.hud.subtitle('You', pick(['Out! I need this!', 'Get down, please! Now!', 'I\'m sorry, it\'s an emergency!']), 2500, '#7ee081');
     }
     this.player.enterVehicle(v);
     this.cam.mode = 'vehicle';
@@ -1071,7 +1071,7 @@ export class Game {
       hit.ragdoll(dir.clone().multiplyScalar(3), dir.clone().multiplyScalar(140).setY(30), at);
       if (hit.security) this.crime('resist', hit.position);
       if (!hit.upright) this.dropCash(hit);
-      if (Math.random() < 0.5) this.later(0.4, () => this.hud.subtitle('Student', pick(['Chai! Dem don shoot person!', 'Run o! Gun!', 'Jesu! Who carry gun come school?']), 2400, '#ff8a6b'));
+      if (Math.random() < 0.5) this.later(0.4, () => this.hud.subtitle('Student', pick(['Somebody has been shot!', 'Run! There is a gun!', 'Who brings a gun to school?!']), 2400, '#ff8a6b'));
     } else if (wh) {
       const v = this.vehicles.find((x) => x.position.distanceTo(at) < x.spec.half[2] + 0.8);
       if (v) { v.damage(35); this.audio.play('impact', 0.5, 2.2); }
@@ -1097,14 +1097,14 @@ export class Game {
     const drv = this.traffic.driverOf(v) ?? this.securityDrivers.find((d) => d.vehicle === v);
     if (!drv) return;
     drv.mode = 'parked';
-    this.hud.subtitle('You', 'Get out the car, now!', 2200, '#7ee081');
+    this.hud.subtitle('You', 'Get out of the car, now!', 2200, '#7ee081');
     this.crime('carjack', v.position);
     this.later(1.1, () => {
       if (!this.vehicles.includes(v) || v.driver !== 'ai') return;
       const old = drv.eject(); old?.dispose();
       const i = this.traffic.drivers.indexOf(drv); if (i >= 0) this.traffic.drivers.splice(i, 1);
       const si = this.securityDrivers.indexOf(drv); if (si >= 0) this.securityDrivers.splice(si, 1);
-      this.hud.subtitle(v.spec.kind === 'keke' ? 'Keke man' : 'Driver', pick(['Abeg no shoot me! Take am!', 'Na your own! I no see anything!', 'Ehn ehn! Oya take the key!']), 2600, '#ff8a6b');
+      this.hud.subtitle(v.spec.kind === 'keke' ? 'Keke driver' : 'Driver', pick(['Please, don\'t shoot! Take it!', 'It\'s yours! I saw nothing!', 'Okay, okay! Take the key!']), 2600, '#ff8a6b');
       this.surrenderedDriver(v);
     });
   }
@@ -1130,7 +1130,7 @@ export class Game {
     const cd = this.classDoor(); if (cd) { this.useClassDoor(cd); return; }
     const h = this.hostelDoor();
     if (h) {
-      if (!this.housed) this.hud.subtitle('Caretaker', 'Who you dey find? I only collect key.');
+      if (!this.housed) this.hud.subtitle('Caretaker', 'Who are you looking for? I only keep the keys.');
       else this.enterRoom(h.at);
       return;
     }
@@ -1140,13 +1140,13 @@ export class Game {
     // cafeteria / buka
     const caf = this.world.named.find((b) => b.role === 'cafeteria' && Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) < Math.sqrt(b.area) * 0.75 + 6);
     if (caf) {
-      if (this.money < 500) { this.hud.notify('Mama Put: "No money, no food. Go hustle."'); return; }
+      if (this.money < 500) { this.hud.notify('A plate of food costs <b>₦500</b>.'); return; }
       this.money -= 500; this.sapa = Math.min(1, this.sapa + 0.6); this.sapaWarned = false;
-      this.hud.notify(`You bought <b>${pick(['amala & ewedu', 'jollof rice & turkey', 'eba & egusi', 'bread & beans', 'Indomie with egg'])}</b> for ₦500.`);
+      this.hud.notify(`You bought <b>${pick(['jollof rice and turkey', 'amala and ewedu', 'eba and egusi', 'bread and beans', 'noodles and egg'])}</b> for ₦500.`);
       this.tale.ate();
       return;
     }
-    // beg the nearest pedestrian
+    // ask the nearest pedestrian for change
     const n = this.npcs.find((x) => x.upright && !x.post && x.state !== 'fight' && x.position.distanceTo(pp) < 2.2);
     if (n) {
       n.state = 'idle'; (n as any).timer = 3;
@@ -1571,9 +1571,9 @@ export class Game {
 
   // ------------------------------------------------------------------ wanted / security
   private onWantedChange(level: number, prev: number) {
-    if (level > prev) this.hud.notify(level === 1 ? '🚨 <b>Security</b> don hear about you.' : `🚨 Wahala level <b>${level}</b>. Campus security dey come!`, 3000);
+    if (level > prev) this.hud.notify(level === 1 ? '🚨 <b>Security</b> has heard about you.' : `🚨 Alert level <b>${level}</b>. Campus security is on the way!`, 3000);
     if (level === 0 && prev > 0) {
-      this.hud.notify('You don shake them off. Wahala don cool.', 3000);
+      this.hud.notify('You lost them. Things have calmed down.', 3000);
       for (const g of this.guards) if (g.upright) g.resumeWalking(this.world.roads);
       for (const d of this.securityDrivers) d.mode = 'cruise';
       this.securityDrivers = [];
@@ -1629,8 +1629,8 @@ export class Game {
   private startFlow(f: Flow) {
     this.closeRoomMenu(); this.toggleBook(0);
     this.flow = f; this.flowTimer = 0; this.bustT = 0;
-    if (f === 'busted') this.hud.banner('SECURITY DON CATCH YOU', 'Dem carry you go Security Post. Fine: half your money.', '#7fb2ff');
-    if (f === 'wasted') this.hud.banner('YOU DON FAINT', 'Dem rush you go Health Centre. Hospital bill: ₦1,000.', '#ff6b6b');
+    if (f === 'busted') this.hud.banner('CAUGHT BY SECURITY', 'You were taken to the Security Post. Fine: half your money.', '#7fb2ff');
+    if (f === 'wasted') this.hud.banner('YOU FAINTED', 'You were rushed to the Health Centre. Bill: ₦1,000.', '#ff6b6b');
     if (this.player.state === 'driving') this.player.vehicle!.input = { throttle: 0, brake: 1, steer: 0, handbrake: true };
   }
 
@@ -1667,7 +1667,7 @@ export class Game {
     this.sapa = Math.max(0, this.sapa - (dt / 720) * (1 + 0.35 * this.env.air.heat * this.env.daylight)); // a hot day takes it out of you
     if (this.sapa <= 0) {
       this.player.takeDamage(dt * 0.6);
-      if (!this.sapaWarned) { this.sapaWarned = true; this.hud.notify('😩 <b>Sapa don hold you.</b> Go chop for the Cafeteria (press <kbd>E</kbd> there).', 6000); }
+      if (!this.sapaWarned) { this.sapaWarned = true; this.hud.notify('😩 <b>You are starving.</b> Buy food at the cafeteria (press <kbd>E</kbd> there).', 6000); }
     }
   }
 
@@ -1810,7 +1810,7 @@ export class Game {
       else if (!this.inRoom && this.vendors.nearby(pp.x, pp.z)) {
         const vp = this.vendors.nearby(pp.x, pp.z)!;
         prompt = vp.post.kind === 'okada'
-          ? (this.waypoint ? `<kbd>E</kbd> Okada to your waypoint (₦${okadaFare(Math.hypot(this.waypoint.x - pp.x, this.waypoint.z - pp.z))})` : '<kbd>E</kbd> Talk to the okada man')
+          ? (this.waypoint ? `<kbd>E</kbd> Okada to your waypoint (₦${okadaFare(Math.hypot(this.waypoint.x - pp.x, this.waypoint.z - pp.z))})` : '<kbd>E</kbd> Talk to the okada rider')
           : `<kbd>E</kbd> Buy from the ${WARES[vp.post.kind].seller.toLowerCase()}`;
       } else {
         const caf = this.world.named.find((b) => b.role === 'cafeteria' && Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) < Math.sqrt(b.area) * 0.75 + 6);
@@ -1818,7 +1818,7 @@ export class Game {
         if (this.inRoom) prompt = this.roomMenu || this.roomBusy ? null : '<kbd>E</kbd> Room options';
         else if (hd) prompt = this.housed ? (this.wanted.level > 0 ? 'Lose the security first: the caretaker won\'t let you in.' : '<kbd>E</kbd> Enter your room') : '<kbd>E</kbd> Knock';
         else if (caf) prompt = '<kbd>E</kbd> Buy food (₦500)';
-        else if (this.npcs.some((n) => n.upright && !n.post && n.state !== 'fight' && n.position.distanceTo(pp) < 2.2)) prompt = '<kbd>E</kbd> Beg for money';
+        else if (this.npcs.some((n) => n.upright && !n.post && n.state !== 'fight' && n.position.distanceTo(pp) < 2.2)) prompt = '<kbd>E</kbd> Ask for some change';
       }
     }
     if (p.onFoot && this.flow === 'play') {

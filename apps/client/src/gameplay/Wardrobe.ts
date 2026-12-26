@@ -38,7 +38,7 @@ export const CARRIES: Record<'male' | 'female', { all: BagKind[]; owned: BagKind
 
 /** How the campus reads you, 0..1, from clothes and bag together, and the laptop if people can see it. */
 export function status(l: Look, bag: BagKind | null, laptop: LaptopKind | null = null) { return Math.min(1, (l.style + (bag ? BAGS[bag].style : 0) + (bag === 'tote' && laptop ? LAPTOPS[laptop].style : 0)) / 10); }
-export function statusName(s: number) { return s >= 0.8 ? 'Steeze' : s >= 0.55 ? 'Correct' : s >= 0.3 ? 'Dey try' : 'Low key'; }
+export function statusName(s: number) { return s >= 0.8 ? 'Stylish' : s >= 0.55 ? 'Sharp' : s >= 0.3 ? 'Neat' : 'Plain'; }
 /** Looking expensive opens doors, but nobody gives change to a person carrying a ₦45,000 bag. */
 export function begChance(s: number) { return 0.4 - 0.34 * s; }
 
@@ -50,8 +50,8 @@ export const WARDROBE: Record<'male' | 'female', Look[]> = {
     { name: 'Ankara Friday', desc: 'Native top, plain trousers.', style: 3, top: 0x1f5fa8, bottom: 0x1b1e2b, shoes: 0x3a2a1e, print: { kind: 'wax', colors: [0x12305c, 0xe08a1e, 0xf0e2c0], on: 'top' } },
     { name: 'Five-a-Side', desc: 'Green jersey for the evening ball.', style: 2, top: 0x0b7a3e, bottom: 0x101513, shoes: 0xe4e2dc, badge: { text: '10', color: 0xf4f4ee } },
     { name: 'Generator Repairs', desc: 'Old grey tee and work trousers. Smells of petrol.', style: 0, top: 0x74777a, bottom: 0x4a4a33, shoes: 0x2a2521 },
-    { name: 'Owambe Gold', desc: 'Lace for somebody\'s uncle\'s 60th.', style: 5, top: 0xd4a017, bottom: 0xe9dfc6, shoes: 0x4b2e1a, print: { kind: 'lace', colors: [0xc9971a, 0xe8c766, 0xfff3cf], on: 'top' } },
-    { name: 'All Black Everything', desc: 'Nobody go see you for night.', style: 4, top: 0x18181b, bottom: 0x141416, shoes: 0x0f0f11 },
+    { name: 'Party Gold', desc: 'Lace for somebody\'s uncle\'s 60th.', style: 5, top: 0xd4a017, bottom: 0xe9dfc6, shoes: 0x4b2e1a, print: { kind: 'lace', colors: [0xc9971a, 0xe8c766, 0xfff3cf], on: 'top' } },
+    { name: 'All Black Everything', desc: 'Nobody will see you at night.', style: 4, top: 0x18181b, bottom: 0x141416, shoes: 0x0f0f11 },
   ],
   female: [
     { name: 'Campus Casual', desc: 'Cream tee, denim skirt.', style: 2, top: 0xe8e2d6, bottom: 0x46566f, shoes: 0xd9d2c4 },
@@ -59,7 +59,7 @@ export const WARDROBE: Record<'male' | 'female', Look[]> = {
     { name: 'Ankara Two-Piece', desc: 'Matching top and skirt, sewn at home in Enugu.', style: 4, top: 0xb3202a, bottom: 0xb3202a, shoes: 0xe9e1cf, print: { kind: 'wax', colors: [0x7a1430, 0xf0a51e, 0xf6ead0], on: 'both' } },
     { name: 'Business Centre', desc: 'Teal top and checked skirt for a day of printing.', style: 3, top: 0x1f7f7a, bottom: 0xcbb48a, shoes: 0x2b2420, print: { kind: 'check', colors: [0xcbb48a, 0x6d4a2f, 0x1f5f5c], on: 'bottom' } },
     { name: 'Lagos Red', desc: 'Red top, black skirt.', style: 3, top: 0xb3202a, bottom: 0x1a1a1e, shoes: 0xb3202a },
-    { name: 'Owambe Lilac', desc: 'Lace set for weddings and free jollof.', style: 5, top: 0x9a7fc0, bottom: 0x9a7fc0, shoes: 0xd8c48a, print: { kind: 'lace', colors: [0x8a6cb4, 0xc9b3e6, 0xf6ecff], on: 'both' } },
+    { name: 'Party Lilac', desc: 'Lace set for weddings and long photographs.', style: 5, top: 0x9a7fc0, bottom: 0x9a7fc0, shoes: 0xd8c48a, print: { kind: 'lace', colors: [0x8a6cb4, 0xc9b3e6, 0xf6ecff], on: 'both' } },
     { name: 'All Black Everything', desc: 'Serious face, serious business.', style: 4, top: 0x18181b, bottom: 0x141416, shoes: 0x0f0f11 },
   ],
 };

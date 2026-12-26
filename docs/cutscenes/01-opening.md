@@ -51,26 +51,26 @@ One film for each lead, about 40 seconds. The lines are the ones the game shows 
 ### Shot 3. The headlamp (7 s)
 > LOOK. DARE and OKADA RIDER. DARE walks towards the gate. The OKADA RIDER rolls up beside him and points at his cracked headlamp, pleading. DARE keeps walking, stops, sighs, and nods.
 
-- **Voice (Okada rider):** "Bros, you say you go fix my headlamp!"
-- **Voice (Dare):** "For three hundred naira? …Oya, evening. I go come."
+- **Voice (Okada rider):** "My friend! You said you would fix my headlamp!"
+- **Voice (Dare):** "For three hundred naira? …All right. This evening."
 
 ### Shot 4. Mummy (8 s)
 > LOOK. DARE. Close-up, phone to his ear, walking slowly. He smiles, stands a little taller, then glances around in case anybody heard.
 
-- **Voice (Mummy, on the phone):** "Dare, you don reach? No let anybody use you do errand o."
-- **Voice (Dare):** "Mummy, I no be errand boy. I be university student."
+- **Voice (Mummy, on the phone):** "Dare, have you arrived? Don't let anybody turn you into an errand boy."
+- **Voice (Dare):** "Mummy, I'm not an errand boy. I'm a university student."
 
 ### Shot 5. The carton (8 s)
 > LOOK. DARE and SECURITY. Two-shot at the gate. SECURITY steps into DARE's path and, without asking, puts the carton into his arms. DARE looks down at it, then at the man, and opens his mouth to protest.
 
-- **Voice (Security):** "Jambite! Carry this carton of files go Admin for me."
-- **Voice (Dare):** "Sir, I never even do my own clearance…"
-- **Voice (Security):** "Good. You sabi the road now."
+- **Voice (Security):** "Fresher! Take this carton of files to Admin for me."
+- **Voice (Dare):** "Sir, I haven't even done my own clearance…"
+- **Voice (Security):** "Good. Now you will know the way."
 
-### Shot 6. No wahala (6 s)
+### Shot 6. No problem (6 s)
 > LOOK. DARE seen from behind, hugging the carton, facing the blue arched gate. His shoulders drop. He walks. The camera moves in behind his right shoulder and stops.
 
-- **Voice (Dare):** "…No wahala, sir. No wahala."
+- **Voice (Dare):** "…No problem, sir. No problem at all."
 - **On screen [ADD IN EDIT]:** the game's title, in the last 3 seconds
 
 ---
@@ -85,15 +85,15 @@ One film for each lead, about 40 seconds. The lines are the ones the game shows 
 ### Shot 4F. One hour (8 s)
 > LOOK. FAVOUR and AGENT. The AGENT slides into step beside her, leaning in, showing his phone, rubbing finger and thumb together. FAVOUR stops and turns only her head.
 
-- **Voice (Agent):** "Fine girl! Clearance na two days. Drop small thing, I do am in one hour."
+- **Voice (Agent):** "Good afternoon! Clearance takes two days. For a small fee, I can do it in one hour."
 - **Voice (Favour):** "Will you write your name under that offer?"
 
 ### Shot 5F. For my records (8 s)
 > LOOK. Close two-shot. FAVOUR takes a pen out of her tote bag and holds it ready over a small notebook, waiting. The AGENT's smile thins. He backs away and is gone into the crowd.
 
-- **Voice (Agent):** "Ehn… why you need name?"
+- **Voice (Agent):** "My name? What do you need that for?"
 - **Voice (Favour):** "For my records. And for Security."
-- **Voice (Agent):** "Me? I be ghost."
+- **Voice (Agent):** "Security? You never saw me."
 
 ### Shot 6F. The gate (6 s)
 > LOOK. FAVOUR seen from behind, facing the blue arched gate. She shifts the tote bag higher on her shoulder. The camera moves in behind her right shoulder and stops.

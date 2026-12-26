@@ -29,14 +29,14 @@ export function people(lead: Lead): Person[] {
 
   return [
     person('chidi', 'Chidi', 'Mechatronics', ENG + '#1', ['housed'], { label: 'Workshops', at: 'SCHOOL OF TECHNOLOGY', r: 130 }, 'PROVE IT', 'Chidi thinks your charger is a fire.', 1500, [
-      { do: 'talk', who: 'Chidi', at: ENG + '#1', text: 'Talk to <b>Chidi</b> at the <b>{place}</b>.', lines: [['Chidi', 'You want make I respect the thing? Bring me a part from the workshop. Fast, before they lock up.']] },
+      { do: 'talk', who: 'Chidi', at: ENG + '#1', text: 'Talk to <b>Chidi</b> at the <b>{place}</b>.', lines: [['Chidi', 'You want me to respect this thing? Bring me a part from the workshop. Quickly, before they lock up.']] },
       { do: 'hand', who: 'Chidi', name: 'Chidi', at: 'SCHOOL OF TECHNOLOGY', item: 'voltage regulator', tip: 500,
-        good: [['Chidi', '...This one no go burn anybody. Don\'t tell people I help you.']], late: [['Chidi', 'Workshop don lock. I climb window for you. Don\'t tell people.']] },
+        good: [['Chidi', '...This one will not burn anybody. Don\'t tell people I helped you.']], late: [['Chidi', 'They had locked the workshop. I climbed through a window for you. Don\'t tell people.']] },
     ]),
     person('halima', 'Halima', 'Mass Communication', APP, ['housed'], { label: 'Press room', at: APP, r: 100 }, 'ON THE RECORD', 'Campus news needs a witness who will not exaggerate.', 1000, [
       { do: 'talk', who: 'Halima', at: APP, text: 'Talk to <b>Halima</b> at the <b>{place}</b>.', lines: [['Halima', 'Five hundred in one class. Go and count the people sitting on the floor, and don\'t invent.']] },
       { do: 'go', at: 'LECTURE THEATRE', text: 'Count the class at the <b>{place}</b>.' },
-      { do: 'talk', who: 'Halima', at: APP, text: 'Take the number back to <b>Halima</b> at the <b>{place}</b>.', lines: [[YOU, L('Eighty-six dey floor. One dey window.', 'Eighty-six on the floor. One in the window. I counted twice.')], ['Halima', 'A source who counts twice. I will remember you.']] },
+      { do: 'talk', who: 'Halima', at: APP, text: 'Take the number back to <b>Halima</b> at the <b>{place}</b>.', lines: [[YOU, L('Eighty-six on the floor. One sitting in the window. I counted them twice.', 'Eighty-six on the floor. One in the window. I counted twice.')], ['Halima', 'A source who counts twice. I will remember you.']] },
     ]),
     person('tega', 'Tega', 'Art and Industrial Design', ART, ['student'], { label: 'Studios and sculpture garden', at: ART, r: 100 }, 'A MARK OF YOUR OWN', 'The bag needs a logo.', 1000, [
       { do: 'talk', who: 'Tega', at: ART, text: 'Talk to <b>Tega</b> at the <b>{place}</b>.', lines: [['Tega', 'A logo? I don\'t draw for "exposure". Bring me food and I draw, date and sign it.']] },
@@ -44,7 +44,7 @@ export function people(lead: Lead): Person[] {
       { do: 'hand', who: 'Tega', name: 'Tega', at: ART, item: 'plate of rice', tip: 300, good: [['Tega', 'Still hot. Here: three threads, one knot. Dated.']], late: [['Tega', 'Cold rice, small logo. Dated all the same.']] },
     ]),
     person('muna', 'Muna', 'Business Administration', LIB_QUIET, [m ? 'saw-ch2' : 'saw-muna'], { label: 'Quiet floor, chapel and mosque', at: 'HEALTH CENTRE', r: 100 }, 'COMPANY', 'She does not want questions.', 0, [
-      { do: 'talk', who: 'Muna', at: LIB_QUIET, text: 'Sit with <b>Muna</b> at the <b>{place}</b>.', lines: [['Muna', L('Favour sent you? I am fine.', 'Why are you following me? I am fine.')]] },
+      { do: 'talk', who: 'Muna', at: LIB_QUIET, text: 'Sit with <b>Muna</b> at the <b>{place}</b>.', lines: [['Muna', L('Did Favour send you? I am fine.', 'Why are you following me? I am fine.')]] },
       { do: 'choose', title: 'Muna', sub: 'Her hands are folded tight', options: [
         { label: '"You don\'t have to say anything."', desc: 'Just stay.', lines: [[null, 'You sit until the library closes. She says goodnight.']] },
         { label: '"Tell me what happened."', desc: 'You want to help now.', set: 'pushed', lines: [['Muna', 'No.'], [null, 'She leaves. You should not have asked like that.']] },
@@ -53,21 +53,21 @@ export function people(lead: Lead): Person[] {
       { do: 'talk', who: 'Muna', at: LIB_QUIET, text: 'Find <b>Muna</b> again at the <b>{place}</b>.', lines: [['Muna', 'You came back and you didn\'t ask. ...When it is time, I will stand up.']] },
     ]),
     person('ibk', 'Ibk', 'Computer Science', 'ICT CENTRE#1', ['ally-chidi'], { label: 'ICT Centre', at: 'ICT CENTRE', r: 90 }, 'BLUE SCREEN', 'His whole project is on a dead laptop.', 1500, [
-      { do: 'talk', who: 'Ibk', at: 'ICT CENTRE#1', text: 'Talk to <b>Ibk</b> at the <b>{place}</b>.', lines: [['Ibk', 'Chidi say you fit save my life. Project na Monday. Laptop say goodbye.']] },
-      { do: 'use', at: 'room', text: 'Work on it in your room at <b>{place}</b>.', prompt: 'Recover the project', hours: 3, lines: [[YOU, L('The drive dey alive. Na the fan die. Copy am quick.', 'The drive is alive. You have one copy. From today you have three.')]] },
-      { do: 'talk', who: 'Ibk', at: 'ICT CENTRE#1', text: 'Return it to <b>Ibk</b> at the <b>{place}</b>.', lines: [['Ibk', 'Anything for this school record, call me. Anything.']] },
+      { do: 'talk', who: 'Ibk', at: 'ICT CENTRE#1', text: 'Talk to <b>Ibk</b> at the <b>{place}</b>.', lines: [['Ibk', 'Chidi says you can save my life. My project is due on Monday, and my laptop has said goodbye.']] },
+      { do: 'use', at: 'room', text: 'Work on it in your room at <b>{place}</b>.', prompt: 'Recover the project', hours: 3, lines: [[YOU, L('The drive is alive. It was only the fan that died. Copy everything, quickly.', 'The drive is alive. You have one copy. From today you have three.')]] },
+      { do: 'talk', who: 'Ibk', at: 'ICT CENTRE#1', text: 'Return it to <b>Ibk</b> at the <b>{place}</b>.', lines: [['Ibk', 'If you ever need anything from the school\'s records, call me. Anything.']] },
     ]),
     person('captain', 'Captain', 'Marketing', ENV, ['saw-ch2'], { label: 'Football field', at: ENV, r: 130 }, 'ONE PLAYER SHORT', 'The Dean\'s Cup kicks off without a keeper for their kit.', 1500, [
-      { do: 'talk', who: 'Captain', at: ENV, text: 'Talk to <b>Captain</b> at the <b>{place}</b>.', lines: [['Captain', 'Kit dey for gate, match dey start, my boys don waka. Bring am!']] },
-      { do: 'hand', who: 'Captain', name: 'Captain', at: ENV, item: 'team jerseys', tip: 1000, good: [['Captain', 'Champion! Anybody touch your stall, na my whole team.']], late: [['Captain', 'We play first half with no shirt. You still be my person.']] },
+      { do: 'talk', who: 'Captain', at: ENV, text: 'Talk to <b>Captain</b> at the <b>{place}</b>.', lines: [['Captain', 'The kit is at the gate, the match is starting and my boys have disappeared. Please bring it!']] },
+      { do: 'hand', who: 'Captain', name: 'Captain', at: ENV, item: 'team jerseys', tip: 1000, good: [['Captain', 'Champion! If anybody touches your stall, they answer to my whole team.']], late: [['Captain', 'We played the first half in training bibs. You are still my friend.']] },
     ]),
     person('aisha', 'Aisha', 'Agriculture', AGRIC, ['saw-ch2'], { label: 'Farm and fish farm', at: AGRIC, r: 130 }, 'WRONG ADDRESS', 'Your delivery went to the farm.', 1500, [
       { do: 'talk', who: 'Aisha', at: AGRIC, text: 'Talk to <b>Aisha</b> at the <b>{place}</b>.', lines: [['Aisha', 'Your bag landed in my feed store. I will release it when my own parcel reaches the gate.']] },
-      { do: 'hand', who: 'Caretaker', name: 'Aisha\'s buyer at First Gate', at: 'gate', item: 'crate of eggs', tip: 700, good: [['Caretaker', 'No egg break. Wonders.']], late: [['Caretaker', 'Buyer don go. I go collect am. I only collect.']] },
-      { do: 'talk', who: 'Aisha', at: AGRIC, text: 'Go back to <b>Aisha</b> at the <b>{place}</b>.', lines: [['Aisha', 'Fair trade. My store get space if you ever need to hide things.']] },
+      { do: 'hand', who: 'Caretaker', name: 'Aisha\'s buyer at First Gate', at: 'gate', item: 'crate of eggs', tip: 700, good: [['Caretaker', 'Not one egg broken. Wonders.']], late: [['Caretaker', 'The buyer has gone. I will keep them. I only keep things.']] },
+      { do: 'talk', who: 'Aisha', at: AGRIC, text: 'Go back to <b>Aisha</b> at the <b>{place}</b>.', lines: [['Aisha', 'Fair trade. My store has space, if you ever need to hide something.']] },
     ]),
     person('femi', 'Femi', 'Debate Society', HALL + '#2', ['ally-halima', 'saw-ch2'], { label: '700-seat hall', at: HALL, r: 90 }, 'HOLD THE FLOOR', 'Learn to speak before a panel.', 0, [
-      { do: 'talk', who: 'Femi', at: HALL + '#2', text: 'Talk to <b>Femi</b> at the <b>{place}</b>.', lines: [['Femi', 'Halima say you have something to say one day. Tell me how your morning went.']] },
+      { do: 'talk', who: 'Femi', at: HALL + '#2', text: 'Talk to <b>Femi</b> at the <b>{place}</b>.', lines: [['Femi', 'Halima says you will have something to say one day. Practise. Tell me how your morning went.']] },
       { do: 'choose', title: 'Femi', sub: 'He is timing you', options: [
         { label: 'One thing, then stop', desc: 'Short and true.', lines: [['Femi', 'Good. The panel believes people who can stop.']] },
         { label: 'Everything, from the beginning', desc: 'All of it.', lines: [['Femi', 'Nine minutes. Again, shorter.'], [YOU, 'I woke up late.'], ['Femi', 'Better.']] },

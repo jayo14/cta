@@ -4,14 +4,14 @@ import type { NPC } from '../actors/NPC';
 /** What each kind of post sells. Prices in naira; `sapa` is how much hunger it fills (0..1). */
 export const WARES: Record<Exclude<PostKind, 'okada'>, { seller: string; items: { name: string; price: number; sapa: number }[] }> = {
   food: { seller: 'Kiosk', items: [{ name: 'meat pie', price: 300, sapa: 0.25 }, { name: 'puff-puff', price: 200, sapa: 0.18 }, { name: 'suya', price: 500, sapa: 0.35 }] },
-  water: { seller: 'Pure water seller', items: [{ name: 'sachet of pure water', price: 50, sapa: 0.04 }, { name: 'bottle of Fanta', price: 300, sapa: 0.1 }] },
-  snacks: { seller: 'Mama Gala', items: [{ name: 'Gala', price: 200, sapa: 0.15 }, { name: 'plantain chips', price: 150, sapa: 0.12 }, { name: 'groundnut', price: 100, sapa: 0.08 }] },
+  water: { seller: 'Water seller', items: [{ name: 'sachet of pure water', price: 50, sapa: 0.04 }, { name: 'bottle of orange drink', price: 300, sapa: 0.1 }] },
+  snacks: { seller: 'Snack seller', items: [{ name: 'sausage roll', price: 200, sapa: 0.15 }, { name: 'plantain chips', price: 150, sapa: 0.12 }, { name: 'pack of groundnuts', price: 100, sapa: 0.08 }] },
 };
 
 /** Okada fare: a flat base plus distance, rounded to ₦50 as riders quote it. */
 export function okadaFare(metres: number) { return Math.max(200, Math.round((150 + metres * 0.5) / 50) * 50); }
 
-export const OKADA_LINES = ['Where you dey go? Oya enter!', 'Bros, I fit carry you go anywhere for campus.', 'Okada! Okada! Make we go!', 'Sister, I dey go your side.'];
+export const OKADA_LINES = ['Where are you going? Get on!', 'I can take you anywhere on campus.', 'Okada! Do you need a ride?', 'I am going your way.'];
 
 /** Keeps a person at every post near the player; posts far away are left empty (the game frees them). */
 export class Vendors {

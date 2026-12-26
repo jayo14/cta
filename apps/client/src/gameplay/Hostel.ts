@@ -13,7 +13,7 @@ export function sleepUntil(hour: number): { wake: number; slept: number } {
   return { wake: (h + 4) % 24, slept: 4 };
 }
 
-/** Sleeping makes you hungrier: sapa (food) drops a little per hour slept, but never below a floor. */
+/** Sleeping makes you hungrier: food drops a little per hour slept, but never below a floor. */
 export function sapaAfterSleep(sapa: number, slept: number) {
   return Math.max(0.1, sapa - slept * 0.02);
 }
@@ -29,14 +29,14 @@ export function canTakeAmmo(day: number, lastDay: number | undefined) { return l
 export const ROOMMATES = {
   male: {
     who: 'Chef',
-    hello: ['Shut that door. My stew.', 'You don come. No touch my pot.', 'I never cook finish. Sit down there.'],
-    chat: ['Pepper don cost. Everything don cost.', 'Dare, your wire dey my onion again.', 'You dey go out? Buy me salt.', 'Who carry my big spoon?', 'Una get meeting again? Do am quiet.', 'This gas go finish today, I swear.'],
-    wake: ['You talk for sleep. Something about wire.', 'I don boil yam. E no reach two.', 'Morning. Bucket dey outside, water no dey.'],
+    hello: ['Shut that door. My stew.', 'You\'re back. Don\'t touch my pot.', 'I haven\'t finished cooking. Sit over there.'],
+    chat: ['Pepper has gone up again. Everything has gone up.', 'Dare, your wires are in my onions again.', 'Are you going out? Buy me some salt.', 'Who took my big spoon?', 'Another meeting? Keep your voices down.', 'This gas will finish today. I can hear it.'],
+    wake: ['You were talking in your sleep. Something about a wire.', 'I boiled some yam. There isn\'t enough for two.', 'Good morning. The bucket is outside. The water is not.'],
   },
   female: {
     who: 'Neighbour',
-    hello: ['(through the wall) Favour, na you? I get order for you!', '(at the door) Please, small salt.', '(through the wall) Light don go again o!'],
-    chat: ['(through the wall) How much be that bag again? Last price.', '(through the wall) Your customer come two times.', '(through the wall) Water dey run! Carry bucket now now!', '(through the wall) Caretaker say landlord dey abroad. Since when?', '(through the wall) You never sleep?', '(through the wall) That boy wey dey drive keke greet you.'],
-    wake: ['(through the wall) Good morning, madam CEO!', '(through the wall) Bathroom queue don start.', '(through the wall) You dey count money for sleep?'],
+    hello: ['(through the wall) Favour, is that you? I have an order for you!', '(at the door) Sorry, could I borrow some salt?', '(through the wall) The light has gone again!'],
+    chat: ['(through the wall) How much is that bag again? Your last price?', '(through the wall) Your customer came twice.', '(through the wall) The water is running! Bring a bucket, quickly!', '(through the wall) The caretaker says the landlord is abroad. Since when?', '(through the wall) Are you still awake?', '(through the wall) That boy with the keke asked after you.'],
+    wake: ['(through the wall) Good morning, Madam CEO!', '(through the wall) There is already a queue for the bathroom.', '(through the wall) Do you count money in your sleep?'],
   },
 };

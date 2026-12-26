@@ -1,12 +1,12 @@
 # CTA — Game Design Document
 
 ## 1. Pitch
-**Campus Theft Auto** is a comedic, grounded third-person open-world game set on the real LASUSTECH campus in Ikorodu, Lagos. You play one of two students surviving *sapa* (being broke), strict lecturers, clearance bureaucracy, campus politics and the hustle economy, from your first day as a "Jambite" to graduation.
+**Campus Theft Auto** is a comedic, grounded third-person open-world game set on the real LASUSTECH campus in Ikorodu, Lagos. You play one of two students surviving an empty pocket, strict lecturers, clearance bureaucracy, campus politics and the hustle economy, from your first day as a fresher to graduation.
 
 **Pillars**
 1. **"I know this place."** The geography is authentic: real roads, real buildings, the real gate.
 2. **Small and polished.** One campus plus its edge of town, every corner dressed. Depth over breadth.
-3. **Funny, not cruel.** Satire of Nigerian campus life in Pidgin and English. Crime exists, but the comedy comes from consequences.
+3. **Funny, not cruel.** Satire of Nigerian campus life, in good English; Pidgin only where the author asks for it. Crime exists, but the comedy comes from consequences.
 4. **Runs on a student's laptop.** The Low profile holds 30 FPS on integrated graphics.
 
 **Non-goals:** a GTA-scale map, a branded licensed soundtrack, photoreal humans, or online play before M8.
@@ -39,7 +39,7 @@ Every in-game day has a timetable: lectures at fixed hours in real buildings, du
 | Movement | done | Walk, jog, sprint (stamina), jump, ragdoll on hits |
 | Driving | done | Keke, okada, danfo, saloon; carjacking; AI traffic |
 | Combat | done | Fist, club, Glock; hip-fire and aimed shots; weapon wheel |
-| Wanted ("wahala") | done | 1–5 stars; campus security first, then police at 3+ |
+| Wanted (alert level) | done | 1–5 stars; campus security first, then police at 3+ |
 | Survival | done | Money (₦), hunger, energy; food from the cafeteria and vendors |
 | Hostel | done | Sleep (saves and advances time), wardrobe outfits, stash |
 | Missions | Act 1 done | Six story missions per lead with choices, checkpoints and saves; repeatable hustles still to come |

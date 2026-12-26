@@ -67,7 +67,7 @@ export class SchoolUI {
   slip(r: Results | null, s?: { name: string; caught: boolean; passed: boolean }) {
     this.el.slip.classList.toggle('on', !!r); if (!r || !s) return;
     this.el.slip.innerHTML = `<div class="slip"><header><b>Statement of Result</b><span>${s.name} · 100 level, first semester</span></header>${slip(r)}
-      <p>${s.caught ? 'All papers cancelled: examination malpractice.' : s.passed ? r.gpa >= 4.5 ? 'First class standing. Your mother will frame this.' : r.gpa >= 3.5 ? 'Second class upper. Solid.' : r.gpa >= 2.4 ? 'Second class lower. You are doing well, small small.' : 'You passed. Nobody needs to know how.' : 'Average below 40. You will have to write it again.'}</p><p class="go"><kbd>E</kbd> Continue</p></div>`;
+      <p>${s.caught ? 'All papers cancelled: examination malpractice.' : s.passed ? r.gpa >= 4.5 ? 'First class standing. Your mother will frame this.' : r.gpa >= 3.5 ? 'Second class upper. Solid.' : r.gpa >= 2.4 ? 'Second class lower. You are doing well, little by little.' : 'You passed. Nobody needs to know how.' : 'Average below 40. You will have to write it again.'}</p><p class="go"><kbd>E</kbd> Continue</p></div>`;
   }
 }
 

@@ -1,6 +1,6 @@
 # CTA — Campus Theft Auto: Build Plan
 
-> A gritty, browser-native 3D open-world game. You start as a broke 100-level Jambite and hustle — on foot and by keke — through sapa, clearance bureaucracy and strict lecturers, all the way to a signed-out graduate. Shared, multiplayer campus.
+> A gritty, browser-native 3D open-world game. You start as a 100-level fresher with very little money and make your way — on foot and by keke — through clearance bureaucracy and strict lecturers, all the way to a signed-out graduate. Shared, multiplayer campus.
 
 ---
 
@@ -63,8 +63,8 @@ The campus is the real **Lagos State University of Science and Technology** (for
 - Enter, exit and "commandeer" (the theft part): drag-out animation, the driver chases or reports you
 - Damage states, fuel, horn, headlights, radio
 
-### 3.3 Sapa (survival economy)
-- **Sapa meter**: money, hunger and energy. Hunger drains; eat at the buka; noodles are cheap but weaker
+### 3.3 Money and food
+- **Food meter**: money, hunger and energy. Hunger drains; eat at the buka; noodles are cheap but weaker
 - Income: hustles, side jobs and allowance day (random "alert" from home)
 - Expenses: food, keke fare, handouts, data, printing, departmental dues
 
@@ -78,7 +78,7 @@ A data-driven mission system (objectives, triggers, timers, rewards) with repeat
 - Story missions per level (see progression)
 
 ### 3.5 Heat (wanted system)
-- 1–5 stars renamed as **"Wahala" levels**
+- 1–5 stars: the **alert level**
 - Triggers: taking kekes, fighting, trespassing in staff quarters, exam malpractice
 - Responders scale up: hall porter → campus security on foot → security van → "Mopol" checkpoint at the gate
 - Lose heat by breaking line of sight, hiding in hostels or changing clothes
@@ -94,7 +94,7 @@ A data-driven mission system (objectives, triggers, timers, rewards) with repeat
 ### 3.7 Progression: 100L → graduate
 | Level | Theme | Unlocks |
 |---|---|---|
-| 100L "Jambite" | Orientation, getting lost, first sapa | Quad, hostels, buka; on foot only |
+| 100L fresher | Orientation, getting lost, first empty pocket | Quad, hostels, buka; on foot only |
 | 200L | Learn to drive keke, first real hustle | Keke, delivery jobs |
 | 300L | Department politics, SUG elections | More of the map, okada |
 | 400L | SIWES / industrial training off campus | Town area beyond the gate |
@@ -164,13 +164,13 @@ A pnpm monorepo, so client and server share the same types and game data.
 | **M2** | Player | Animated third-person character, sprint and jump, proper camera, collisions |
 | **M3** | Keke | Drive a keke with good physics, enter and exit, horn and radio stub, commandeer parked kekes |
 | **M4** | Living campus | Pedestrian crowds with schedules, keke traffic AI, minimap |
-| **M5** | Core loop | Sapa meter, money, buka, 3 repeatable hustles, Wahala/heat with security chases, saves |
+| **M5** | Core loop | Food meter, money, buka, 3 repeatable jobs, alert level with security chases, saves |
 | **M6** | Academics and story | Timetable, lecturers, an exam minigame, clearance quest chain, 100L–200L story missions |
 | **M7** | Phone, UI, audio polish | Phone apps, Campus Gist feed, radio, spatial audio, menus, settings, quality presets |
 | **M8** | Multiplayer | Colyseus server, shared quad, see and ride with other players, co-op hustle |
 | **M9** | Content and polish | 300L–graduation, weather, more vehicles, mobile touch controls, performance pass |
 
-**Vertical-slice target (M0–M5):** a good-looking campus at golden hour. You spawn broke, walk to the keke park, take a keke, run a delivery hustle, buy food, cause wahala, and escape security. That slice proves the game is fun before we widen it.
+**Vertical-slice target (M0–M5):** a good-looking campus at golden hour. You spawn broke, walk to the keke park, take a keke, run a delivery hustle, buy food, cause trouble, and escape security. That slice proves the game is fun before we widen it.
 
 ---
 
@@ -209,9 +209,9 @@ A pnpm monorepo, so client and server share the same types and game data.
 | Vehicles | Rapier raycast-vehicle physics for keke (3 wheels), saloon and danfo. Grip-limited steering, handbrake slides, drag, anti-roll, air control, crash damage, flip upright, headlights, engine audio and horn. |
 | Interactions | Enter and exit vehicles. Drag drivers out (carjack). Run people over (ragdoll). Punch, knock out and loot cash. Beg for money. Buy food at the SUB. |
 | Living campus | Pedestrians on sidewalks who walk, idle, flee, fight back and call security. AI traffic that keeps lanes, slows for corners, honks and reverses when stuck. |
-| Wahala | 5-level heat from witnessed crimes. Security guards on foot and in patrol cars, line-of-sight evasion, busted and fainted flows with fines and respawn. |
-| Survival | Sapa meter (hunger) drains and then hurts. |
-| HUD and story | GTA-style HUD: money, wahala stars, minimap with GPS route, full map with waypoints, phone calls, subtitles, mission cards. First story mission: "Campus Life". Autosave and save slot. |
+| Alert level | 5-level heat from witnessed crimes. Security guards on foot and in patrol cars, line-of-sight evasion, busted and fainted flows with fines and respawn. |
+| Survival | Food meter (hunger) drains and then hurts. |
+| HUD and story | GTA-style HUD: money, alert stars, minimap with GPS route, full map with waypoints, phone calls, subtitles, mission cards. First story mission: "Campus Life". Autosave and save slot. |
 
 **Next:** okadas (motorbikes), more hustle missions, then M6 (academics and clearance story). Photoreal characters need the protagonist GLBs (see `apps/client/public/assets/characters/protagonist/README.md`).
 
