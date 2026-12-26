@@ -19,7 +19,7 @@ export const PASS = 40;
 
 const STAFF: Record<string, { model: string; height: number; shirt: number | null }> = {
   'Dr. Fashola': { model: 'man_Suit', height: 1.77, shirt: null }, 'Mr. Okon': { model: 'man_Casual2', height: 1.74, shirt: 0xe8e4d8 },
-  'Mrs. Balogun': { model: 'woman_Formal', height: 1.66, shirt: 0x2f6f63 }, 'Engr. Bakare': { model: 'man_Suit', height: 1.8, shirt: 0x5a4632 },
+  'Dr. Cole': { model: 'man_Suit', height: 1.81, shirt: null }, 'Engr. Bakare': { model: 'man_Suit', height: 1.8, shirt: 0x5a4632 },
   'Dr. Eze': { model: 'woman_Suit', height: 1.68, shirt: null }, Invigilator: { model: 'woman_Formal', height: 1.68, shirt: 0x3d3f63 },
 };
 const pressedDigit = (i: Input) => [0, 1, 2, 3].find((k) => i.wasPressed('Digit' + (k + 1)) || i.wasPressed('Numpad' + (k + 1)));

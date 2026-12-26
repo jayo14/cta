@@ -46,7 +46,7 @@ export function begChance(s: number) { return 0.4 - 0.34 * s; }
 export const WARDROBE: Record<'male' | 'female', Look[]> = {
   male: [
     { name: 'Campus Casual', desc: 'White tee, dark jeans.', style: 2, top: 0xe6e3dc, bottom: 0x272a31, shoes: 0x1d1e20 },
-    { name: 'Department Tee', desc: 'Mechanical Engineering, 100 level.', style: 1, top: 0x1c2f52, bottom: 0x6b6250, shoes: 0x1d1e20, badge: { text: 'MECH\nENGINEERING', color: 0xf2c14e } },
+    { name: 'Department Tee', desc: 'Physics with Electronics, 100 level.', style: 1, top: 0x1c2f52, bottom: 0x6b6250, shoes: 0x1d1e20, badge: { text: 'PHYSICS\nELECTRONICS', color: 0xf2c14e } },
     { name: 'Ankara Friday', desc: 'Native top, plain trousers.', style: 3, top: 0x1f5fa8, bottom: 0x1b1e2b, shoes: 0x3a2a1e, print: { kind: 'wax', colors: [0x12305c, 0xe08a1e, 0xf0e2c0], on: 'top' } },
     { name: 'Five-a-Side', desc: 'Green jersey for the evening ball.', style: 2, top: 0x0b7a3e, bottom: 0x101513, shoes: 0xe4e2dc, badge: { text: '10', color: 0xf4f4ee } },
     { name: 'Generator Repairs', desc: 'Old grey tee and work trousers. Smells of petrol.', style: 0, top: 0x74777a, bottom: 0x4a4a33, shoes: 0x2a2521 },
@@ -55,7 +55,7 @@ export const WARDROBE: Record<'male' | 'female', Look[]> = {
   ],
   female: [
     { name: 'Campus Casual', desc: 'Cream tee, denim skirt.', style: 2, top: 0xe8e2d6, bottom: 0x46566f, shoes: 0xd9d2c4 },
-    { name: 'Department Tee', desc: 'Computer Science, 100 level.', style: 1, top: 0x4b2a63, bottom: 0x23262e, shoes: 0xd9d2c4, badge: { text: 'COMPUTER\nSCIENCE', color: 0x7fe0c8 } },
+    { name: 'Department Tee', desc: 'Marketing, 100 level.', style: 1, top: 0x4b2a63, bottom: 0x23262e, shoes: 0xd9d2c4, badge: { text: 'DEPT OF\nMARKETING', color: 0x7fe0c8 } },
     { name: 'Ankara Two-Piece', desc: 'Matching top and skirt, sewn at home in Enugu.', style: 4, top: 0xb3202a, bottom: 0xb3202a, shoes: 0xe9e1cf, print: { kind: 'wax', colors: [0x7a1430, 0xf0a51e, 0xf6ead0], on: 'both' } },
     { name: 'Business Centre', desc: 'Teal top and checked skirt for a day of printing.', style: 3, top: 0x1f7f7a, bottom: 0xcbb48a, shoes: 0x2b2420, print: { kind: 'check', colors: [0xcbb48a, 0x6d4a2f, 0x1f5f5c], on: 'bottom' } },
     { name: 'Lagos Red', desc: 'Red top, black skirt.', style: 3, top: 0xb3202a, bottom: 0x1a1a1e, shoes: 0xb3202a },

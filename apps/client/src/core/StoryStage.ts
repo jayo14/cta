@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Humanoid } from '../actors/Humanoid';
 import { skinTone } from '../actors/NPC';
 import { RAPIER, L, ALL, groups, type Physics } from '../physics/Physics';
-import { CAST } from '../gameplay/Act1';
+import { CAST } from '../gameplay/Chapters';
 import type { Place } from '../gameplay/Story';
 import type { Building, OSMWorld } from '../world/OSMWorld';
 import type { Vehicle } from '../vehicles/Vehicle';
@@ -60,7 +60,7 @@ export class StoryStage {
       }
       // the park is off the tarmac: vehicles stop a few steps towards the arch
       const d = Math.hypot(g.x - best.x, g.z - best.z) || 1, road = { x: best.x + ((g.x - best.x) / d) * 6, z: best.z + ((g.z - best.z) / d) * 6 };
-      return { x: best.x, z: best.z, r: 10, name: 'WEST GATE', spot: { ...best, yaw: Math.atan2(road.x - best.x, road.z - best.z) }, road };
+      return { x: best.x, z: best.z, r: 10, name: 'FIRST GATE', spot: { ...best, yaw: Math.atan2(road.x - best.x, road.z - best.z) }, road };
     }
     const b = find(ref); if (!b) return null;
     // in front of the wall that faces the road, wherever nothing is in the way
@@ -80,7 +80,7 @@ export class StoryStage {
     const c = CAST[who]; if (!c) return null;
     this.actors.set(who, null);
     const h = new Humanoid(this.physics);
-    if (!(await h.init(`/assets/characters/npc/${c.model}.glb`, c.height, c.shirt === null ? undefined : new THREE.Color(c.shirt), skinTone(), true))) { this.actors.delete(who); return null; }
+    if (!(await h.init(c.model.startsWith('/') ? c.model : `/assets/characters/npc/${c.model}.glb`, c.height, c.shirt === null ? undefined : new THREE.Color(c.shirt), skinTone(), true))) { this.actors.delete(who); return null; }
     if (!this.actors.has(who)) { h.dispose(); return null; } // sent away while loading
     const a: Actor = { h, ref: '', at: new THREE.Vector3(), yaw: 0 };
     this.actors.set(who, a);

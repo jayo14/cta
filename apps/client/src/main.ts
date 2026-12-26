@@ -39,7 +39,7 @@ async function start() {
       await game.loadLead(params.get('gender') === 'female' ? 'female' : 'male');
       front.el.remove();
     } else {
-      progress('Tobi and Amaka are on their way…');
+      progress('Dare and Favour are on their way…');
       await game.preloadLeads();
       await front.started();
       const choice = await front.choose(loadSave());

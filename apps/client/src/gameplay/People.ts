@@ -1,0 +1,78 @@
+import type { Lead } from './Academics';
+import type { Mission, Step } from './Story';
+
+/**
+ * The people across the departments. Each waits on campus once something has happened, has one small story,
+ * and opens a part of the map. What you do for them is remembered as `ally-<id>` and tells in the main story.
+ */
+export interface Person {
+  id: string; name: string; dept: string;
+  /** where they wait */
+  at: string;
+  /** all of these must have happened; flags of the story */
+  after: string[];
+  /** the part of campus they open: its name on the map, and the building at its middle */
+  opens: { label: string; at: string; r: number };
+  mission: Mission;
+}
+
+/** Who has a job waiting: everything that had to happen has, it isn't done, and the main story doesn't need them (`busy`) right now. */
+export const waiting = (all: Person[], flags: ReadonlySet<string>, busy: string | null) =>
+  all.filter((p) => p.name !== busy && !flags.has(`ally-${p.id}`) && p.after.every((f) => flags.has(f)));
+
+export function people(lead: Lead): Person[] {
+  const m = lead === 'male', L = <T>(dare: T, favour: T) => (m ? dare : favour), YOU = L('Dare', 'Favour');
+  const person = (id: string, name: string, dept: string, at: string, after: string[], opens: Person['opens'], title: string, brief: string, pay: number, steps: Step[]): Person =>
+    ({ id, name, dept, at, after, opens, mission: { id: `side-${id}`, title, brief, pay, outcome: `${opens.label} is on your map`, steps: [{ do: 'title' }, ...steps] } });
+  const ENG = 'COLLEGE OF ENGINEERING & TECHNOLOGY', ART = 'ART & INDUSTRIAL DESIGN STUDIOS', AGRIC = 'COLLEGE OF AGRICULTURE';
+  const APP = 'COLLEGE OF APPLIED SOCIAL SCIENCES', ENV = 'COLLEGE OF ENVIRONMENTAL DESIGN & TECH', HALL = 'MULTIPURPOSE HALL';
+
+  return [
+    person('chidi', 'Chidi', 'Mechatronics', ENG + '#1', ['housed'], { label: 'Workshops', at: 'SCHOOL OF TECHNOLOGY', r: 130 }, 'PROVE IT', 'Chidi thinks your charger is a fire.', 1500, [
+      { do: 'talk', who: 'Chidi', at: ENG + '#1', text: 'Talk to <b>Chidi</b> at the <b>{place}</b>.', lines: [['Chidi', 'You want make I respect the thing? Bring me a part from the workshop. Fast, before they lock up.']] },
+      { do: 'hand', who: 'Chidi', name: 'Chidi', at: 'SCHOOL OF TECHNOLOGY', item: 'voltage regulator', tip: 500,
+        good: [['Chidi', '...This one no go burn anybody. Don\'t tell people I help you.']], late: [['Chidi', 'Workshop don lock. I climb window for you. Don\'t tell people.']] },
+    ]),
+    person('halima', 'Halima', 'Mass Communication', APP, ['housed'], { label: 'Press room', at: APP, r: 100 }, 'ON THE RECORD', 'Campus news needs a witness who will not exaggerate.', 1000, [
+      { do: 'talk', who: 'Halima', at: APP, text: 'Talk to <b>Halima</b> at the <b>{place}</b>.', lines: [['Halima', 'Five hundred in one class. Go and count the people sitting on the floor, and don\'t invent.']] },
+      { do: 'go', at: 'LECTURE THEATRE', text: 'Count the class at the <b>{place}</b>.' },
+      { do: 'talk', who: 'Halima', at: APP, text: 'Take the number back to <b>Halima</b> at the <b>{place}</b>.', lines: [[YOU, L('Eighty-six dey floor. One dey window.', 'Eighty-six on the floor. One in the window. I counted twice.')], ['Halima', 'A source who counts twice. I will remember you.']] },
+    ]),
+    person('tega', 'Tega', 'Art and Industrial Design', ART, ['student'], { label: 'Studios and sculpture garden', at: ART, r: 100 }, 'A MARK OF YOUR OWN', 'The bag needs a logo.', 1000, [
+      { do: 'talk', who: 'Tega', at: ART, text: 'Talk to <b>Tega</b> at the <b>{place}</b>.', lines: [['Tega', 'A logo? I don\'t draw for "exposure". Bring me food and I draw, date and sign it.']] },
+      { do: 'eat', text: 'Buy a plate at the <b>{place}</b>.' },
+      { do: 'hand', who: 'Tega', name: 'Tega', at: ART, item: 'plate of rice', tip: 300, good: [['Tega', 'Still hot. Here: three threads, one knot. Dated.']], late: [['Tega', 'Cold rice, small logo. Dated all the same.']] },
+    ]),
+    person('muna', 'Muna', 'Business Administration', LIB_QUIET, [m ? 'saw-ch2' : 'saw-muna'], { label: 'Quiet floor, chapel and mosque', at: 'HEALTH CENTRE', r: 100 }, 'COMPANY', 'She does not want questions.', 0, [
+      { do: 'talk', who: 'Muna', at: LIB_QUIET, text: 'Sit with <b>Muna</b> at the <b>{place}</b>.', lines: [['Muna', L('Favour sent you? I am fine.', 'Why are you following me? I am fine.')]] },
+      { do: 'choose', title: 'Muna', sub: 'Her hands are folded tight', options: [
+        { label: '"You don\'t have to say anything."', desc: 'Just stay.', lines: [[null, 'You sit until the library closes. She says goodnight.']] },
+        { label: '"Tell me what happened."', desc: 'You want to help now.', set: 'pushed', lines: [['Muna', 'No.'], [null, 'She leaves. You should not have asked like that.']] },
+      ] },
+      { do: 'until', hour: 12, if: 'pushed', text: 'Give her until tomorrow.' },
+      { do: 'talk', who: 'Muna', at: LIB_QUIET, text: 'Find <b>Muna</b> again at the <b>{place}</b>.', lines: [['Muna', 'You came back and you didn\'t ask. ...When it is time, I will stand up.']] },
+    ]),
+    person('ibk', 'Ibk', 'Computer Science', 'ICT CENTRE#1', ['ally-chidi'], { label: 'ICT Centre', at: 'ICT CENTRE', r: 90 }, 'BLUE SCREEN', 'His whole project is on a dead laptop.', 1500, [
+      { do: 'talk', who: 'Ibk', at: 'ICT CENTRE#1', text: 'Talk to <b>Ibk</b> at the <b>{place}</b>.', lines: [['Ibk', 'Chidi say you fit save my life. Project na Monday. Laptop say goodbye.']] },
+      { do: 'use', at: 'room', text: 'Work on it in your room at <b>{place}</b>.', prompt: 'Recover the project', hours: 3, lines: [[YOU, L('The drive dey alive. Na the fan die. Copy am quick.', 'The drive is alive. You have one copy. From today you have three.')]] },
+      { do: 'talk', who: 'Ibk', at: 'ICT CENTRE#1', text: 'Return it to <b>Ibk</b> at the <b>{place}</b>.', lines: [['Ibk', 'Anything for this school record, call me. Anything.']] },
+    ]),
+    person('captain', 'Captain', 'Marketing', ENV, ['saw-ch2'], { label: 'Football field', at: ENV, r: 130 }, 'ONE PLAYER SHORT', 'The Dean\'s Cup kicks off without a keeper for their kit.', 1500, [
+      { do: 'talk', who: 'Captain', at: ENV, text: 'Talk to <b>Captain</b> at the <b>{place}</b>.', lines: [['Captain', 'Kit dey for gate, match dey start, my boys don waka. Bring am!']] },
+      { do: 'hand', who: 'Captain', name: 'Captain', at: ENV, item: 'team jerseys', tip: 1000, good: [['Captain', 'Champion! Anybody touch your stall, na my whole team.']], late: [['Captain', 'We play first half with no shirt. You still be my person.']] },
+    ]),
+    person('aisha', 'Aisha', 'Agriculture', AGRIC, ['saw-ch2'], { label: 'Farm and fish farm', at: AGRIC, r: 130 }, 'WRONG ADDRESS', 'Your delivery went to the farm.', 1500, [
+      { do: 'talk', who: 'Aisha', at: AGRIC, text: 'Talk to <b>Aisha</b> at the <b>{place}</b>.', lines: [['Aisha', 'Your bag landed in my feed store. I will release it when my own parcel reaches the gate.']] },
+      { do: 'hand', who: 'Caretaker', name: 'Aisha\'s buyer at First Gate', at: 'gate', item: 'crate of eggs', tip: 700, good: [['Caretaker', 'No egg break. Wonders.']], late: [['Caretaker', 'Buyer don go. I go collect am. I only collect.']] },
+      { do: 'talk', who: 'Aisha', at: AGRIC, text: 'Go back to <b>Aisha</b> at the <b>{place}</b>.', lines: [['Aisha', 'Fair trade. My store get space if you ever need to hide things.']] },
+    ]),
+    person('femi', 'Femi', 'Debate Society', HALL + '#2', ['ally-halima', 'saw-ch2'], { label: '700-seat hall', at: HALL, r: 90 }, 'HOLD THE FLOOR', 'Learn to speak before a panel.', 0, [
+      { do: 'talk', who: 'Femi', at: HALL + '#2', text: 'Talk to <b>Femi</b> at the <b>{place}</b>.', lines: [['Femi', 'Halima say you have something to say one day. Tell me how your morning went.']] },
+      { do: 'choose', title: 'Femi', sub: 'He is timing you', options: [
+        { label: 'One thing, then stop', desc: 'Short and true.', lines: [['Femi', 'Good. The panel believes people who can stop.']] },
+        { label: 'Everything, from the beginning', desc: 'All of it.', lines: [['Femi', 'Nine minutes. Again, shorter.'], [YOU, 'I woke up late.'], ['Femi', 'Better.']] },
+      ] },
+    ]),
+  ];
+}
+const LIB_QUIET = 'library#2';

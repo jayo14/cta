@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { act1, CAST } from '../gameplay/Act1';
+import { CAST, levelOf, story } from '../gameplay/Chapters';
+import { people, waiting } from '../gameplay/People';
 import { Academics, TIMETABLE, type Lead } from '../gameplay/Academics';
 import { Story, type MenuItem, type Place, type StoryHost, type StorySave } from '../gameplay/Story';
 
@@ -27,88 +28,173 @@ function world(lead: Lead, money = 2500) {
   return { w, host };
 }
 
-/** Plays to the end, always taking option `pick` (or the last one it can afford). */
-function play(lead: Lead, pick: number, reload = false) {
-  const { w, host } = world(lead); let s = new Story(host, act1(lead)), px = 0, pz = 0, passed = 0; const seen: string[] = [], quit = new Set<string>();
+interface How {
+  /** which option to take when no title below says otherwise (or the last one it can afford) */
+  pick?: number;
+  /** choice by menu title */
+  choose?: Record<string, number>;
+  /** quit and come back once in every state of every step */
+  reload?: boolean;
+  /** do every side job as soon as it is waiting */
+  friends?: boolean;
+}
+
+/** Plays to the end. */
+function play(lead: Lead, how: How = {}) {
+  const { w, host } = world(lead); let s = new Story(host, story(lead)), px = 0, pz = 0, passed = 0;
+  const seen: string[] = [], quit = new Set<string>(), sides: string[] = [], all = people(lead);
+  let side: { s: Story; id: string } | null = null;
   const go = (ref: string, road = false) => { const p = place(ref); [px, pz] = road ? [p.road.x, p.road.z] : [p.spot.x, p.spot.z]; };
-  for (let i = 0; i < 60000 && !s.finished; i++) {
-    const m = s.mission!, st = s.step!;
-    if (seen.at(-1) !== m.id) seen.push(m.id);
-    const spot = `${m.id}/${s.si}/${s.phase}`;
-    if (reload && !quit.has(spot)) { // quit and come back once in every state of every step
-      quit.add(spot);
-      const at = JSON.parse(JSON.stringify(s)) as StorySave; w.menu = null; w.board = null; s = new Story(host, act1(lead), { done: s.done, at });
-    }
-    if (s.ringing) s.answer();
-    else if (w.menu) { const items = w.menu.items, before = w.menu; items[Math.min(pick, items.length - 1)].fn(); if (w.menu === before) items.at(-1)!.fn(); if (w.menu === before) items[1].fn(); }
-    else if (s.phase !== 'lines') switch (st.do) {
+  /** one move by the robot, on whichever story has the screen */
+  const move = (t: Story) => {
+    const st = t.step!;
+    if (t.ringing) t.answer();
+    else if (w.menu) {
+      const before = w.menu, items = before.items, want = st.do === 'choose' ? how.choose?.[st.title] : undefined;
+      items[Math.min(want ?? how.pick ?? 0, items.length - 1)].fn();
+      for (let k = items.length - 1; k >= 0 && w.menu === before; k--) items[k].fn();
+    } else if (t.phase !== 'lines') switch (st.do) {
       case 'go': go(st.at); break;
-      case 'talk': go(st.at); s.interact(); break;
-      case 'use': w.room = st.at === 'room'; go(st.at); if (s.interact()) w.room = false; break;
-      case 'eat': w.money -= 500; s.ate(); break;
+      case 'talk': go(st.at); t.update(0, px, pz); t.interact(); break;
+      case 'use': w.room = st.at === 'room'; go(st.at); t.update(0, px, pz); if (t.interact()) w.room = false; break;
+      case 'eat': w.money -= 500; t.ate(); break;
       case 'enter': w.room = true; break;
       case 'until': case 'hours': w.room = false; w.hour += 0.5; if (w.hour >= 24) { w.hour -= 24; w.day++; } break;
       case 'lectures': { const n = w.school.next(w.day, w.hour); w.day = n.day; w.hour = n.slot.hour + 1; w.school.attend(n.slot, n.day, w.school.lesson(n.slot.code), true); break; }
       case 'drive': w.riding = { kind: 'keke', speed: 0 }; break;
-      case 'drop': go(s.phase === 'ride' ? st.to : st.from, true); break;
+      case 'drop': go(t.phase === 'ride' ? st.to : st.from, true); break;
       case 'hand': go(st.at); break;
       case 'tail': w.tail.done = true; break;
-      case 'exam': go('exam'); if (s.interact()) s.examDone(++passed > 1, passed === 1); else { w.hour += 0.5; if (w.hour >= 24) { w.hour -= 24; w.day++; } } break;
+      case 'exam': go('exam'); t.update(0, px, pz); if (t.interact()) t.examDone(++passed > 1, passed === 1); else { w.hour += 0.5; if (w.hour >= 24) { w.hour -= 24; w.day++; } } break;
     }
-    s.update(0.25, px, pz);
+    t.update(0.25, px, pz);
+  };
+  for (let i = 0; i < 90000 && !s.finished; i++) {
+    if (side) {
+      move(side.s);
+      if (side.s.finished && !side.s.talking) { sides.push(side.id); s.raise(`ally-${side.id}`); side = null; s.resume(); }
+      continue;
+    }
+    const m = s.mission!;
+    if (seen.at(-1) !== m.id) seen.push(m.id);
+    const spot = `${m.id}/${s.si}/${s.phase}`;
+    if (how.reload && !quit.has(spot)) {
+      quit.add(spot);
+      const at = JSON.parse(JSON.stringify(s)) as StorySave; w.menu = null; w.board = null; s = new Story(host, story(lead), { done: s.done, at });
+      if (s.finished) break;
+    }
+    if (how.friends && s.free) {
+      const st = s.step, p = waiting(all, s.flags, st && 'who' in st ? st.who : null)[0];
+      if (p) { side = { s: new Story(host, [p.mission]), id: p.id }; continue; }
+    }
+    move(s);
   }
-  return { w, s, seen };
+  return { w, s, seen, sides };
 }
 
-describe('Act 1', () => {
-  for (const lead of ['male', 'female'] as const) for (const pick of [0, 1, 2]) it(`can be played start to finish by the ${lead} lead, always taking option ${pick + 1}`, () => {
-    const { w, s, seen } = play(lead, pick);
+const ORDER = (lead: Lead) => ['clearance', 'first-gate', 'first-bag', 'the-note', lead === 'male' ? 'almost-even' : 'come-alone', 'man-by-the-library',
+  'seven-hundred-seats', 'you-owe-me', 'old-forms', 'one-name', 'three-corners', 'the-drawer', 'the-stitch', 'convocation'];
+const LEADS = ['male', 'female'] as const;
+
+describe('the story', () => {
+  for (const lead of LEADS) for (const pick of [0, 1, 2]) it(`can be played start to finish by the ${lead} lead, always taking option ${pick + 1}`, () => {
+    const { w, s, seen } = play(lead, { pick });
     expect(s.finished).toBe(true);
-    expect(seen).toEqual(['campus-life', 'squatter', 'eight-sharp', lead === 'male' ? 'keke-napep' : 'print-and-bind', 'no-record', 'first-semester']);
-    expect(w.flags).toContain('housed'); expect(w.flags).toContain('act1');
+    expect(seen).toEqual(ORDER(lead));
+    expect(w.flags).toContain('housed'); expect(w.flags).toContain('student');
     expect(w.exams).toBe(2); // the first one failed: the resit is always there
     expect(w.objective).toBeNull(); expect(w.way).toBeNull(); expect(w.money).toBeGreaterThan(0);
   });
 
-  it('can be left and resumed at any moment without paying or earning twice', () => {
-    for (const lead of ['male', 'female'] as const) { const a = play(lead, 1), b = play(lead, 1, true); expect(b.s.finished).toBe(true); expect(b.w.money).toBe(a.w.money); }
-  });
-
-  it('never asks for money without a free way, and never ends a mission on a paid step', () => {
-    for (const lead of ['male', 'female'] as const) for (const m of act1(lead)) {
-      for (const s of m.steps) if (s.do === 'choose') expect(s.options.some((o) => !o.cost)).toBe(true);
-      expect(['choose', 'hand', 'drop'].includes(m.steps.at(-1)!.do)).toBe(false);
+  it('reaches each of the three endings, and the last one only with friends who trust you', () => {
+    for (const lead of LEADS) {
+      const end = (how: How) => [...play(lead, how).s.flags].filter((f) => f.startsWith('end-'));
+      expect(end({ choose: { 'What Do You Do?': 0 } })).toEqual(['end-deal']);
+      expect(end({ choose: { 'What Do You Do?': 1 } })).toEqual(['end-revenge']);
+      const good = { 'What Do You Do?': 2, 'The Money': 0, Backstage: 0, 'Mr. Lucas': 0, 'One Name': 0 };
+      expect(end({ friends: true, choose: good })).toEqual(['end-together']);
+      expect(end({ choose: good })).not.toContain('end-together'); // nobody did Muna's job
+      expect(end({ friends: true, choose: { ...good, 'Mr. Lucas': 1 } })).not.toContain('end-together');
     }
   });
 
-  it('continues an old save after its one mission', () => {
-    const { host } = world('male'); const s = new Story(host, act1('male'), { done: ['campus-life'] });
-    expect(s.mission!.id).toBe('squatter'); expect(s.done).toEqual(['campus-life']);
+  it('lets all eight people be helped, and each gets a part', () => {
+    for (const lead of LEADS) {
+      const { sides, w } = play(lead, { friends: true });
+      expect(sides.sort()).toEqual(people(lead).map((p) => p.id).sort());
+      for (const who of ['Chidi', 'Halima', 'Tega', 'Captain', 'Aisha']) expect(w.log.filter((l) => l.startsWith(`${who}:`)).length, who).toBeGreaterThan(1);
+    }
+  });
+
+  it('can be left and resumed at any moment without paying or earning twice', () => {
+    for (const lead of LEADS) for (const pick of [0, 1]) {
+      const a = play(lead, { pick }), b = play(lead, { pick, reload: true });
+      expect(b.s.finished).toBe(true); expect(b.w.money).toBe(a.w.money); expect([...b.s.flags].sort()).toEqual([...a.s.flags].sort());
+    }
+  });
+
+  it('remembers what you did after it is over', () => {
+    const { s } = play('male', { pick: 0 }), { host } = world('male');
+    const again = new Story(host, story('male'), { done: s.done, at: s.toJSON() });
+    expect(again.finished).toBe(true); expect(again.flags.has('end-deal')).toBe(true);
+  });
+
+  it('never asks for money without a free way', () => {
+    for (const lead of LEADS) for (const m of [...story(lead), ...people(lead).map((p) => p.mission)]) for (const s of m.steps)
+      if (s.do === 'choose') expect(s.options.some((o) => !o.cost && !o.needs)).toBe(true);
+  });
+
+  it('starts a save from the old story afresh', () => {
+    const { host } = world('male');
+    const s = new Story(host, story('male'), { done: ['campus-life', 'squatter'], at: { mission: 'eight-sharp', step: 2, flags: ['housed', 'student'], tips: 0 } });
+    expect(s.mission!.id).toBe('clearance'); expect(s.si).toBeLessThan(3); expect(s.flags.size).toBe(0);
   });
 
   it('calls back after a missed call, and lateness costs only the tip', () => {
-    const { w, host } = world('male'), s = new Story(host, act1('male'));
-    for (let t = 0; t < 15; t += 0.25) s.update(0.25, 0, 0);
+    const { w, host } = world('male'), steps = story('male')[4].steps, ci = steps.findIndex((x) => x.do === 'call'), si = steps.findIndex((x) => x.do === 'drop');
+    const s = new Story(host, story('male'), { done: [], at: { mission: 'almost-even', step: ci, flags: [], tips: 0 } });
+    for (let t = 0; t < 10; t += 0.25) s.update(0.25, 0, 0);
     expect(s.ringing).toBe(true); s.decline(); expect(s.ringing).toBe(false);
     for (let t = 0; t < 46; t += 0.25) s.update(0.25, 0, 0);
     expect(s.ringing).toBe(true);
-    const steps = act1('male')[3].steps, si = steps.findIndex((x) => x.do === 'drop');
-    const d = new Story(host, act1('male'), { done: [], at: { mission: 'keke-napep', step: si, flags: [], tips: 0 } }), a = place('gate').road, b = place('library').road;
+    const d = new Story(host, story('male'), { done: [], at: { mission: 'almost-even', step: si, flags: [], tips: 0 } }), a = place('gate').road, b = place('LECTURE THEATRE').road;
     w.riding = { kind: 'keke', speed: 0 };
-    d.update(0.25, a.x, a.z); expect(w.board).toBe('Student with a chicken');
+    d.update(0.25, a.x, a.z); expect(w.board).toBe('Dr. Cole');
     for (let t = 0; t < 400; t += 0.25) d.update(0.25, 0, 0);
     expect(w.objective).toContain('LATE');
     d.update(0.25, b.x, b.z); expect(w.board).toBeNull(); expect(d.tips).toBe(0);
   });
 
-  it('lets you be spotted twice, then tells you where he went', () => {
-    const steps = act1('female')[4].steps, si = steps.findIndex((x) => x.do === 'tail');
-    const { w, host } = world('female'), s = new Story(host, act1('female'), { done: [], at: { mission: 'no-record', step: si, flags: [], tips: 0 } });
+  it('lets you be spotted twice, then moves on', () => {
+    const at = story('female').findIndex((m) => m.id === 'you-owe-me'), steps = story('female')[at].steps, si = steps.findIndex((x) => x.do === 'tail');
+    const { w, host } = world('female'), s = new Story(host, story('female'), { done: [], at: { mission: 'you-owe-me', step: si, flags: [], tips: 0 } });
     w.tail = { dist: 8, seen: true, running: false, done: false };
     for (let t = 0; t < 60 && s.si === si; t += 0.25) s.update(0.25, 0, 0);
     expect(s.step!.do).toBe('use');
-    expect(w.log.filter((l) => /autograph/.test(l))).toHaveLength(2);
+    expect(w.log.filter((l) => /borrow money/.test(l))).toHaveLength(2);
   });
 
-  it('only sends people to classes that exist', () => { for (const g of ['male', 'female'] as const) expect(TIMETABLE[g].length).toBe(10); });
+  it('lets go of whoever was followed, however the tail ends', () => {
+    const at = story('male').find((m) => m.id === 'you-owe-me')!, si = at.steps.findIndex((x) => x.do === 'tail');
+    const { w, host } = world('male'), walks: string[] = [];
+    const s = new Story({ ...host, walk: (who, from) => { walks.push(from ? who : `stop ${who}`); } }, story('male'), { done: [], at: { mission: 'you-owe-me', step: si, flags: [], tips: 0 } });
+    w.tail.done = true; s.update(0.25, 0, 0);
+    expect(walks).toEqual(['Jide', 'stop Jide']);
+  });
+
+  it('leaves a chapter title up before the mission starts', () => {
+    const { w, host } = world('female'), s = new Story(host, story('female'), { done: [], at: { mission: 'come-alone', step: 0, flags: [], tips: 0 } });
+    const cards = () => w.log.filter((l) => l.startsWith('card:')).length;
+    for (let t = 0; t < 4; t += 0.25) s.update(0.25, 0, 0);
+    expect(cards()).toBe(1);
+    for (let t = 0; t < 1; t += 0.25) s.update(0.25, 0, 0);
+    expect(w.log).toContain('card:NEW MISSION:SAY IT HERE'); expect(s.flags.has('saw-ch2')).toBe(true);
+  });
+
+  it('counts the level up as the chapters pass', () => {
+    const ids = ORDER('male');
+    expect([0, 4, 7, 11].map((n) => levelOf(ids.slice(0, n)))).toEqual([100, 200, 300, 400]);
+  });
+
+  it('only sends people to classes that exist', () => { for (const g of LEADS) expect(TIMETABLE[g].length).toBe(10); });
 });
