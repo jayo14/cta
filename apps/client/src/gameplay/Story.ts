@@ -81,7 +81,11 @@ export type Step = { /** a flag, or several that must all be up */ if?: string |
   /** the steps from here to the next `set` play inside a built scene; null leaves it and stands the lead at `at` */
   | { do: 'set'; scene: string | null; at?: string }
 );
-export interface Mission { id: string; title: string; brief: string; pay: number; outcome: string; steps: Step[]; end?: Line[] }
+export interface Mission {
+  id: string; title: string; brief: string; pay: number; outcome: string; steps: Step[]; end?: Line[];
+  /** a long line of people stands at this place while the mission runs (from the moment the flag `after` is up) */
+  queue?: { at: string; after?: string };
+}
 export interface StorySave { mission: string; step: number; flags: string[]; tips: number; due?: number }
 
 /** How near you must be to talk, use or hand over (m). */
@@ -137,6 +141,8 @@ export class Story {
 
   get mission(): Mission | undefined { return this.missions[this.mi]; }
   get step(): Step | undefined { return this.mission?.steps[this.si]; }
+  /** where people are queueing now */
+  get queue(): string | null { const q = this.mission?.queue; return q && (!q.after || this.flags.has(q.after)) ? q.at : null; }
   get done() { return this.missions.slice(0, this.mi).map((m) => m.id); }
   get finished() { return this.mi >= this.missions.length; }
   get ringing() { return this.phase === 'ringing'; }
