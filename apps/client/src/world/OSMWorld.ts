@@ -895,6 +895,8 @@ export class OSMWorld {
     }
   }
 
+  /** the street lights near the camera, for whatever falls through them */
+  get lampsNow() { return this.lampLights; }
   /** Light up lamps at night; real point lights follow the nearest lamps to the camera. */
   updateLights(daylight: number, focus: THREE.Vector3, dt = 0, hour = 12) {
     this.library?.update(hour);

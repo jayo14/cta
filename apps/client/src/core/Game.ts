@@ -12,6 +12,7 @@ import { Convocation } from './Convocation';
 import { SchoolUI } from '../ui/School';
 import { ShotFX } from '../render/ShotFX';
 import { TyreFX } from '../render/TyreFX';
+import { Rain } from '../render/Rain';
 import { water, wetWorld } from '../render/Water';
 import { PlaceEditor } from '../ui/PlaceEditor';
 import { PerfOverlay, FrameStats } from '../ui/PerfOverlay';
@@ -98,6 +99,7 @@ export class Game {
   private locT = 0;
   private location = '';
   private clock = new THREE.Clock();
+  private rain!: Rain;
   private headlight!: THREE.SpotLight;
   private cashGeo = new THREE.BoxGeometry(0.16, 0.05, 0.08);
   private cashMat = new THREE.MeshStandardMaterial({ color: 0x7ac47a, emissive: 0x2a7a2a, emissiveIntensity: 0.6 });
@@ -121,7 +123,7 @@ export class Game {
     this.env = new Environment(this.scene, this.r.renderer, this.quality === 'high' ? 4096 : this.quality === 'medium' ? 2048 : 1024);
     await Promise.all([loadCars(), loadKeke()]);
     this.world = new OSMWorld(this.physics, this.scene, PROFILES[this.quality]);
-    await this.world.load(progress); wetWorld(this.world.group);
+    await this.world.load(progress); wetWorld(this.world.group); this.rain = new Rain(this.scene, this.world.group, this.quality);
     this.crowd = new CampusCrowd(this.world.roads, this.world.named);
     this.vendors = new Vendors(this.world.posts, (post) => this.spawnVendor(post));
     if (new URLSearchParams(location.search).has('placeedit')) {
@@ -278,7 +280,7 @@ export class Game {
         const q = this.urlQuality ?? s.quality;
         if (q !== this.quality || has('renderScale')) {
           this.quality = q;
-          this.r.setQuality(q, s.renderScale);
+          this.r.setQuality(q, s.renderScale); this.rain.setQuality(q);
           this.env.setShadowRes(q === 'high' ? 4096 : q === 'medium' ? 2048 : 1024);
           this.world.setProfile(PROFILES[q]);
           this.world.foliage.update(0, this.r.camera.position, true);
@@ -1746,6 +1748,8 @@ export class Game {
   private updateWeather(dt: number) {
     const a = this.env.air;
     water.wet.value = road.wet = a.wet; water.pools.value = a.pools; water.rain.value = a.rain; water.heat.value = a.heat; water.time.value = (water.time.value + dt) % 3600;
+    const inside = this.inRoom || this.flow === 'hall' || this.flow === 'set';
+    this.rain.update(dt, this.r.renderer, this.r.camera, a, this.env.sky.horizon, 1 - this.env.daylight, this.world.lampsNow, inside);
   }
 
   private blips() {
