@@ -243,6 +243,8 @@ export class Game {
   simStats = new FrameStats(120);
   private bench: { stops: { x: number; z: number; label: string }[]; i: number; t: number; out: Record<string, unknown>[] } | null = null;
   /** weapon wheel (hold Tab) */
+  /** E was last pressed to answer the phone, so it is not a look to the right */
+  private eBusy = false;
   private wheelOpen = false;
   private wheelVec = new THREE.Vector2();
   private wheelPick: WeaponId = 'fist';
@@ -292,6 +294,8 @@ export class Game {
       if (has('fov')) this.cam.baseFov = s.fov;
       if (has('mouse')) this.cam.sensitivity = 0.0022 * s.mouse;
       if (has('invertY')) this.cam.invertY = s.invertY;
+      if (has('view')) this.cam.drive.set(s.view);
+      if (has('sway')) this.cam.drive.sway = s.sway;
       if (has('volMaster')) this.audio.setVolume('master', s.volMaster);
       if (has('volSfx')) this.audio.setVolume('sfx', s.volSfx);
       if (has('volVehicles')) this.audio.setVolume('vehicles', s.volVehicles);
@@ -958,6 +962,7 @@ export class Game {
       handbrake: i.isDown('Space'),
     };
     v.horn = i.isDown('KeyH');
+    if (i.wasPressed('KeyV')) { this.cam.drive.next(); this.settings.set({ view: this.cam.drive.view }); }
     if (i.wasPressed('KeyR') && (v.upsideDownTime > 1 || Math.abs(v.speed) < 1)) {
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(v.quaternion);
       if (up.y < 0.6) v.rightSelf();
@@ -1007,7 +1012,6 @@ export class Game {
       this.hud.subtitle('You', pick(['Out! I need this!', 'Get down, please! Now!', 'I\'m sorry, it\'s an emergency!']), 2500, '#7ee081');
     }
     this.player.enterVehicle(v);
-    this.cam.mode = 'vehicle';
   }
 
   /** The thrown-out driver becomes a pedestrian who tumbles out and then flees or fights. */
@@ -1651,7 +1655,6 @@ export class Game {
       let at = this.world.spawn.clone();
       if (b) { const rp = this.world.roads.nearestPoint(b.center[0], b.center[1]); if (rp) at = new THREE.Vector3(rp.p[0] + 3, 0.1, rp.p[1] + 3); }
       else if (busted) { const g = this.world.roads.nearestPoint(this.world.mainGate[0], this.world.mainGate[1]); if (g) at = new THREE.Vector3(g.p[0] + 6, 0.1, g.p[1] + 6); }
-      this.cam.mode = 'foot';
       this.audio.setEngine(null);
       p.respawn(at, this.scene);
       this.wanted.clear();
@@ -1693,7 +1696,7 @@ export class Game {
       this.input.endRender();
       return;
     }
-    if (this.paused) { this.r.render(0); this.input.endRender(); return; }
+    if (this.paused) { this.draw(0); this.input.endRender(); return; }
     this.updateOpening(dt);
     this.updateWheel(dt);
     const simT0 = performance.now();
@@ -1708,10 +1711,9 @@ export class Game {
 
     const veh = p.state === 'driving' ? p.vehicle : null;
     if (veh) {
-      const size = veh.spec.half[2] * 2, at = veh.root.position, nose = new THREE.Vector3(0, 0, 1).applyQuaternion(veh.root.quaternion), vel = veh.velocity, train = veh.drive.train;
-      this.cam.mode = 'vehicle';
-      this.cam.fovKick = clamp(Math.abs(veh.speed) * 0.35, 0, 14);
-      this.cam.update(dt, this.input, at, { vehicleYaw: Math.atan2(nose.x, nose.z), vehicleSpeed: veh.speed, vehicleSize: size, vehicleCourse: veh.speed > 4 ? Math.atan2(vel.x, vel.z) : undefined, excludeBody: veh.body });
+      const at = veh.root.position, nose = new THREE.Vector3(0, 0, 1).applyQuaternion(veh.root.quaternion), train = veh.drive.train;
+      this.eBusy = this.tale.ringing || (this.eBusy && this.input.isDown('KeyE')); // E answers a ringing phone, and does not also look right
+      this.cam.ride(dt, this.input, veh.ride(), this.eBusy);
       this.audio.setEngine(veh.spec.kind === 'keke' ? 'engine-motorcycle' : 'engine', clamp((train.rpm - train.engine.idle) / (train.engine.limit - train.engine.idle), 0, 1), train.load);
       this.audio.horn(veh.horn, veh.spec.kind === 'keke');
       // headlight
@@ -1721,7 +1723,6 @@ export class Game {
         this.headlight.target.position.copy(this.headlight.position).addScaledVector(nose, 10).add(new THREE.Vector3(0, -1.5, 0));
       }
     } else {
-      this.cam.mode = 'foot';
       this.cam.fovKick = p.onFoot && p.speed > 5 ? 4 : 0;
       this.cam.update(dt, this.input, p.position, { moveVel: p.velocity });
       this.audio.horn(false);
@@ -1741,12 +1742,18 @@ export class Game {
     this.world.updateLights(this.env.daylight, this.r.camera.position, dt, this.env.time);
     this.updateActorShadows(dt);
     this.updateHUD(dt);
-    this.r.render(dt);
+    this.draw(dt);
     this.hud.updateFps(dt, this.frameStats.fps);
     this.perf.update(dt, { frame: this.frameStats, sim: this.simStats, render: this.r.counters, quality: this.quality,
       pixelRatio: this.r.renderer.getPixelRatio(), npcs: this.npcs.length, vehicles: this.vehicles.length,
       extra: `foliage  ${this.world.foliage.stats.cellsNear} near / ${this.world.foliage.stats.cellsFar} far cells` + (this.bench ? `\nbench    ${this.bench.stops[this.bench.i]?.label ?? 'done'}` : '') });
     this.input.endRender();
+  }
+
+  /** Draw the frame. From the driver's own eyes the driver's head is left out, or the picture would be from inside it. */
+  private draw(dt: number) {
+    const p = this.player, head = p?.state === 'driving' && this.cam.driving && !this.cam.photo && this.cam.drive.inside ? p.humanoid.map.head : undefined;
+    head?.scale.setScalar(1e-3); this.r.render(dt); head?.scale.setScalar(1);
   }
 
   /** The air of this moment, handed to the ground, the tyres and the wind. */
@@ -1843,7 +1850,7 @@ export class Game {
       location: this.location, health: clamp(p.health, 0, 100), sapa: this.sapa, stamina: p.stamina, locked: this.input.locked,
       weapon: p.onFoot ? { id: p.inv.current, name: p.inv.spec.name, mag: p.pistol.mag, reserve: p.pistol.reserve, aiming: p.aiming, reloading: p.pistol.reloading,
         show: p.aiming || this.weaponShowT > 0 || this.wheelOpen } : undefined,
-      reticle: p.onFoot && !p.aboard && this.flow === 'play' && !this.roomMenu && !this.wheelOpen // for people on their feet: never in or on a vehicle
+      reticle: p.takesAim && this.flow === 'play' && !this.roomMenu && !this.wheelOpen
         ? { gun: p.aiming, onPerson: (this.frames & 3) === 0 ? (this.aimOnPerson = this.personUnderDot()) : this.aimOnPerson, kick: this.shotKick } : undefined,
       vehicle: veh && { id: veh.id, name: veh.spec.name, type: veh.spec.type },
     });

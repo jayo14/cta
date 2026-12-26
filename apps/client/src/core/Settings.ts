@@ -1,4 +1,5 @@
 import type { Quality } from '../render/Renderer';
+import { VIEWS, type View } from '../render/DriveCamera';
 
 /**
  * Player settings, persisted in localStorage. Everything here applies live: subscribers are told
@@ -12,6 +13,10 @@ export interface SettingsData {
   /** 0.25–3, multiplies the default mouse sensitivity */
   mouse: number;
   invertY: boolean;
+  /** the camera to drive with; V changes it on the road */
+  view: View;
+  /** in the driver's seat, the head moves with braking, bends and bumps */
+  sway: boolean;
   /** 0–1 */
   volMaster: number;
   volSfx: number;
@@ -27,7 +32,7 @@ export interface SettingsData {
 export const SETTINGS_KEY = 'cta.settings';
 
 export const DEFAULTS: SettingsData = {
-  quality: 'medium', renderScale: 1, fov: 60, mouse: 1, invertY: false,
+  quality: 'medium', renderScale: 1, fov: 60, mouse: 1, invertY: false, view: 'middle', sway: true,
   volMaster: 0.8, volSfx: 0.9, volVehicles: 0.8, volAmbience: 0.7, volUI: 0.8,
   subtitles: true, flashes: true, showFps: false,
 };
@@ -49,6 +54,7 @@ export function sanitize(raw: unknown): SettingsData {
       (out[k] as number) = Math.min(hi, Math.max(lo, v));
     } else if (typeof d === 'boolean' && typeof v === 'boolean') (out[k] as boolean) = v;
     else if (k === 'quality' && (v === 'low' || v === 'medium' || v === 'high')) out.quality = v;
+    else if (k === 'view' && VIEWS.includes(v as View)) out.view = v as View;
   }
   return out;
 }

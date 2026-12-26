@@ -23,6 +23,23 @@ weight, tyres and brakes, and the results come out of the physics. "In game" is 
 
 So: both Highlanders pull away faster than the Camry, and the Camry has the higher top speed because the Highlander is held at 182 km/h.
 
+## Cameras
+
+**V** steps through six views, in the order the GTA games use: near, middle, far, on the bonnet, in the driver's seat, and a film
+camera by the roadside. The choice is remembered, and it is also in Settings, Driving.
+
+| Key | What it does |
+|---|---|
+| Q, E (hold) | look left, look right. In the driver's seat the head turns to the side window |
+| C, or Q and E together | look behind |
+| Mouse | look anywhere; once you are moving and leave the mouse alone for a second, the view drifts back to the road |
+
+- The outside views fall back a little and widen with speed, close up under braking, and look along the road in a slide.
+- The driver's head moves slightly with braking, bends and bumps. Settings can switch that off.
+- There is no dot in the middle of the screen in any vehicle view. `Player.leaning` is the one switch that brings it back, kept for
+  a later mission with shooting or throwing from a window.
+- Code: `render/DriveCamera.ts`; each vehicle's eye point and bonnet point are in `vehicles/Vehicle.ts`.
+
 ## How it works
 
 - **Engine and gears.** Each engine has a torque curve. The box picks a gear by speed and pedal, drops a gear when you floor it, and

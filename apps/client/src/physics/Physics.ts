@@ -54,4 +54,9 @@ export class Physics {
     const hit = this.world.castRay(ray, maxToi, true, undefined, filterGroups, undefined, exclude);
     return hit ? { toi: hit.timeOfImpact, collider: hit.collider } : null;
   }
+
+  /** Is there anything within `radius` of this spot? */
+  occupied(at: { x: number; y: number; z: number }, radius: number, filterGroups?: number, exclude?: RAPIER.RigidBody) {
+    return !!this.world.intersectionWithShape(at, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Ball(radius), undefined, filterGroups, undefined, exclude);
+  }
 }
