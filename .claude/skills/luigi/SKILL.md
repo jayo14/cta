@@ -16,6 +16,7 @@ Say this honestly whenever it matters. Update the table when it changes.
 | Saloon car | One built: Camry 2002-06, from **one** photo and factory dimensions. Outline error against the photo: 22 mm on average, 112 mm at worst (the far front corner). In the game. |
 | SUV | Two built: Toyota Highlander 2004-07 and 2008-10, each from **five** photos and the tape measurements in a US crash-test report. Outline error on the finished models: 8 to 16 mm on average in each photo, 55 mm at worst. Both in the game. |
 | Small hard prop | One built (jerrycan), textures baked. A small jagged ring under the cap remained. |
+| Bags and laptops | Five bags (`bags/build.py`) and three laptops (`laptops/build.py`), in the game. The laptops are at the makers' published sizes; ports and keys are placed by eye. |
 | Other saloons (Corolla, Camry 2007-11, Accord) | Same method, not yet done. |
 | Keke | One built: TVS King, from five factory pictures at known sizes, with its own body code (`cars/keke-tvs-king/`). Outline error 10-13 mm on average from the side, front and back, 23 mm at the front corner (84 mm at worst, a mirror). Fork and handlebar steer, driver holds the bars. In the game as the campus shuttle. |
 | Small van | One built: Suzuki Every 1999-2001 (the korope), from three photos of one van with factory length, wheelbase and track (`cars/every-1999/`). Body outline before the details went on: 3 to 4 mm on average in each photo, 15 mm at worst. In the game as the rare campus shuttle. |
