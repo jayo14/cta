@@ -1750,6 +1750,8 @@ export class Game {
     water.wet.value = road.wet = a.wet; water.pools.value = a.pools; water.rain.value = a.rain; water.heat.value = a.heat; water.time.value = (water.time.value + dt) % 3600;
     const inside = this.inRoom || this.flow === 'hall' || this.flow === 'set';
     this.rain.update(dt, this.r.renderer, this.r.camera, a, this.env.sky.horizon, 1 - this.env.daylight, this.world.lampsNow, inside);
+    // a room has a zinc roof; a car's drums more quietly, a keke's canvas less still
+    const w = this.soundscape.weather, v = this.player.vehicle; w.rain = a.rain; w.wind = a.wind; w.wet = a.wet; w.roof = this.inRoom || this.flow === 'hall' ? 1 : v ? (v.spec.kind === 'keke' ? 0.35 : 0.6) : 0;
   }
 
   private blips() {
