@@ -53,7 +53,7 @@ import { Wanted, type Crime } from '../gameplay/Wanted';
 import { loadAnimSource } from '../anim/AnimLibrary';
 import { writeSave, type SaveData } from '../gameplay/Save';
 import { dayOf, FIRST_DAY, later, longDate, shortDate } from './Calendar';
-import { driverSpeed, hold, SKIES, windTo } from '../gameplay/Weather';
+import { driverSpeed, hold, outdoors, SKIES, windTo } from '../gameplay/Weather';
 import { clamp, pick, rand } from './math';
 
 interface Pickup { mesh: THREE.Object3D; value: number; t: number }
@@ -747,7 +747,7 @@ export class Game {
       if (!security && inCampus) {
         if (origin) npc.toNode = roads.other(ei, origin.from.node); // walk away from the door
         this.crowd.assignGoal(npc, hour);
-        npc.onArrive = (n) => this.crowd.arrived(n, this.env.time, this.pedestrians, NPC_TARGET[this.quality]);
+        npc.onArrive = (n) => this.crowd.arrived(n, this.env.time, this.pedestrians, NPC_TARGET[this.quality] * outdoors(this.env.air));
       }
       npc.onPunchPlayer = (n) => this.npcPunchPlayer(n);
       (security ? this.guards : this.npcs).push(npc);
@@ -808,7 +808,7 @@ export class Game {
   private async spawnStartingCrowd() {
     const s = this.world.spawn;
     const jobs: Promise<unknown>[] = [];
-    const n = Math.min(this.crowd.target(NPC_TARGET[this.quality], this.env.time), 20);
+    const n = Math.min(Math.round(this.crowd.target(NPC_TARGET[this.quality], this.env.time) * outdoors(this.env.air)), 20);
     for (let i = 0; i < n; i++) jobs.push(this.spawnNPC(8, i < 8 ? 40 : 90, s));
     await Promise.all(jobs);
     // a gist group standing near the spawn
@@ -838,7 +838,7 @@ export class Game {
       if (d > 160 || (n.state === 'down' && d > 70) || gone) { n.dispose(); this.npcs.splice(this.npcs.indexOf(n), 1); }
     }
     const peak = NPC_TARGET[this.quality];
-    const want = this.world.isInCampus(p.x, p.z) ? this.crowd.target(peak, this.env.time) : Math.round(peak * (this.env.isNight ? 0.3 : 0.6));
+    const out = outdoors(this.env.air), want = Math.round(out * (this.world.isInCampus(p.x, p.z) ? this.crowd.target(peak, this.env.time) : peak * (this.env.isNight ? 0.3 : 0.6)));
     const have = this.pedestrians;
     this.crowd.refreshPlans(this.npcs, this.env.time);
     // a class change empties the halls fast: catch up several at a time
@@ -1757,7 +1757,7 @@ export class Game {
     this.lightning.update(dt, this.r.camera, this.env, a, inside);
     this.r.heat = inside ? 0 : a.heat * this.env.daylight;
     const [bx, bz] = windTo(a); this.world.breeze.blow.value.set(bx, bz, a.wind);
-    AIDriver.care = driverSpeed(a);
+    AIDriver.care = driverSpeed(a); NPC.rain = a.rain;
     // a room has a zinc roof; a car's drums more quietly, a keke's canvas less still
     const w = this.soundscape.weather, v = this.player.vehicle; w.rain = a.rain; w.wind = a.wind; w.wet = a.wet; w.roof = this.inRoom || this.flow === 'hall' ? 1 : v ? (v.spec.kind === 'keke' ? 0.35 : 0.6) : 0;
   }
