@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CAST, levelOf, story } from '../gameplay/Chapters';
 import { people, waiting } from '../gameplay/People';
 import { Academics, TIMETABLE, type Lead } from '../gameplay/Academics';
+import { CUES } from '../core/Convocation';
 import { Story, type MenuItem, type Place, type StoryHost, type StorySave } from '../gameplay/Story';
 
 const AT: Record<string, [number, number]> = { library: [-204, -136], cafeteria: [286, 382], room: [274, 728], gate: [-700, 300], keke: [-705, 310], exam: [-473, -207] };
@@ -14,7 +15,7 @@ const place = (ref: string): Place => {
 function world(lead: Lead, money = 2500) {
   const w = {
     money, day: 0, hour: 17.3, room: false, menu: null as { items: MenuItem[] } | null, log: [] as string[], cast: new Set<string>(), way: null as { x: number; z: number } | null,
-    riding: null as { kind: string; speed: number } | null, board: null as string | null, tail: { dist: 15, seen: false, running: false, done: false }, exams: 0, flags: [] as string[], school: new Academics(lead), objective: null as string | null,
+    riding: null as { kind: string; speed: number } | null, staged: null as string | null, cues: [] as string[], board: null as string | null, tail: { dist: 15, seen: false, running: false, done: false }, exams: 0, flags: [] as string[], school: new Academics(lead), objective: null as string | null,
   };
   const host: StoryHost = {
     subtitle: (who, t) => w.log.push(`${who}: ${t}`), objective: (o) => { w.objective = o; }, card: (k, t) => w.log.push(`card:${k}:${t}`), phone: () => {},
@@ -24,6 +25,7 @@ function world(lead: Lead, money = 2500) {
     ride: () => w.riding, inRoom: () => w.room,
     lecture: () => { const n = w.school.next(w.day, w.hour); return { text: n.slot.code, ref: n.slot.at }; }, attended: () => w.school.total,
     exam: () => { w.exams++; }, flag: (f) => { w.flags.push(f); if (f === 'student') w.school.since = w.day; }, walk: () => {}, tail: () => w.tail,
+    set: (scene, at) => { if (!scene && at) expect(place(at).name).toBeTruthy(); w.staged = scene; w.cues = scene ? [] : w.cues; }, staged: () => w.staged, cue: (id) => { expect(w.staged, id).not.toBeNull(); w.cues.push(id); },
   };
   return { w, host };
 }
@@ -131,6 +133,41 @@ describe('the story', () => {
       const a = play(lead, { pick }), b = play(lead, { pick, reload: true });
       expect(b.s.finished).toBe(true); expect(b.w.money).toBe(a.w.money); expect([...b.s.flags].sort()).toEqual([...a.s.flags].sort());
     }
+  });
+
+  it('stages every line of the convocation, one ending at a time', () => {
+    const good = { 'What Do You Do?': 2, 'The Money': 0, Backstage: 0, 'Mr. Lucas': 0, 'One Name': 0 };
+    for (const lead of LEADS) {
+      const last = story(lead).at(-1)!, [open, shut] = last.steps.flatMap((x, i) => (x.do === 'set' ? [i] : []));
+      for (const x of last.steps.slice(open + 1, shut)) for (const lines of x.do === 'say' ? [x.lines] : x.do === 'choose' ? x.options.map((o) => o.lines ?? []) : []) {
+        expect(lines[0][3], lines[0][1]).toBeTruthy(); // a line may stay in the shot of the one before it
+        for (const l of lines) if (l[3]) expect(CUES[l[3]], l[3]).toBeDefined();
+      }
+      const seen = (how: How) => play(lead, how).w.cues, deal = seen({ choose: { 'What Do You Do?': 0 } }), rev = seen({ choose: { 'What Do You Do?': 1 } }), all = seen({ friends: true, choose: good });
+      for (const c of [deal, rev, all]) { expect(c[0]).toBe('wide'); expect(c).toContain('cole'); expect(c).toContain('chef'); }
+      expect(deal.some((c) => /^(rev|tog)-/.test(c))).toBe(false); expect(deal).toContain('deal-jide');
+      expect(rev.some((c) => /^(deal|tog)-/.test(c))).toBe(false); expect(rev).toContain('rev-out');
+      expect(all.some((c) => /^(deal|rev)-/.test(c))).toBe(false); expect(all).toContain('tog-names'); expect(all).toContain('femi');
+      expect(rev).not.toContain('femi');
+      expect(new Set([...deal, ...rev, ...all, ...seen({ pick: 1 })]).size).toBe(Object.keys(CUES).length); // and no shot is left over
+    }
+  });
+
+  it('comes back to the door of the hall when the game was closed inside it', () => {
+    const { host } = world('male'), last = story('male').at(-1)!, open = last.steps.findIndex((x) => x.do === 'set'), shut = last.steps.length - 3;
+    expect(last.steps[shut].do).toBe('set');
+    for (let step = open; step <= last.steps.length; step++) {
+      const s = new Story({ ...host, set: () => {} }, story('male'), { done: [], at: { mission: 'convocation', step, flags: ['ally-muna', 'end-deal', 'chef-plate'], tips: 0 } });
+      if (step <= shut) { expect(s.si, `${step}`).toBe(open); expect(s.flags.has('ally-muna')).toBe(true); if (step > open) expect(s.flags.has('end-deal')).toBe(false); }
+      else expect(s.flags.has('end-deal')).toBe(true);
+    }
+  });
+
+  it('lets a line be hurried, and only a line', () => {
+    const { w, host } = world('male'), s = new Story(host, story('male'), { done: [], at: { mission: 'convocation', step: 3, flags: [], tips: 0 } });
+    s.update(0.1, 0, 0); s.update(0.1, 0, 0); s.update(0.1, 0, 0); const first = w.cues.length;
+    s.update(0.1, 0, 0); expect(w.cues.length).toBe(first);
+    s.hurry(); s.update(0.1, 0, 0); expect(w.cues.length).toBe(first + 1);
   });
 
   it('remembers what you did after it is over', () => {

@@ -30,6 +30,7 @@ export const CAST: Record<string, { model: string; height: number; shirt: number
   Captain: { model: 'man_Casual2', height: 1.84, shirt: 0xc0392b },
   Aisha: { model: 'woman_Worker', height: 1.63, shirt: 0x6a8f3a },
   Femi: { model: 'man_Suit', height: 1.75, shirt: null },
+  Fresher: { model: 'woman_Adventurer', height: 1.6, shirt: 0xd9a420 },
 };
 
 export function story(lead: Lead): Mission[] {
@@ -421,8 +422,8 @@ export function story(lead: Lead): Mission[] {
   };
 
   const chef: Option[] = [
-    { label: 'Eat one last plate with him', desc: 'He did it. He also cooked for you.', set: 'chef-plate', lines: [['Chef', 'E need salt.'], [YOU, L('E no need anything.', 'It is fine. Eat.')]] },
-    { label: 'Let him sit alone', desc: 'Some things are finished.', lines: [[null, 'He stirs the pot long after the food is ready.']] },
+    { label: 'Eat one last plate with him', desc: 'He did it. He also cooked for you.', set: 'chef-plate', lines: [['Chef', 'E need salt.', 3600, 'chef-plate'], [YOU, L('E no need anything.', 'It is fine. Eat.'), 4200]] },
+    { label: 'Let him sit alone', desc: 'Some things are finished.', lines: [[null, 'He stirs the pot long after the food is ready.', 6000, 'chef-alone']] },
   ];
   const last: Mission = {
     id: 'convocation', title: 'CONVOCATION', brief: 'Four years. One last choice.', pay: 10000, outcome: 'The story is told',
@@ -430,31 +431,43 @@ export function story(lead: Lead): Mission[] {
       { do: 'say', after: 6, lines: [['Mr. Lucas', '(text) The panel sits before convocation. After today I cannot help you. Choose.']] },
       { do: 'title' },
       { do: 'go', at: HALL, text: 'Go to the <b>{place}</b>.' },
-      { do: 'choose', with: [['Dr. Cole', HALL + '#1'], ['Mr. Lucas', HALL + '#2']], title: 'What Do You Do?', sub: 'Dr. Cole is smiling in the front row', options: [
-        { label: 'Take the deal', desc: 'His money, and your paper back.', set: 'end-deal', lines: [['Dr. Cole', 'Sensible. I always liked you.']] },
-        { label: 'Put him on the big screen', desc: 'Everyone sees him. Everything comes out with him.', set: 'end-revenge', lines: [['Dr. Cole', 'Switch that off. SWITCH IT OFF.']] },
-        { label: 'Go to the panel together', desc: 'Say all of it, including your own part.', set: 'end-together', needs: ['lucas-trust', 'ally-muna', 'bright-trust', 'friend-trust'], locked: 'Mr. Lucas, Muna, Bright and your partner must all trust you.', lines: [['Mr. Lucas', 'Sit. Start from the photocopier.']] },
+      // ---- inside the hall: every line names its shot (core/Convocation.ts)
+      { do: 'set', scene: 'convocation' },
+      { do: 'say', cue: 'wide', lines: [
+        [null, 'Convocation. Every seat is taken, and somebody\'s mother is already crying.', 6500, 'wide'],
+        [YOU, L('Four years. And the first thing this school give me na queue.', 'Four years. The first thing this school gave me was a queue.'), 5000, 'aisle'],
+        ['Dr. Cole', 'Look at you. Didn\'t I say I would help you? Sit. Enjoy your day.', 5600, 'cole'],
+        [null, 'On the stage Mr. Lucas opens a file. He is not looking at Dr. Cole. He is looking at you.', 5800, 'panel'],
+      ] },
+      { do: 'choose', cue: 'choice', title: 'What Do You Do?', sub: 'Dr. Cole is smiling in the front row', options: [
+        { label: 'Take the deal', desc: 'His money, and your paper back.', set: 'end-deal', lines: [['Dr. Cole', 'Sensible. I always liked you.', 5000, 'deal-hand']] },
+        { label: 'Put him on the big screen', desc: 'Everyone sees him. Everything comes out with him.', set: 'end-revenge', lines: [[null, 'One cable. One click.', 3800, 'rev-laptop'], [null, 'The hall goes quiet. Then every phone comes up at once.', 5200, 'rev-screen'], ['Dr. Cole', 'Switch that off. SWITCH IT OFF.', 4200, 'rev-cole']] },
+        { label: 'Go to the panel together', desc: 'Say all of it, including your own part.', set: 'end-together', needs: ['lucas-trust', 'ally-muna', 'bright-trust', 'friend-trust'], locked: 'Mr. Lucas, Muna, Bright and your partner must all trust you.', lines: [['Mr. Lucas', 'Sit. Start from the photocopier.', 4600, 'tog-lucas']] },
       ] },
       { do: 'say', if: 'end-deal', lines: [
-        [null, 'You graduate rich. Your name is on the programme, and his is on your bag.'],
-        [null, 'Next session, Jide is buying a fresher lunch.'],
+        [null, 'You graduate rich. Your name is on the programme, and his is on your bag.', 6500, 'deal-name'],
+        [null, 'Next session, Jide is buying a fresher lunch.', 6000, 'deal-jide'],
       ] },
       { do: 'say', if: 'end-revenge', lines: [
-        [null, 'Dr. Cole falls in front of the whole school. Then Dare\'s signed paper comes up on the same screen.'],
-        ['Dare', 'E pain me. E still sweet me.'],
-        [null, 'Dare does not graduate.'],
+        [null, 'Dr. Cole falls in front of the whole school.', 5600, 'rev-fall'],
+        [null, 'Then Dare\'s signed paper comes up on the same screen.', 5600, 'rev-paper'],
+        ['Dare', 'E pain me. E still sweet me.', 4600, 'rev-dare'],
+        [null, 'Dare does not graduate.', 6400, 'rev-out'],
       ] },
-      { do: 'say', if: 'end-together', with: [['Muna', HALL + '#3'], [L('Favour', 'Dare'), HALL + '#4']], lines: [
-        ['Dare', 'I signed a paper I should have fought.'],
-        ['Favour', 'I put one name where there were three.'],
-        ['Muna', 'He told me to come alone too.'],
-        [null, 'Another girl stands. Then another. Then another.'],
+      { do: 'say', if: 'end-together', lines: [
+        ['Dare', 'I signed a paper I should have fought.', 4600, 'tog-dare'],
+        ['Favour', 'I put one name where there were three.', 4600, 'tog-favour'],
+        ['Muna', 'He told me to come alone too.', 4400, 'tog-muna'],
+        [null, 'Another girl stands. Then another. Then another.', 5800, 'tog-girls'],
+        [null, 'Each of you pays something. Dr. Cole loses everything.', 5400, 'tog-cole'],
+        [null, 'Your three names are read together.', 7000, 'tog-names'],
       ] },
-      { do: 'say', if: 'ally-femi', lines: [['Femi', 'I taught you to stop when you finish. You stopped. Well done.']] },
-      { do: 'say', if: 'end-together', lines: [[null, 'Each of you pays something. Dr. Cole loses everything. Your three names are read together.']] },
-      // Dr. Cole is gone by now, whichever way it went; Chef takes the place beside you
-      { do: 'choose', with: [['Dr. Cole', ''], ['Chef', HALL + '#1']], title: 'Chef', sub: 'One pot, two spoons', options: chef },
-      { do: 'say', lines: [
+      { do: 'say', if: ['end-together', 'ally-femi'], lines: [['Femi', 'I taught you to stop when you finish. You stopped. Well done.', 5400, 'femi']] },
+      // whichever way it went, Chef is still there when the hall is empty
+      { do: 'say', cue: 'chef', lines: [[null, 'By evening the hall is empty. Almost.', 6500, 'chef']] },
+      { do: 'choose', cue: 'chef-choice', title: 'Chef', sub: 'One pot, two spoons', options: chef },
+      { do: 'set', scene: null, at: ADMIN },
+      { do: 'say', after: 2, with: [['Fresher', ADMIN + '#1']], lines: [
         [null, 'A new session. Hundreds in the queue. The photocopier dies.'],
         [null, 'A small fresher borrows a needle from the person behind.'],
         ['Fresher', 'Hold am. I get two.'],
