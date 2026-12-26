@@ -63,7 +63,7 @@ export class AIDriver {
     const b = this.vehicle.body;
     b.setTranslation({ x, y: 1.0, z }, true);
     b.setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), true);
-    b.setLinvel({ x: (dx / l) * 5, y: 0, z: (dz / l) * 5 }, true);
+    this.vehicle.launch(5);
     this.nextE = this.roads.nextEdge(this.toNode, this.edge);
     this.vehicle.driver = 'ai';
   }
@@ -111,7 +111,10 @@ export class AIDriver {
     // steering toward the target in local space (+x is left)
     const local = target.clone().sub(pos).applyQuaternion(v.quaternion.invert());
     const angle = Math.atan2(local.x, local.z);
-    let steer = clamp(angle * 2.0, -1, 1);
+    // the wheel angle whose circle passes through the target, as a share of what this vehicle can turn at this speed
+    const reach = Math.max(3, Math.hypot(local.x, local.z));
+    let steer = clamp(Math.atan((2 * v.wheelbase * Math.sin(angle)) / reach) / v.drive.limit, -1, 1);
+    if (Math.abs(angle) > 1.4) steer = Math.sign(angle);
     if (Math.abs(angle) > 0.6) desired = Math.min(desired, 5);
 
     // obstacle check straight ahead
