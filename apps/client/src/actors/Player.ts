@@ -96,6 +96,10 @@ export class Player {
   get onFoot() { return this.state === 'foot'; }
   /** in or on a vehicle, at the wheel or not */
   get aboard() { return this.state === 'driving' || !!this.vehicle || this.riding; }
+  /** leaning out of a window to shoot, or about to throw something from a vehicle (nothing does either yet) */
+  leaning = false;
+  /** Is there a dot in the middle of the screen? On foot, yes. In or on a vehicle never, whatever the camera, unless leaning out of it. */
+  get takesAim() { return this.aboard ? this.leaning : this.onFoot; }
   /** Mid-sidestep: punches miss. */
   get dodging() { return !!this.sig && this.sig.t < this.moves!.signature.dodge; }
   get speed() { return this.moveVel.length(); }
@@ -337,7 +341,7 @@ export class Player {
     v.driver = null;
     v.input = { throttle: 0, brake: 0, steer: 0, handbrake: true };
     this.humanoid.unseat(); scene.add(this.humanoid.root);
-    this.vehicle = null;
+    this.vehicle = null; this.leaning = false;
     this.body.setEnabled(true);
     this.body.teleport(new THREE.Vector3(exitPos.x, Math.max(exitPos.y - 0.4, 0.05), exitPos.z));
     this.humanoid.root.position.copy(this.body.feet);

@@ -27,7 +27,8 @@ Add `?autostart&gender=female&q=low` to the URL to skip the menu.
 | LMB / Q | punch | H | horn |
 | F | enter or carjack a vehicle | F | exit (bail out at speed) |
 | E | talk / beg / buy food | R | flip upright |
-| X | walk toggle | | |
+| X | walk toggle | V | change the camera |
+| Mouse | look around | Q / E, C | look left / right, behind |
 | Shift + LMB, bare hands | your lead's own move: Dare barges, Favour sidesteps and shoves | | |
 
 A new game opens with a short scene; Enter skips it. To swap in your own banners, title picture or opening film, see [docs/art](docs/art/README.md).
