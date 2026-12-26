@@ -21,7 +21,7 @@ const glass = () => new THREE.MeshPhysicalMaterial({ color: 0x1b2430, roughness:
 const chrome = () => new THREE.MeshStandardMaterial({ color: 0xd0d0d0, roughness: 0.2, metalness: 1 });
 const lightMat = (color: number) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.3, roughness: 0.3 });
 
-function roundedBox(w: number, h: number, d: number, r: number, seg = 3) {
+export function roundedBox(w: number, h: number, d: number, r: number, seg = 3) {
   // Rounded box from an extruded rounded rectangle (profile in X/Y, extruded along Z) with bevel.
   const shape = new THREE.Shape();
   const x = -w / 2 + r, y = -h / 2 + r, ww = w - 2 * r, hh = h - 2 * r;
@@ -155,6 +155,8 @@ export function makeSaloon(color: number, detail: Detail = 'full', plate?: numbe
   return { body: b.group, wheels: [0, 1, 2, 3].map(() => makeWheel(0.33, 0.21)), headlights: [hl1, hl2], taillights: [tl1, tl2] };
 }
 
+/** Side windows of a danfo, from the back: where each begins and ends along the bus; the front one runs forward to the pillar at its foot. */
+export const DANFO_SIDES = [[-2.15, -1.2], [-1.08, -0.1], [0.02, 0.92], [1.06, 1.84, 2.14]];
 /** Lagos danfo: yellow minibus with two black bands, roof rack and open side door. */
 export function makeDanfo(): VehicleMesh {
   const b = new Shell(), yellow = paint(0xeab005, 0.42), black = matte(0x141414, 0.6), g = glass();
@@ -162,15 +164,15 @@ export function makeDanfo(): VehicleMesh {
   const arch = (z: number) => { let y = -0.34; for (const c of [1.75, -1.6]) { const d = 0.46 * 0.46 - (z - c) ** 2; if (d > 0) y = Math.max(y, -0.3 + Math.sqrt(d)); } return y; };
   const widthAt = (z: number, y: number) => plan(z) * (y < 0.5 ? 1 : 1 - 0.1 * ((y - 0.5) / 0.9));
   b.add(loft({ z: stations(-2.5, 2.56, [1.75, -1.6], 0.46, [2.4, 2.48, -2.38, -2.44]), bottom: arch, top, section: (z) => { const w = plan(z), t = top(z); return [[w * 0.97, -0.34], [w, -0.1], [w, 0.3], [w * 0.995, 0.52], [w * 0.94, 1.06], [w * 0.9, 1.32], [w * 0.8, Math.min(t, 1.46)], [w * 0.5, t], [0, t + 0.03]]; } }), yellow);
-  const strip = (s: number, z0: number, z1: number, y0: number, y1: number, m: THREE.Material, off = 0.008) => { const c: [number, number, number][] = [[s * (widthAt(z1, y0) + off), y0, z1], [s * (widthAt(z0, y0) + off), y0, z0], [s * (widthAt(z0, y1) + off), y1, z0], [s * (widthAt(z1, y1) + off), y1, z1]]; b.add(panel(s > 0 ? c : c.reverse()), m); };
+  const strip = (s: number, z0: number, z1: number, y0: number, y1: number, m: THREE.Material, off = 0.008, foot = z1) => { const c: [number, number, number][] = [[s * (widthAt(foot, y0) + off), y0, foot], [s * (widthAt(z0, y0) + off), y0, z0], [s * (widthAt(z0, y1) + off), y1, z0], [s * (widthAt(z1, y1) + off), y1, z1]]; b.add(panel(s > 0 ? c : c.reverse()), m); };
   for (const s of [1, -1]) {
     for (const [y0, y1] of [[0.2, 0.28], [0.36, 0.44]]) strip(s, -2.3, 2.0, y0, y1, black);
-    for (const [z0, z1] of [[-2.15, -1.2], [-1.08, -0.1], [0.02, 0.92], [1.06, 1.66]]) { strip(s, z0 - 0.04, z1 + 0.04, 0.6, 1.24, black, 0.006); strip(s, z0, z1, 0.64, 1.2, g, 0.014); }
+    for (const [z0, z1, foot = z1] of DANFO_SIDES) { strip(s, z0 - 0.04, z1 + 0.03, 0.6, 1.24, black, 0.006, foot + 0.05); strip(s, z0, z1, 0.64, 1.2, g, 0.014, foot); }
     for (const z of [1.0, -0.04]) strip(s, z - 0.008, z + 0.008, -0.2, 1.3, black, 0.011);
     b.box(0.2, 0.26, 0.08, black, s * 1.06, 0.78, 1.95, 0.03); b.box(0.02, 0.03, 0.14, black, s * 0.97, 0.5, 0.82);
   }
   // windscreen lies on the sloping nose
-  b.add(panel([[-0.74, 0.7, 2.375], [0.74, 0.7, 2.375], [0.7, 1.4, 1.875], [-0.7, 1.4, 1.875]]), g); b.add(panel([[0.72, 0.7, -2.512], [-0.72, 0.7, -2.512], [-0.68, 1.22, -2.512], [0.68, 1.22, -2.512]]), g);
+  b.add(panel([[-0.81, 0.7, 2.375], [0.81, 0.7, 2.375], [0.77, 1.4, 1.875], [-0.77, 1.4, 1.875]]), g); b.add(panel([[0.72, 0.7, -2.512], [-0.72, 0.7, -2.512], [-0.68, 1.22, -2.512], [0.68, 1.22, -2.512]]), g);
   b.box(1.72, 0.2, 0.14, black, 0, -0.18, 2.58, 0.05); b.box(1.8, 0.2, 0.12, black, 0, -0.2, -2.54, 0.05); b.box(0.7, 0.16, 0.03, black, 0, 0.22, 2.565);
   b.box(1.5, 0.2, 4.7, black, 0, -0.26, 0); for (const z of [1.75, -1.6]) b.box(1.6, 0.46, 0.9, black, 0, -0.08, z);
   for (const x of [-0.62, 0.62]) b.box(0.04, 0.04, 2.9, black, x, 1.68, -0.6); for (let i = 0; i < 6; i++) b.box(1.28, 0.03, 0.04, black, 0, 1.68, -2 + i * 0.56); for (const x of [-0.62, 0.62]) for (const z of [-1.9, 0.7]) b.box(0.04, 0.16, 0.04, black, x, 1.6, z);

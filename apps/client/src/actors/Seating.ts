@@ -18,6 +18,8 @@ export interface SeatFit {
   splay?: number;
   /** left palm on the handlebar (the right one mirrors it) and the column the bar turns about */
   grip?: THREE.Vector3; pivot?: THREE.Vector3; axis?: THREE.Vector3;
+  /** it is a steering wheel, held at the sides with the palms facing each other, not a handlebar held from above */
+  rim?: boolean;
   /** hands rest on the knees, elbows at the ribs */
   onKnees?: boolean;
 }
@@ -129,9 +131,9 @@ export function fitSeat(root: THREE.Object3D, map: SlotMap, vehicle: THREE.Objec
     const arm = map[up], l = map[low], g = map[end]; if (!arm || !l || !g) continue;
     const hand = build?.[end as 'handL' | 'handR'], palm = u, finger = new THREE.Vector3(), down = new THREE.Vector3();
     if (fit.grip) {
-      palm.set(s * fit.grip.x, fit.grip.y, fit.grip.z);
-      if (fit.pivot && fit.axis) palm.sub(fit.pivot).applyAxisAngle(fit.axis, steer).add(fit.pivot);
-      finger.set(-s * 0.25, -0.35, 1); down.set(0, -1, 0.1); // laid over the grip from behind
+      palm.set((fit.pivot?.x ?? 0) + s * fit.grip.x, fit.grip.y, fit.grip.z);
+      if (fit.rim) { finger.set(-s * 0.42, 0.42, 1); down.set(-s * 0.9, -0.3, 0.3); } else { finger.set(-s * 0.25, -0.35, 1); down.set(0, -1, 0.1); } // laid over the grip from behind
+      if (fit.pivot && fit.axis) { palm.sub(fit.pivot).applyAxisAngle(fit.axis, steer).add(fit.pivot); if (fit.rim) { finger.applyAxisAngle(fit.axis, steer); down.applyAxisAngle(fit.axis, steer); } }
       t.copy(palm).addScaledVector(finger.normalize(), -(hand?.length ?? 0.17) * 0.55).addScaledVector(down, -0.035);
       pole.set(s * 0.45, -1, -0.45);
     } else {

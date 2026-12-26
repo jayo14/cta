@@ -40,6 +40,21 @@ camera by the roadside. The choice is remembered, and it is also in Settings, Dr
   a later mission with shooting or throwing from a window.
 - Code: `render/DriveCamera.ts`; each vehicle's eye point and bonnet point are in `vehicles/Vehicle.ts`.
 
+## Cabins
+
+The driver's-seat view shows a proper interior: dashboard, working dials, a steering wheel with the driver's hands on it, doors,
+pillars, roof, seats, belts and mirror. The dials read speed, engine revs, fuel and engine heat (heat climbs as the vehicle is
+damaged), and light up with the headlamps. The clock on the dashboard shows the game's time.
+
+- It is built the first time you look from a vehicle's own seat (about 0.1 to 0.3 s on a slow machine) and drawn only then. From
+  outside, the simple interior in the car's file is enough behind tinted glass.
+- Shapes follow photographs of each interior: the 2002-06 Camry, both Highlanders, the Suzuki Every and the VW T4. They are drawn
+  by eye, not measured. There are no makers' badges. The keke is open, so it only gets its speedometer.
+- Rain does not fall inside, and contact shadows are drawn smaller in there.
+- Code: `vehicles/Cabin.ts` (layouts and parts), `vehicles/CabinKit.ts` (the building kit), `vehicles/CabinArt.ts` (dials and
+  displays), `vehicles/Steering.ts` (wheels and hands).
+- The rear-view mirrors show a plain sky colour, not a true reflection.
+
 ## How it works
 
 - **Engine and gears.** Each engine has a torque curve. The box picks a gear by speed and pedal, drops a gear when you floor it, and

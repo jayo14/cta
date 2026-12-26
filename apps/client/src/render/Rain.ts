@@ -58,7 +58,7 @@ export class Rain {
     wCover: water.cover, wBox: water.box, wSpan: water.span,
     eye: { value: new THREE.Vector3() }, box: { value: BOX }, shift: { value: this.shift }, dir: { value: new THREE.Vector3(0, -1, 0) }, len: { value: 0.4 },
     amount: { value: 0 }, pixel: { value: 0.001 }, time: { value: 0 }, colour: { value: new THREE.Color() }, sheet: { value: 0 },
-    lamps: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) },
+    lamps: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, shell: { value: new THREE.Matrix4().makeScale(0, 0, 0) },
   };
 
   constructor(scene: THREE.Scene, private world: THREE.Object3D, quality: keyof typeof HOW_MANY) {
@@ -80,14 +80,14 @@ export class Rain {
     };
     const glsl = (vertexShader: string, fragmentShader: string) => new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false });
     this.streaks = many(n.drops, glsl(/* glsl */`
-      attribute vec4 seed; uniform vec3 eye, box, shift, dir; uniform vec4 lamps[${LAMPS}]; uniform float len, amount, pixel; varying float vA; varying vec2 vAt; varying float vLit; ${HEIGHT}
+      attribute vec4 seed; uniform vec3 eye, box, shift, dir; uniform vec4 lamps[${LAMPS}]; uniform float len, amount, pixel; uniform mat4 shell; varying float vA; varying vec2 vAt; varying float vLit; ${HEIGHT}
       void main() {
         vec3 p = seed.xyz * box * 2.0 + shift * (0.88 + 0.24 * fract(seed.w * 31.7));
         p = eye + mod(p - eye, box * 2.0) - box;
         vec3 v = p - cameraPosition; float far = length(v), wide = max(0.0028, pixel * far * 0.7);
         vec3 side = normalize(cross(dir, v)), at = p + dir * position.y * len * (0.7 + 0.6 * seed.y) + side * position.x * wide;
-        vec3 edge = abs(p - eye) / box;
-        vA = step(seed.w, amount) * step(topAt(p.xz), p.y) * min(1.0, 0.0042 / wide) * mix(0.3, 1.0, smoothstep(1.0, 5.0, far)) * smoothstep(0.5, 1.4, far) * (1.0 - smoothstep(0.75, 1.0, max(edge.x, edge.z)));
+        vec3 edge = abs(p - eye) / box, dry = abs((shell * vec4(p, 1.0)).xyz); // none of it falls inside the vehicle
+        vA = step(seed.w, amount) * step(topAt(p.xz), p.y) * (dry.x + dry.y + dry.z > 0.0 ? step(1.0, max(dry.x, max(dry.y, dry.z))) : 1.0) * min(1.0, 0.0042 / wide) * mix(0.3, 1.0, smoothstep(1.0, 5.0, far)) * smoothstep(0.5, 1.4, far) * (1.0 - smoothstep(0.75, 1.0, max(edge.x, edge.z)));
         vLit = 0.0; for (int i = 0; i < ${LAMPS}; i++) { vec3 l = lamps[i].xyz - p; vLit += lamps[i].w / (1.0 + dot(l, l) * 0.22); }
         vAt = vec2(position.x, position.y); gl_Position = vA < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(at, 1.0);
       }`, /* glsl */`
@@ -150,6 +150,13 @@ export class Rain {
     u.amount.value = air.rain; u.pixel.value = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / renderer.domElement.height;
     u.colour.value.copy(sky).multiplyScalar(1.1).addScalar(0.035 * night);
     for (let i = 0; i < LAMPS; i++) { const l = lamps[i]; if (l && l.intensity > 0) u.lamps.value[i].set(l.position.x, l.position.y, l.position.z, Math.min(1, l.intensity / 30) * 1.5); else u.lamps.value[i].w = 0; }
+  }
+
+  /** The vehicle that keeps the rain off: where it stands, and two corners of the space inside it. */
+  shelter(root: THREE.Object3D | null, lo = new THREE.Vector3(), hi = new THREE.Vector3()) {
+    const m = this.uniforms.shell.value; if (!root) { m.makeScale(0, 0, 0); return; }
+    const mid = lo.clone().add(hi).multiplyScalar(0.5), size = hi.clone().sub(lo).multiplyScalar(0.5);
+    m.makeScale(1 / size.x, 1 / size.y, 1 / size.z).multiply(new THREE.Matrix4().makeTranslation(-mid.x, -mid.y, -mid.z)).multiply(new THREE.Matrix4().compose(root.position, root.quaternion, root.scale).invert());
   }
 
   dispose() { this.cover.dispose(); this.group.removeFromParent(); }

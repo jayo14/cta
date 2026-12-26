@@ -20,6 +20,8 @@ export interface Ride {
   half: number; roof: number;
   /** the driver's eyes, and the camera's place on the bonnet, in the vehicle's own frame */
   eye: THREE.Vector3; hood: THREE.Vector3;
+  /** how much lower than level the driver looks, to have the instruments in view (radians) */
+  gaze?: number;
   body?: RAPIER.RigidBody;
 }
 
@@ -171,7 +173,7 @@ export class DriveCamera {
     const q = new THREE.Quaternion();
     this.camera.quaternion.copy(frame)
       .multiply(q.setFromAxisAngle(UP, this.look.x + this.bend.x + Math.PI))
-      .multiply(q.setFromAxisAngle(RIGHT, (driver ? -0.07 : -0.05) + this.tilt.x + this.rattle(4, 0.02)))
+      .multiply(q.setFromAxisAngle(RIGHT, (driver ? -0.07 - (r.gaze ?? 0) : -0.05) + this.tilt.x + this.rattle(4, 0.02)))
       .multiply(q.setFromAxisAngle(FORE, x.x * 0.25));
     const fov = this.baseFov + (driver ? 4 + 3 * fast : 4 + 9 * fast);
     if (this.cut) this.fov.set(fov); else this.fov.to(fov, 0.2, dt);
