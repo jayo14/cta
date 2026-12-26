@@ -1703,6 +1703,7 @@ export class Game {
     this.physics.step(this.wheelOpen ? dt * 0.25 : dt);
     this.simStats.push(performance.now() - simT0);
     if (this.bench) this.updateBench(dt);
+    Vehicle.watcher.copy(this.cam.camera.position);
     const p = this.player;
     const lamps = this.env.daylight < 0.45 || this.env.murk > 0.45; // after dark, and in rain or haze
     for (const v of this.vehicles) { v.lightsOn = lamps && !!v.driver; v.render(this.physics.alpha); }

@@ -29,8 +29,8 @@ export function registerKeke(scene: THREE.Object3D, far = false) {
       const m = o as THREE.Mesh; if (!m.isMesh) return;
       const mat = m.material as THREE.MeshStandardMaterial, kind = LIT[mat.name] ?? 'plain', g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
       for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && !(a === 'uv' && (kind === 'num' || kind === 'sug'))) g.deleteAttribute(a);
-      if (kind === 'plain') {
-        const c = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < c.length; i += 3) mat.color.toArray(c, i);
+      if (kind === 'plain' || kind === 'paint') { // paint is white here: it takes its blue from the material, and dents scrape it
+        const c = new Float32Array(g.attributes.position.count * 3).fill(1); if (kind === 'plain') for (let i = 0; i < c.length; i += 3) mat.color.toArray(c, i);
         g.setAttribute('color', new THREE.BufferAttribute(c, 3));
       }
       if (mat.name === 'plate') plates = plateSpots(m.geometry);
@@ -78,7 +78,7 @@ let shared: { paint: THREE.Material; plain: THREE.Material; glass: THREE.Materia
 export function makeTvsKing(n: number): VehicleMesh | null {
   if (!src) return null;
   const mats = shared ??= {
-    paint: new THREE.MeshPhysicalMaterial({ color: UNION_BLUE, roughness: 0.5, metalness: 0.05, specularIntensity: 0.7, clearcoat: 0.4, clearcoatRoughness: 0.28 }),
+    paint: new THREE.MeshPhysicalMaterial({ color: UNION_BLUE, vertexColors: true, roughness: 0.5, metalness: 0.05, specularIntensity: 0.7, clearcoat: 0.4, clearcoatRoughness: 0.28 }),
     plain: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.03 }),
     glass: new THREE.MeshPhysicalMaterial({ color: 0x5a6a6c, roughness: 0.06, transparent: true, opacity: 0.2, depthWrite: false }),
   };
