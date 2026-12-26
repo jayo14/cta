@@ -28,6 +28,8 @@ export interface VehicleSpec {
   handling: Handling;
   /** fastest it goes on a level road (m/s) */
   topSpeed: number;
+  /** height and z of the engine (a hurt one smokes there) */
+  engineAt: [number, number];
   seat: THREE.Vector3; exitSide: number; passengerSeats: THREE.Vector3[];
   /** exact seating, where the cabin is open enough to see it */
   driverFit?: SeatFit; passengerFit?: (n: number) => Omit<SeatFit, 'hips'>;
@@ -46,7 +48,7 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
       { x: -0.575, z: -0.795, radius: 0.205, steer: false, rear: true },
     ],
     wheelY: -0.18, suspRest: 0.22, stiffness: 30, damping: 3.2, compression: 2.2,
-    handling: HANDLING.keke, topSpeed: 17,
+    handling: HANDLING.keke, topSpeed: 17, engineAt: [0.1, -1.15],
     seat: new THREE.Vector3(0, 0.335, 0.235), exitSide: 1,
     passengerSeats: [KEKE_BENCH.rear_left, KEKE_BENCH.rear_center, KEKE_BENCH.rear_right],
     // measured in the model: backrest at z .095, cushion .278 high, floor -.12, underside of the roof 1.21 here and 1.24 over the bench
@@ -63,7 +65,7 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
       { x: -0.78, z: -1.36, radius: 0.325, steer: false, rear: true },
     ],
     wheelY: -0.087, suspRest: 0.32, stiffness: 32, damping: 3.6, compression: 2.6,
-    handling: HANDLING.saloon, topSpeed: 55.5,
+    handling: HANDLING.saloon, topSpeed: 55.5, engineAt: [0.12, 1.75],
     seat: new THREE.Vector3(0.38, 0.0, -0.25), exitSide: 1,
     passengerSeats: [new THREE.Vector3(-0.38, 0.0, -0.25), new THREE.Vector3(0.38, 0.0, -1.15), new THREE.Vector3(-0.38, 0.0, -1.15)],
   },
@@ -77,7 +79,7 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
       { x: -0.785, z: -1.3575, radius: 0.361, steer: false, rear: true },
     ],
     wheelY: -0.121, suspRest: 0.34, stiffness: 30, damping: 3.5, compression: 2.5,
-    handling: HANDLING.suv, topSpeed: 50.5,
+    handling: HANDLING.suv, topSpeed: 50.5, engineAt: [0.22, 1.7],
     seat: new THREE.Vector3(0.38, 0.08, -0.1), exitSide: 1,
     passengerSeats: [new THREE.Vector3(-0.38, 0.08, -0.1), new THREE.Vector3(0.38, 0.08, -1.0), new THREE.Vector3(-0.38, 0.08, -1.0)],
   },
@@ -91,7 +93,7 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
       { x: -0.814, z: -1.395, radius: 0.362, steer: false, rear: true },
     ],
     wheelY: -0.121, suspRest: 0.34, stiffness: 30, damping: 3.5, compression: 2.5,
-    handling: HANDLING.suv08, topSpeed: 50.5,
+    handling: HANDLING.suv08, topSpeed: 50.5, engineAt: [0.24, 1.75],
     seat: new THREE.Vector3(0.38, 0.08, -0.1), exitSide: 1,
     passengerSeats: [new THREE.Vector3(-0.38, 0.08, -0.1), new THREE.Vector3(0.38, 0.08, -1.0), new THREE.Vector3(-0.38, 0.08, -1.0)],
   },
@@ -105,7 +107,7 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
       { x: -0.645, z: -1.175, radius: 0.262, steer: false, rear: true },
     ],
     wheelY: -0.1, suspRest: 0.3, stiffness: 30, damping: 3.4, compression: 2.4,
-    handling: HANDLING.korope, topSpeed: 35,
+    handling: HANDLING.korope, topSpeed: 35, engineAt: [0, 1.5],
     seat: new THREE.Vector3(0.33, 0.22, 0.47), exitSide: 1,
     passengerSeats: [new THREE.Vector3(-0.33, 0.22, 0.47), new THREE.Vector3(0.33, 0.35, -0.68), new THREE.Vector3(-0.33, 0.35, -0.68)],
   },
@@ -118,7 +120,7 @@ export const SPECS: Record<VehicleKind, VehicleSpec> = {
       { x: -0.86, z: -1.6, radius: 0.38, steer: false, rear: true },
     ],
     wheelY: -0.3, suspRest: 0.35, stiffness: 26, damping: 3.2, compression: 2.4,
-    handling: HANDLING.danfo, topSpeed: 36.5,
+    handling: HANDLING.danfo, topSpeed: 36.5, engineAt: [0.2, 2.5],
     seat: new THREE.Vector3(0.5, 0.25, 1.6), exitSide: 1,
     passengerSeats: [new THREE.Vector3(-0.5, 0.25, 0.5), new THREE.Vector3(0.5, 0.25, -0.5)],
   },
