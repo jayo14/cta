@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { InstancedProp, poseMatrix } from '../render/Instancing';
+import { poseMatrix } from '../render/Instancing';
+import { okadaRank } from '../vehicles/OkadaModel';
 import { mergeByMaterial } from '../render/Batching';
 import { RAPIER, groups, L, ALL } from '../physics/Physics';
 import type { Physics } from '../physics/Physics';
@@ -14,39 +15,6 @@ export interface GateFrame {
   x: number; z: number; yaw: number;
   /** half the carriageway width at the gate */
   halfRoad: number;
-}
-
-const OKADA_COLOURS = [0xb3121b, 0x0f3d8a, 0x151515, 0xb3121b, 0x6b0f12, 0x0f3d8a, 0x9a9da3];
-
-/** A Bajaj-Boxer-style commuter motorcycle on its side stand. Forward +Z, ground y = 0. */
-export function makeOkada(): { group: THREE.Group; paint: THREE.Material } {
-  const g = new THREE.Group(), bike = new THREE.Group();
-  bike.rotation.z = 0.13; // leaning on the side stand
-  g.add(bike);
-  const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0.3 });
-  const black = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0xa9adb3, roughness: 0.35, metalness: 0.8 });
-  const engine = new THREE.MeshStandardMaterial({ color: 0x55585e, roughness: 0.6, metalness: 0.5 });
-  const lamp = new THREE.MeshStandardMaterial({ color: 0xfff2c8, emissive: 0xfff2c8, emissiveIntensity: 0.3 });
-  const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rx = 0, rz = 0) => {
-    const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); bike.add(o); return o;
-  };
-  for (const z of [0.66, -0.62]) {
-    add(new THREE.TorusGeometry(0.29, 0.065, 6, 16), black, 0, 0.33, z, 0, 0).rotation.y = Math.PI / 2;
-    add(new THREE.CylinderGeometry(0.08, 0.08, 0.12, 8), steel, 0, 0.33, z, 0, Math.PI / 2);
-  }
-  add(new THREE.BoxGeometry(0.26, 0.28, 0.42), engine, 0, 0.42, 0.02);          // engine
-  add(new THREE.BoxGeometry(0.08, 0.08, 1.0), steel, 0, 0.62, 0.02, -0.18);      // frame spine
-  add(new THREE.BoxGeometry(0.3, 0.2, 0.44), paint, 0, 0.8, 0.2);               // tank
-  add(new THREE.BoxGeometry(0.26, 0.1, 0.72), black, 0, 0.82, -0.32);            // long seat (rider + passengers)
-  add(new THREE.BoxGeometry(0.24, 0.16, 0.5), paint, 0, 0.68, -0.4);             // side panels
-  add(new THREE.BoxGeometry(0.16, 0.04, 0.5), paint, 0, 0.66, -0.62, 0.25);      // rear mudguard
-  add(new THREE.BoxGeometry(0.12, 0.04, 0.36), paint, 0, 0.66, 0.68, -0.4);      // front mudguard
-  for (const x of [-0.08, 0.08]) add(new THREE.CylinderGeometry(0.02, 0.02, 0.72, 6), steel, x, 0.66, 0.6, 0.38); // fork
-  add(new THREE.CylinderGeometry(0.018, 0.018, 0.72, 6), steel, 0, 1.02, 0.47, 0, Math.PI / 2);  // handlebar
-  add(new THREE.CylinderGeometry(0.08, 0.08, 0.08, 10), lamp, 0, 0.9, 0.62, Math.PI / 2);        // headlamp
-  add(new THREE.CylinderGeometry(0.04, 0.05, 0.62, 8), steel, 0.14, 0.36, -0.3, Math.PI / 2 + 0.12); // exhaust
-  return { group: g, paint };
 }
 
 /**
@@ -87,9 +55,7 @@ export function buildGateLife(physics: Physics, frame: GateFrame, isFree: (x: nu
       const [x, z] = toWorld(lx, lz);
       transforms.push(poseMatrix(x, z, frame.yaw + side * (Math.PI / 2 + 0.5)));
     }
-    const { group, paint } = makeOkada();
-    const prop = new InstancedProp(group, transforms, { paint, colors: OKADA_COLOURS, collapse: true });
-    root.add(prop.root);
+    const rank = okadaRank(transforms); if (rank) root.add(rank);
     bikes = transforms.length;
     box(side * (off + 0.6), -3.5 - 3 * 1.15, 0.9, 0.5, 4.2);
     // shade: a tarpaulin on four poles behind the bikes, with a bench under it
