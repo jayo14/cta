@@ -30,7 +30,7 @@ def tails(H, P, length, r=.0046, tile='plait', pitch=.0125, comb=(0, 0, -2.0), n
 # ------------------------------------------------------------------ plaits along the scalp
 def back_rows(g, n=9, spread=82, tail=.40, bend=.05, m=30):
     """Lines from the forehead to the nape: the all back."""
-    t = np.linspace(-spread, spread, n); s = rim(g, t, .003); e = np.stack([np.sin(np.radians(t)) * .30, -np.full(n, tail) - .32 * np.cos(np.radians(t) * .8)], 1); return rows(g, s, e, bend * np.sign(t) * np.abs(t) / spread, m)
+    t = np.linspace(-spread, spread, n); s = rim(g, t, .003); e = np.stack([np.sin(np.radians(t)) * .43, -np.full(n, tail + .36) - .15 * np.cos(np.radians(t))], 1); return rows(g, s, e, bend * np.sign(t) * np.abs(t) / spread, m)
 
 
 @make(F, M)
