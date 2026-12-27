@@ -157,8 +157,8 @@ export class Audience {
   private bakeKind(k: Kind, lod: Lod) {
     const h = k.h, person = h.person!; h.root.position.set(0, 0, 0); h.yaw = 0; person.build(lod); person.show(lod); const cut = k.gown ? dressForConvocation(h, GRADUAND, true) : null;
     // everybody looks up at the stage, and whoever stands does it in front of the chair, not in it
-    const at = (clip: 'Sitting_Idle_Loop' | 'Idle_Loop', t: number) => { h.play(clip, 0, { restart: true }); h.mixer.setTime(t); h.update(0); h.model.position.z = clip === 'Idle_Loop' ? 0.4 : 0; nod(h, -0.2); };
-    const on = (clip: 'Idle_Loop' | 'Idle_Talking_Loop', t: number) => { h.play(clip, 0, { restart: true }); h.mixer.setTime(t); h.update(0); };
+    const at = (clip: 'Sitting_Idle_Loop' | 'Idle_Loop', t: number) => { h.play(clip, 0, { restart: true }); h.seek(t); h.update(0); h.model.position.z = clip === 'Idle_Loop' ? 0.4 : 0; nod(h, -0.2); };
+    const on = (clip: 'Idle_Loop' | 'Idle_Talking_Loop', t: number) => { h.play(clip, 0, { restart: true }); h.seek(t); h.update(0); };
     const poses = [() => at('Sitting_Idle_Loop', 0.2), () => { at('Sitting_Idle_Loop', 1.6); nod(h, 0.03, 0.24); }, () => { at('Sitting_Idle_Loop', 0.2); clapHands(h, 0.2); }, () => { at('Sitting_Idle_Loop', 0.2); clapHands(h, 0.015); },
       () => { at('Sitting_Idle_Loop', 0.2); holdPhone(h); }, () => { at('Sitting_Idle_Loop', 1); holdPhone(h); }, () => { at('Idle_Loop', 0.3); clapHands(h, 0.22); }, () => { at('Idle_Loop', 0.3); clapHands(h, 0.015); },
       () => { on('Idle_Loop', 0.2); nod(h, 0.02, -0.15); }, () => { on('Idle_Loop', 1.4); nod(h, 0.06, 0.3); }, () => on('Idle_Talking_Loop', 0.5), () => on('Idle_Talking_Loop', 1.5), () => { on('Idle_Loop', 0.2); readPhone(h); }, () => { on('Idle_Loop', 1.4); readPhone(h); }];

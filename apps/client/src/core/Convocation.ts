@@ -138,7 +138,7 @@ export class Convocation {
     for (const [k, m] of cast) {
       const h = this.people.get(this.who(k)); if (!h) continue;
       h.root.visible = true; h.root.position.set(...m.at); h.yaw = ((m.face ?? 0) * Math.PI) / 180;
-      h.play(m.to && !m.wait ? 'Walk_Loop' : m.clip ?? 'Idle_Loop', 0, { restart: true, speed: m.to ? (m.pace ?? 1) / (h.pace?.walk ?? 1.35) : m.speed ?? 1 }); h.mixer.setTime(Math.random() * 2);
+      h.play(m.to && !m.wait ? 'Walk_Loop' : m.clip ?? 'Idle_Loop', 0, { restart: true, speed: m.to ? (m.pace ?? 1) / (h.pace?.walk ?? 1.35) : m.speed ?? 1 }); h.seek(Math.random() * 2);
     }
     this.pose(0);
   }

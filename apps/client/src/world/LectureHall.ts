@@ -97,7 +97,7 @@ export class LectureHall {
     await Promise.all(CLASS.map(async ([r, x], i) => {
       const h = new Humanoid(this.physics);
       if (!(await h.dress(cast('student', i % 2 ? 'male' : 'female', 4100 + i, { day: 2, strict: true, ease })))) return;
-      this.sit(h, r, x); h.mixer.setTime(i * 0.37); g.add(h.root); this.students.push(h);
+      this.sit(h, r, x); h.seek(i * 0.37); g.add(h.root); this.students.push(h);
     }));
     this.ready = true;
   }

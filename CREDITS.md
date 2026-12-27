@@ -8,7 +8,8 @@
 | Everybody's body and face shapes, skeleton weights and skin (`assets/people`), built by `tools/people` | [MakeHuman](http://www.makehumancommunity.org) base mesh and shape targets, via the [ara3d-data](https://www.npmjs.com/package/ara3d-data) npm package. Data Collection AB, Joel Palmius, Jonas Hauquier | CC0 |
 | Clothes, shoes, hair, make-up, accessories and cloth patterns (`assets/people`) | Made in code by this repo (`tools/people`): cut, sewn and draped from its own patterns | — |
 | Trees, plants, rocks (`assets/nature`; no longer drawn, replaced by `Trees.ts`) | [Quaternius](https://quaternius.com) (via quaternius-showcase) | CC0 |
-| Animations (`assets/anim`) | Quaternius Universal Animation Library (glTF conversion by J-Ponzo) | CC0 |
+| Animations (`assets/anim/AnimationLibrary_Godot_Standard`) | Quaternius Universal Animation Library (glTF conversion by J-Ponzo) | CC0 |
+| More animations (`assets/anim/moves.glb`: climbing, dodging, sidesteps, getting up, phone calls and others) | [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) | CC0 |
 | Props (`assets/props`), okada/truck models (`assets/vehicles`), sound effects (`assets/audio`) | [Kenney](https://kenney.nl) | CC0 |
 | Keke, saloon and danfo vehicles; building facades; trees, palms and hedges (geometry); zinc textures | Procedural (this repo) | — |
 | Typefaces: Barlow Condensed (display, numbers) and Inter (interface text), self-hosted | Fontsource packages `@fontsource/barlow-condensed` 5.3.1 and `@fontsource/inter` 5.3.2 (licence file in each package) | SIL OFL 1.1 |
