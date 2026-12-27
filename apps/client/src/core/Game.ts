@@ -951,6 +951,7 @@ export class Game {
       g.update(dt, this.world.roads, pp, p.onFoot);
     }
     for (const d of this.securityDrivers) d.chaseTarget.copy(pp);
+    this.walkers();
     this.traffic.update(dt, pp, (v) => this.removeVehicle(v));
     for (const v of this.vehicles) v.fixedUpdate(dt);
     this.havoc?.fixed(dt, this.vehicles);
@@ -1581,6 +1582,14 @@ export class Game {
   }
 
   /** Vehicles vs people: oriented-box test in vehicle space, then ragdoll with the car's momentum. */
+  /** Everybody on foot, for the drivers to look out for. */
+  private walkers() {
+    const w = AIDriver.walkers; w.length = 0;
+    for (const n of this.npcs) if (n.upright) w.push({ at: n.body.feet, vel: n.pace });
+    for (const n of this.guards) if (n.upright) w.push({ at: n.body.feet, vel: n.pace });
+    if (this.player.onFoot && this.player.state === 'foot') w.push({ at: this.player.body.feet, vel: this.player.pace, you: true });
+  }
+
   private vehiclePedestrianHits() {
     const people: { pos: THREE.Vector3; body: CharacterBody; hit: (vel: THREE.Vector3, imp: THREE.Vector3, at: THREE.Vector3) => void; isPlayer: boolean; npc?: NPC }[] = [];
     for (const n of [...this.npcs, ...this.guards]) if (n.upright) people.push({
