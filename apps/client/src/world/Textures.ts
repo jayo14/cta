@@ -111,16 +111,19 @@ export function concreteTexture(base = '#a39e94') {
   return toTexture(c);
 }
 
-export interface WallStyle { wall: string; trim: string; window: string; frame: string; bars: boolean; dirt: number; louvre: boolean; brick?: boolean; roof?: string; fins?: string; piers?: string }
+export interface WallStyle { wall: string; trim: string; window: string; frame: string; bars: boolean; dirt: number; louvre: boolean; brick?: boolean; roof?: string; /** a wide and a narrow window in every bay */ pair?: boolean; /** walls of pierced concrete blocks with a slit of windows under them */ screen?: boolean }
 
 export const WALL_STYLES: Record<string, WallStyle> = {
   // LASUSTECH academic blocks, from the aerial reference photo (docs/WORLD_DESIGN.md §3)
   brickBlock: { wall: '#9a4a33', trim: '#cfcbc2', window: '#2c3d4c', frame: '#c4c9ce', bars: false, dirt: 0.3, louvre: false, brick: true, roof: '#b8a67c' },
   campusCream: { wall: '#e8d7a8', trim: '#7a5a3a', window: '#2f4f6a', frame: '#f2efe8', bars: false, dirt: 0.35, louvre: true, roof: '#7b4a2c' },
-  libraryGrey: { wall: '#b3b5b4', trim: '#e6e6e2', window: '#1f2b36', frame: '#e6e6e2', bars: false, dirt: 0.25, louvre: false, fins: '#2559a8', roof: '#2f62a3' },
-  // School of Technology long block (Commons photo): weathered grey concrete, pale-blue piers between bays, louvred windows
-  techGrey: { wall: '#a8a59d', trim: '#a7a49c', window: '#2a3540', frame: '#d6d6d0', bars: false, dirt: 0.6, louvre: true, piers: '#8fb5cf', roof: '#3f6fae' },
+  // Library Complex (drone video and Commons photo): pale grey render, the upper floors behind pierced screen blocks
+  libraryGrey: { wall: '#bfc3c0', trim: '#d5d8d3', window: '#1f2a31', frame: '#dfe1dc', bars: false, dirt: 0.5, louvre: false, screen: true, roof: '#c6bfac' },
+  // School of Technology wings (drone video): grey-white render, in every bay a wide and a narrow window with slits over them (piers: look `ribs`)
+  techGrey: { wall: '#cdd0cb', trim: '#cdd0cb', window: '#2a3540', frame: '#e6e9e7', bars: false, dirt: 0.6, louvre: false, pair: true, roof: '#7fa9c4' },
   campusWhite: { wall: '#efede6', trim: '#2a64ad', window: '#33485a', frame: '#2a64ad', bars: false, dirt: 0.3, louvre: true, roof: '#2f62a3' },
+  // Estate Management, from the Commons photo and the drone video: yellow render, brown bands, white-barred windows
+  campusYellow: { wall: '#e2bb66', trim: '#7a4f34', window: '#2b3742', frame: '#efece2', bars: true, dirt: 0.35, louvre: false, roof: '#b7a98c' },
   housePeach: { wall: '#e9b896', trim: '#8c5b3b', window: '#26323c', frame: '#5b3d2b', bars: true, dirt: 0.45, louvre: false },
   houseBlue: { wall: '#a9c6d6', trim: '#3a5566', window: '#22303a', frame: '#e8e8e8', bars: true, dirt: 0.45, louvre: false },
   houseCream: { wall: '#ddd2a6', trim: '#6b5a2a', window: '#263038', frame: '#6b4b2b', bars: true, dirt: 0.5, louvre: false },
@@ -135,6 +138,8 @@ export function wallTexture(style: WallStyle, seed: number) {
   const W = 256, H = 212;
   const [c, g] = canvas(W, H);
   if (style.brick) return toTexture(brickFacade(c, g, style, seed));
+  if (style.screen) return toTexture(screenFacade(c, g, style, seed));
+  if (style.pair) return toTexture(pairFacade(c, g, style, seed));
   g.fillStyle = style.wall; g.fillRect(0, 0, W, H);
   blotches(g, W, H, '#000', 12, 30, seed, 0.05);
   // floor band (slab edge)
@@ -152,15 +157,6 @@ export function wallTexture(style: WallStyle, seed: number) {
     gr.addColorStop(0, 'rgba(255,255,255,0.25)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.02)'); gr.addColorStop(1, 'rgba(255,255,255,0.12)');
     g.fillStyle = gr; g.fillRect(wx, wy, ww, wh);
     g.fillStyle = style.frame; g.fillRect(wx + ww / 2 - 2, wy, 4, wh);
-  }
-  if (style.fins) { // vertical sun-shading louvres across the glazing
-    g.fillStyle = style.fins;
-    for (let x = wx - 2; x < wx + ww; x += 13) { g.fillRect(x, wy - 8, 7, wh + 16); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x + 7, wy - 8, 3, wh + 16); g.fillStyle = style.fins; }
-  }
-  if (style.piers) { // full-height pilasters at the edges of every bay
-    g.fillStyle = style.piers; g.fillRect(0, 0, 16, H); g.fillRect(W - 16, 0, 16, H);
-    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(16, 0, 4, H);
-    g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(W - 16, 0, 3, H);
   }
   if (style.bars) { // burglary-proof bars
     g.strokeStyle = '#2b2b2b'; g.lineWidth = 3;
@@ -182,6 +178,27 @@ export function wallTexture(style: WallStyle, seed: number) {
   g.fillStyle = sp; g.fillRect(0, H - 40, W, 40);
   noise(g, W, H, 14, seed + 2);
   return toTexture(c); // flipY: v=0 is the bottom of the storey
+}
+
+/** The two windows of a `pair` bay in texture pixels (64 px to the metre), with the slits over them. */
+const PAIR = [{ x: 44, w: 112 }, { x: 178, w: 40 }], PAIR_Y = 84, PAIR_H = 66, SLIT_Y = 52, SLIT_H = 15;
+function pairFacade(c: HTMLCanvasElement, g: CanvasRenderingContext2D, style: WallStyle, seed: number) {
+  const W = c.width, H = c.height, r = rng(seed);
+  g.fillStyle = style.wall; g.fillRect(0, 0, W, H); blotches(g, W, H, '#000', 14, 34, seed, 0.05);
+  for (const { x, w } of PAIR) for (const [y, h] of [[SLIT_Y, SLIT_H], [PAIR_Y, PAIR_H]]) {
+    g.fillStyle = 'rgba(20,24,26,0.35)'; g.fillRect(x - 3, y - 5, w + 6, 5); // shadow of the reveal
+    g.fillStyle = style.window; g.fillRect(x, y, w, h);
+    const q = g.createLinearGradient(x, y, x + 24, y + h); q.addColorStop(0, 'rgba(190,208,216,0.42)'); q.addColorStop(0.6, 'rgba(120,140,150,0.16)'); q.addColorStop(1, 'rgba(0,0,0,0.1)'); g.fillStyle = q; g.fillRect(x, y, w, h);
+    const cols = Math.round(w / 28), rows = h > 30 ? 2 : 1; g.fillStyle = style.frame;
+    for (let i = 0; i <= cols; i++) g.fillRect(Math.min(x + w - 3, x + i * w / cols - 1), y, 3, h); for (let j = 0; j <= rows; j++) g.fillRect(x, Math.min(y + h - 3, y + j * h / rows - 1), w, 3);
+    if (h > 30) {
+      if (r() < 0.8) { const i = Math.floor(r() * cols), a = x + i * w / cols; g.fillStyle = 'rgba(12,16,19,0.75)'; g.fillRect(a + 2, y + h / 2, w / cols - 3, h / 2 - 3); g.fillStyle = 'rgba(178,198,204,0.8)'; g.fillRect(a + 4, y + h / 2, w / cols - 2, h * 0.3); }
+      g.fillStyle = 'rgba(150,152,146,0.9)'; g.fillRect(x - 4, y + h, w + 8, 5); g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(x - 4, y + h + 5, w + 8, 2);
+      for (let i = 0; i < 7; i++) { const a = x + r() * w, q2 = g.createLinearGradient(0, y + h + 6, 0, H); q2.addColorStop(0, `rgba(48,46,38,${0.3 * style.dirt})`); q2.addColorStop(1, 'rgba(48,46,38,0)'); g.fillStyle = q2; g.fillRect(a, y + h + 6, 2 + r() * 4, H); }
+    }
+  }
+  const sp = g.createLinearGradient(0, H, 0, H - 34); sp.addColorStop(0, `rgba(130,78,46,${style.dirt * 0.4})`); sp.addColorStop(1, 'rgba(130,78,46,0)'); g.fillStyle = sp; g.fillRect(0, H - 34, W, 34);
+  noise(g, W, H, 12, seed + 2); return c;
 }
 
 /**
@@ -232,6 +249,42 @@ function brickFacade(c: HTMLCanvasElement, g: CanvasRenderingContext2D, style: W
   return c;
 }
 
+/** The openings of a screen-block module in pixels: 13 across and 6 up between two ribs. */
+function screenHoles(each: (x: number, y: number, w: number, h: number) => void) {
+  for (let i = 0; i < 13; i++) for (let j = 0; j < 6; j++) each(14 + i * 18, 34 + j * 18, 12, 12);
+}
+
+/** A storey behind pierced concrete blocks, with a slit of dark windows below them (the library's upper floors). Same 4 m × 3.3 m module. */
+function screenFacade(c: HTMLCanvasElement, g: CanvasRenderingContext2D, style: WallStyle, seed: number) {
+  const W = c.width, H = c.height, r = rng(seed);
+  g.fillStyle = style.wall; g.fillRect(0, 0, W, H);
+  blotches(g, W, H, '#6f756f', 16, 34, seed, 0.09);
+  // blocks a shade lighter than the render, their holes deep and lit from above
+  g.fillStyle = style.trim; g.fillRect(9, 29, W - 18, 112);
+  screenHoles((x, y, w, h) => {
+    const k = 34 + r() * 16;
+    g.fillStyle = `rgb(${k + 12},${k + 22},${k + 26})`; g.fillRect(x, y, w, h);
+    g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(x, y, w, 4); g.fillRect(x, y, 3, h);
+    g.fillStyle = 'rgba(235,240,236,0.55)'; g.fillRect(x, y + h - 2, w, 2);
+  });
+  // the slit of windows under the screen, and the ledge below it
+  g.fillStyle = style.frame; g.fillRect(8, 152, W - 16, 26);
+  g.fillStyle = style.window; g.fillRect(11, 155, W - 22, 20);
+  g.fillStyle = style.frame; for (let x = 11 + 39; x < W - 20; x += 39) g.fillRect(x, 155, 3, 20);
+  g.fillStyle = style.trim; g.fillRect(0, 184, W, 9); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, 193, W, 4);
+  // ribs between the bays
+  for (const x of [0, W - 8]) { g.fillStyle = style.trim; g.fillRect(x, 0, 8, H); }
+  g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(8, 0, 2, H);
+  // years of rain: black-green streaks down from every ledge
+  for (let i = 0; i < 26; i++) {
+    const x = r() * W, y = r() < 0.6 ? 193 : 141, l = 14 + r() * 30, q = g.createLinearGradient(0, y, 0, y + l);
+    q.addColorStop(0, `rgba(48,52,44,${0.4 * style.dirt})`); q.addColorStop(1, 'rgba(48,52,44,0)');
+    g.fillStyle = q; g.fillRect(x, y, 2 + r() * 5, l);
+  }
+  noise(g, W, H, 10, seed + 2);
+  return c;
+}
+
 /** Trapezoidal-rib long-span roofing sheet in greyscale (tinted per building); ribs vary along u. */
 export function longSpanTexture(seed: number) {
   const [c, g] = canvas(256, 256);
@@ -278,7 +331,7 @@ export function signTexture(text: string, bg = '#1d5e33', fg = '#ffffff') {
  * Night-time window glow for the facade: a 4×4 block of storey modules (repeat 0.25) with a random mix of
  * lit (warm or fluorescent) and dark windows, laid out to match wallTexture's window.
  */
-export function windowGlowTexture(seed: number, litShare = 0.55) {
+export function windowGlowTexture(seed: number, litShare = 0.55, style?: WallStyle) {
   const W = 256, H = 212, N = 4;
   const [c, g] = canvas(W * N, H * N);
   g.fillStyle = '#000'; g.fillRect(0, 0, W * N, H * N);
@@ -288,7 +341,9 @@ export function windowGlowTexture(seed: number, litShare = 0.55) {
     const warm = r() < 0.6;
     const b = 0.55 + r() * 0.45;
     g.fillStyle = warm ? `rgba(255,${190 + r() * 40},${120 + r() * 40},${b})` : `rgba(215,235,255,${b})`;
-    g.fillRect(i * W + 70, j * H + 55, 116, 92);
+    if (style?.pair) for (const { x, w } of PAIR) { g.fillRect(i * W + x, j * H + PAIR_Y, w, PAIR_H); g.fillRect(i * W + x, j * H + SLIT_Y, w, SLIT_H); }
+    else if (style?.screen) { screenHoles((x, y, w, h) => g.fillRect(i * W + x, j * H + y, w, h)); g.fillRect(i * W + 11, j * H + 155, W - 22, 20); }
+    else g.fillRect(i * W + 70, j * H + 55, 116, 92);
   }
   const t = toTexture(c);
   t.repeat.set(1 / N, 1 / N);
@@ -313,24 +368,19 @@ export function plasterTexture(base = '#f1efe9', seed = 61) {
  * campus photos. One tile = 2 m × 2 m; repeat in metres / 2.
  */
 export function paverTexture(seed = 83) {
-  const S = 256, [c, g] = canvas(S, S), r = rng(seed);
-  g.fillStyle = '#6f6a62'; g.fillRect(0, 0, S, S); // joints
-  const u = S / 8; // 0.25 m units: bricks are 2u × 1u in herringbone
-  const brick = (x: number, y: number, w: number, h: number) => {
-    const v = r(), base = v < 0.12 ? [92, 90, 88] : v < 0.2 ? [150, 118, 96] : [168 + r() * 18, 164 + r() * 16, 156 + r() * 14];
-    g.fillStyle = `rgb(${base[0] | 0},${base[1] | 0},${base[2] | 0})`;
-    g.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
-    g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(x + 1.5, y + 1.5, w - 3, 2);
-  };
-  for (let i = -2; i < 10; i++) for (let j = -2; j < 10; j++) {
-    const x = (i * 2 + j) * u, y = (j * 2 - i) * u;    // herringbone lattice
-    for (const [ox, oy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
-      brick(((x % S) + S) % S + ox - S * 0, ((y % S) + S) % S + oy, 2 * u, u);
-      brick(((x % S) + S) % S + ox + 2 * u - u, ((y % S) + S) % S + oy + u, u, 2 * u);
+  const S = 512, N = 20, u = S / N, [c, g] = canvas(S, S), r = rng(seed); // 10 cm units: blocks of 20 x 10 cm in herringbone
+  g.fillStyle = '#7c766b'; g.fillRect(0, 0, S, S); // sand in the joints
+  const block = (x: number, y: number, w: number, h: number) => {
+    const v = 158 + r() * 22 - (r() < 0.06 ? 26 : 0);
+    for (const ox of [0, -S]) for (const oy of [0, -S]) {
+      g.fillStyle = `rgb(${v | 0},${(v * 0.985) | 0},${(v * 0.94) | 0})`; g.fillRect(x * u + ox + 1.2, y * u + oy + 1.2, w * u - 2.4, h * u - 2.4);
+      g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(x * u + ox + 1.2, y * u + oy + 1.2, w * u - 2.4, 2);
+      g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(x * u + ox + 1.2, (y + h) * u + oy - 3, w * u - 2.4, 1.8);
     }
-  }
-  blotches(g, S, S, '#3a3228', 10, 30, seed + 1, 0.1);
-  noise(g, S, S, 10, seed + 2);
+  };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = (((x - y) % 4) + 4) % 4; if (k === 0) block(x, y, 2, 1); else if (k === 3) block(x, y, 1, 2); }
+  blotches(g, S, S, '#3a3228', 12, 60, seed + 1, 0.07);
+  noise(g, S, S, 9, seed + 2);
   return toTexture(c);
 }
 
