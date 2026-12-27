@@ -11,8 +11,8 @@ SIZE, WIDE = 512, np.radians(128)  # the chart reaches this far from the crown
 CENTRE = {'male': np.array([0, 1.672, .020]), 'female': np.array([0, 1.572, -.004])}
 # Where the hair begins: height above the centre of the head (metres) at each angle from the front, in degrees.
 LINE = {
-    'male': ([0, 18, 34, 46, 56, 63, 69, 76, 84, 96, 108, 122, 140, 160, 180], [.052, .051, .053, .054, .046, .012, -.008, -.012, .010, .016, .004, -.028, -.052, -.060, -.062]),
-    'female': ([0, 18, 34, 46, 56, 64, 71, 78, 86, 98, 110, 124, 142, 162, 180], [.050, .049, .050, .048, .040, .020, .000, -.002, .012, .016, .000, -.034, -.056, -.063, -.064]),
+    'male': ([0, 16, 30, 40, 47, 52, 56, 60, 66, 73, 78, 84, 92, 100, 107, 113, 124, 142, 160, 180], [.052, .051, .052, .054, .050, .034, .008, -.022, -.034, -.034, -.010, .004, .006, .002, -.016, -.036, -.052, -.062, -.066, -.067]),
+    'female': ([0, 16, 30, 40, 46, 51, 55, 59, 64, 69, 74, 82, 90, 97, 103, 112, 126, 144, 162, 180], [.047, .046, .046, .047, .043, .030, .010, -.010, -.022, -.022, -.012, -.006, -.006, -.012, -.030, -.046, -.058, -.066, -.070, -.071]),
 }
 
 
@@ -62,3 +62,26 @@ def cropped(g, fade=None, low=1.0, waves=False, seed=41):
 def partings(g, id_, across, bold=1.0, width=.12, along=None, seed=51):
     """Scalp between rows of plaits. `across`: 0 in the middle of a row, 1 at a parting."""
     s = scalp(g); e = edge(s, .003, .0016); gap = smooth(1 - width - .10, 1 - width + .02, across); den = e * (1 - .86 * gap) * np.clip(.9 + .3 * noise(s.q, 900, seed), 0, 1); return s.layer(den, 0.0, 1 + .08 * noise(s.q, 700, seed + 1))
+
+
+def slick(g, ties, curls=True, seed=61, part=None):
+    """Hair gelled flat and pulled to one or two points on the chart, with the small hairs at the edge laid in swoops."""
+    s = scalp(g); c = uv(g, s.q) * 2 - 1; ties = np.atleast_2d(np.asarray(ties, float)); k = np.argmin(np.stack([np.linalg.norm(c - t, axis=1) for t in ties]), 0) if part is None else (c[:, 0] < part).astype(int); d = c - ties[k]; a = np.arctan2(d[:, 0], d[:, 1]); r = np.linalg.norm(d, axis=1); n1 = noise(np.stack([a * .10, r * .012, k * .3], 1), 900, seed) * .6 + noise(np.stack([a * .10, r * .008, k * .3], 1), 2100, seed + 1) * .4
+    den = edge(s, .004, .003, False); sh = 1 + .20 * n1; h = n1 * .00022 * den
+    if part is not None: gap = np.exp(-((c[:, 0] - part) / .010) ** 2) * (c[:, 1] > -1); den = den * (1 - .9 * gap)
+    if curls:
+        t = np.degrees(s.t); lines = np.zeros(len(t))
+        for sx in (1, -1):
+            for t0, long_, up in ((30, .030, .010), (41, .034, .014), (50, .030, .016), (59, .034, .012)):
+                f = np.linspace(0, 1, 60); T = np.radians(sx * (t0 + 14 * f * (long_ / .03))); out = -.012 * np.sin(np.pi * np.clip(f * 1.15, 0, 1)) ** .8 - .003 * f; from hair import on
+                H0 = np.interp(np.abs(np.degrees(T)), *LINE[g]) + out; p = CENTRE[g] + np.stack([np.sin(T) * .085, H0, np.cos(T) * .085], 1); fi = np.arccos(np.clip((p - CENTRE[g])[:, 1] / np.linalg.norm(p - CENTRE[g], axis=1), -1, 1)); L, _ = on(g, np.stack([np.sin(T), np.cos(T)], 1) * (fi / WIDE)[:, None]); ok = np.isfinite(L[:, 0])
+                if ok.sum() < 5: continue
+                from scipy.spatial import cKDTree
+                dd = cKDTree(L[ok]).query(s.q)[0]; lines = np.maximum(lines, np.exp(-(dd / .0013) ** 2) * .85 * np.clip(.6 + .6 * noise(s.q, 700, 77), 0, 1))
+        den = np.maximum(den, lines)
+    return s.layer(den, h, sh)
+
+
+def receding(g, back=.30, seed=71):
+    """An elder's hairline: bare on top, clipped hair round the sides and back."""
+    s = scalp(g); c = uv(g, s.q) * 2 - 1; r = np.hypot(c[:, 0] * 1.05, (c[:, 1] - .12) * .92); ring = smooth(back, back + .16, r + .02 * noise(s.q, 60, seed)) * np.maximum(smooth(30, 62, np.abs(np.degrees(s.t))), 0); dots = np.clip(.72 + .5 * noise(s.q, 1150, seed) + .25 * noise(s.q, 600, seed + 1), 0, 1); return s.layer(edge(s, sharp=False) * np.clip(ring * .95 - (1 - dots) * .35, 0, 1), noise(s.q, 900, seed + 2) * .0001, 1 + .10 * noise(s.q, 800, seed + 3))
