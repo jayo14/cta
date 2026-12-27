@@ -1,5 +1,5 @@
 {
- "_note": "Campus outline drawn by the project owner in Google Earth (lon, lat). It takes in more land than OpenStreetMap's boundary, including farmland to the north-east and the estates along Sagamu Road; the game's fence still follows OpenStreetMap.",
+ "_note": "Campus outline drawn by the project owner in Google Earth (lon, lat). It takes in more land than OpenStreetMap's boundary, including farmland to the north-east and the estates along Sagamu Road; its north side runs along a real road (OSM way 283044294), so the game's boundary now reaches it. The industrial estate in the east, which the drawing also takes in, is left out.",
  "outline": [
   [
    3.51888,
