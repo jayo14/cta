@@ -102,7 +102,7 @@ export class Boarding {
   private sit(v: Vehicle) {
     const p = this.host.player(), h = p.humanoid; this.stage = null; this.v = null; h.unseat(); v.sit(h, -1, 0); h.melt(0.28); v.driver = 'player'; this.host.seated(v); p.posed = null;
     if (v.door?.open) { // the door is pulled shut from inside
-      this.doors.set(v, { wait: 0.16, fast: 1.25 }); let t = 0; const s = this.side > 0 ? 'L' : 'R'; p.posed = (dt) => { t += dt; const d = v.door; if (p.vehicle !== v || !d || t > 0.85) { p.posed = null; return; } armTo(h, s, this.world(v, d.handle(true)), new THREE.Vector3(0, -1, -0.3).applyQuaternion(v.quaternion), pulse(t, 0, 0.16, 0.5, 0.8)); };
+      this.doors.set(v, { wait: 0.16, fast: 1.25 }); let t = 0; const s = this.side > 0 ? 'L' : 'R'; p.posed = (dt) => { t += dt; const d = v.door; if (p.vehicle !== v || !d || t > 0.85) { p.posed = null; return; } armTo(h, s, this.world(v, d.handle(true)), new THREE.Vector3(0, -1, -0.3).applyQuaternion(v.quaternion), pulse(t, 0, 0.14, 0.34, 0.56)); };
     }
   }
 
