@@ -17,7 +17,7 @@ Don't name a game or its studio in a prompt, and don't use a real member of staf
 | --- | --- |
 | [Tobi Adeyemi](#tobi) | Lead. 100 level, Mechanical Engineering. Easygoing, jokes under pressure; two hundred students' fees have vanished and his is one of them. |
 | [Amaka Okafor](#amaka) | Lead. 100 level, Computer Science. Precise, sarcastic, three copies of every document. |
-| [The Plug](#plug) | Sells "payments" that show on the portal. "My guy dey ICT." |
+| [The Plug](#plug) | Sells "payments" that show on the portal. "I know somebody in ICT." |
 | [Mr. Bello](#bello) | Bursary officer. Smooth, never in his office. |
 | [Security Chief Ojo](#ojo) | Head of campus security. Strict, tired, secretly decent. |
 | [Iya Basira](#basira) | Mama Put. Feeds the campus and knows every rumour. Motherly, transactional. |
@@ -84,7 +84,7 @@ Hand-inked crime-comic illustration: heavy black outline of varying weight aroun
 
 ## <a id="plug"></a>The Plug
 
-Sells "payments" that show on the portal. "My guy dey ICT."
+Sells "payments" that show on the portal. "I know somebody in ICT."
 
 **1. Character**
 
