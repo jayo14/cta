@@ -14,9 +14,6 @@ import { clamp, damp, pick, rand, wrapAngle } from '../core/math';
 
 export type NPCState = 'walk' | 'idle' | 'flee' | 'fight' | 'chase' | 'hit' | 'ragdoll' | 'down' | 'gone';
 
-export const MALE_MODELS = ['man_Casual', 'man_Casual2', 'man_Worker', 'man_Punk', 'man_Beach', 'man_Farmer', 'man_Suit'];
-export const FEMALE_MODELS = ['woman_Casual', 'woman_Formal', 'woman_Worker', 'woman_Punk', 'woman_Adventurer', 'woman_Suit'];
-export const SHIRTS = [0xf2f0ea, 0xe4e1d8, 0x1f2d4a, 0x2b2d31, 0x7f8a93, 0x9fb7cf, 0x1d5e33, 0x7a1f26, 0x264653, 0xd9a441, 0x2f6f74, 0x4a3a5e, 0xb9552f, 0xc9c2ae];
 
 export const LINES_BEG_YES = ['Here, take ₦{n}.', 'I can spare ₦{n}. That is all I have.', '₦{n}. You owe me, and I will remember.', 'Take ₦{n}. Eat something.'];
 export const LINES_BEG_NO = ['Sorry, I don\'t have any change.', 'Not today, please.', 'I am as broke as you are.', 'Excuse me, I have a class.', 'Ask your course rep.'];
@@ -29,8 +26,6 @@ export const LINES_FLEE = ['Look out!', 'Run!', 'Somebody call security!', 'Who 
 const UP = new THREE.Vector3(0, 1, 0);
 /** what students carry: the slim one is everywhere, the hand-sewn one is rare */
 const CROWD_BAGS: Record<'male' | 'female', BagKind[]> = { male: ['slim', 'slim', 'slim', 'slim', 'campus', 'campus', 'cargo', 'leather'], female: ['tote', 'tote', 'tote', 'slim', 'slim', 'campus'] };
-/** Multiplies the photographed skin: from the texture's own tone down to a deep brown. */
-export function skinTone() { const v = rand(0.5, 1); return new THREE.Color().setRGB(v, v * rand(0.94, 1), v * rand(0.9, 1)); }
 
 /** People lean towards clothes that are in memory already, and take nothing else once there is no room for more pictures. */
 export const ease = (id: string, sex: 'male' | 'female') => (atHand(`${sex[0]}_${id}`) ? 1.6 : roomLeft() > 14 ? 1 : 0);
@@ -39,9 +34,9 @@ const AT = new THREE.Vector3();
 export class NPC {
   /** how hard it rains on everybody who is outside, 0 to 1 (the game sets it) */
   static rain = 0;
-  /** What this one does about it. Umbrellas are fewer than they were (most now carry a thin nylon coat, or nothing). */
   /** has a raincoat on, and lets it rain */
   private coat = false;
+  /** What this one does about the rain. Umbrellas are fewer than they were (most now carry a thin nylon coat, or nothing). */
   private readonly caught = { by: rand(0.08, 0.3), has: (Math.random() < 0.34 ? 'umbrella' : Math.random() < 0.4 ? 'book' : null) as Shelter | null, run: rand(2.8, 3.5), seed: Math.random() };
   private wet = false;
   humanoid: Humanoid;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CAST, levelOf, story } from '../gameplay/Chapters';
+import { looksOf } from '../people/Cast';
+import { levelOf, story } from '../gameplay/Chapters';
 import { people, waiting } from '../gameplay/People';
 import { Academics, TIMETABLE, type Lead } from '../gameplay/Academics';
 import { dayOf, FIRST_DAY, longDate } from '../core/Calendar';
@@ -22,7 +23,7 @@ function world(lead: Lead, money = 2500) {
   const host: StoryHost = {
     subtitle: (who, t) => w.log.push(`${who}: ${t}`), objective: (o) => { w.objective = o; }, card: (k, t) => w.log.push(`card:${k}:${t}`), phone: () => {},
     waypoint: (p) => { w.way = p; }, pay: (n) => { w.money += n; expect(w.money).toBeGreaterThanOrEqual(0); }, money: () => w.money, notify: (t) => w.log.push(t), place,
-    cast: (who, ref) => { expect(CAST[who], who).toBeDefined(); if (ref) w.cast.add(who); else w.cast.delete(who); }, board: (b) => { w.board = b; },
+    cast: (who, ref) => { expect(looksOf(who), who).toBeDefined(); if (ref) w.cast.add(who); else w.cast.delete(who); }, board: (b) => { w.board = b; },
     menu: (m) => { w.menu = m; }, now: () => ({ day: w.day, hour: w.hour }), pass: (h) => { w.hour += h; if (w.hour >= 24) { w.hour -= 24; w.day++; } },
     date: (day, hour) => { jump(day, hour); return true; },
     ride: () => w.riding, inRoom: () => w.room,

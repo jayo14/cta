@@ -11,29 +11,6 @@ export const NAMES: Record<Lead, string> = { male: 'Dare Adeyemi', female: 'Favo
 const SENATE = 'SENATE BUILDING', ADMIN = 'BURSARY & ADMIN', LT = 'LECTURE THEATRE', HALL = '700-SEAT AUDITORIUM';
 const ENG = 'COLLEGE OF ENGINEERING & TECHNOLOGY', CAF = 'cafeteria', LIB = 'library';
 
-/** Who appears on campus: body (a path, or a model among the students), height and shirt (null: as the model comes). */
-export const CAST: Record<string, { model: string; height: number; shirt: number | null }> = {
-  Dare: { model: '/assets/characters/protagonist/male.glb', height: 1.78, shirt: null },
-  Favour: { model: '/assets/characters/protagonist/female.glb', height: 1.68, shirt: null },
-  Bright: { model: 'man_Casual2', height: 1.74, shirt: 0x3f8f4f },
-  'Dr. Cole': { model: 'man_Suit', height: 1.81, shirt: null },
-  Jide: { model: 'man_Casual', height: 1.79, shirt: 0xd9a420 },
-  Chef: { model: 'man_Worker', height: 1.72, shirt: 0x8a5a2b },
-  Chidi: { model: 'man_Punk', height: 1.77, shirt: 0x2f6fb0 },
-  'Mr. Lucas': { model: 'man_Farmer', height: 1.73, shirt: 0x8d8a7d },
-  /** Mr. Lucas before anybody knows his name */
-  'Old man': { model: 'man_Farmer', height: 1.73, shirt: 0x8d8a7d },
-  Caretaker: { model: 'man_Worker', height: 1.7, shirt: 0x5d6b3a },
-  Halima: { model: 'woman_Casual', height: 1.66, shirt: 0xb33a5b },
-  Muna: { model: 'woman_Formal', height: 1.64, shirt: 0x6b4a78 },
-  Tega: { model: 'woman_Punk', height: 1.69, shirt: 0xc8553d },
-  Ibk: { model: 'man_Beach', height: 1.72, shirt: 0x2a9d8f },
-  Captain: { model: 'man_Casual2', height: 1.84, shirt: 0xc0392b },
-  Aisha: { model: 'woman_Worker', height: 1.63, shirt: 0x6a8f3a },
-  Femi: { model: 'man_Suit', height: 1.75, shirt: null },
-  Fresher: { model: 'woman_Adventurer', height: 1.6, shirt: 0xd9a420 },
-};
-
 export function story(lead: Lead): Mission[] {
   const m = lead === 'male', L = <T>(dare: T, favour: T) => (m ? dare : favour);
   const YOU = L('Dare', 'Favour');

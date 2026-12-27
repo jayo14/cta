@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { Humanoid } from '../actors/Humanoid';
-import { LOOKS } from '../people/Cast';
+import { looksOf } from '../people/Cast';
+import { MOVE_SETS } from '../anim/MoveSets';
 import { RAPIER, L, ALL, groups, type Physics } from '../physics/Physics';
-import { CAST } from '../gameplay/Chapters';
 import type { Place } from '../gameplay/Story';
 import type { Building, OSMWorld } from '../world/OSMWorld';
 import type { Vehicle } from '../vehicles/Vehicle';
@@ -79,10 +79,10 @@ export class StoryStage {
   private async make(who: string): Promise<Actor | null> {
     const have = this.actors.get(who); if (have) return have;
     if (have === null) return null; // on the way
-    const c = CAST[who]; if (!c) return null;
+    const looks = looksOf(who); if (!looks) return null;
     this.actors.set(who, null);
     const h = new Humanoid(this.physics);
-    if (!(LOOKS[who] ? await h.dress(LOOKS[who]) : await h.init(c.model, c.height))) { this.actors.delete(who); return null; }
+    if (!(await h.dress(looks, who === 'Dare' ? MOVE_SETS.male : who === 'Favour' ? MOVE_SETS.female : undefined))) { this.actors.delete(who); return null; }
     if (!this.actors.has(who)) { h.dispose(); return null; } // sent away while loading
     const a: Actor = { h, ref: '', at: new THREE.Vector3(), yaw: 0 };
     this.actors.set(who, a); h.called = who;

@@ -1,17 +1,16 @@
 import * as THREE from 'three';
-import { enableSkinnedCulling, mergeSkinned } from '../render/Batching';
-import { loadGLTF, cloneScene, normalizeHeight } from '../core/Assets';
-import { clipsFor, crowdClips, leadClips, type ClipName, type Pace } from '../anim/AnimLibrary';
+import { enableSkinnedCulling } from '../render/Batching';
+import { loadGLTF, cloneScene } from '../core/Assets';
+import { crowdClips, leadClips, type ClipName, type Pace } from '../anim/AnimLibrary';
 import { CROWD, type MoveSet } from '../anim/MoveSets';
 import { mapSkeleton, type SlotMap } from '../anim/Retarget';
 import { holdPose, measureBuild, type Build } from './Seating';
 import { solveLimb } from '../anim/Restyle';
 import { makeShelter, type Shelter } from './Umbrella';
 import { SWAY, Sway, drapeSkirt } from '../anim/Sway';
-import type { BagKind, LaptopKind, Look } from '../gameplay/Wardrobe';
+import type { BagKind, LaptopKind } from '../gameplay/Wardrobe';
 import { loadBag, putOn, type Worn } from './Bags';
 import { inTote, loadLaptop } from './Laptops';
-import { Dye } from './Dye';
 import { Gaze } from './Gaze';
 import { Ragdoll } from './Ragdoll';
 import { dress, PersonMesh, undress } from '../people/People';
@@ -20,37 +19,6 @@ import type { Sex } from '../people/Library';
 import type { Physics } from '../physics/Physics';
 
 interface Template { scene: THREE.Object3D; clips: THREE.AnimationClip[]; height: number; map: SlotMap; pace?: Pace }
-const templates = new Map<string, Promise<Template | null>>();
-
-/** Loads a character model once, normalises its size and bakes animation clips for its skeleton. */
-export function loadTemplate(url: string, height = 1.75, moves?: MoveSet): Promise<Template | null> {
-  const key = moves ? `${url}|${moves.id}` : url;
-  let p = templates.get(key);
-  if (!p) {
-    p = (async () => {
-      const gltf = await loadGLTF(url);
-      if (!gltf) return null;
-      const scene = gltf.scene;
-      scene.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.isMesh) {
-          m.castShadow = true; m.receiveShadow = true;
-          // skinned meshes move far from their bind-pose bounds; avoid incorrect culling
-          m.frustumCulled = false;
-          const mat = m.material as THREE.MeshStandardMaterial;
-          if (mat && 'roughness' in mat) { mat.roughness = Math.max(mat.roughness, 0.55); mat.metalness = Math.min(mat.metalness, 0.1); }
-        }
-      });
-      const map = mapSkeleton(scene, gltf);
-      const { clips, pace } = moves ? await leadClips(scene, gltf, map, moves) : { ...(await clipsFor(scene, gltf, map)), pace: undefined };
-      normalizeHeight(scene, height);
-      return { scene, clips: [...clips, ...splitBody(clips, map)], height, map, pace };
-    })();
-    templates.set(key, p);
-  }
-  return p;
-}
-
 const rigs = new Map<string, Promise<Template | null>>();
 /** The skeleton everybody of one sex shares, with its clips. `height` is how tall it stands unscaled. */
 export function loadRig(sex: Sex, moves?: MoveSet): Promise<Template | null> {
@@ -61,37 +29,6 @@ export function loadRig(sex: Sex, moves?: MoveSet): Promise<Template | null> {
     return { scene, clips: [...clips, ...splitBody(clips, map)], height: sex === 'male' ? 1.76 : 1.66, map, pace };
   })()));
   return p;
-}
-
-/** Geometry already copied for one person, so a second dye reuses the copy. */
-const dyed = new WeakSet<THREE.BufferGeometry>();
-
-/**
- * Per-person colours for our MakeHuman-based models: their `_mask` attribute says how much of each
- * vertex is dyeable shirt (x) and skin (y). Only a small vertex-colour buffer is unique to each
- * person; positions, skinning, texture and material stay shared by everyone using the model.
- * Returns false for models without a mask.
- */
-function dye(m: THREE.Mesh, shirt: THREE.Color | null, skin: THREE.Color | null) {
-  const mask = m.geometry.getAttribute('_mask'); if (!mask) return false;
-  if (!dyed.has(m.geometry)) {
-    const own = new THREE.BufferGeometry();
-    own.index = m.geometry.index;
-    for (const k of Object.keys(m.geometry.attributes)) own.setAttribute(k, m.geometry.attributes[k]);
-    own.boundingBox = m.geometry.boundingBox; own.boundingSphere = m.geometry.boundingSphere;
-    m.geometry = own; dyed.add(own);
-    const mat = m.material as THREE.MeshStandardMaterial;
-    if (!mat.vertexColors) { mat.vertexColors = true; mat.needsUpdate = true; }
-  }
-  const n = mask.count, col = new Uint8Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const s = shirt ? mask.getX(i) : 0, k = skin ? mask.getY(i) : 0;
-    col[i * 3] = 255 * (1 + s * ((shirt?.r ?? 1) - 1)) * (1 + k * ((skin?.r ?? 1) - 1));
-    col[i * 3 + 1] = 255 * (1 + s * ((shirt?.g ?? 1) - 1)) * (1 + k * ((skin?.g ?? 1) - 1));
-    col[i * 3 + 2] = 255 * (1 + s * ((shirt?.b ?? 1) - 1)) * (1 + k * ((skin?.b ?? 1) - 1));
-  }
-  m.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
-  return true;
 }
 
 /** A skinned, animated, ragdoll-capable person. Gameplay (player / NPC) drives it. */
@@ -115,35 +52,6 @@ export class Humanoid {
   pace?: Pace;
 
   constructor(private physics: Physics) {}
-
-  /** `moves`: a lead's own body language. `merge`: fold the body parts into one skinned mesh (NPCs; the player keeps parts for outfits). */
-  async init(url: string, height = 1.75, tint?: THREE.Color, skin?: THREE.Color, merge = false, moves?: MoveSet) {
-    const t = await loadTemplate(url, height, moves);
-    if (!t) return false;
-    this.pace = t.pace; this.body = `${url}|${moves?.id ?? ''}`;
-    this.model = cloneScene(t.scene);
-    if (tint || skin || this.model.getObjectByName('person')) {
-      // Per-clone variation: skin tone on the skin material, a new colour on the clothes.
-      this.model.traverse((o) => {
-        const m = o as THREE.Mesh; if (!m.isMesh) return;
-        if (dye(m, tint ?? null, skin ?? null)) return;
-        const mats = Array.isArray(m.material) ? m.material : [m.material];
-        m.material = mats.map((mm) => {
-          const c = (mm as THREE.MeshStandardMaterial).clone();
-          const n = mm.name.toLowerCase();
-          if (/skin/.test(n)) { if (skin) c.color.copy(skin); }
-          else if (tint && !/eye|hair|brow|black|grey|white|beard|mouth|teeth|shoe/.test(n)) c.color.lerp(tint, 0.7);
-          return c;
-        }) as any;
-        if ((m.material as THREE.Material[]).length === 1) m.material = (m.material as THREE.Material[])[0];
-      });
-    }
-    this.root.add(this.model);
-    if (moves) this.dye = Dye.of(this.model, height);
-    if (merge) mergeSkinned(this.model);
-    this.rigUp(t, height);
-    return true;
-  }
 
   /** Everybody who has a name, so that a line on the screen moves the right mouth. */
   static readonly named = new Set<Humanoid>(); private name_ = '';
@@ -184,19 +92,12 @@ export class Humanoid {
     this.ready = true;
   }
 
-  private dye: Dye | null = null;
   /** loose cloth, braids and bag, swung after the animation each frame */
   private sways: Sway[] = [];
   private skirt?: Parameters<typeof drapeSkirt>;
   private worn: (Worn & { kind: BagKind; sway?: Sway }) | null = null;
   private bagWish = '';
   private body = '';
-
-  /** Dress a lead in one of their own outfits. The stand-in bodies only take the shirt colour. */
-  wear(l: Look) {
-    if (!this.ready) return;
-    if (this.dye) this.dye.wear(l); else this.setOutfit(new THREE.Color(l.top));
-  }
 
   /**
    * Put a bag on, change it, or take it off (null). It is fitted to the standing figure once per kind of body.
@@ -218,29 +119,6 @@ export class Humanoid {
     if (!w) return;
     const sway = w.settle ? undefined : new Sway(w.pivot, SWAY.bag); if (sway) this.sways.push(sway);
     this.worn = { ...w, kind, sway };
-  }
-
-  /** Recolour the clothes (everything but skin, hair, eyes); null restores the original outfit. */
-  setOutfit(tint: THREE.Color | null) {
-    if (!this.ready) return;
-    this.model.traverse((o) => {
-      const m = o as THREE.Mesh; if (!m.isMesh) return;
-      if (dye(m, tint, null)) return;
-      const list = Array.isArray(m.material) ? m.material : [m.material];
-      const fresh = list.map((mm) => {
-        const own = mm.userData.ownedBy === this ? mm : (mm as THREE.MeshStandardMaterial).clone();
-        own.userData.ownedBy = this;
-        own.userData.base ??= (own as THREE.MeshStandardMaterial).color.clone();
-        return own;
-      });
-      for (const mm of fresh) {
-        const c = mm as THREE.MeshStandardMaterial;
-        if (/skin|eye|hair|brow|beard|mouth|teeth|shoe/i.test(mm.name)) continue;
-        c.color.copy(mm.userData.base);
-        if (tint) c.color.lerp(tint, 0.75);
-      }
-      m.material = (fresh.length === 1 ? fresh[0] : fresh) as any;
-    });
   }
 
   has(name: ClipName) { return this.actions.has(name); }
