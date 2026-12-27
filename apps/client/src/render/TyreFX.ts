@@ -51,7 +51,7 @@ export class TyreFX {
   update(dt: number, vehicles: Vehicle[], eye: THREE.Vector3, light: number, wet: number) {
     this.squeal = this.rumble = 0; this.tick += dt;
     for (const v of vehicles) {
-      const away = v.root.position.distanceTo(eye); if (away > REACH) { this.trails.delete(v); continue; }
+      const away = v.root.position.distanceTo(eye); if (away > REACH || v.wrecked) { this.trails.delete(v); continue; }
       if (v.body.isSleeping()) continue;
       this.wheels(v, dt, wet, 1 - away / REACH);
     }

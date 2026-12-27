@@ -15,6 +15,7 @@ import type { Ride } from '../render/DriveCamera';
 import { STEERING, handsTurn, held } from './Steering';
 import { Cabin } from './Cabin';
 import { Damage, STAGE, crush, toll, type Blow, type Broken } from './Damage';
+import { makeWreck, type Wreck } from './Wreck';
 
 export type VehicleKind = 'keke' | CarId | 'danfo';
 
@@ -197,6 +198,9 @@ export class Vehicle {
   impact = 0;
   upsideDownTime = 0;
   cabin: Cabin | null = null;
+  /** what is left of it once it has blown up */
+  wreck: Wreck | null = null;
+  private gone = false;
   id: number;
   static nextId = 1;
   wheelbase: number;
@@ -296,13 +300,14 @@ export class Vehicle {
     if (this.health > 0 && this.health < STAGE.fire) this.burning += dt;
     this.dented.ago += dt;
     if (this.body.isSleeping() && !this.driver) return;
+    if (this.wrecked) { this.impact = _p.set(v.x, v.y, v.z).distanceTo(this.lastVel); this.lastVel.set(v.x, v.y, v.z); return; } // dead metal: nothing drives, steers or springs any more
 
     // what the last step did to its speed beyond its own tyres: a crash
     this.impact = _p.set(v.x, v.y, v.z).distanceTo(this.lastVel);
     if (this.impact > 2.4) this.crash(_p.sub(this.lastVel));
 
     this.ctrl.updateVehicle(dt, undefined, groups(L.VEHICLE, L.WORLD | L.VEHICLE | L.PROP), (c) => c.parent() !== this.body);
-    this.drive.step(dt, this.body, this.ctrl, this.wrecked || !this.driver ? LEFT_ALONE : this.input, !!this.driver);
+    this.drive.step(dt, this.body, this.ctrl, this.driver ? this.input : LEFT_ALONE, !!this.driver);
     const n = this.body.linvel(); this.lastVel.set(n.x, n.y, n.z);
 
     this.upsideDownTime = _p.set(0, 1, 0).applyQuaternion(this.wasTurned).y < 0.2 ? this.upsideDownTime + dt : 0;
@@ -347,7 +352,7 @@ export class Vehicle {
     const s = this.spec; return { at: this.root.position, turned: this.root.quaternion, velocity: this.velocity, speed: this.speed, steer: this.steer, half: s.half[2], roof: s.roof, eye: s.eye, hood: s.hood, gaze: s.gaze, body: this.body };
   }
 
-  get grounded() { return this.spec.wheels.some((_, i) => this.ctrl.wheelIsInContact(i)); }
+  get grounded() { return !this.gone && this.spec.wheels.some((_, i) => this.ctrl.wheelIsInContact(i)); }
 
   /** It never goes straight to pieces: with nothing left it burns first, and then blows up. `byPlayer` puts the blame on the player. */
   damage(amount: number, byPlayer = false) {
@@ -360,9 +365,14 @@ export class Vehicle {
     const v = this.body.linvel(), w = this.body.angvel(); this.body.setLinvel({ x: v.x + dv.x, y: v.y + dv.y, z: v.z + dv.z }, true); this.lastVel.add(dv);
     if (turn) this.body.setAngvel({ x: w.x + turn.x, y: w.y + turn.y, z: w.z + turn.z }, true);
   }
-  /** The end of it: nothing works any more, and it is thrown into the air. */
+  /** The end of it: a burnt shell that could have been anything takes its place, and is thrown into the air. */
   blowUp() {
     if (this.wrecked) return; this.health = 0; this.horn = this.lightsOn = false; this.input = LEFT_ALONE;
+    const w = (this.wreck = makeWreck(this.spec.half));
+    if (w) {
+      const [x, y, z] = w.half; this.strip(); this.root.add(w.root); this.body.setLinearDamping(0.15); this.body.setAngularDamping(0.8);
+      this.collider.setHalfExtents({ x, y, z }); this.collider.setFriction(0.9); this.upper.setHalfExtents({ x: x * 0.66, y: 0.24, z: z * 0.4 }); this.upper.setTranslationWrtParent({ x: 0, y: y + 0.24, z: 0 });
+    }
     const s = () => Math.random() - 0.5; this.shove(new THREE.Vector3(s(), 4.4 + s(), s()), new THREE.Vector3(s() * 2.4, s() * 1.6, s() * 2.4));
   }
 
@@ -375,6 +385,7 @@ export class Vehicle {
       this.root.position.lerpVectors(this.was, _p.copy(this.root.position), alpha);
       this.root.quaternion.slerpQuaternions(this.wasTurned, _q.copy(this.root.quaternion), alpha);
     }
+    if (this.gone) return;
     s.wheels.forEach((wd, i) => {
       const wm = this.mesh.wheels[i];
       const len = this.ctrl.wheelSuspensionLength(i) ?? s.suspRest;
@@ -405,9 +416,16 @@ export class Vehicle {
     this.lastVel.set(f.x * speed, 0, f.z * speed); this.drive.settle(); this.drive.roll(speed);
   }
 
-  dispose() {
-    this.cabin?.dispose(); this.bodywork?.dispose(); freeMerged(this.root);
+  /** Take off everything that made it this vehicle. */
+  private strip() {
+    if (this.gone) return; this.gone = true;
+    this.cabin?.dispose(); this.cabin = null; this.bodywork?.dispose(); this.bodywork = null; freeMerged(this.root);
+    for (const o of [this.mesh.body, ...this.mesh.wheels, this.mesh.fork, this.mesh.bar]) o?.removeFromParent();
     this.physics.world.removeVehicleController(this.ctrl);
+  }
+
+  dispose() {
+    this.strip(); this.wreck?.dispose();
     this.physics.world.removeRigidBody(this.body);
     this.root.removeFromParent();
   }

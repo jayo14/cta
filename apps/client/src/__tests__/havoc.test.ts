@@ -7,6 +7,8 @@ import { STAGE } from '../vehicles/Damage';
 import { BLAST, embers, force, Havoc, type HavocHost } from '../core/Havoc';
 import { blast, blaze, crunch, shatter } from '../core/Noises';
 import { Debris } from '../render/Debris';
+import { SPECS } from '../vehicles/Vehicle';
+import { forgetWreck, makeWreck, registerWreck } from '../vehicles/Wreck';
 import { Fumes, PUFFS } from '../render/Fumes';
 
 function plainCar() {
@@ -50,6 +52,23 @@ describe('a blast', () => {
     const t = told.filter((x) => x.what === 'blew').map((x) => x.t); expect(t).toHaveLength(2); expect(t[1] - t[0]).toBeGreaterThan(0.6); expect(t[1] - t[0]).toBeLessThan(2.6); a.dispose(); b.dispose();
   });
   it('reaches further for vehicles than for people, and leaves a wreck that burns out', () => { expect(BLAST.vehicles).toBeGreaterThan(BLAST.people); expect(embers(1).fire).toBe(1); expect(embers(40).fire).toBe(0); expect(embers(40).smoke).toBeGreaterThan(0); expect(embers(200)).toEqual({ fire: 0, smoke: 0, haze: 0 }); expect(embers(20, 1).fire).toBeLessThan(embers(20).fire); });
+});
+
+describe('what is left', () => {
+  const shell = () => { const g = new THREE.BoxGeometry(1.74, 1.25, 4.28); g.translate(0, 0.625, 0); const s = new THREE.Group(); s.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial())); return s; };
+  const size = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+  it('is one burnt shell that does not say what it was', () => {
+    registerWreck(shell()); const all = Object.values(SPECS).map((s) => ({ was: s.half, now: size(makeWreck(s.half)!.root) })); forgetWreck();
+    for (const { was, now } of all) { expect(now.y).toBeGreaterThan(1.1); expect(now.y).toBeLessThan(1.35); expect(now.x).toBeLessThan(2.05); expect(now.z).toBeLessThan(5); expect(now.x).toBeGreaterThan(1.4); expect(now.z).toBeGreaterThan(Math.min(3.3, was[2] * 2 * 0.95)); }
+    const long = all.map((a) => a.now.z); expect(Math.max(...long) / Math.min(...long)).toBeLessThan(1.55); // the danfo itself is twice as long as the keke
+  });
+  it('takes the place of the vehicle, falls on the ground and stays there, dead', () => {
+    registerWreck(shell()); const v = car(400), { h, run } = setup([v]), body = v.mesh.body; h.explode(v, [v]); forgetWreck();
+    expect(v.root.children).toEqual([v.wreck!.root]); expect(body.parent).toBeNull(); run(4); v.render(1); v.root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(v.wreck!.root); expect(Math.abs(box.min.y)).toBeLessThan(0.12); expect(v.velocity.length()).toBeLessThan(0.1);
+    v.driver = 'ai'; v.input = { throttle: 1, brake: 0, steer: 0, handbrake: false }; const x = v.position.clone(); run(1); expect(v.position.distanceTo(x)).toBeLessThan(0.05); expect(v.grounded).toBe(false);
+    expect(v.knock({ at: new THREE.Vector3(), push: new THREE.Vector3(0, 0, 1), depth: 0.2, wide: 1, fold: 1 })).toEqual([]); v.damage(500); expect(v.health).toBe(0); v.dispose(); expect(v.root.children).toHaveLength(0);
+  });
 });
 
 describe('smoke and fire', () => {
