@@ -229,6 +229,14 @@ def mary_jane(g):
 def flats(g): f = foot(g); K = Kit(); line = f.outline(.002, toe=.010); so = .70 * f.L; V = arch(f, line, so, 9, over=.0035, box=.023); K.sheet(f.out(V), 0); W = wall(f, line, so + .004, .044, tight=.003, dip=.022, bulge=.001, rise=.004, meet=V[0]); K.sheet(f.out(W), 0); K.sheet(f.out(W - (W - W.mean(0, keepdims=True)) * [.03, .05, 0]), 3, flip='in'); opening(K, f, W, 0, .0018); K.rope(f.out(V[0]), .0018, 0, 5); p = V[0, 6]; [K.blob(f.out(p + [.004, sx * .007, .001]), (.004, .0025, .007), 2, 4) for sx in (1, -1)]; sole(K, f, f.outline(.004, toe=.010), .006, 1, up=.003, heel=.012, step=.24, flare=0); return K.mirror()
 
 
+@make('socks')
+def socks(g):
+    """Crew socks: the foot and shin themselves, a little larger."""
+    p = body.figure(g)[:BODY].copy(); q = skin.Q; W = W22[:BODY][:, [BI[f'{b}.{s}'] for b in ('foot', 'toe', 'shin') for s in 'LR']].sum(1); hi = .205 if g == 'male' else .19; q = q[(W[q] > .5).all(1) & (p[q][..., 1] < hi).all(1)]
+    for _ in range(26): p += np.where((p[:, 1] < .075)[:, None], (body.AVG @ p - p) * .5, 0)  # one toe box instead of five toes
+    n = mh.normals(p, body.TRI); p = p + n * .0024; u, t = np.unique(mh.tris(q), return_inverse=True); K = Kit(); K.add(p[u], t.reshape(-1, 3), 0, n[u]); return K
+
+
 # ------------------------------------------------------------------ the head
 @lru_cache(None)
 def skull(g):
