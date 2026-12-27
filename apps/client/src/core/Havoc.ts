@@ -16,6 +16,8 @@ export interface HavocHost {
   knocked(k: Knock): void;
   /** it caught fire a moment ago: whoever is in it had better get out */
   caught(v: Vehicle): void;
+  /** it is about to blow up here: anything near that is only scenery should become real, and join `vehicles` */
+  soon(at: THREE.Vector3): void;
   /** it blew up here */
   blew(v: Vehicle, at: THREE.Vector3): void;
 }
@@ -24,6 +26,17 @@ export interface HavocHost {
 export const BLAST = { vehicles: 9, people: 7.5, fled: 60 };
 /** What is left of a blast `d` metres from its middle, 1 to 0. */
 export const force = (d: number, reach: number) => (d >= reach ? 0 : (1 - Math.max(0, d) / reach) ** 1.2);
+/**
+ * A blow with a fist, a club or a bullet: how deep it goes in and how wide (m), what it takes off the vehicle's 1000,
+ * how hard it sounds (m/s of a crash), and how much it rocks it. A pistol's bullet near the engine counts three times.
+ */
+export const BLOWS = {
+  fist: { depth: 0.012, wide: 0.15, toll: 4, hard: 2.6, rock: 40 },
+  club: { depth: 0.05, wide: 0.17, toll: 18, hard: 5, rock: 90 },
+  shot: { depth: 0.014, wide: 0.06, toll: 32, hard: 3.2, rock: 12 },
+} as const;
+export type BlowKind = keyof typeof BLOWS;
+
 /** How fiercely a wreck burns `t` seconds after it blew up, and how much it still smokes. */
 export const embers = (t: number, rain = 0) => { const k = 1 + rain; return { fire: clamp(1.15 - (t * k) / 26, 0, 1), smoke: clamp(1.6 - (t * k) / 42, 0, 1), haze: clamp(2.6 - (t * k) / 45, 0, 1) }; };
 
@@ -77,6 +90,15 @@ export class Havoc {
     this.host.knocked(k);
   }
 
+  /** Somebody hits it, or shoots at it, at a place in the world. */
+  strike(v: Vehicle, at: THREE.Vector3, dir: THREE.Vector3, how: BlowKind, byPlayer = false) {
+    const b = BLOWS[how], back = v.quaternion.invert(), p = at.clone().sub(v.position).applyQuaternion(back), push = dir.clone().normalize().applyQuaternion(back);
+    v.body.applyImpulseAtPoint({ x: dir.x * b.rock, y: 0, z: dir.z * b.rock }, at, true);
+    if (v.wrecked) { this.noises.play('tap', at, 0.5, 0.8); if (how === 'shot') this.fumes.give('spark', at, 6, { along: dir.clone().multiplyScalar(-3), about: 0.03 }); return; }
+    const [y, z] = v.spec.engineAt, engine = how === 'shot' && Math.hypot(p.y - y, p.z - z) < 0.8;
+    v.damage(b.toll * (engine ? 3 : 1), byPlayer); this.knocked({ vehicle: v, at: at.clone(), hard: b.hard, broken: v.knock({ at: p, push, depth: b.depth, wide: b.wide, fold: 0.4 }) });
+  }
+
   // ------------------------------------------------------------------ every step
   fixed(dt: number, vehicles: Vehicle[]) {
     for (const v of vehicles) {
@@ -89,7 +111,7 @@ export class Havoc {
 
   /** Blow it up, whatever state it is in. */
   explode(v: Vehicle, vehicles: Vehicle[]) {
-    if (v.wrecked) return; const at = v.position, r = this.rnd;
+    if (v.wrecked) return; const at = v.position, r = this.rnd; this.host.soon(at);
     v.blowUp(); this.known.add(v); this.wrecks.push({ v, age: 0 });
     this.flare.at.copy(at); this.flare.t = 0; this.scorches.add(at.x, at.z, 2.6 + v.spec.half[2] * 0.7); this.noises.play('blast', at, 1, v.spec.kind === 'keke' ? 1.12 : 1);
     this.boom(at, v.velocity, v.spec.kind === 'keke' ? 0.8 : 1);

@@ -60,7 +60,7 @@ export function layoutBays(ring: V2[], isFree: (x: number, z: number) => boolean
 }
 
 /** Chassis centre height of each car resting on its wheels (from Vehicle SPECS: wheelY and a settled suspension). */
-const CHASSIS_Y: Record<CarId, number> = { saloon: 0.66, suv: 0.74, suv08: 0.74, korope: 0.58 };
+export const CHASSIS_Y: Record<CarId, number> = { saloon: 0.66, suv: 0.74, suv08: 0.74, korope: 0.58 };
 
 const LOW_PAINT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.3 });
 /** A ~150-triangle box car for parked cars beyond MID metres. */
@@ -179,6 +179,12 @@ export class ParkedCars {
       const d = (b.x - x) ** 2 + (b.z - z) ** 2; if (d < bd) { bd = d; best = i; }
     });
     return best;
+  }
+
+  /** All that stand within `r` of a place, nearest first. */
+  within(x: number, z: number, r: number) {
+    const d = (i: number) => Math.hypot(this.occupied[i].x - x, this.occupied[i].z - z);
+    return this.occupied.map((_, i) => i).filter((i) => !this.taken.has(i) && d(i) < r).sort((a, b) => d(a) - d(b));
   }
 
   /** Hand a parked car over to the game as a real vehicle: hide its copy and remove its collider. */

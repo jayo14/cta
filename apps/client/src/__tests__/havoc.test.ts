@@ -22,7 +22,7 @@ const car = (x: number, z = 0) => { const v = new Vehicle(physics, 'saloon', new
 /** Havoc, and everything it told the game. */
 function setup(cars: Vehicle[]) {
   const told: { what: string; v?: Vehicle; t: number }[] = []; let t = 0;
-  const host: HavocHost = { knocked: (k) => told.push({ what: 'knock', v: k.vehicle, t }), caught: (v) => told.push({ what: 'caught', v, t }), blew: (v) => told.push({ what: 'blew', v, t }) }, h = new Havoc(new THREE.Scene(), audio, shots(), host);
+  const host: HavocHost = { knocked: (k) => told.push({ what: 'knock', v: k.vehicle, t }), caught: (v) => told.push({ what: 'caught', v, t }), soon: () => {}, blew: (v) => told.push({ what: 'blew', v, t }) }, h = new Havoc(new THREE.Scene(), audio, shots(), host);
   return { h, told, run(sec: number) { for (let i = 0; i < Math.round(sec / FIXED_DT); i++) { t += FIXED_DT; for (const v of cars) v.fixedUpdate(FIXED_DT); h.fixed(FIXED_DT, cars); physics.world.step(physics.eventQueue); } } };
 }
 
@@ -52,6 +52,16 @@ describe('a blast', () => {
     const t = told.filter((x) => x.what === 'blew').map((x) => x.t); expect(t).toHaveLength(2); expect(t[1] - t[0]).toBeGreaterThan(0.6); expect(t[1] - t[0]).toBeLessThan(2.6); a.dispose(); b.dispose();
   });
   it('reaches further for vehicles than for people, and leaves a wreck that burns out', () => { expect(BLAST.vehicles).toBeGreaterThan(BLAST.people); expect(embers(1).fire).toBe(1); expect(embers(40).fire).toBe(0); expect(embers(40).smoke).toBeGreaterThan(0); expect(embers(200)).toEqual({ fire: 0, smoke: 0, haze: 0 }); expect(embers(20, 1).fire).toBeLessThan(embers(20).fire); });
+});
+
+describe('an attack on a vehicle', () => {
+  const near = (v: Vehicle, k: 'fist' | 'club' | 'shot', at: [number, number, number], dir: [number, number, number], h: Havoc) => h.strike(v, new THREE.Vector3(...at).add(v.position), new THREE.Vector3(...dir), k, true);
+  it('hurts it by what it is hit with, and a bullet in the engine most', () => {
+    const v = car(500), { h, told } = setup([v]); Vehicle.watcher.set(500, 2, 6); const lost = (f: () => void) => { const was = v.health; f(); return was - v.health; };
+    const fist = lost(() => near(v, 'fist', [0.9, 0.1, 0], [-1, 0, 0], h)), club = lost(() => near(v, 'club', [0.9, 0.1, 0], [-1, 0, 0], h)), door = lost(() => near(v, 'shot', [0.9, 0.1, 0], [-1, 0, 0], h)), engine = lost(() => near(v, 'shot', [0, 0.1, 2.2], [0, 0, -1], h));
+    expect(fist).toBeGreaterThan(0); expect(club).toBeGreaterThan(fist * 3); expect(door).toBeGreaterThan(club); expect(engine).toBeCloseTo(door * 3); expect(v.blame).toBe(true); expect(told.filter((x) => x.what === 'knock')).toHaveLength(4); v.dispose();
+  });
+  it('sets it on fire in the end: about a magazine and a half in the engine', () => { const v = car(530), { h, run, told } = setup([v]); Vehicle.watcher.set(530, 2, 6); let n = 0; while (v.health >= STAGE.fire && n < 99) { near(v, 'shot', [0.1, 0.1, 2.2], [0, 0, -1], h); n++; } expect(n).toBeGreaterThan(5); expect(n).toBeLessThan(16); run(4); expect(told.some((x) => x.what === 'blew')).toBe(true); near(v, 'club', [0.9, 0, 0], [-1, 0, 0], h); expect(v.health).toBe(0); v.dispose(); });
 });
 
 describe('what is left', () => {
