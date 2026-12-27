@@ -1,7 +1,7 @@
 import { longDate } from '../core/Calendar';
 import { clockText, DAYS, EARLY, GRACE, LENGTH, NEEDED, weekday, type Academics, type Results } from '../gameplay/Academics';
 import type { Exam } from '../gameplay/Exam';
-import { title } from '../gameplay/Story';
+import { title } from '../core/names';
 
 /** Everything the school puts on screen: the handbook (J), notes and questions in class, the exam portal, the result slip. */
 export class SchoolUI {

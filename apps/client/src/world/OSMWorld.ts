@@ -9,7 +9,7 @@ import { ParkedCars } from './ParkedCars';
 import { buildGateLife, type Post } from './GateLife';
 import { buildRoleProps } from './RoleProps';
 import { buildSchoolOfTech } from './SchoolOfTech';
-import { applyOverrides, loadOverrides } from '../ui/PlaceEditor';
+import { applyOverrides, loadOverrides, loadRegionNames, renameRegions } from '../ui/PlaceEditor';
 import { buildLibrary, type Landmark } from './Library';
 import { buildSenate } from './Senate';
 import { stainedConcrete } from './Masonry';
@@ -30,6 +30,7 @@ import {
   WALL_STYLES, windowGlowTexture, longSpanTexture, concreteTexture, signTexture, wallTexture, zincTexture,
 } from './Textures';
 import { RoadGraph } from './RoadGraph';
+import { Regions, type RegionData } from './Regions';
 
 type V2 = [number, number];
 interface OSMData { features: Feature[]; origin: { lat: number; lon: number } }
@@ -42,6 +43,8 @@ export interface Building {
   /** 'osm' (mapped by people) or 'ob' (Google Open Buildings, machine-detected from 2023 imagery) */
   source?: 'osm' | 'ob';
   name?: string; role?: string;
+  /** a line about it, for the map */
+  about?: string;
   /** its real entrance, where a landmark module has built one */
   door?: { x: number; z: number; yaw: number };
 }
@@ -193,6 +196,8 @@ export class OSMWorld {
   surfaces = new Surfaces(WORLD_HALF);
   spawn = new THREE.Vector3();
   places!: Places;
+  /** the names of the parts of the school and the town (campus-regions.json) */
+  regions!: Regions;
   streetLamps: THREE.Vector3[] = [];
   private lampMat!: THREE.MeshStandardMaterial;
   private lampLights: THREE.PointLight[] = [];
@@ -239,10 +244,11 @@ export class OSMWorld {
 
   async load(onProgress: (t: string) => void) {
     onProgress('Downloading LASUSTECH map…');
-    const [data, now, places, ob] = await Promise.all([
+    const [data, now, places, regions, ob] = await Promise.all([
       loadJSON<OSMData>('/data/campus-osm.json'),
       loadJSON<CampusUpdate>('/data/campus-2026.json'),
       loadJSON<Places>('/data/campus-places.json'),
+      loadJSON<RegionData>('/data/campus-regions.json'),
       loadJSON<{ features: { id: string; conf: number; pts: V2[] }[] }>('/data/campus-openbuildings.json').catch(() => null),
     ]);
     // OSM's buildings here are from 2022-23: first what has changed since, then Google Open Buildings for the gaps
@@ -250,14 +256,14 @@ export class OSMWorld {
     data.features = today.features; this.looks = today.looks; this.obAdded = today.added; this.helipad = now.helipad; this.fronts = now.fronts;
     // label edits made in-game with ?placeedit (kept in this browser until exported)
     places.buildings = applyOverrides(places.buildings, loadOverrides());
-    this.places = places;
+    this.places = places; this.regions = new Regions(renameRegions(regions, loadRegionNames()));
     this.mainGate = places.mainGate;
     const campusF = data.features.find((f) => f.t === 'campus');
     this.campus = campusF ? cleanRing(campusF.pts!) : [];
     this.gates = data.features.filter((f) => f.t === 'node' && f.tags.barrier === 'gate').map((f) => f.p!);
 
     onProgress('Laying ground…'); this.buildGround();
-    onProgress('Building roads…'); this.buildRoads(data.features.filter((f) => f.t === 'road'));
+    onProgress('Building roads…'); this.buildRoads(data.features.filter((f) => f.t === 'road')); for (const r of regions.roads) this.roads.christen(r.path, r.name);
     onProgress('Zoning areas…'); this.buildAreas(data.features.filter((f) => f.t === 'area'));
     onProgress('Raising buildings…'); this.buildBuildings(data.features.filter((f) => f.t === 'building'));
     onProgress('Building campus fence…'); this.buildFence();
@@ -338,7 +344,7 @@ export class OSMWorld {
       const dressed = !unpaved && (MAIN_ROADS.has(hw) || (campusRoad && width >= 6));
       for (const line of this.clipPolyline(f.pts!)) {
         // graph (vehicles don't use footpaths)
-        if (hw !== 'path' && hw !== 'footway') this.roads.addPolyline(line, width, hw, f.tags.oneway === 'yes');
+        if (hw !== 'path' && hw !== 'footway') this.roads.addPolyline(line, width, hw, f.tags.oneway === 'yes', unpaved, f.tags.name);
         if (dressed) streets.push({ pts: line, width, oneway: f.tags.oneway === 'yes' });
         if (f.tags.oneway === 'yes') this.onewayLines.push(line);
         const buf = unpaved ? dirt : f.tags.surface === 'paving_stones' ? f.tags.colour === 'grey' ? greyBlocks : blocks : asphalt;
@@ -542,7 +548,7 @@ export class OSMWorld {
       const isOB = f.tags.source === 'open-buildings';
       // a detected footprint on top of a mapped road is a misdetection or a roadside stall; skip it
       if (isOB && this.grid.get(c[0], c[1]) === 2) continue;
-      const b: Building = { source: isOB ? 'ob' : 'osm', id: f.id, pts: ring, center: c, height: h, area, inCampus, name: info?.name, role: info?.role };
+      const b: Building = { source: isOB ? 'ob' : 'osm', id: f.id, pts: ring, center: c, height: h, area, inCampus, name: info?.name, role: info?.role, about: info?.about };
       this.buildings.push(b);
       if (info) { this.named.push(b); if (!handBuilt) signs.push({ b }); }
 

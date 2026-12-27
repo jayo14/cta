@@ -1,4 +1,5 @@
 import { dayOf } from '../core/Calendar';
+import { title } from '../core/names';
 
 /**
  * The story runner: missions are lists of steps (see Chapters.ts and People.ts), played one at a time. It never touches the
@@ -102,7 +103,6 @@ export const DROP_PACE = 6, HAND_PACE = 3, SLACK = 35;
 export const CARD_SECS = 4.5, DATE_WAIT = 6;
 const say = (t: string) => Math.min(6500, Math.max(2300, 900 + t.replace(/<[^>]+>/g, '').length * 52));
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-export const title = (s: string) => s.toLowerCase().replace(/\s*\(.*\)/, '').replace(/(?<!')\b\w/g, (c) => c.toUpperCase()).replace(/\b(Of|And)\b/g, (m) => m.toLowerCase());
 
 export class Story {
   mi: number;

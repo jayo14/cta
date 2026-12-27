@@ -97,7 +97,6 @@ export class HUD {
     this.root.id = 'hud';
     this.root.innerHTML = `
       <div id="feed"></div>
-      <div id="loc"></div>
       <div id="objective"></div>
       <div class="status">
         <div class="cash" id="money">₦0</div>
@@ -113,7 +112,7 @@ export class HUD {
         <canvas id="minimap" width="440" height="440"></canvas>
         <div class="bars"><div id="hp"><i></i></div><div id="sapa"><i></i></div><div id="stam"><i></i></div></div>
       </div>
-      <div id="ride"><b></b><span></span></div>
+      <div id="corner"><div id="ride"><b></b><span></span></div><div id="loc"><b></b><span></span></div></div>
       <div id="prompt"></div>
       <div id="subtitle"></div>
       <div id="mcard"></div>
@@ -325,7 +324,7 @@ export class HUD {
   }
 
   update(s: {
-    money: number; stars: number; flashing: boolean; time: string; date: string; sky: { icon: string; word: string; temp: number }; location: string; health: number; sapa: number; stamina: number;
+    money: number; stars: number; flashing: boolean; time: string; date: string; sky: { icon: string; word: string; temp: number }; location: { area: string; spot: string }; health: number; sapa: number; stamina: number;
     /** what the player is driving; null on foot */
     vehicle: { id: number; name: string; type: string } | null; locked: boolean;
     weapon?: { id: string; name: string; mag: number; reserve: number; aiming: boolean; reloading: boolean; show: boolean };
@@ -359,7 +358,7 @@ export class HUD {
     this.el.controls.style.display = this.helpVisible ? 'flex' : 'none';
   }
 
-  /** The area name appears when the player enters an area, then fades; it is not permanent. */
+  /** Area, and the building or street in it: shown on getting there, then gone. */
   private lastZone = '';
   private zoneT?: ReturnType<typeof setTimeout>;
   private skyShown = ''; private skyT: ReturnType<typeof setTimeout> | undefined;
@@ -372,12 +371,11 @@ export class HUD {
     this.el.sky.classList.add('on'); clearTimeout(this.skyT); this.skyT = setTimeout(() => this.el.sky.classList.remove('on'), 7000);
   }
 
-  private updateZone(name: string) {
-    if (name === this.lastZone) return;
-    this.lastZone = name;
+  private updateZone({ area, spot }: { area: string; spot: string }) {
+    if (area + spot === this.lastZone) return;
+    this.lastZone = area + spot;
     clearTimeout(this.zoneT);
-    if (!name) { this.el.loc.classList.remove('on'); return; }
-    this.el.loc.textContent = name;
+    this.el.loc.firstElementChild!.textContent = area; this.el.loc.lastElementChild!.textContent = spot;
     this.el.loc.classList.add('on');
     this.zoneT = setTimeout(() => this.el.loc.classList.remove('on'), ZONE_MS);
   }
