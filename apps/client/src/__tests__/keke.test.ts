@@ -39,7 +39,7 @@ describe('campus keke', () => {
   });
   it('is the default way round campus: most traffic is kekes', () => {
     const n: Record<string, number> = {}; for (let i = 0; i < 1000; i++) { const k = trafficKind((i + 0.5) / 1000); n[k] = (n[k] ?? 0) + 1; }
-    expect(n.keke).toBe(600); expect(n.danfo).toBe(80);
+    expect(n.keke).toBe(600); expect(n.korope).toBe(50); expect(n.danfo).toBeUndefined();
   });
 });
 

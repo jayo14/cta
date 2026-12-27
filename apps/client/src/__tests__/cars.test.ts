@@ -39,10 +39,10 @@ describe('car models', () => {
     const coats = makePrivateCar('korope', 0xff0000).body.children.map((o) => ((o as THREE.Mesh).material as THREE.MeshPhysicalMaterial)).filter((m) => m.clearcoat > 0 && !m.transparent);
     expect(coats.map((m) => m.color.getHex())).toEqual([UNION_BLUE]);
   });
-  it('keeps koropes few: one shuttle in about twenty', () => {
+  it('keeps koropes few: one shuttle in about a dozen', () => {
     const n = { keke: 0, korope: 0 };
     for (let i = 0; i < 1000; i++) { const k = trafficKind((i + 0.5) / 1000); if (k === 'keke' || k === 'korope') n[k]++; }
-    expect(n.korope).toBe(30); expect(n.korope / n.keke).toBeLessThan(0.06);
+    expect(n.korope).toBe(50); expect(n.korope / n.keke).toBeLessThan(0.1);
   });
   it('gives every car file its own handling numbers', () => {
     for (const id of Object.keys(CARS) as CarId[]) { expect(SPECS[id].kind).toBe(id); expect(SPECS[id].wheels).toHaveLength(4); }

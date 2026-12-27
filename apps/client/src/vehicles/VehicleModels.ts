@@ -114,8 +114,11 @@ export function makeWheel(radius: number, width: number, rimColor = 0xa9adb0) {
   return g;
 }
 
-/** Any private car. Without its file the hand-built saloon stands in, as it does for the car parks. */
-export const makePrivateCar = (kind: CarId, color: number, detail: Detail = 'full', plate?: number): VehicleMesh => makeCar(kind, LIVERY[kind] ?? color, detail, plate) ?? makeSaloon(LIVERY[kind] ?? color, detail, plate);
+/** Any private car. Should its file be missing, another built car stands in; the hand-made saloon is only for when there is none at all. */
+export function makePrivateCar(kind: CarId, color: number, detail: Detail = 'full', plate?: number): VehicleMesh {
+  for (const id of [kind, 'saloon', 'suv', 'suv08'] as const) { const car = makeCar(id, LIVERY[kind] ?? color, detail, plate) ?? makeCar(id, LIVERY[kind] ?? color, 'full', plate); if (car) return car; }
+  return makeSaloon(LIVERY[kind] ?? color, detail, plate);
+}
 
 /** Everyday three-box saloon, late-1990s proportions. */
 export function makeSaloon(color: number, detail: Detail = 'full', plate?: number): VehicleMesh {
