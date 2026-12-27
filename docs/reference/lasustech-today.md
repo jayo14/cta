@@ -131,12 +131,18 @@ Strikes move everything: the unions' strike ran from September to 11 October 202
 ## What's being built
 The Vice-Chancellor called the campus **"a huge construction zone"**: a building for professors, a central laboratory, several auditoriums, a zoological garden. Already open: the Automotive Training Centre, a fish farm, solar power at the ICT Centre. The state approved a **5,800-bed hostel in 2022** and a private one was advertised in 2024. In December 2026 students were still asking for one. [O, S]
 
+Seen from space (Copernicus Sentinel-2, December 2026), the campus has at least twenty large roofs that no map shows yet, among them the Senate Building in the north-east, three hospital wings behind the Medical Centre, a second hall beside the School of Technology and two big auditoria whose yards are still bare earth. [satellite, own reading]
+
+The Students' Union building was opened on 4 November 2023, the Automotive Training Centre on 25 August 2025, the fish farm in December 2026. Still being built in December 2026: the 750-seat auditorium, the University Central Auditorium, a College of Basic Sciences building and another block of lecture rooms. [S]
+
 > **For the game:** half-finished buildings, scaffolding and sand heaps aren't unfinished work on our side. They're the truth.
 
 ## Real places for scenes
 | Place | Good for |
 |---|---|
 | **First Gate** and the rented lodges opposite | Chairman's ground. Rooms, hustle, night reading under the street light |
+| **Senate Building** | The glass hall in the north-east. Officials, results, the last act |
+| **Sports ground** | Basketball, volleyball and two tennis courts near First Gate road |
 | **700-seat auditorium** | Matriculation, the business pitch, big classes |
 | **500-seat Agric Auditorium** | Meetings, small ceremonies |
 | **Activities Centre** | Food, shops, gist |

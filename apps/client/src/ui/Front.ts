@@ -14,7 +14,7 @@ const LEADS = [
 ] as const;
 
 const FICTION = 'A work of fiction, not connected with the university or with Rockstar Games. Map data © OpenStreetMap contributors.';
-const CREDITS = 'Map data © OpenStreetMap contributors (ODbL); extra building footprints from Google Open Buildings (ODbL). Characters &amp; animations: Quaternius (CC0). Props &amp; sounds: Kenney (CC0). Lead models: created with Meshy (CC BY 4.0), rigged, coloured and textured for this game.';
+const CREDITS = 'Map data © OpenStreetMap contributors (ODbL); extra buildings from Google Open Buildings (CC BY 4.0); contains modified Copernicus Sentinel data 2026. Characters &amp; animations: Quaternius (CC0). Props &amp; sounds: Kenney (CC0). Lead models: created with Meshy (CC BY 4.0), rigged, coloured and textured for this game.';
 const logo = `<div class="f-logo">${LOGO}</div>`;
 /** seconds each banner is on screen */
 const HOLD = 11;

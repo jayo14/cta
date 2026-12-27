@@ -26,7 +26,7 @@ The Commons photos above are **CC BY-SA 4.0**. We may use them as *reference*, s
 
 **Style mix:** campus academic blocks are assigned red-brick (55%), cream/brown (25%) or white/blue (20%) by a stable hash of the OSM id. This mix comes from the one aerial photo. The style of any particular building is not known.
 
-`public/data/campus-places.json` assigns names to large footprints (Senate, University Library, Multipurpose Hall, hostels, colleges and so on). **These are guesses based on size and position, not facts.** Before Milestone 1 can claim authenticity, someone who knows the campus should mark the real buildings on the map.
+`public/data/campus-places.json` names 40 buildings. Each entry says how sure the name is (`sure`: known, likely, guess, or invented for the game) and why (`about`). The owner's drone video settled most of them, because it flies past the lettering on the buildings; a photograph or the school's press settled others. The rest are guesses from size, position and what is known to stand nearby, and are marked so.
 
 **Labelling tool (built):** open the game with `?placeedit`, walk or drive to a building, aim the centre dot at it and press **B**. A form sets the name, role, floors and facade style. Edits are saved in the browser and applied on reload. **Export JSON** downloads a complete `campus-places.json` to copy into `apps/client/public/data/` and commit. Open Buildings footprints have ids like `ob:6FR4…` and can be labelled the same way.
 **Campus life (M4) assumptions, not verified:**
@@ -38,11 +38,24 @@ The Commons photos above are **CC BY-SA 4.0**. We may use them as *reference*, s
 
 ### Building footprints: OSM + Google Open Buildings
 
-OSM's building layer for LASUSTECH is years out of date. `tools/fetch-open-buildings.py` streams Google Open Buildings v3 (model-detected from satellite imagery up to 2023; licensed ODbL or CC BY 4.0) for the same bounding box. At load, `world/Footprints.ts:gapFill` adds every detected footprint that OSM lacks; OSM wins wherever the two overlap by more than 30%. Measured on this area:
+OSM's buildings here were last drawn in 2022 and 2023, although the file itself was downloaded in December 2026. `tools/fetch-open-buildings.py` streams Google Open Buildings v3 (model-detected from satellite imagery up to 2023; licensed ODbL or CC BY 4.0) for the same bounding box. At load, `world/Footprints.ts:gapFill` adds every detected footprint that OSM lacks; OSM wins wherever the two overlap by more than 30%. Measured on this area:
 - The two datasets agree to within ~0.1 m (median centroid offset over 3,078 matched pairs), so no re-alignment is needed.
 - In the campus, OSM has 215 buildings and Open Buildings 454. **213 detected footprints were added on campus** and 2,743 in total (after dropping any on a mapped road).
 - Only 12 OSM campus buildings have no detected match. They may be demolished, or simply missed by the model; they are kept.
 - Open Buildings has no names, heights or types. Floors stay estimated from footprint area until labelled.
+
+### What has changed since: `campus-2026.json`
+
+Neither source shows the school as it stands now, so `public/data/campus-2026.json` is laid over them at load (`world/CampusUpdate.ts`). It moves the school's boundary, adds 32 buildings, 4 roads, yards, car parks and courts, removes 36 footprints that are gone or never were, says which roads are laterite and which are laid with blocks, and gives 566 buildings the roof colour seen from space and a number of floors. The in-game map is drawn from the same data. Where it comes from:
+
+| Source | Used for | Terms |
+|---|---|---|
+| Copernicus Sentinel-2, mean of 10, 12, 15 and 20 December 2026, against 1 January 2018 and January 2019 | New buildings and roads, roof colours, road surfaces, the landing circle and the courts | Free; credit "Contains modified Copernicus Sentinel data 2026" |
+| Google Open Buildings 2.5D Temporal, 2016 to 2023 | Heights, footprints that are gone, buildings younger than the map | CC BY 4.0 |
+| The owner's drone video (about 2022) and outline (KML) | Names, walls, colours, floors, courts, the north side of the land | The owner's own |
+| School press and newspapers, 2022 to 2026 | What has been opened and what is still being built | Read only |
+
+How exact it is: a Sentinel-2 pixel is 10 m wide, so the walls of a building younger than mid-2023 may be 3 to 5 m out, and its floors are a guess. The boundary towards the factories in the east is a guess too. Corrections: change the JSON file; `__tests__/campusupdate.test.ts` then checks that no building stands on a road or on another, that new roads join the old ones, and that every place in the story exists.
 
 **Not usable: Google Maps / Google Earth.** The Google Maps Platform Terms (§3.2.3) forbid exporting or caching Maps content and "creat[ing] content based on Google Maps Content", for example tracing building outlines from satellite imagery or building 3D models from its imagery. Google Maps can be used as a personal *visual reference* while labelling, but nothing may be copied or traced from it into the game.
 
@@ -54,7 +67,8 @@ OSM's building layer for LASUSTECH is years out of date. `tools/fetch-open-build
 | `creamBlock` | Aerial | Cream/yellow render | Brown long-span sheet, hip or gable | Louvre windows with burglar bars | Older 1–2 storey blocks |
 | `whiteBlue` | Aerial | White render | **Blue** long-span sheet | Aluminium sliding windows | Newer blocks |
 | `redRoof` | Aerial: a single building | – | Red tile or sheet | – | Use once, as a landmark |
-| `libraryComplex` | Library photo | Grey render | Flat with parapet | **Blue vertical louvre fins** in bays | Central tower with a clock; "LIBRARY COMPLEX" lettering over the canopy; a bronze reading-figure on a plinth in front; hedges, palms and a pine |
+| `libraryGrey` | Drone video, library photo | Grey render | Long-span sheet, low hips | **Three floors of perforated screen blocks** between white bands, dark glazing below | Notched front with a folded canopy, planters, flags, lattice mast and a covered walk to the car park |
+| `techGrey` | Drone video | Grey-white render, stained | Pale-blue long-span sheet | In every bay a wide and a narrow window with slits over them | Pale-blue piers between the bays, open galleries at the ends |
 | `gateBlue` | Gate photo | Light blue and white | Flat | – | Fascia: "LAGOS STATE UNIVERSITY OF SCIENCE AND TECHNOLOGY" |
 
 ### Ground materials
@@ -72,9 +86,11 @@ Concrete bollards, street lamps (single and double arm), a blue-and-white perime
 |---|---|---|---|---|
 | 1a | **West Gate 1** ("first gate"): blue fascia with raised lettering, granite columns, painted soffit, six curved ribs, slate block with crest, arched steel trusses | Owner's photograph | `WestGate.ts` | **Built** at OSM gate node (-1063, -630), where the game starts. The owner confirms it is the southern of the two Sagamu Road gates. Dimensions are estimated from the photo |
 | 1b | **Tower gate**: gatehouse between the carriageways, white tower with blue spire, kiosk, seated statue, flags, blue walls | Owner's drone video | `EastGate.ts` | **Built** at (1055.6, 611.4), the only gate where OSM maps two one-way carriageways side by side, as the video shows. The owner confirms the east entrance is the one with the tower and statue |
-| 2 | **Library Complex**: blue louvres, clock tower, sign and canopy, statue | User photo + Commons "LASPOTECH LIBRARY COMPLEX" | Procedural kit in code (`Library.ts`), then a Blender pass later | **Built (M1)**, on the footprint `campus-places.json` labels as the library. **That location is a guess**: if the real Library Complex is a different footprint, change the label and the landmark moves with it |
-| 3 | School of Technology admin block | Commons photo "School of technology, Laspotech" (CC BY-SA 4.0, reference only) | `SchoolOfTech.ts` + wall style `techGrey` | **Built (M2)** on OSM way 778598780, which OSM names "School of Technology": gabled admin front with the blue sign and crest, louvre panels, a deep "ADMIN. BLOCK" canopy on pale-blue columns, a red-brown paver forecourt with black-and-white kerbs, and a long grey block with pale-blue piers. Which wall it fronts is inferred from the nearest road |
-| 4 | ICT Centre (Huawei Centre) | Commons photo "ICT center of LASPOTECH" | Role `ict` in `RoleProps.ts` | **Kit ready, not placed**: a 32 m lattice telecom mast with panel antennas, as in the photo. No footprint is labelled `ict` because its location is unknown; label it with `?placeedit` |
+| 2 | **Library Complex**: perforated screens, folded canopy, planters, flags, mast, covered walk | Owner's drone video, Commons "LASPOTECH LIBRARY COMPLEX" | `Library.ts` on the `Site.ts` kit | **Built** on OSM way 746264218. The video shows it there; the earlier clock tower was invented and is gone |
+| 3 | **School of Technology**: gabled front with the blue board and two crests, arched louvres, open stair ends, the porch lettered ADMIN BLOCK, ribbed three-storey wings with open galleries, dancers in bronze, the block-paved car park with the landing circle | Owner's drone video, Commons photo, newspaper drone photo of March 2024 | `SchoolOfTech.ts` on `Site.ts` and `Masonry.ts`, wall style `techGrey` | **Built** on OSM way 778598780 |
+| 3b | **Senate Building**: eight-sided glass hall between two three-storey wings, deep canopy, forecourt with a round flower bed | Newspaper photos of the building site (2022), architect's picture, Sentinel-2 | `Senate.ts` | **Built** at (219, -430). The finished colours are partly a guess |
+| 3c | **Courts**: basketball, volleyball, two tennis courts | Owner's drone video, Sentinel-2 | `Courts.ts` | **Built**. The basketball court is not on any map; its place is right to about 4 m |
+| 4 | ICT Centre | Owner's drone video, Commons photo "ICT center of LASPOTECH" | Role `ict` in `RoleProps.ts` | **Placed** on OSM way 778598790 beside the PTDF building, with the lattice mast. The brick and cream front is still to be built |
 | 5 | Hostels (exteriors) | Needs reference | Modular + `RoleProps.ts` | **Generic (M2)**: polytanks on a steel tower, laundry lines, generator house. These are common Nigerian campus features, not copied from the real hostels |
 | 6 | Cafeteria / student union | Needs reference | Modular + `RoleProps.ts` | **Generic (M2)**: red awning on posts, plastic tables and chairs, two food kiosks, generator. Same caveat |
 | 7 | Signage | Generic | `Signage.ts` | **Built (M2)**: a blue monument sign (crest + name) at the road side of each labelled building, and fingerposts at the 10 busiest junctions. Arms point along the road that actually leads there, with walking distance. Text is drawn into one atlas, so all signs cost about 4 draws. Signs follow the names in `campus-places.json`, so corrections made with `?placeedit` update them |
