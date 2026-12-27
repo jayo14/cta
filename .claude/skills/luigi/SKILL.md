@@ -22,7 +22,7 @@ Say this honestly whenever it matters. Update the table when it changes.
 | Small van | One built: Suzuki Every 1999-2001 (the korope), from three photos of one van with factory length, wheelbase and track (`cars/every-1999/`). Body outline before the details went on: 3 to 4 mm on average in each photo, 15 mm at worst. In the game as the rare campus shuttle. |
 | Burnt-out wreck | One built (`wreck/build.py`), in code from photographs of burnt cars: every part is bent by one common field, then colour and bumps are baked to two 1K pictures. No real vehicle in particular, on purpose. In the game as what every exploded vehicle turns into. |
 | Danfo, okada, buildings | Not yet done. They need their own body code; `carbody.py` only describes a saloon. |
-| Doors, steering and other vehicle rigging | Not yet done. Wheels are separate and already turn and steer in the game. |
+| Doors, steering and other vehicle rigging | Wheels are separate. The driver's door is cut out in the game itself along the model's shut lines (`apps/client/src/vehicles/Door.ts`): a new car needs its outline there. |
 | People | Do not model people here. The user makes them with a generator (Tripo or Meshy). |
 
 Never promise a vehicle before it is built and compared. Never use a paid generator without a clear yes from the user.

@@ -52,6 +52,7 @@ import { Greetings, WAY_LABEL } from './Greetings';
 import { Boarding } from '../actors/Boarding';
 import { NPC, LINES_BEG_NO, LINES_BUMP, LINES_BEG_RICH, LINES_BEG_YES, LINES_FLEE, LINES_HAIL, LINES_HIT } from '../actors/NPC';
 import { loadCars } from '../vehicles/CarModels';
+import { loadOkada } from '../vehicles/OkadaModel';
 import { loadKeke } from '../vehicles/KekeModel';
 import { loadWreck } from '../vehicles/Wreck';
 import { Vehicle, passengerCar, type Knock, type VehicleKind } from '../vehicles/Vehicle';
@@ -156,7 +157,7 @@ export class Game {
     progress('Starting physics…');
     await this.physics.init();
     this.env = new Environment(this.scene, this.r.renderer, this.quality === 'high' ? 4096 : this.quality === 'medium' ? 2048 : 1024);
-    await Promise.all([loadCars(), loadKeke(), loadWreck(), startPeople(this.quality, this.r.renderer)]);
+    await Promise.all([loadCars(), loadKeke(), loadOkada(), loadWreck(), startPeople(this.quality, this.r.renderer)]);
     this.world = new OSMWorld(this.physics, this.scene, PROFILES[this.quality]);
     await this.world.load(progress); wetWorld(this.world.group); this.rain = new Rain(this.scene, this.world.group, this.quality); this.lightning = new Lightning(this.scene);
     this.lightning.onStrike = (channels) => { const e = this.r.camera.position; this.soundscape.thunder(channels.map(({ points, power }) => ({ power, at: points.flatMap((p) => [p.x - e.x, p.y - e.y, p.z - e.z]) }))); };
