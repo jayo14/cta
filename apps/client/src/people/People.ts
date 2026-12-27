@@ -95,7 +95,7 @@ class PersonSkeleton extends THREE.Skeleton {
     const all = new Float32Array(TEXELS * 4); all.set(this.boneMatrices!); all.set(this.colours, PERSON * 4); this.boneMatrices = all;
     this.boneTexture = new THREE.DataTexture(all, 16, 16, THREE.RGBAFormat, THREE.FloatType); this.boneTexture.needsUpdate = true; return this;
   }
-  /** one number of the person's own record */
+  /** one number of the person's own record: blink floor, talk, –, seed, then the eyes to the side and down */
   life(k: number, v: number) { if (!this.boneTexture) this.computeBoneTexture(); this.boneMatrices![(PERSON + 12) * 4 + k] = v; }
 }
 
@@ -119,6 +119,8 @@ export class PersonMesh extends THREE.SkinnedMesh {
   show(l: number) { if (this.levels[l] && this.level !== l) { this.geometry = this.levels[l]!; this.level = l; } }
   /** 0 to 1: how far the mouth is open */
   talk(v: number) { (this.skeleton as PersonSkeleton).life(1, v); }
+  /** the eyes, turned in their sockets (radians, to the person's left and down) */
+  look(side: number, down: number) { const s = this.skeleton as PersonSkeleton; s.life(4, side); s.life(5, down); }
   /** Change clothes: new description, same skeleton. */
   redress(d: Dressed) { this.pinned = false; this.release(); this.dressed = d; const old = this.skeleton, k = this.level < 0 ? 2 : this.level; this.skeleton = new PersonSkeleton(old.bones, old.boneInverses, d.palette); old.dispose(); this.levels = [null, null, null]; this.level = -1; this.build(k as 0 | 1 | 2); this.show(k); }
   private release() { undress(this.dressed); for (const g of this.levels) g?.dispose(); }

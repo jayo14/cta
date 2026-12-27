@@ -36,6 +36,8 @@ const WAX = ['wax_discs', 'wax_fans', 'wax_zigzag', 'wax_diamonds', 'wax_shells'
 const HAIR_DARK: Odds<number> = [[0x15100d, 9], [0x1f1510, 3]], BRAIDS: Odds<number> = [[0x15100d, 9], [0x2a1a12, 3], [0x4a1622, 1.6], [0x6d1a2c, 1], [0x8a4a22, 1.1], [0xb98a4e, 0.5]];
 const LIPS: Odds<[number, number, number]> = [[[0xb5705f, 0x4a231b, 0.75], 3], [[0xc2606a, 0x471720, 0.8], 2.4], [[0x96323f, 0x350d15, 0.65], 1.6], [[0xd29482, 0x5a2c21, 0.9], 2], [[0xc84a68, 0x3a1019, 0.8], 1], [[0xa35f52, 0x6e392f, 0.4], 2]];
 
+/** Mass Communication's shirts: white, pink and blue. Which day is which is a guess until the owner says. */
+const PRESS: Record<number, number> = { 3: 0xe8b6c4, 5: 0xa9c6e6 };
 const LAID = new Set(['gel_pony', 'gel_curly', 'gel_bun', 'low_bun', 'high_puff', 'two_puffs']);
 
 /** `k` of the way from one colour to another. */
@@ -209,7 +211,7 @@ const RAINCOATS: Odds<[string, number, number]> = [[['raincoat_long', 0x3f4a34, 
 /** Makes up a person of this kind. The same seed and setting always give the same one. */
 export function cast(role: Role, sex: Sex, seed: number, setting: Setting = {}): Spec {
   const r = dice(seed), c = new Casting(sex, r, setting), f = sex === 'female', young = role === 'student' || role === 'press'; for (let i = 0; i < 3; i++) r();
-  if (young) { f ? c.womensHair() : c.mensHair(); if (role === 'press') { c.put('shirt_tuck', c.any([WHITE, WHITE, 0xe8b6c4, 0xa9c6e6]), { t: 0xe8e6e0 }); if (f && c.is(0.55)) c.put('skirt_pencil', BLACK, { t: BLACK }); else c.slacks([['trousers_office', 1]], BLACK); c.shoes([['loafer', 2], ['derby', f ? 0 : 2], ['flats', f ? 2 : 0]]); c.lanyard(); } else f ? womanStudent(c) : manStudent(c); } else grown(c, role);
+  if (young) { f ? c.womensHair() : c.mensHair(); if (role === 'press') { c.put('shirt_tuck', PRESS[setting.day ?? 2] ?? WHITE, { t: 0xe8e6e0 }); if (f && c.is(0.55)) c.put('skirt_pencil', BLACK, { t: BLACK }); else c.slacks([['trousers_office', 1]], BLACK); c.shoes([['loafer', 2], ['derby', f ? 0 : 2], ['flats', f ? 2 : 0]]); c.lanyard(); } else f ? womanStudent(c) : manStudent(c); } else grown(c, role);
   if ((setting.rain ?? 0) > 0.05 && role !== 'guard' && !c.has('agbada', 'boubou') && c.is(0.3)) { const [id, a, t] = c.of(RAINCOATS); c.wear = c.wear.filter((w) => !/^(hijab|khimar|cap|bucket|beanie|fila|kufi|turban|gele|headband|headphones|shades_up|lanyard)/.test(w.id)); c.put(id, a, { t, gloss: id === 'raincoat_nylon' ? 0.75 : 0.5 }); c.hair = 'flat'; }
   if (c.has('cap', 'bucket', 'beanie', 'fila', 'kufi', 'turban', 'gele', 'bonnet')) c.hair = 'flat'; if (c.has('headband') && !LAID.has(c.hair)) c.hair = 'high_puff'; if (c.has('shades_up') && /afro|puff|bun|half/.test(c.hair)) c.wear = c.wear.filter((w) => w.id !== 'shades_up');
   if (c.has('shirt_tuck', 'shirt_short', 'shirt_out', 'shirt_wide', 'shirt_dress', 'polo', 'hoodie', 'senator', 'kaftan', 'agbada', 'abaya', 'hijab', 'khimar')) c.wear = c.wear.filter((w) => !/^(chain|beads$)/.test(w.id)); // nothing round the neck over a collar

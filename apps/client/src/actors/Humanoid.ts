@@ -12,6 +12,7 @@ import type { BagKind, LaptopKind, Look } from '../gameplay/Wardrobe';
 import { loadBag, putOn, type Worn } from './Bags';
 import { inTote, loadLaptop } from './Laptops';
 import { Dye } from './Dye';
+import { Gaze } from './Gaze';
 import { Ragdoll } from './Ragdoll';
 import { dress, PersonMesh, undress } from '../people/People';
 import type { Spec } from '../people/Spec';
@@ -144,6 +145,12 @@ export class Humanoid {
     return true;
   }
 
+  /** Everybody who has a name, so that a line on the screen moves the right mouth. */
+  static readonly named = new Set<Humanoid>(); private name_ = '';
+  get called() { return this.name_; }
+  set called(v: string) { this.name_ = v; if (v) Humanoid.named.add(this); else Humanoid.named.delete(this); }
+  /** where they look and whether they talk */
+  readonly gaze = new Gaze();
   person: PersonMesh | null = null; private wish = 0;
   /** Become somebody made from parts: body, face, hair and clothes (src/people). */
   async dress(spec: Spec, moves?: MoveSet) {
@@ -301,6 +308,7 @@ export class Humanoid {
       this.mixer.update(dt);
       if (seat) { if (this.currentName === seat.clip) { seat.undo = holdPose(this.map); seat.fit(); } else this.seated = undefined; }
     }
+    this.gaze.update(this, dt, !this.ragdoll.active && !this.upper && !/^(Punch|Hit|Melee|Signature|Death|Jump|Roll)/.test(this.currentName));
     if (this.worn) this.holdBag(dt);
     if (this.over) this.holdOver(dt);
     if (this.skirt) drapeSkirt(...this.skirt);
@@ -372,6 +380,7 @@ export class Humanoid {
   }
 
   dispose() {
+    Humanoid.named.delete(this);
     if (this.ragdoll?.active) this.ragdoll.dispose();
     this.root.removeFromParent();
     this.mixer?.stopAllAction(); this.person?.gone(); this.person = null;

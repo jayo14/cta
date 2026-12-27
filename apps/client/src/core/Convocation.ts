@@ -101,7 +101,7 @@ export class Convocation {
   async build(scene: THREE.Scene, full: number) {
     await this.hall.build(scene, full);
     const add = async (name: string, look: Spec, gown?: GownLook, moves?: 'male' | 'female') => {
-      const h = new Humanoid(this.physics); if (!(await h.dress(gown ? forGown(look) : look, moves ? MOVE_SETS[moves] : undefined))) return;
+      const h = new Humanoid(this.physics); h.called = name; if (!(await h.dress(gown ? forGown(look) : look, moves ? MOVE_SETS[moves] : undefined))) return;
       h.root.visible = false; this.people.set(name, h); if (gown) { const p = h.person!; p.build(0); p.show(0); p.pinned = true; dressForConvocation(h, gown, true); }
     };
     this.hall.audience.eye = this.cam.camera; const mine = this.lead === 'male' ? 'Dare' : 'Favour';

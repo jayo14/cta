@@ -638,10 +638,10 @@ def shirt_guard(g):
 
 @make('over')
 def apron(g):
-    M = landmarks(g); y0 = pick(g, 1.32, 1.23); w = pick(g, 1.06, 1.05); L = pick(g, .80, .74); a = y0 - w; e = through((.13, 0), (.15, -a * .45), (.27, -a), tension=1)
-    E = [('hem', line((-.31, -L), (.31, -L))), ('side', np.r_[line((.31, -L), (.29, -a - .02)), e[::-1]]), ('bib', line((.13, 0), (-.13, 0))), ('other', np.r_[e * [-1, 1], line((-.29, -a - .02), (-.31, -L))])]
+    M = landmarks(g); y0 = pick(g, 1.32, 1.23); w = pick(g, 1.06, 1.05); L = pick(g, .80, .74); a = y0 - w; w1 = pick(g, .27, .225); w2 = pick(g, .30, .25); e = through((.13, 0), (.15, -a * .45), (w1, -a), tension=1)
+    E = [('hem', line((-w2, -L), (w2, -L))), ('side', np.r_[line((w2, -L), (w1 + .015, -a - .02)), e[::-1]]), ('bib', line((.13, 0), (-.13, 0))), ('other', np.r_[e * [-1, 1], line((-w1 - .015, -a - .02), (-w2, -L))])]
     def place(p): half = np.interp(p[:, 1], [-L, -a, 0], [.42, .34, .26]); q = around(g, np.full(len(p), 0.) + y0 + p[:, 1], half, p[:, 0] / half * np.pi / 2, 1, 1.12); q[:, 2] += .02; return q
-    def pins(c): i = np.where(c.pick('apron', lambda x, y: ((abs(x) > .11) & (y > -.012)) | ((abs(x) > .262) & (abs(y + a + .005) < .014))))[0]; return i, outside(g, c.x[i], .024, True)
+    def pins(c): i = np.where(c.pick('apron', lambda x, y: ((abs(x) > .11) & (y > -.012)) | ((abs(x) > w1 - .012) & (abs(y + a + .005) < .014))))[0]; return i, outside(g, c.x[i], .024, True)
     c = sew(g, [Piece('apron', E, place, 'torso')], [], 'cotton', over=((-.1, 1.7, .018),), pins=pins); s = Shell(c); P = s.x; top_ = [P[c.edge['apron', 'bib'][k]] for k in (0, -1)]; hp = M['hps']
     way = np.array([top_[0], [hp[0] + .015, hp[1] + .02, hp[2] + .03], [0, hp[1] + .015, hp[2] - .075], [-hp[0] - .015, hp[1] + .02, hp[2] + .03], top_[1]]); t = np.linspace(0, 1, 25); loop = np.stack([np.interp(t, [0, .3, .5, .7, 1], way[:, k]) for k in range(3)], 1); loop = outside(g, loop, .016, True); loop[1:-1] = (loop[:-2] + 2 * loop[1:-1] + loop[2:]) / 4; loop = outside(g, loop, .014); side = np.cross(np.gradient(loop, axis=0), field(g, loop)[1]); side *= .009 / np.linalg.norm(side, axis=1, keepdims=True)
     s.grid('loop', np.stack([loop - side, loop + side], 1), t[:, None] * [.7, .7], np.ones((25, 1)) * [0, .018])

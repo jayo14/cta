@@ -47,10 +47,12 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
   /** How far out the clothes on the chest and back reach, in 2 cm squares, for what hangs over them. */
   const NX = 40, NY = 40, front = new Float32Array(NX * NY).fill(-9), back = new Float32Array(NX * NY).fill(9), cell = (x: number, y: number) => { const i = Math.floor(x / 0.02) + NX / 2, j = Math.floor((y - 0.9) / 0.02); return i < 0 || j < 0 || i >= NX || j >= NY ? -1 : j * NX + i; };
   const reach = (at: number, n: number) => { const X = m.position; for (let i = at; i < at + n; i++) { const z = X[i * 3 + 2]; for (const dx of [-0.02, 0, 0.02]) for (const dy of [-0.02, 0, 0.02]) { const k = cell(X[i * 3] + dx, X[i * 3 + 1] + dy); if (k < 0) continue; if (z > front[k]) front[k] = z; if (z < back[k]) back[k] = z; } } };
+  /** the same with every square as far out as its neighbours, for cloth with few points */
+  const spread = (a: Float32Array, w: number, f: (a: number, b: number) => number) => { const o = a.slice(); for (let j = w; j < NY - w; j++) for (let i = w; i < NX - w; i++) for (let y = -w; y <= w; y++) for (let x = -w; x <= w; x++) o[j * NX + i] = f(o[j * NX + i], a[(j + y) * NX + i + x]); return o; };
   /** Chains, lanyards and towels lie on what is worn; a card moves as one piece. */
-  const over = (a: Record<string, any>, at: number, n: number, gap = 0.008, top = 9) => {
-    const X = m.position; let card = 0;
-    for (let i = 0; i < n; i++) { const x = (at + i) * 3, k = X[x + 1] > top ? -1 : cell(X[x], X[x + 1]); if (k < 0) continue; const z = X[x + 2]; if (z > 0.03 && front[k] > -9) { const d = front[k] + (a.lanyard && a.slot[i] ? 0.016 : gap) - z; if (d > 0) { if (a.lanyard && a.slot[i]) card = Math.max(card, d); else X[x + 2] += d; } } else if (z < -0.03 && back[k] < 9) { const d = z - back[k] + gap * 0.75; if (d > 0) X[x + 2] -= d; } }
+  const over = (a: Record<string, any>, at: number, n: number, gap = 0.008, top = 9, wide = 0) => {
+    const X = m.position; let card = 0; const F = wide ? spread(front, wide, Math.max) : front, K = wide ? spread(back, wide, Math.min) : back;
+    for (let i = 0; i < n; i++) { const x = (at + i) * 3, k = X[x + 1] > top ? -1 : cell(X[x], X[x + 1]); if (k < 0) continue; const z = X[x + 2]; if (z > 0.03 && F[k] > -9) { const d = F[k] + (a.lanyard && a.slot[i] ? 0.016 : gap) - z; if (d > 0) { if (a.lanyard && a.slot[i]) card = Math.max(card, d); else X[x + 2] += d; } } else if (z < -0.03 && K[k] < 9) { const d = z - K[k] + gap * 0.75; if (d > 0) X[x + 2] -= d; } }
     if (card) for (let i = 0; i < n; i++) if (a.slot[i]) X[(at + i) * 3 + 2] += card;
   };
   /** Things on the head go along with its shape. */
@@ -93,14 +95,19 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
     m.uv.set(a.uv.subarray(0, n * 2), v * 2); m.cloth.set(a.cloth.subarray(0, n * 2), v * 2); info(v, n, p.at, KIND.cloth);
     const inner = !OUTER.has(item.slot) && item.slot !== 'veil', under = item.slot === 'top' && (coat || wrap || rain);
     if (under) { const s = DELTA * (coat || rain ? 0.8 : 0.5); for (let i = 0; i < n * 3; i++) m.position[v * 3 + i] += a.tight[i] * s; }
-    if (item.slot === 'over' || item.slot === 'neck') over({}, v, n); else if (OUTER.has(item.slot)) over({}, v, n, 0.004, (item.high ?? 9) - 0.1); // aprons and ties hang in front of the shirt, and no shirt comes through a jacket
+    if (item.slot === 'over' || item.slot === 'neck') over({}, v, n, 0.008, 9, item.slot === 'over' ? 2 : 0); else if (OUTER.has(item.slot)) over({}, v, n, 0.004, (item.high ?? 9) - 0.1, 1); // aprons and ties hang in front of the shirt, and no shirt comes through a jacket
     if (item.slot === 'bottom' && tops < 9) for (let i = 0; i < n; i++) { const s = Math.min(1, Math.max(0, (a.p[i * 3 + 1] * MM - tops + 0.11) / 0.08)) * DELTA; if (s) for (let c = 0; c < 3; c++) m.position[(v + i) * 3 + c] += a.tight[i * 3 + c] * s; }
+    if (rain && inner && item.slot !== 'neck') { const low = rain.item.low ?? 9; for (let i = 0; i < n; i++) { const s = Math.min(1, Math.max(0, (a.p[i * 3 + 1] * MM - low + 0.16) / 0.12)) * DELTA * 1.15; if (s) for (let c = 0; c < 3; c++) m.position[(v + i) * 3 + c] += a.tight[i * 3 + c] * s; }
+      if (/skirt|gown|wrapper|abaya|dress/.test(p.wear.id)) { // and a wide one is gathered in
+        const q = rain.box.a.p, mean = (P: ArrayLike<number>, k: number) => { let s = 0, w = 0; for (let i = 0; i < k; i++) { const y = P[i * 3 + 1] * MM; if (y > low && y < low + 0.06) { s += Math.abs(P[i * 3] * MM); w++; } } return w ? s / w : 0; }, f = Math.min(1, (0.88 * mean(q, rain.box.head.count[lod] as number)) / (mean(a.p, n) || 1));
+        if (f < 1) for (let i = 0; i < n; i++) { const s = Math.min(1, Math.max(0, (a.p[i * 3 + 1] * MM - low + 0.3) / 0.28)), k = 1 + (f - 1) * s; m.position[(v + i) * 3] *= k; m.position[(v + i) * 3 + 2] = (m.position[(v + i) * 3 + 2] + 0.01) * k - 0.01; }
+      } } // a skirt goes in under a raincoat
     if (item.slot === 'top' || item.slot === 'jacket' || item.slot === 'dress') reach(v, n);
     const drop = new Uint8Array(n); let any = false;
     for (let i = 0; i < n; i++) {
       const area = a.part[i], y = a.p[i * 3 + 1] * MM; m.info[(v + i) * 4 + 2] = area & 3;
       if (item.slot === 'bottom') { if (y > tops + 0.03) drop[i] = 1; } else if (item.slot === 'top' && coat && !rain) { if ((area & 4 && coat.item.sleeve) || (a.n[i * 3 + 2] < -20 && y < (item.high ?? 9) - 0.10)) drop[i] = 1; }
-      if (rain && inner && item.slot !== 'neck' && y > (rain.item.low ?? 9) + 0.08) drop[i] = 1;
+      if (rain && !rain.item.thin && inner && item.slot !== 'neck' && y > (rain.item.low ?? 9) + 0.05) drop[i] = 1;
       any ||= !!drop[i];
     }
     triangles(a[`t${lod}`], at, any ? (x, y, z) => !(drop[x] && drop[y] && drop[z]) : undefined); v += n;

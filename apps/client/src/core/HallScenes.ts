@@ -27,7 +27,7 @@ abstract class HallScene {
   constructor(protected s: HallStage, who: string) {
     const { hall, player } = s;
     this.staff = new Humanoid(s.physics);
-    void this.staff.dress(LOOKS[who]).then((ok) => { if (ok && !this.gone) hall.group.add(this.staff.root); });
+    this.staff.called = who; void this.staff.dress(LOOKS[who]).then((ok) => { if (ok && !this.gone) hall.group.add(this.staff.root); });
     player.scripted = true; hall.show(true);
     hall.sit(player.humanoid, SEAT.row, SEAT.x); player.humanoid.root.position.add(hall.origin);
     document.body.classList.add('in-hall');

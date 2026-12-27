@@ -37,9 +37,9 @@ const COLOUR = /* glsl */`
     if (f5.w > -0.5) { vec2 q = vec2(0.5) + vec2(vPm.x - f5.x, f5.y - vPm.y) / f5.z; if (all(greaterThan(q, vec2(0.0))) && all(lessThan(q, vec2(1.0)))) { vec4 p = pTex(pPrint, q, f5.w, mx / f5.z, my / f5.z); c = mix(mix(c, f4.rgb, p.r), f6.rgb, p.g); } }
     c = mix(c, f3.rgb, t.w);
     if (f4.w > 0.5) { // market nylon: one sees half through it, and it shines
-      ivec2 g = ivec2(gl_FragCoord.xy) & 3; float d = float((g.x * 2 + g.y * 3 + ((g.x ^ g.y) & 1) * 5) & 7) / 8.0; if (d < 0.34 - 0.5 * t.w) discard; pRough = 0.22;
+      ivec2 g = ivec2(gl_FragCoord.xy); if (((g.x + g.y) & 1) == 0 && t.w < 0.4) discard; pRough = 0.22;
     }
-    c *= t.z * 1.25;
+    c *= pow(t.z * 1.25, 1.0 + 1.6 * dot(c, vec3(0.33))); // folds, collars and seams have to show on white cloth too
   } else if (kind == 1) { // face: skin, make-up, lips, brows, beard, and the scalp with its hairline
     vec4 t = pTex(pFace, vPuv, f0.w, dx, dy); float s = t.z * 1.25; pBump = t.xy * 2.0 - 1.0; pRough = 0.47; c = f0.rgb * pow(vec3(s), vec3(0.85, 1.05, 1.15)); pGlow = 0.07;
     if (f5.w > 0.001) { vec4 k = pTex(pFace, vPuv, f6.x, dx, dy); c = mix(c, f5.rgb * s, k.b * floor(f5.w) / 100.0); c *= 1.0 + 0.45 * k.a * f6.y; c = mix(c, f4.rgb * s, k.g * f4.w); c = mix(c, vec3(0.004, 0.003, 0.003), k.r * f6.z); pRough -= 0.12 * k.a * f6.y; }
@@ -87,7 +87,7 @@ export function personMaterial(sheet?: THREE.Texture, more?: (s: Parameters<THRE
         if (kind == 0) { f1 = pAt(at + 1); f2 = pAt(at + 2); f3 = pAt(at + 3); f4 = pAt(at + 4); vec4 e = pAt(at + 5); f6 = e; f5 = pInfo.z == 1.0 ? pAt(at + 6) : pInfo.z == 2.0 ? pAt(at + 7) : vec4(0.0, 0.0, 1.0, -1.0); vPm *= 0.001; }
         else if (kind == 1) { vPm *= ${UV.toFixed(9)}; f1 = pAt(at + 1); f2 = pAt(at + 2); f3 = pAt(at + 7); f4 = pAt(at + 8); f5 = pAt(at + 9); f6 = pAt(at + 10); vec4 h = pAt(at + 3); vPaux = h.rgb; fKind.y = int(h.w); }
         else if (kind == 2) f1 = pAt(at + 6);
-        else if (kind == 3) f1 = pAt(at + 11);
+        else if (kind == 3) { f1 = pAt(at + 11); vec4 e = pAt(${PERSON} + 13); vPuv -= vec2(e.x, -e.y) * 0.4775; }
         else if (kind == 5) { f0 = pAt(at + 3); f1 = pAt(at + 4); f2 = pAt(at + 5); fKind.y = int(pInfo.w); }
         // a blink every few seconds, each person at their own time
         float beat = fract(pTime / (3.1 + life.w * 2.3) + life.w * 7.0) * (3.1 + life.w * 2.3), shut = max(life.x, smoothstep(0.0, 0.07, beat) * (1.0 - smoothstep(0.10, 0.24, beat)));

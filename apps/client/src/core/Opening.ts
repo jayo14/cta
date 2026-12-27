@@ -32,7 +32,7 @@ export class Opening {
     const f = new THREE.Vector3(0, 0, 1).transformDirection(s.gate.matrixWorld); this.yaw = Math.atan2(f.x, f.z);
     const used = new Set(this.script.shots.flatMap((x) => Object.keys(x.cast ?? {})) as Who[]);
     for (const who of used) {
-      const o = PEOPLE[who], h = new Humanoid(s.physics); h.root.visible = false; this.people.set(who, h);
+      const o = PEOPLE[who], h = new Humanoid(s.physics); h.root.visible = false; h.called = who; this.people.set(who, h);
       void h.dress({ ...LOOKS[who], height: o.height }).then((ok) => { if (ok && this.alive) s.scene.add(h.root); else h.dispose(); });
     }
     s.player.scripted = true;
