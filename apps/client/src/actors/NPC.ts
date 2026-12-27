@@ -12,7 +12,7 @@ import type { Physics } from '../physics/Physics';
 import type { RoadGraph } from '../world/RoadGraph';
 import { clamp, damp, pick, rand, wrapAngle } from '../core/math';
 
-export type NPCState = 'walk' | 'idle' | 'flee' | 'fight' | 'chase' | 'hit' | 'ragdoll' | 'getup' | 'down' | 'gone';
+export type NPCState = 'walk' | 'idle' | 'flee' | 'fight' | 'chase' | 'hit' | 'ragdoll' | 'getup' | 'greet' | 'down' | 'gone';
 
 
 export const LINES_BEG_YES = ['Here, take ₦{n}.', 'I can spare ₦{n}. That is all I have.', '₦{n}. You owe me, and I will remember.', 'Take ₦{n}. Eat something.'];
@@ -89,6 +89,10 @@ export class NPC {
     this.body = new CharacterBody(physics, pos);
   }
 
+  /** under an umbrella or a book: no hands free */
+  get sheltering() { return this.wet && !!this.caught.has; }
+  /** Stands still for a moment. */
+  waits(t: number) { this.state = 'idle'; this.timer = t; }
   /** friends they walk with */
   crew: Crew | null = null;
   /** day, hour and place that people dress for (the game keeps it up to date) */
@@ -155,6 +159,7 @@ export class NPC {
     }
     this.punchCd -= dt; this.bumpT -= dt;
     if (this.state === 'getup') { this.timer -= dt; h.root.position.copy(this.body.feet); h.update(dt); if (this.timer <= 0) { this.state = this.after; this.timer = 10; h.move({ ahead: 0, left: 0 }, 0.25); } return; }
+    if (this.state === 'greet') { this.vel.set(0, 0, 0); h.grounded = playerPos.distanceToSquared(this.body.feet) < 14 * 14; h.planted = 1; h.update(dt); return; } // core/Greetings.ts places them
     if (this.punchLand > 0) {
       this.punchLand -= dt;
       if (this.punchLand <= 0 && this.body.feet.distanceTo(playerPos) < 1.8) this.onPunchPlayer?.(this);
@@ -178,7 +183,8 @@ export class NPC {
         const lead = this.crew && this.crew.lead !== this ? this.crew.lead : null;
         if (lead) { // with friends: keep your place beside them, and stand in the ring when they stop
           this.crew!.slot(this, this.target); const d = this.target.distanceTo(pos); this.edge = lead.edge; this.toNode = lead.toNode; this.side = lead.side; this.goal = lead.goal; this.goalNode = lead.goalNode; this.leaving = lead.leaving;
-          if (d > 16 || !lead.upright || !['walk', 'idle'].includes(lead.state)) { this.crew!.drop(this); break; }
+          if (d > 16 || !lead.upright || !['walk', 'idle', 'greet'].includes(lead.state)) { this.crew!.drop(this); break; }
+          if (lead.state === 'greet') { speed = 0; this.face(lead.position, dt); break; }
           if (lead.state === 'idle') { if (d < 0.35) { speed = 0; this.face(this.crew!.middle(new THREE.Vector3()), dt); anim = this.crew!.speaker === this ? 'talk' : 'idle'; } else { speed = Math.min(1.5, 0.4 + d); anim = 'walk'; } }
           else { this.target.addScaledVector(lead.vel, 0.7); speed = clamp(lead.vel.length() + (d - 0.2) * 0.9, 0, lead.vel.length() + 2.2); anim = speed > 2.4 ? 'run' : 'walk'; }
           break;

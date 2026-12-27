@@ -314,6 +314,8 @@ export class Player {
     if (this.state !== 'foot' || this.act?.path || this.act?.name === 'getup') return; const st = this.stride, dx = this.body.feet.x - from.x, dz = this.body.feet.z - from.z, d = Math.hypot(dx, dz) || 1, f = (dx * Math.sin(st.yaw) + dz * Math.cos(st.yaw)) / d, l = (dx * Math.cos(st.yaw) - dz * Math.sin(st.yaw)) / d;
     this.sig = null; this.humanoid.play(Math.random() < 0.5 ? 'Hit_Head' : 'Hit_Chest', 0.05, { once: true, restart: true, speed: 1.35 }); this.begin({ name: 'hurt', dur: 0.36, free: 0.24, drive: (t) => (t < 0.18 ? [f * 2.2 * hard, l * 2.2 * hard] : [0, 0]) });
   }
+  /** Something the game started may be stopped by the game. */
+  stop(name: string) { if (this.act?.name === name) this.finish(); }
   /** Lets the game run something the whole body does (a greeting, a door). */
   play(a: { dur: number; free?: number; clip?: ClipName; rate?: number; planted?: number; path?: Act['path']; each?: Act['each']; end?: () => void }) { if (a.clip) this.humanoid.play(a.clip, 0.15, { once: true, restart: true, speed: a.rate ?? 1 }); this.begin({ name: 'greet', free: 99, ...a }); }
 

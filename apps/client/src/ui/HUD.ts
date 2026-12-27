@@ -8,11 +8,12 @@
 /** Controls, grouped for the F1 screen and the pause menu. */
 export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
   { title: 'On foot', rows: [
-    ['W A S D', 'Move'], ['Shift', 'Sprint'], ['Space', 'Jump'], ['X', 'Walk'],
-    ['LMB', 'Attack or shoot'], ['RMB  /  R', 'Aim'], ['Q', 'Reload pistol, or strike with fist or club'],
+    ['W A S D', 'Move'], ['Shift', 'Sprint'], ['Space', 'Jump; at a wall, a table or a bonnet: over it, or up onto it'], ['X', 'Walk'], ['C', 'Crouch; out of a sprint: roll'],
+    ['G', 'Greet: Dare daps other men, Favour hugs other women, and elders get a good morning'], ['E', 'Talk, buy, go to class'], ['F', 'Get into a vehicle'],
+    ['LMB', 'Punch, three in a row, or shoot'], ['Q', 'Kick, or a heavy swing of the club; reload the pistol'],
+    ['RMB (hold)', 'Square up to somebody; with the pistol: aim (or R)'], ['RMB + Space', 'Tap: dodge. Hold: block. Hit back at once and it counts for more'],
     ['Shift + LMB', 'Bare hands, sprinting: your own move (Dare barges, Favour sidesteps and shoves)'],
     ['1  2  3', 'Fist, club, Glock'], ['Tab (hold)', 'Weapon wheel'],
-    ['F', 'Enter a vehicle'], ['E', 'Talk, buy, go to class'],
     ['V', 'Change how far behind you the camera is'], ['Z (hold)', 'Zoom in on somebody\'s face'],
     ['RMB or R, then E', 'Carjack at gunpoint'],
   ] },

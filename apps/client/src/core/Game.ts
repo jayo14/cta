@@ -46,6 +46,7 @@ import { SettingsPanel } from '../ui/SettingsPanel';
 import { Humanoid, loadRig } from '../actors/Humanoid';
 import { Player } from '../actors/Player';
 import { Crew } from '../actors/Crew';
+import { Greetings, WAY_LABEL } from './Greetings';
 import { NPC, LINES_BEG_NO, LINES_BUMP, LINES_BEG_RICH, LINES_BEG_YES, LINES_FLEE, LINES_HAIL, LINES_HIT } from '../actors/NPC';
 import { loadCars } from '../vehicles/CarModels';
 import { loadKeke } from '../vehicles/KekeModel';
@@ -229,6 +230,8 @@ export class Game {
   private resumed = false;
   // hostel
   private room: HostelRoom | null = null;
+  /** daps, hugs, waves and a respectful good morning */
+  readonly greetings = new Greetings({ player: () => this.player, npcs: () => this.npcs, gender: () => this.gender, hour: () => this.env.time, sound: (k, at) => this.havoc?.noises.play(k, at, k === 'slap' ? 0.9 : 0.6), say: (w, t, ms) => this.hud.subtitle(w, t, ms), later: (t, fn) => this.later(t, fn) });
   inRoom = false;
   private roomDoor = new THREE.Vector3();
   private roomDoorYaw = 0;
@@ -942,6 +945,7 @@ export class Game {
     if (!this.player) return;
     this.simTime += dt;
     const input = this.input;
+    if (this.flow === 'play' && !this.inRoom) { if (input.wasPressed('KeyG') && !this.roomMenu && !this.tale?.talking && this.wanted.level === 0) this.greetings.start(); this.greetings.before(dt); }
     if (this.flow === 'scene') input.endFrame(); // a scene takes no orders but Skip
     const p = this.player;
 
@@ -1002,6 +1006,7 @@ export class Game {
       if (this.wanted.level > 0 && g.upright && g.state !== 'chase' && g.state !== 'hit') g.state = 'chase';
       g.update(dt, this.world.roads, pp, p.onFoot);
     }
+    this.greetings.after();
     for (const d of this.securityDrivers) d.chaseTarget.copy(pp);
     this.walkers();
     this.traffic.update(dt, pp, (v) => this.removeVehicle(v));
@@ -2028,6 +2033,7 @@ export class Game {
       if (tell) prompt = tell;
       if (this.tale.ringing || this.tale.talking || this.roomMenu || this.passing) prompt = null;
     }
+    if (p.onFoot && this.flow === 'play' && !this.inRoom && !this.roomMenu && !this.tale.talking && !this.tale.ringing && this.wanted.level === 0 && !p.aiming) { const g = this.greetings.near(); if (g) prompt = `<kbd>G</kbd> ${WAY_LABEL[g.way]}${prompt ? ` &nbsp; ${prompt}` : ''}`; }
     if (veh && veh.upsideDownTime > 1.5) prompt = '<kbd>R</kbd> Flip vehicle';
     if (p.aiming) prompt = this.stealTarget ? `<kbd>E</kbd> Steal the ${this.stealTarget.spec.label}` : null;
     else if (!prompt && p.onFoot && this.flow === 'play' && !this.tale.talking && !this.roomMenu && this.vehicles.some((v) => v.driver === 'ai' && v.position.distanceTo(pp) < 12 && Math.abs(v.speed) < 9))
