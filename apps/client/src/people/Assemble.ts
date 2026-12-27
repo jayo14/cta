@@ -96,7 +96,7 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
     const inner = !OUTER.has(item.slot) && item.slot !== 'veil', under = item.slot === 'top' && (coat || wrap || rain);
     if (under) { const s = DELTA * (coat || rain ? 0.8 : 0.5); for (let i = 0; i < n * 3; i++) m.position[v * 3 + i] += a.tight[i] * s; }
     if (item.slot === 'over' || item.slot === 'neck') over({}, v, n, 0.008, 9, item.slot === 'over' ? 2 : 0); else if (OUTER.has(item.slot)) over({}, v, n, 0.004, (item.high ?? 9) - 0.1, 1); // aprons and ties hang in front of the shirt, and no shirt comes through a jacket
-    if (item.slot === 'bottom' && tops < 9) for (let i = 0; i < n; i++) { const s = Math.min(1, Math.max(0, (a.p[i * 3 + 1] * MM - tops + 0.11) / 0.08)) * DELTA; if (s) for (let c = 0; c < 3; c++) m.position[(v + i) * 3 + c] += a.tight[i * 3 + c] * s; }
+    if (item.slot === 'bottom' && tops < 9) for (let i = 0; i < n; i++) { const s = Math.min(1, Math.max(0, (a.p[i * 3 + 1] * MM - tops + 0.11) / 0.08)) * DELTA, in_ = Math.min(1, Math.max(0, (a.p[i * 3 + 1] * MM - tops) / 0.05)) * 0.006; if (s) for (let c = 0; c < 3; c++) m.position[(v + i) * 3 + c] += a.tight[i * 3 + c] * s - (a.n[i * 3 + c] / 127) * in_; } // they go on up under the top, close to the body, so that nothing is missing when it lifts
     if (rain && inner && item.slot !== 'neck') { const low = rain.item.low ?? 9; for (let i = 0; i < n; i++) { const s = Math.min(1, Math.max(0, (a.p[i * 3 + 1] * MM - low + 0.16) / 0.12)) * DELTA * 1.15; if (s) for (let c = 0; c < 3; c++) m.position[(v + i) * 3 + c] += a.tight[i * 3 + c] * s; }
       if (/skirt|gown|wrapper|abaya|dress/.test(p.wear.id)) { // and a wide one is gathered in
         const q = rain.box.a.p, mean = (P: ArrayLike<number>, k: number) => { let s = 0, w = 0; for (let i = 0; i < k; i++) { const y = P[i * 3 + 1] * MM; if (y > low && y < low + 0.06) { s += Math.abs(P[i * 3] * MM); w++; } } return w ? s / w : 0; }, f = Math.min(1, (0.88 * mean(q, rain.box.head.count[lod] as number)) / (mean(a.p, n) || 1));
@@ -106,7 +106,7 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
     const drop = new Uint8Array(n); let any = false;
     for (let i = 0; i < n; i++) {
       const area = a.part[i], y = a.p[i * 3 + 1] * MM; m.info[(v + i) * 4 + 2] = area & 3;
-      if (item.slot === 'bottom') { if (y > tops + 0.03) drop[i] = 1; } else if (item.slot === 'top' && coat && !rain) { if ((area & 4 && coat.item.sleeve) || (a.n[i * 3 + 2] < -20 && y < (item.high ?? 9) - 0.10)) drop[i] = 1; }
+      if (item.slot === 'bottom') { if (y > tops + 0.16) drop[i] = 1; } else if (item.slot === 'top' && coat && !rain) { if ((area & 4 && coat.item.sleeve) || (a.n[i * 3 + 2] < -20 && y < (item.high ?? 9) - 0.10) || (Math.abs(a.p[i * 3] * MM) > 0.125 && y > (coat.item.low ?? 9) + 0.04)) drop[i] = 1; }
       if (rain && !rain.item.thin && inner && item.slot !== 'neck' && y > (rain.item.low ?? 9) + 0.05) drop[i] = 1;
       any ||= !!drop[i];
     }
