@@ -54,7 +54,7 @@ def zones(g):
     """Quads of the two charts."""
     p = body.figure(g)[:BODY]; J = body.pose(g).J; c = p[Q].mean(1); W = W22[:BODY]; w = lambda *b: W[Q][..., [BI[k] for k in b]].sum(-1).mean(1); from tailor import landmarks; hp = landmarks(g)['hps']
     neck = (ISL == 2) & (np.abs(c[:, 0]) < .150) & (c[:, 1] > hp[1] - np.where(c[:, 2] > hp[2], .128, .115)); sh = np.array([J[BI['upperarm.L']] * [s, 1, 1] for s in (1, -1)]); near = np.min([np.linalg.norm(c - q, axis=1) for q in sh], 0)
-    arm = np.isin(ISL, (4, 7)) | ((ISL == 2) & ((w('upperarm.L', 'forearm.L', 'hand.L', 'upperarm.R', 'forearm.R', 'hand.R') > .35) | ((near < .135) & (np.abs(c[:, 0]) > .12)))) & ~neck
+    arm = np.isin(ISL, (4, 7)) | ((ISL == 2) & ((w('upperarm.L', 'forearm.L', 'hand.L', 'upperarm.R', 'forearm.R', 'hand.R') > .35) | ((near < .115) & (np.abs(c[:, 0]) > (.135 if g == 'male' else .118))))) & ~neck
     crotch = p[(np.abs(p[:, 0]) < .01) & (p[:, 1] < J[BI['hips'], 1]) & (np.abs(p[:, 2] - J[BI['hips'], 2]) < .05), 1].min(); leg = np.isin(ISL, (5, 8)) | ((ISL == 2) & (c[:, 1] < crotch - .07) & (w('hand.L', 'hand.R', 'forearm.L', 'forearm.R') < .1))
     return (ISL == 0) | neck, arm, leg
 
@@ -114,3 +114,20 @@ class Paper:
         c = np.stack([-gx[s.yy, s.xx] * k, -gy[s.yy, s.xx] * k, np.ones(len(h))], 1); c /= np.linalg.norm(c, axis=1, keepdims=True); return s.image(np.stack([c[:, 0] * .5 + .5, c[:, 1] * .5 + .5, np.clip(shade, 0, 1.25) / 1.25, mask], 1))
 
     def image(s, v): out = np.zeros((s.N, s.N, v.shape[1])); out[s.yy, s.xx] = v; return np.round(np.clip(out[s.fill[0], s.fill[1]], 0, 1) * 255).astype(np.uint8)
+
+
+def paint_limbs(g, N=512):
+    """Arms, hands, legs and feet: darker knuckles, elbows and knees, pale palms and soles (mask to about a half), nails (mask full)."""
+    k = build(); p = body.figure(g)[:BODY]; n = mh.normals(p, body.TRI); P = Paper(p[k.src], n[k.src], k.tri[(k.chart[k.tri[:, 0]] == 1) & (p[k.src][k.tri][:, :, 0].mean(1) > 0)], k.uv, N); q, nn = P.q, P.n; W = P.mix(W22[k.src]); hand, foot = W[:, BI['hand.L']], W[:, BI['foot.L']] + W[:, BI['toe.L']]; J = body.pose(g).J; v = body.raw(g); T = body.pose(g)
+    at = lambda name: T.apply(((mh.joint(v, name) - T.off) * T.k)[None], np.eye(22)[[BI['hand.L' if name.startswith('finger') else 'toe.L']]])[0]
+    sh = .55 + .48 * smooth(.02, .7, P.mix(ao(p, n, body.TRI, rays=48, size=360)[k.src])); sh *= 1 + .05 * noise(q, 26, 3, 2) + .03 * noise(q, 130, 4); h = noise(q, 700, 1) * .00003; mask = np.zeros(len(q))
+    # the palm faces the thigh; its normal is found from the knuckles
+    a, b, w = at('finger2-1.L____head'), at('finger5-1.L____head'), J[BI['hand.L']]; palm = np.cross(a - w, b - w); palm /= np.linalg.norm(palm); palm = palm if palm @ (at('finger3-3.L____tail') - (a + b) / 2 + (a + b) / 2 - w - .9 * ((a + b) / 2 - w)) > 0 or True else -palm; palm = -palm if palm[0] > 0 else palm
+    pale = smooth(.1, .6, nn @ palm) * smooth(.5, .9, hand); sole = smooth(.35, .8, -nn[:, 1]) * smooth(.4, .8, foot) * (q[:, 1] < .05); mask = np.maximum(pale, sole) * .5; crease = np.exp(-((noise(q, 40, 9)) / .10) ** 2) * pale; h -= crease * .00012; sh *= 1 - .10 * crease
+    for f in range(1, 6):
+        js = [at(f'finger{f}-{i}.L____head') for i in ((2, 3) if f == 1 else (1, 2, 3))]; tip = at(f'finger{f}-3.L____tail'); d = tip - js[-1]; L = np.linalg.norm(d); d /= L; up = -palm - d * (-palm @ d); up /= np.linalg.norm(up); up = up if f > 1 else up * .3 + np.cross(d, up) * -.95; up /= np.linalg.norm(up); side = np.cross(d, up)
+        for j in js: r = q - j; back = smooth(.1, .6, nn @ (-palm)); fold = np.exp(-((r @ d) / .0055) ** 2) * (np.linalg.norm(r, axis=1) < .016); sh *= 1 - .22 * fold * back * hand; h -= .00010 * fold * back * np.cos((r @ d) / .0022 * np.pi)
+        r = q - tip; al, la = r @ d, r @ side; wide = .0056 if f == 1 else .0046 if f < 5 else .0038; e = (np.abs(la) / wide) ** 3 + (np.abs(al + .0045) / (.0072 if f == 1 else .0062)) ** 3; nail = smooth(1.12, .92, e) * (nn @ up > .30) * (np.linalg.norm(r, axis=1) < .02); mask = np.where(nail > .5, 1, mask); sh *= 1 - .25 * np.exp(-((e - 1.05) / .16) ** 2) * (nn @ up > .25) * (np.linalg.norm(r, axis=1) < .018); h += nail * .0002
+    for f in range(1, 6): t = at(f'toe{f}-{2 if f == 1 else 3}.L____tail'); r = q - t; wide = .0075 if f == 1 else .0040; e = (np.abs(r[:, 0] - .0) / wide) ** 3 + (np.abs(r[:, 2] + .004) / (.0070 if f == 1 else .0042)) ** 3; near = (np.linalg.norm(r, axis=1) < .022) & (nn[:, 1] > .45); mask = np.where((e < 1) & near, 1, mask); sh *= 1 - .22 * np.exp(-((e - 1.1) / .2) ** 2) * near
+    for j, r_, ax in (('forearm.L', .034, -1), ('shin.L', .050, 1)): d = np.linalg.norm(q - J[BI[j]], axis=1); face = smooth(.1, .8, nn[:, 2] * ax); sh *= 1 - .13 * np.exp(-(np.maximum(0, d - .02) / r_) ** 2) * face
+    return P.layer(h, sh, mask, .5)
