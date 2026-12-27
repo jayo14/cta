@@ -29,7 +29,7 @@ describe('cabins', () => {
   it('are built for every closed vehicle, turn with it, and give the car its own interior back', () => {
     for (const k of [...KINDS, 'keke'] as VehicleKind[]) {
       const { v, seat } = fake(k), before = seat.geometry.index, c = new Cabin(v); expect(c.group.visible, k).toBe(false);
-      c.show(true); c.update(0.1, v, 14.5); expect(c.group.visible, k).toBe(true); expect(c.group.children.length, k).toBeGreaterThan(4);
+      c.show('in'); c.update(0.1, v, 14.5); expect(c.group.visible, k).toBe(true); expect(c.group.children.length, k).toBeGreaterThan(4);
       const wheel = c.group.children.find((o) => o.userData.rest); if (k !== 'keke' && k !== 'danfo') expect(seat.geometry.index!.count, k).toBe(0); // its own seat makes way for the real one
       if (wheel) { const was = wheel.quaternion.clone(); (v as { steer: number }).steer = 0.3; c.update(0.1, v, 14.5); expect(was.angleTo(wheel.quaternion), k).toBeCloseTo(1.02, 2); }
       c.show(false); expect(seat.geometry.index, k).toBe(before); c.dispose(); expect(v.mesh.body.children, k).not.toContain(c.group);

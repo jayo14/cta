@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { backing, CabinKit, facing, finishes, outline, read, roofed, shade, swell, through, type Colours, type Finish, type P3 } from './CabinKit';
+import { backing, CabinKit, facing, finishes, outline, fit, read, roofed, shade, swell, through, type Colours, type Finish, type Made, type P3 } from './CabinKit';
 import { clusterFaces, Display, type Cluster, type Dial, type Reading } from './CabinArt';
 import { STEERING, wheelTurn, type SteeringWheel } from './Steering';
 import { STAGE } from './Damage';
@@ -283,8 +283,9 @@ function bench(k: CabinKit, b: { y: number; z: number; half: number }, lean: num
 }
 
 /** Both doors of a row, from the window down: soft top, cloth panel, armrest with its switches, pocket. */
-function doors(k: CabinKit, d: Layout) {
-  for (const s of [1, -1]) for (const [z0, z1] of d.doors) {
+function doors(all: CabinKit, d: Layout, mine: CabinKit) {
+  for (const s of [1, -1]) for (const [row, [z0, z1]] of d.doors.entries()) {
+    const k = s > 0 && !row ? mine : all; // the driver's own swings with the door
     const zs = Array.from({ length: 13 }, (_, i) => z0 + ((z1 - z0) * i) / 12), y = (z: number) => read(d.sill, z), mid = (z0 + z1) / 2 - 0.03, half = (z1 - z0) * 0.42, a = d.armrest, f = d.floor;
     k.skin(zs.map((z) => { const [x, t] = y(z); return [[x + 0.004, t + 0.012], [x - 0.02, t + 0.012], [x - 0.042, t + 0.004], [x - 0.05, t - 0.014], [x - 0.048, t - 0.04]].map(([u, v]) => [s * u, v, z]); }), 'pad');
     k.skin(zs.map((z) => { // the card, swelling into an armrest and a pocket
@@ -416,32 +417,42 @@ function danfoWalls(k: CabinKit) {
 }
 
 
+/** What every cabin of a kind has in common, made once. */
+const SETS = new Map<VehicleKind, { cabin: Made; leaf: Made; wheel: Made; centre: { at: THREE.Matrix4; radio: Screen; clock?: Screen } }>();
+
 export class Cabin {
   readonly group = new THREE.Group();
+  /** the inside of the driver's door */
+  readonly leaf = new THREE.Group();
+  /** the body shell seen from within: a door is cut out of these too */
+  readonly shells: THREE.Mesh[] = [];
   /** the radio's display shows this line in place of the clock */
   caption = '';
   private wheel: THREE.Group | null = null; private dials: Instruments | null = null; private clock: Display | null = null; private radio: Display | null = null; private lamps: THREE.MeshStandardMaterial[] = [];
   /** the car's own simple interior, left out while this one is shown */
-  private outside: { g: THREE.BufferGeometry; all: THREE.BufferAttribute | null; bare: THREE.BufferAttribute; inner: number[] }[] = [];
+  private outside: { g: THREE.BufferGeometry; all: THREE.BufferAttribute | null; bare: THREE.BufferAttribute; inner: number[]; ajar: THREE.BufferAttribute; lining?: { g: THREE.BufferGeometry; full: THREE.BufferAttribute; plain: THREE.BufferAttribute } }[] = [];
   private heat = 0.35; private fuel = 0.35 + Math.random() * 0.5;
 
   constructor(v: Vehicle) {
     const kind = v.spec.kind, d = LAYOUTS[kind], body = v.mesh.body; this.group.visible = false; if (!d) { this.pod(); body.add(this.group); return; }
     const parts: THREE.Mesh[] = []; body.traverse((o) => { if ((o as THREE.Mesh).isMesh) parts.push(o as THREE.Mesh); });
     const glass = parts.filter((m) => (m.material as THREE.Material).name === 'glass'), windows = kind === 'danfo' ? danfoPanes() : glass.flatMap((m) => panes(m.geometry)).filter((w) => w.area > 0.02);
-    const mats = finishes(d.colours), open = daylight(windows), k = new CabinKit(); k.heart = v.spec.eye.clone().setX(0);
-
-    dash(k, d, kind === 'danfo' || kind === 'korope' ? 0.15 : 0.17); hood(k, d); doors(k, d); roofParts(k, d); pedals(k, d); belts(k, d); lever(k, kind, d); extras(k, kind, d);
-    for (const w of windows) frame(k, w); if (kind !== 'danfo') pillars(k, windows);
-    for (const s of d.seats) seat(k, s, d.lean, kind === 'korope' ? 0.215 : kind === 'danfo' ? 0.225 : 0.25, kind === 'korope' ? 0.26 : 0.3, kind !== 'danfo');
-    for (const b of d.bench) bench(k, b, kind === 'danfo' ? 0.1 : d.lean, kind === 'danfo' ? 0 : kind === 'korope' ? 2 : 3);
-    const back = kind === 'danfo' ? -2.44 : Math.min(...windows.map((w) => w.c.z)); k.box(d.half * 2 + 0.1, 0.012, d.knee + 0.3 - back, 'carpet', [0, d.floor - 0.004, (d.knee + 0.3 + back) / 2]);
-    const c = CENTRE[kind]!(k, d); if (kind === 'danfo') danfoWalls(k); if (kind === 'saloon') k.box(1.3, 0.02, 0.55, 'felt', [0, 0.375, -1.36]);
-    const w = d.wheel, col = new THREE.Matrix4().makeTranslation(...w.at).multiply(new THREE.Matrix4().makeRotationX(w.lean)).multiply(new THREE.Matrix4().makeRotationY(Math.PI)); k.within(col, () => stalks(k)); k.into(this.group, mats, open);
-
-    const g = (this.wheel = new THREE.Group()), wk = new CabinKit(), inv = new THREE.Matrix4(); steering(wk, w, kind === 'saloon' || kind === 'suv' ? 'pad' : 'black');
-    for (const f of ['pad', 'black'] as const) mats[f] = roofed(new THREE.MeshStandardMaterial({ color: (mats[f] as THREE.MeshStandardMaterial).color, roughness: 0.52 })); // worn smooth by hands
-    g.applyMatrix4(col); g.updateMatrix(); inv.copy(g.matrix); wk.into(g, mats, (p, n) => open(p.clone().applyMatrix4(inv), n.clone().transformDirection(inv))); g.userData.rest = g.quaternion.clone(); this.group.add(g);
+    const mats = finishes(d.colours), open = daylight(windows), w = d.wheel, col = new THREE.Matrix4().makeTranslation(...w.at).multiply(new THREE.Matrix4().makeRotationX(w.lean)).multiply(new THREE.Matrix4().makeRotationY(Math.PI));
+    let set = SETS.get(kind); if (!set) { // the first of its kind: everything that is the same in all of them
+      const k = new CabinKit(), own = new CabinKit(); k.heart = own.heart = v.spec.eye.clone().setX(0);
+      dash(k, d, kind === 'danfo' || kind === 'korope' ? 0.15 : 0.17); hood(k, d); doors(k, d, own); roofParts(k, d); pedals(k, d); belts(k, d); lever(k, kind, d); extras(k, kind, d);
+      const z = d.doors[0]; for (const q of windows) frame(q.c.x > 0.3 && q.n.x > 0.5 && q.c.z > z[0] && q.c.z < z[1] ? own : k, q); if (kind !== 'danfo') pillars(k, windows);
+      for (const q of d.seats) seat(k, q, d.lean, kind === 'korope' ? 0.215 : kind === 'danfo' ? 0.225 : 0.25, kind === 'korope' ? 0.26 : 0.3, kind !== 'danfo');
+      for (const b of d.bench) bench(k, b, kind === 'danfo' ? 0.1 : d.lean, kind === 'danfo' ? 0 : kind === 'korope' ? 2 : 3);
+      const back = kind === 'danfo' ? -2.44 : Math.min(...windows.map((q) => q.c.z)); k.box(d.half * 2 + 0.1, 0.012, d.knee + 0.3 - back, 'carpet', [0, d.floor - 0.004, (d.knee + 0.3 + back) / 2]);
+      const centre = CENTRE[kind]!(k, d); if (kind === 'danfo') danfoWalls(k); if (kind === 'saloon') k.box(1.3, 0.02, 0.55, 'felt', [0, 0.375, -1.36]);
+      k.within(col, () => stalks(k)); const wk = new CabinKit(); steering(wk, w, kind === 'saloon' || kind === 'suv' ? 'pad' : 'black');
+      SETS.set(kind, (set = { cabin: k.made(open), leaf: own.made(open), wheel: wk.made((p, n) => open(p.clone().applyMatrix4(col), n.clone().transformDirection(col))), centre }));
+      for (const [, g] of [...set.cabin, ...set.leaf, ...set.wheel]) g.userData.kept = true;
+    }
+    const c = set.centre; fit(this.group, set.cabin, mats); fit(this.leaf, set.leaf, mats); this.group.add(this.leaf); const g = (this.wheel = new THREE.Group()), worn = { ...mats };
+    for (const f of ['pad', 'black'] as const) worn[f] = roofed(new THREE.MeshStandardMaterial({ color: (mats[f] as THREE.MeshStandardMaterial).color, roughness: 0.52 })); // worn smooth by hands
+    g.applyMatrix4(col); g.updateMatrix(); fit(g, set.wheel, worn); g.userData.rest = g.quaternion.clone(); this.group.add(g);
     this.dials = new Instruments(d.cluster); this.dials.group.applyMatrix4(facing(d.cluster.at, d.cluster.tilt)); this.group.add(this.dials.group);
 
     const lit = kind === 'suv08' ? '#ffb163' : kind === 'suv' ? '#8fe3c0' : kind === 'saloon' ? '#9fe07a' : '#f0a04a', screen = (s: Screen, say: Display) => {
@@ -456,9 +467,9 @@ export class Cabin {
       const own = this.outside.find((o) => o.g === m.geometry), shell = new THREE.BufferGeometry(), N = m.geometry.attributes.normal.clone(); shell.setAttribute('position', m.geometry.attributes.position); shell.setAttribute('normal', N);
       const index = own ? [...(own.bare.array as Uint32Array)] : []; for (const i of own?.inner ?? []) { index.push(i, i + 2, i + 1); for (let k = i; k < i + 3; k++) N.setXYZ(k, -N.getX(k), -N.getY(k), -N.getZ(k)); } // door frames and gutters that face inwards
       shell.setIndex(own ? new THREE.BufferAttribute(new Uint32Array(index), 1) : m.geometry.index); shade(shell, open, -1);
-      const lining = roofed(new THREE.MeshStandardMaterial({ color: felt.color, roughness: 1, side: THREE.BackSide })), o = new THREE.Mesh(shell, lining); o.receiveShadow = true; this.group.add(o);
+      const lining = roofed(new THREE.MeshStandardMaterial({ color: felt.color, roughness: 1, side: THREE.BackSide })), o = new THREE.Mesh(shell, lining); o.receiveShadow = true; this.group.add(o); this.shells.push(o); if (own) own.lining = { g: shell, full: shell.index!, plain: own.bare };
       const low = d.sill[0][2] - 0.1, skin = new THREE.BufferGeometry(); skin.setAttribute('position', m.geometry.attributes.position); skin.setIndex(own?.bare ?? m.geometry.index); // the seams, seen from inside, are dark
-      this.group.add(new THREE.Mesh(backing(skin, (x, y, z) => y > low && z > -2.4 && z < d.brow + 0.5 && Math.abs(x) < read(d.sill, z)[0] + 0.02), new THREE.MeshBasicMaterial({ color: 0x050505, side: THREE.BackSide })));
+      const dark = new THREE.Mesh(backing(skin, (x, y, z) => y > low && z > -2.4 && z < d.brow + 0.5 && Math.abs(x) < read(d.sill, z)[0] + 0.02), new THREE.MeshBasicMaterial({ color: 0x050505, side: THREE.BackSide })); this.group.add(dark); this.shells.push(dark);
     }
     body.add(this.group);
   }
@@ -488,10 +499,14 @@ export class Cabin {
       return mean(N, i).normalize().dot(new THREE.Vector3(0, sy + 0.12, THREE.MathUtils.clamp(p.z, -1.5, d.brow - 0.45)).sub(p).normalize()) > 0.15;
     };
     for (let i = 0; i < P.count; i += 3) { if (within(i) && within(i + 1) && within(i + 2)) continue; if (shell && facesIn(i)) inner.push(i); else keep.push(i, i + 1, i + 2); }
-    this.outside.push({ g, all: g.index, bare: new THREE.BufferAttribute(new Uint32Array(keep), 1), inner });
+    // with a door open it is seen from outside as well: only what is deep inside goes, not the trim round the windows
+    const deep = (i: number) => { const x = Math.abs(P.getX(i)), y = P.getY(i), z = P.getZ(i), [sx, sy] = read(d.sill, z); return within(i) && z > -1.3 && y < sy + 0.4 && x < sx - 0.045 - Math.max(0, y - sy) * 0.62 && y < d.roof - 0.05 && z < d.brow - 0.02; }, ajar: number[] = []; for (let i = 0; i < P.count; i += 3) if (!(shell ? within(i) && within(i + 1) && within(i + 2) : deep(i) && deep(i + 1) && deep(i + 2))) ajar.push(i, i + 1, i + 2);
+    this.outside.push({ g, all: g.index, bare: new THREE.BufferAttribute(new Uint32Array(keep), 1), inner, ajar: new THREE.BufferAttribute(new Uint32Array(ajar), 1) });
   }
 
-  show(on: boolean) { if (on === this.group.visible) return; this.group.visible = on; for (const o of this.outside) o.g.setIndex(on ? o.bare : o.all); }
+  private how: false | 'in' | 'ajar' = false;
+  /** `in`: from the seats. `ajar`: from outside, through an open door. */
+  show(how: false | 'in' | 'ajar') { if (how === this.how) return; this.how = how; this.group.visible = !!how; for (const o of this.outside) { o.g.setIndex(how === 'in' ? o.bare : how ? o.ajar : o.all); o.lining?.g.setIndex(how === 'ajar' ? o.lining.plain : o.lining.full); } }
 
   update(dt: number, v: Vehicle, hour: number) {
     if (!this.group.visible) return;
@@ -503,5 +518,5 @@ export class Cabin {
     for (const l of this.lamps) l.emissiveIntensity = v.lightsOn ? 0.75 : 1.1;
   }
 
-  dispose() { this.show(false); this.group.removeFromParent(); this.dials?.dispose(); this.clock?.texture?.dispose(); this.radio?.texture?.dispose(); this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); }
+  dispose() { this.show(false); this.group.removeFromParent(); this.dials?.dispose(); this.clock?.texture?.dispose(); this.radio?.texture?.dispose(); this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { if (!m.geometry.userData.kept) m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); }
 }

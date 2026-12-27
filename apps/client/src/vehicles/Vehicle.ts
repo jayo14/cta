@@ -13,6 +13,7 @@ import { HANDLING, type Handling } from './Handling';
 import { Drive } from './Drive';
 import type { Ride } from '../render/DriveCamera';
 import { STEERING, handsTurn, held } from './Steering';
+import { Door, DOORS } from './Door';
 import { Cabin } from './Cabin';
 import { Damage, STAGE, crush, toll, type Blow, type Broken } from './Damage';
 import { makeWreck, type Wreck } from './Wreck';
@@ -157,8 +158,8 @@ export const trafficKind = (r = Math.random()): VehicleKind => (r < 0.6 ? 'keke'
 
 export interface VehicleInput { throttle: number; brake: number; steer: number; handbrake: boolean }
 const WORKING = [true, true, true, true];
-const LEFT_ALONE: VehicleInput = { throttle: 0, brake: 0, steer: 0, handbrake: true };
-const _p = new THREE.Vector3(), _q = new THREE.Quaternion();
+const LEFT_ALONE: VehicleInput = { throttle: 0, brake: 0, steer: 0, handbrake: true }, ROLLING: VehicleInput = { throttle: 0, brake: 0, steer: 0, handbrake: false };
+const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), n0 = (b: RAPIER.RigidBody) => { const v = b.linvel(); return Math.hypot(v.x, v.z); };
 /** Something hit a vehicle: where (in the world), how hard (m/s), and what broke. */
 export interface Knock { vehicle: Vehicle; at: THREE.Vector3; hard: number; broken: Broken[] }
 
@@ -188,6 +189,8 @@ export class Vehicle {
   private dented = { ago: 1, deep: 0 };
   /** who is driving: 'player' | 'ai' | null */
   driver: 'player' | 'ai' | null = null;
+  /** its driver has jumped out: it rolls on until it stops by itself */
+  coasts = false;
   occupants = 0;
   lightsOn = false;
   horn = false;
@@ -197,7 +200,10 @@ export class Vehicle {
   /** Largest change of velocity in the last step (m/s), for crash detection */
   impact = 0;
   upsideDownTime = 0;
-  cabin: Cabin | null = null;
+  cabin: Cabin | null = null; private looking = { eyes: false, door: false };
+  private hinged: Door | null = null;
+  /** the driver's door, if it has one */
+  get door() { return this.hinged ?? (DOORS[this.spec.kind] && !this.wrecked ? (this.hinged = new Door(this)) : null); }
   /** what is left of it once it has blown up */
   wreck: Wreck | null = null;
   private gone = false;
@@ -307,7 +313,7 @@ export class Vehicle {
     if (this.impact > 2.4) this.crash(_p.sub(this.lastVel));
 
     this.ctrl.updateVehicle(dt, undefined, groups(L.VEHICLE, L.WORLD | L.VEHICLE | L.PROP), (c) => c.parent() !== this.body);
-    this.drive.step(dt, this.body, this.ctrl, this.driver ? this.input : LEFT_ALONE, !!this.driver);
+    this.drive.step(dt, this.body, this.ctrl, this.driver ? this.input : this.coasts ? ROLLING : LEFT_ALONE, !!this.driver); if (this.coasts && (this.driver || n0(this.body) < 0.6)) this.coasts = false;
     const n = this.body.linvel(); this.lastVel.set(n.x, n.y, n.z);
 
     this.upsideDownTime = _p.set(0, 1, 0).applyQuaternion(this.wasTurned).y < 0.2 ? this.upsideDownTime + dt : 0;
@@ -342,9 +348,10 @@ export class Vehicle {
   knock(b: Blow): Broken[] { return this.wrecked || this.was.distanceToSquared(Vehicle.watcher) > 140 * 140 ? [] : this.dents.hit(b); }
 
   /** From the driver's own eyes: show the inside of it. It is built the first time somebody looks. */
-  lookInside(on: boolean) {
+  lookInside(on: boolean, through: 'eyes' | 'door' = 'eyes') {
+    this.looking[through] = on; const { eyes, door } = this.looking; on = eyes || door;
     if (on && !this.cabin) this.cabin = this.dents.asNew(() => new Cabin(this)); // the cabin is cut to the finer bodywork that dents need
-    this.cabin?.show(on);
+    this.cabin?.show(door ? 'ajar' : eyes ? 'in' : false);
   }
 
   /** For the driving cameras: where it is drawn this frame, and how it is moving. */
@@ -418,6 +425,7 @@ export class Vehicle {
 
   /** Take off everything that made it this vehicle. */
   private strip() {
+    this.hinged?.shut(); this.hinged = null;
     if (this.gone) return; this.gone = true;
     this.cabin?.dispose(); this.cabin = null; this.bodywork?.dispose(); this.bodywork = null; freeMerged(this.root);
     for (const o of [this.mesh.body, ...this.mesh.wheels, this.mesh.fork, this.mesh.bar]) o?.removeFromParent();
