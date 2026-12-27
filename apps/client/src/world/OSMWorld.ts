@@ -3,7 +3,7 @@ import { GeoBuf, quadNormal } from './GeoBuf';
 import { buildStreetDressing, type Street } from './StreetDressing';
 import { buildCampusFence } from './CampusGate';
 import { BuildingLOD } from './BuildingLOD';
-import { gapFill } from './Footprints';
+import { campusToday, type CampusUpdate, type Look, type MapFeature as Feature } from './CampusUpdate';
 import { buildSignage } from './Signage';
 import { ParkedCars } from './ParkedCars';
 import { buildGateLife, type Post } from './GateLife';
@@ -11,6 +11,9 @@ import { buildRoleProps } from './RoleProps';
 import { buildSchoolOfTech } from './SchoolOfTech';
 import { applyOverrides, loadOverrides } from '../ui/PlaceEditor';
 import { buildLibrary, type Landmark } from './Library';
+import { buildSenate } from './Senate';
+import { stainedConcrete } from './Masonry';
+import { COURT_SPORTS, buildCourts, buildHelipad, type Sport } from './Courts';
 import { buildEastGate } from './EastGate';
 import { buildWestGate, type GateModel } from './WestGate';
 import { barkMaterial, leafMaterial, plant, type Breeze } from './Trees';
@@ -29,9 +32,9 @@ import {
 import { RoadGraph } from './RoadGraph';
 
 type V2 = [number, number];
-interface Feature { id: number | string; t: string; tags: Record<string, string>; pts?: V2[]; p?: V2 }
 interface OSMData { features: Feature[]; origin: { lat: number; lon: number } }
-interface PlaceInfo { name: string; role: string; floors?: number; style?: string }
+/** `sure`: how certain the name is (known, likely, guess, or invented for the game); `about`: a line for the map and the notes. */
+export interface PlaceInfo { name: string; role: string; floors?: number; style?: string; sure?: 'known' | 'likely' | 'guess' | 'invented'; about?: string }
 interface Places { buildings: Record<string, PlaceInfo>; spawn: { near: string }; mainGate: V2; eastGate: V2 }
 
 export interface Building {
@@ -160,6 +163,18 @@ function obb(pts: V2[]) {
   return best;
 }
 
+/** A block standing `d` out of a wall from p to q (seen from outside: left to right), between two heights. Texture in units of 4 m along it. */
+function standOut(buf: GeoBuf, p: V2, q: V2, n: THREE.Vector3, y0: number, y1: number, d: number, solid?: (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => void) {
+  const at = (v: V2, out: number, y: number) => new THREE.Vector3(v[0] + n.x * out, y, v[1] + n.z * out), len = Math.hypot(q[0] - p[0], q[1] - p[1]) / 4;
+  const along = new THREE.Vector3(q[0] - p[0], 0, q[1] - p[1]).normalize();
+  const face = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, e: THREE.Vector3, m: THREE.Vector3, w: number, collide = true) => { buf.quad(a, b, c, e, m, [0, 0, w, 0, w, 1, 0, 1]); if (collide && solid) { solid(a, b, c); solid(a, c, e); } };
+  face(at(p, d, y0), at(q, d, y0), at(q, d, y1), at(p, d, y1), n, len);
+  face(at(q, d, y0), at(q, 0, y0), at(q, 0, y1), at(q, d, y1), along, d / 4);
+  face(at(p, 0, y0), at(p, d, y0), at(p, d, y1), at(p, 0, y1), along.clone().negate(), d / 4);
+  face(at(p, d, y1), at(q, d, y1), at(q, 0, y1), at(p, 0, y1), new THREE.Vector3(0, 1, 0), len, false);
+  if (y0 > 0) face(at(p, 0, y0), at(q, 0, y0), at(q, d, y0), at(p, d, y0), new THREE.Vector3(0, -1, 0), len, false);
+}
+
 export class OSMWorld {
   group = new THREE.Group();
   buildings: Building[] = [];
@@ -188,7 +203,12 @@ export class OSMWorld {
   private onewayLines: V2[][] = [];
   gate?: GateModel;
   eastGate?: GateModel;
-  library?: Landmark;
+  /** hand-built places: the library and the Senate Building */
+  landmarks: Landmark[] = [];
+  /** painted courts of the sports ground */
+  courts: { ring: V2[]; sport: Sport }[] = [];
+  private helipad?: CampusUpdate['helipad'];
+  private fronts: CampusUpdate['fronts'] = {};
   signage?: { monuments: number; posts: number; arms: number; spots: { kind: string; x: number; z: number; yaw: number; name: string }[] };
   private buildSignageLater?: () => void;
   roleProps?: Record<string, number>;
@@ -204,6 +224,8 @@ export class OSMWorld {
   foliage = new Foliage();
   ground!: Ground;
   private wornAreas: { ring: V2[]; wear: number }[] = [];
+  /** floors, roof colours and walls of the campus buildings (campus-2026.json) */
+  private looks = new Map<string, Look>();
   private gateLamps: THREE.Vector3[] = [];
   /** what the plants feel of the wind (see Weather.windTo); the clock runs faster the harder it blows */
   readonly breeze: Breeze = { clock: { value: 0 }, blow: { value: new THREE.Vector3(0.8, -0.6, 0.15) } };
@@ -215,18 +237,15 @@ export class OSMWorld {
 
   async load(onProgress: (t: string) => void) {
     onProgress('Downloading LASUSTECH map…');
-    const [data, places, ob] = await Promise.all([
+    const [data, now, places, ob] = await Promise.all([
       loadJSON<OSMData>('/data/campus-osm.json'),
+      loadJSON<CampusUpdate>('/data/campus-2026.json'),
       loadJSON<Places>('/data/campus-places.json'),
       loadJSON<{ features: { id: string; conf: number; pts: V2[] }[] }>('/data/campus-openbuildings.json').catch(() => null),
     ]);
-    // OSM's building layer here is years old; fill its gaps with Google Open Buildings (newer imagery).
-    const osmBuildings = data.features.filter((f) => f.t === 'building' && f.pts && f.pts.length >= 3);
-    if (ob) {
-      const added = gapFill(osmBuildings.map((f) => ({ id: f.id, pts: f.pts! })), ob.features.map((f) => ({ id: `ob:${f.id}`, pts: f.pts })));
-      for (const f of added) data.features.push({ id: f.id, t: 'building', tags: { building: 'yes', source: 'open-buildings' }, pts: f.pts });
-      this.obAdded = added.length;
-    }
+    // OSM's buildings here are from 2022-23: first what has changed since, then Google Open Buildings for the gaps
+    const today = campusToday(data.features, now, ob?.features);
+    data.features = today.features; this.looks = today.looks; this.obAdded = today.added; this.helipad = now.helipad; this.fronts = now.fronts;
     // label edits made in-game with ?placeedit (kept in this browser until exported)
     places.buildings = applyOverrides(places.buildings, loadOverrides());
     this.places = places;
@@ -293,14 +312,16 @@ export class OSMWorld {
   private buildRoads(features: Feature[]) {
     // carriageway and junctions share the asphalt surface; their UVs are in metres (see the road quads below)
     const mat = materials.get('asphalt', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'road');
+    const blockMat = materials.get('pavers', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'road');
+    const greyBlockMat = materials.get('paversGrey', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'road');
     const dirtMat = materials.get('laterite', { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, 'road');
     this.roadMats.push(mat);
     const junctionMat = materials.get('asphalt', { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }, 'junction');
     this.roadMats.push(junctionMat);
 
-    const asphalt = new GeoBuf(), dirt = new GeoBuf();
+    const asphalt = new GeoBuf(), dirt = new GeoBuf(), blocks = new GeoBuf(), greyBlocks = new GeoBuf();
     const streets: Street[] = [];
-    const nodeUse = new Map<string, { p: V2; w: number; n: number }>();
+    const nodeUse = new Map<string, { p: V2; w: number; n: number; m: THREE.Material }>();
     const key = (p: V2) => `${Math.round(p[0] * 2)},${Math.round(p[1] * 2)}`;
     const up = new THREE.Vector3(0, 1, 0);
 
@@ -311,14 +332,14 @@ export class OSMWorld {
       const midPt = f.pts![Math.floor(f.pts!.length / 2)];
       const campusRoad = this.isInCampus(midPt[0], midPt[1]);
       // campus roads are proper two-lane carriageways, wider than the estate streets outside
-      const width = campusRoad && f.tags.oneway === 'yes' ? 6.4 : campusRoad && (hw === 'residential' || hw === 'unclassified') ? 8 : ROAD_WIDTH[hw] ?? 5;
+      const width = Number(f.tags.width) > 0 && campusRoad ? Number(f.tags.width) : campusRoad && f.tags.oneway === 'yes' ? 6.4 : campusRoad && (hw === 'residential' || hw === 'unclassified') ? 8 : ROAD_WIDTH[hw] ?? 5;
       const dressed = !unpaved && (MAIN_ROADS.has(hw) || (campusRoad && width >= 6));
       for (const line of this.clipPolyline(f.pts!)) {
         // graph (vehicles don't use footpaths)
         if (hw !== 'path' && hw !== 'footway') this.roads.addPolyline(line, width, hw, f.tags.oneway === 'yes');
         if (dressed) streets.push({ pts: line, width, oneway: f.tags.oneway === 'yes' });
         if (f.tags.oneway === 'yes') this.onewayLines.push(line);
-        const buf = unpaved ? dirt : asphalt;
+        const buf = unpaved ? dirt : f.tags.surface === 'paving_stones' ? f.tags.colour === 'grey' ? greyBlocks : blocks : asphalt;
         let vAcc = 0;
         const y = 0.02;
         for (let i = 0; i < line.length - 1; i++) {
@@ -344,28 +365,30 @@ export class OSMWorld {
         }
         if (!unpaved) for (const p of line) {
           const k = key(p); const e = nodeUse.get(k);
-          if (e) { e.n++; e.w = Math.max(e.w, width); } else nodeUse.set(k, { p, w: width, n: 1 });
+          const m = buf === blocks ? blockMat : buf === greyBlocks ? greyBlockMat : junctionMat;
+          if (e) { e.n++; e.w = Math.max(e.w, width); if (m === junctionMat) e.m = m; } else nodeUse.set(k, { p, w: width, n: 1, m });
         }
       }
     }
     this.roads.finalize();
     buildStreetDressing(streets, this.roads, this.physics, this.group);
     if (!asphalt.empty) { const m = new THREE.Mesh(asphalt.build(), mat); m.receiveShadow = true; m.renderOrder = 1; this.group.add(m); }
+    for (const [b, bm] of [[blocks, blockMat], [greyBlocks, greyBlockMat]] as const) if (!b.empty) { const m = new THREE.Mesh(b.build(), bm); m.receiveShadow = true; m.renderOrder = 1; this.group.add(m); }
     if (!dirt.empty) { const m = new THREE.Mesh(dirt.build(), dirtMat); m.receiveShadow = true; this.group.add(m); }
 
     // Junction patches cover the overlaps where road ribbons meet
-    const discs: THREE.BufferGeometry[] = [];
-    for (const { p, w, n } of nodeUse.values()) {
+    const discs = new Map<THREE.Material, THREE.BufferGeometry[]>();
+    for (const { p, w, n, m } of nodeUse.values()) {
       if (n < 2) continue;
       const g = new THREE.CircleGeometry(w * 0.62, 16);
       g.rotateX(-Math.PI / 2); g.translate(p[0], 0.025, p[1]);
       // world-space UVs
       const pos = g.attributes.position, uv = g.attributes.uv;
       for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i), pos.getZ(i));
-      discs.push(g);
+      const same = discs.get(m); if (same) same.push(g); else discs.set(m, [g]);
     }
-    if (discs.length) {
-      const m = new THREE.Mesh(mergeGeometries(discs), junctionMat);
+    for (const [mat, all] of discs) {
+      const m = new THREE.Mesh(mergeGeometries(all), mat);
       m.receiveShadow = true; m.renderOrder = 2; this.group.add(m);
     }
   }
@@ -389,15 +412,19 @@ export class OSMWorld {
     const pitchMat = new THREE.MeshStandardMaterial({ color: 0x4f7d2e, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 });
     const concrete = new THREE.MeshStandardMaterial({ map: concreteTexture('#8d8a84'), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1 });
     (concrete.map as THREE.Texture).repeat.set(1 / 6, 1 / 6); concrete.name = 'surface:concrete';
+    const redBlocks = materials.get('pavers', { polygonOffset: true, polygonOffsetFactor: -1 }, 'area'), greyBlocks = materials.get('paversGrey', { polygonOffset: true, polygonOffsetFactor: -1 }, 'area');
     for (const f of features) {
       const kind = f.tags.leisure || f.tags.amenity || f.tags.landuse;
       let mat: THREE.Material | null = null;
-      if (kind === 'pitch') mat = pitchMat;
-      else if (kind === 'parking' || kind === 'fuel') mat = concrete;
-      const trodden = kind === 'marketplace' || kind === 'retail' || kind === 'brownfield' ? 0.85 : kind === 'farmland' ? 0.45 : 0;
+      const court = kind === 'pitch' && COURT_SPORTS.includes(f.tags.sport), earth = kind === 'pitch' && f.tags.sport === 'laterite';
+      if (court) { this.courts.push({ ring: cleanRing(f.pts!), sport: f.tags.sport as Sport }); continue; } // slabs with lines and nets (Courts.ts)
+      if (kind === 'pitch' && !earth) mat = pitchMat;
+      else if (kind === 'parking' || kind === 'fuel') mat = f.tags.surface !== 'paving_stones' ? concrete : f.tags.colour === 'red' ? redBlocks : greyBlocks;
+      const trodden = kind === 'marketplace' || kind === 'retail' || kind === 'brownfield' || earth ? 0.85 : kind === 'farmland' ? 0.45 : 0;
       if (!mat && !trodden) continue;
       const ring = cleanRing(f.pts!);
       if (ring.length < 3) continue;
+      if (earth) this.addGoalposts(ring);
       if (!mat) { this.wornAreas.push({ ring, wear: trodden }); continue; } // drawn by the ground itself
       const shape = new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x, -z)));
       const g = new THREE.ShapeGeometry(shape);
@@ -435,7 +462,7 @@ export class OSMWorld {
     styleKeys.forEach((k, i) => {
       const m = new THREE.MeshStandardMaterial({
         map: wallTexture(WALL_STYLES[k], 100 + i), roughness: 0.88,
-        emissive: 0xffffff, emissiveMap: windowGlowTexture(200 + i, k.startsWith('campus') ? 0.6 : 0.45), emissiveIntensity: 0,
+        emissive: 0xffffff, emissiveMap: windowGlowTexture(200 + i, k.startsWith('campus') ? 0.6 : 0.45, WALL_STYLES[k]), emissiveIntensity: 0,
       });
       m.userData.nightGlow = 1.6;
       this.glowMats.push(m);
@@ -471,6 +498,9 @@ export class OSMWorld {
     };
 
     const signs: { b: Building }[] = [];
+    const pierMat = new THREE.MeshStandardMaterial({ color: 0xc2d2d3, roughness: 0.8 }), bandMat = new THREE.MeshStandardMaterial({ map: stainedConcrete('#c9ccc6', 151, 0.8), roughness: 0.92 });
+    const blanks: Record<string, THREE.MeshStandardMaterial> = {};
+    const blankMat = (style: string) => blanks[style] ??= new THREE.MeshStandardMaterial({ map: stainedConcrete(WALL_STYLES[style].wall, 152, 0.42), roughness: 0.92 });
 
     for (const f of features) {
       let ring = cleanRing(f.pts!);
@@ -482,23 +512,26 @@ export class OSMWorld {
       if (area < 6) continue;
       const inCampus = this.isInCampus(c[0], c[1]);
       const info = this.places.buildings[String(f.id)];
+      const look = this.looks.get(String(f.id));
+      const own = look?.roof === 'own', handBuilt = look?.style === 'own'; // its landmark module draws the roof and the bands, or all of it
+      const house = look?.style ? look.style.startsWith('house') : f.tags.building === 'house';
       const btype = f.tags.building;
 
       // floors
       let floors = f.tags['building:levels'] ? parseInt(f.tags['building:levels']) : 0;
       if (!floors) {
-        if (inCampus && btype !== 'house') floors = area > 1500 ? 4 : area > 500 ? 3 : area > 150 ? 2 : 1;
+        if (inCampus && !house) floors = area > 1500 ? 4 : area > 500 ? 3 : area > 150 ? 2 : 1;
         else floors = area > 400 ? 2 : r() < 0.25 ? 2 : 1;
       }
-      if (info?.floors) floors = info.floors;
+      if (info?.floors ?? look?.floors) floors = (info?.floors ?? look?.floors)!;
       if (btype === 'roof') floors = 1;
       const h = floors * FLOOR_H + (btype === 'roof' ? 1 : 0.4);
 
       // style
-      let style = info?.style;
+      let style = info?.style ?? look?.style;
       if (!style) {
         // the aerial photo's mix: mostly red-brick blocks, then cream/brown, then white/blue
-        if (inCampus && btype !== 'house') { const v = hash01(f.id); style = v < 0.55 ? 'brickBlock' : v < 0.8 ? 'campusCream' : 'campusWhite'; }
+        if (inCampus && !house) { const v = hash01(f.id); style = v < 0.55 ? 'brickBlock' : v < 0.8 ? 'campusCream' : 'campusWhite'; }
         else if (btype === 'construction' || info?.role === 'construction') style = 'houseBlock';
         else { const opts = ['housePeach', 'houseBlue', 'houseCream', 'houseBlock', 'houseCream', 'shopYellow']; style = opts[Math.floor(r() * opts.length)]; }
       }
@@ -509,7 +542,7 @@ export class OSMWorld {
       if (isOB && this.grid.get(c[0], c[1]) === 2) continue;
       const b: Building = { source: isOB ? 'ob' : 'osm', id: f.id, pts: ring, center: c, height: h, area, inCampus, name: info?.name, role: info?.role };
       this.buildings.push(b);
-      if (info) { this.named.push(b); signs.push({ b }); }
+      if (info) { this.named.push(b); if (!handBuilt) signs.push({ b }); }
 
       // occupancy
       const o = obb(ring);
@@ -518,13 +551,13 @@ export class OSMWorld {
         if (pointInPolygon(x, z, ring)) { this.grid.mark(x, z, 3); this.grid.mark(x + 2, z, 1); this.grid.mark(x - 2, z, 1); this.grid.mark(x, z + 2, 1); this.grid.mark(x, z - 2, 1); }
       }
 
+      if (handBuilt) continue;
       const tileKey = `${Math.floor(c[0] / 500)},${Math.floor(c[1] / 500)}`;
       const isCanopy = btype === 'roof';
 
       // walls
       if (!isCanopy) {
-        const wb = get(`w:${style}:${tileKey}`, wallMats[style]);
-        let u = 0;
+        const walls = get(`w:${style}:${tileKey}`, wallMats[style]);
         for (let i = 0; i < ring.length; i++) {
           const p = ring[i], q = ring[(i + 1) % ring.length];
           const len = Math.hypot(q[0] - p[0], q[1] - p[1]); if (len < 0.05) continue;
@@ -532,12 +565,20 @@ export class OSMWorld {
           const n = new THREE.Vector3((q[1] - p[1]) / len, 0, -(q[0] - p[0]) / len);
           const A = new THREE.Vector3(p[0], 0, p[1]), B = new THREE.Vector3(q[0], 0, q[1]);
           const Bt = new THREE.Vector3(q[0], h, q[1]), At = new THREE.Vector3(p[0], h, p[1]);
-          const u0 = u / 4, u1 = (u + len) / 4, vt = h / FLOOR_H;
-          wb.quad(A, B, Bt, At, n, [u0, 0, u1, 0, u1, vt, u0, vt]);
+          // whole bays, so that no window is cut by a corner; short returns and the ends of ribbed wings have none
+          const bays = Math.max(1, Math.round(len / 4)), u0 = Math.floor(hash01(`${f.id}/${i}`) * 4), vt = h / FLOOR_H;
+          const ribbed = !!look?.ribs && len > 20;
+          if (look?.ribs && !ribbed) get(`end:${style}:${tileKey}`, blankMat(style)).quad(A, B, Bt, At, n, [0, 0, len / 6, 0, len / 6, 1, 0, 1]);
+          else if (len < 2.4) get(`gable:${style}:${tileKey}`, plainMats[style]).quad(A, B, Bt, At, n, [0, 0, 1, 0, 1, 1, 0, 1]);
+          else walls.quad(A, B, Bt, At, n, [u0, 0, u0 + bays, 0, u0 + bays, vt, u0, vt]);
           pushTri(A, B, Bt); pushTri(A, Bt, At);
-          u += len;
+          if (ribbed) { // upright piers between the bays under a deep stained band
+            const at = (t: number): V2 => [p[0] + (q[0] - p[0]) * t / len, p[1] + (q[1] - p[1]) * t / len];
+            for (let k = 0; k <= bays; k++) { const t = Math.min(len - 0.23, Math.max(0.23, k * len / bays)); standOut(get(`pier:${tileKey}`, pierMat), at(t - 0.23), at(t + 0.23), n, 0, h - 0.9, 0.7, pushTri); }
+            standOut(get(`band:${tileKey}`, bandMat), p, q, n, h - 0.95, h + 0.2, 0.78);
+          }
           // concrete slab edges / sun-shade ledges at each floor on campus blocks
-          if (inCampus && floors >= 2) {
+          if (inCampus && floors >= 2 && !own && !look?.ribs) {
             const lb = get(`ledge:${tileKey}`, ledgeMat);
             const o = 0.35, upN = new THREE.Vector3(0, 1, 0), dn = new THREE.Vector3(0, -1, 0);
             for (let fl = 1; fl <= floors; fl++) {
@@ -570,15 +611,18 @@ export class OSMWorld {
       }
 
       // roofs
+      if (own) continue;
       const rectangular = area / (o.w * o.d) > 0.82 && ring.length <= 8;
-      const pitched = (btype === 'house' || (!inCampus && r() < 0.7) || isCanopy) && rectangular && o.w < 40 && o.d < 40;
-      const longSpan = !pitched && inCampus && btype !== 'house' && !isCanopy && rectangular && Math.min(o.w, o.d) < 34 && Math.max(o.w, o.d) < 120 && !!WALL_STYLES[style].roof;
+      const roof = look?.roof ?? WALL_STYLES[style].roof;
+      const pitched = (house || (!inCampus && r() < 0.7) || isCanopy) && rectangular && o.w < 40 && o.d < 40;
+      const sheeted = !pitched && inCampus && !house && !isCanopy && !!roof && roof !== 'flat';
+      const longSpan = sheeted && rectangular && Math.min(o.w, o.d) < 34 && Math.max(o.w, o.d) < 120;
       if (longSpan) {
-        this.longSpanRoof(get(`r:ls:${WALL_STYLES[style].roof}:${tileKey}`, roofMat(WALL_STYLES[style].roof!)), get(`clere:${tileKey}`, clereGlass),
+        this.longSpanRoof(get(`r:ls:${roof}:${tileKey}`, roofMat(roof!)), get(`clere:${tileKey}`, clereGlass),
           get(`gable:${style}:${tileKey}`, plainMats[style]), o, h, pushTri);
-      } else if (!pitched && inCampus && btype !== 'house' && !isCanopy && WALL_STYLES[style].roof && area < 6000) {
+      } else if (sheeted && area < 6000) {
         // irregular academic blocks (L, T, Z plans) get hipped metal roofs that follow the footprint
-        skeletonRoof(get(`r:ls:${WALL_STYLES[style].roof}:${tileKey}`, roofMat(WALL_STYLES[style].roof!)), ring, h, 0.2, 2.8, pushTri);
+        skeletonRoof(get(`r:ls:${roof}:${tileKey}`, roofMat(roof!)), ring, h, 0.2, 2.8, pushTri);
       } else if (pitched) {
         const zm = zincMats[Math.floor(r() * zincMats.length)];
         const rb = get(`r:zinc${zincMats.indexOf(zm)}:${tileKey}`, zm);
@@ -716,7 +760,7 @@ export class OSMWorld {
   }
 
   private addSign(b: Building) {
-    if (!b.name || b.role === 'library') return; // the library carries its own canopy sign
+    if (!b.name || b.role === 'library' || b.role === 'senate') return; // these carry their own signs
     // Put the sign on the longest wall, just above the top floor
     let best = 0, bi = 0;
     for (let i = 0; i < b.pts.length; i++) {
@@ -741,16 +785,14 @@ export class OSMWorld {
       physics: this.physics, group: this.group, roads: this.roads, campus: this.campus, gates: this.gates, mainGate: this.mainGate, eastGate: this.places.eastGate,
       isRoad: (x: number, z: number) => this.grid.get(x, z) === 2,
       isBuilding: (x: number, z: number) => this.grid.get(x, z) === 3,
-      reserve: (x: number, z: number, r: number) => {
-        for (let dx = -r; dx <= r; dx += 1.5) for (let dz = -r; dz <= r; dz += 1.5) if (dx * dx + dz * dz <= r * r) this.grid.mark(x + dx, z + dz, 4);
-      },
+      reserve: (x: number, z: number, r: number) => this.markDisc(x, z, r, 4),
+      lawn: (x: number, z: number, r: number) => this.markDisc(x, z, r, 1),
     };
     buildCampusFence(ctx);
     this.gate = buildWestGate(ctx);
     this.eastGate = buildEastGate({ ...ctx, mainGate: this.places.eastGate });
     this.glowMats.push(...this.gate.glowMats, ...this.eastGate.glowMats);
     this.gateLamps = this.gate.lamps.map((l) => new THREE.Vector3(...l).applyMatrix4(this.gate!.root.matrixWorld));
-    const lib = this.named.find((b) => b.role === 'library');
     this.buildSignageLater = () => {
       const sig = buildSignage({
         group: this.group, roads: this.roads, inCampus: (x, z) => this.isInCampus(x, z),
@@ -761,7 +803,7 @@ export class OSMWorld {
         physics: this.physics, group: this.group, roads: this.roads,
         isFree: (x, z) => { const v = this.grid.get(x, z); return v === 0 || v === 1; },
         claim: (x, z, r) => { for (let dx = -r; dx <= r; dx += 1.5) for (let dz = -r; dz <= r; dz += 1.5) this.grid.mark(x + dx, z + dz, 4); },
-      }, this.named.filter((b) => b.role && b.inCampus && b.role !== 'library'));
+      }, this.named.filter((b) => b.role && b.inCampus && b.role !== 'library' && b.role !== 'senate'));
       this.roleProps = props.counts;
       this.gensets = props.gensets;
       this.posts.push(...props.posts);
@@ -777,11 +819,20 @@ export class OSMWorld {
       this.signage = { monuments: sig.monuments, posts: sig.posts, arms: sig.arms, spots: sig.spots };
     };
     const sot = this.named.find((b) => b.name === 'SCHOOL OF TECHNOLOGY');
-    if (sot) buildSchoolOfTech(ctx, sot.pts, sot.center, sot.height);
-    if (lib) {
-      this.library = buildLibrary(ctx, lib.pts, lib.height);
-      this.glowMats.push(...this.library.glowMats);
+    if (sot) {
+      const near = (p: V2, d: number) => Math.hypot(p[0] - sot.center[0], p[1] - sot.center[1]) < d;
+      this.landmarks.push(buildSchoolOfTech(ctx, sot.pts, this.fronts[String(sot.id)] ?? [0, -1], this.buildings.filter((b) => this.looks.get(String(b.id))?.ribs && near(b.center, 110)).map((b) => b.pts), this.parkingLots.find((l) => l.some((p) => near(p, 40))) ?? null));
     }
+    const lib = this.named.find((b) => b.role === 'library'), senate = this.named.find((b) => b.role === 'senate');
+    if (lib) this.landmarks.push(buildLibrary(ctx, lib.pts, lib.height));
+    if (senate) this.landmarks.push(buildSenate(ctx, senate.pts, senate.height));
+    this.glowMats.push(...this.landmarks.flatMap((l) => l.glowMats));
+    buildCourts(ctx, this.courts);
+    if (this.helipad) buildHelipad(ctx, this.helipad.at, this.helipad.up);
+  }
+
+  private markDisc(x: number, z: number, r: number, v: number) {
+    for (let dx = -r; dx <= r; dx += 1.5) for (let dz = -r; dz <= r; dz += 1.5) if (dx * dx + dz * dz <= r * r) this.grid.mark(x + dx, z + dz, v);
   }
 
 
@@ -838,7 +889,11 @@ export class OSMWorld {
       else if (roll < 0.3) { palms.push(tr(x, z, 0.8 + r() * 0.45)); trunk(x, z, 0.25); }
       else if (roll < 0.55) { for (let k = 0; k < 3; k++) { const sx = x + (r() - 0.5) * 5, sz = z + (r() - 0.5) * 5; if (this.grid.get(sx, sz) === 0) shrubs.push(tr(sx, sz, 0.8 + r() * 0.9)); } }
     }
-    for (const [x, z] of [...(this.library?.palms ?? []), ...(this.gate?.palms ?? [])]) { palms.push(tr(x, z, 1)); trunk(x, z, 0.25); }
+    for (const l of this.landmarks) {
+      for (const [x, z, yaw] of l.hedges) hedges.push(tr(x, z, 1, yaw));
+      for (const [x, z] of l.masts) { mast.push(tr(x, z, 1.15)); trunk(x, z, 0.25); }
+    }
+    for (const [x, z] of [...this.landmarks.flatMap((l) => l.palms), ...(this.gate?.palms ?? [])]) { palms.push(tr(x, z, 1)); trunk(x, z, 0.25); }
     for (const [x, z] of this.gate?.trees ?? []) { shade.push(tr(x, z, 1.1)); trunk(x, z, 0.35); }
 
     const P = this.profile, tree = { near: P.foliageNear, far: P.foliageFar, shadow: P.foliageShadow }, low = { near: P.groundCover, far: P.groundCover, shadow: 0 };
@@ -899,8 +954,7 @@ export class OSMWorld {
   /** the street lights near the camera, for whatever falls through them */
   get lampsNow() { return this.lampLights; }
   /** Light up lamps at night; real point lights follow the nearest lamps to the camera. */
-  updateLights(daylight: number, focus: THREE.Vector3, dt = 0, hour = 12) {
-    this.library?.update(hour);
+  updateLights(daylight: number, focus: THREE.Vector3, dt = 0) {
     this.foliage.update(dt, focus);
     this.ground.update(dt, focus); this.breeze.clock.value = (this.breeze.clock.value + dt * (0.75 + 1.5 * this.breeze.blow.value.z)) % 6283;
     this.buildingLOD?.update(dt, focus);
