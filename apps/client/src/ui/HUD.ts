@@ -21,7 +21,7 @@ export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
   { title: 'Driving', rows: [
     ['W  /  S', 'Accelerate, brake'], ['A  D', 'Steer'], ['Space', 'Handbrake: pull it and steer to slide the tail out, then steer the other way to catch it'],
     ['V', 'Change the camera: near, middle, far, bonnet, driver\'s seat, film'], ['Q  /  E', 'Look left, look right'], ['C', 'Look behind'], ['Mouse', 'Look around'],
-    ['H', 'Horn'], ['F', 'Get out; faster than 29 km/h you jump'],
+    ['H', 'Horn'], ['F', 'Get out; at speed you jump'],
     ['R', 'Radio: next station. Held: choose one. On its roof: turn the vehicle upright'], ['Mouse wheel', 'Radio: one station on or back'],
   ] },
   { title: 'Everywhere', rows: [
