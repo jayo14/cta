@@ -46,7 +46,7 @@ import { SettingsPanel } from '../ui/SettingsPanel';
 import { Humanoid, loadRig } from '../actors/Humanoid';
 import { Player } from '../actors/Player';
 import { Crew } from '../actors/Crew';
-import { NPC, LINES_BEG_NO, LINES_BEG_RICH, LINES_BEG_YES, LINES_FLEE, LINES_HAIL, LINES_HIT } from '../actors/NPC';
+import { NPC, LINES_BEG_NO, LINES_BUMP, LINES_BEG_RICH, LINES_BEG_YES, LINES_FLEE, LINES_HAIL, LINES_HIT } from '../actors/NPC';
 import { loadCars } from '../vehicles/CarModels';
 import { loadKeke } from '../vehicles/KekeModel';
 import { loadWreck } from '../vehicles/Wreck';
@@ -202,6 +202,8 @@ export class Game {
     this.player.onPunch = (o, d, m) => this.playerPunch(o, d, m);
     this.player.onUse = () => this.tryEnterVehicle();
     this.player.onSignature = () => this.audio.play('jump', 0.4, 0.8);
+    this.player.findFoe = () => this.foeAhead(); this.player.onBump = (who, speed) => this.bumped(who, speed);
+    this.player.onBody = (what, force) => { if (what === 'grab') this.audio.play('impact', 0.22, 1.9); else this.audio.play(what === 'jump' ? 'jump' : 'land', 0.25 + 0.5 * force, what === 'roll' ? 0.8 : 1.1 - 0.25 * force); };
     this.player.onShoot = () => this.playerShoot();
     this.scene.add(this.player.gun);
     this.fx = new ShotFX(this.scene);
@@ -1645,18 +1647,31 @@ export class Game {
     return true;
   }
 
+  /** Who the lead squares up to: whoever is nearest to the middle of the picture within a few steps, fighters first. */
+  private foeAhead(): NPC | null {
+    const p = this.player.position, f = this.cam.basis().forward; let best: NPC | null = null, s0 = 0.15;
+    for (const n of [...this.npcs, ...this.guards]) { if (!n.upright || !n.ready) continue; const d = n.body.feet.distanceTo(p); if (d > 7 || d < 0.05) continue; const s = ((n.body.feet.x - p.x) * f.x + (n.body.feet.z - p.z) * f.z) / d - d * 0.06 + (n.state === 'fight' || n.state === 'chase' ? 0.5 : 0); if (s > s0) { s0 = s; best = n; } }
+    return best;
+  }
+  /** The lead walked, or ran, into somebody. */
+  private bumped(who: CharacterBody, speed: number) {
+    const n = [...this.npcs, ...this.guards].find((x) => x.body === who); if (!n || !n.upright || n.bumpT > 0) return; const p = this.player, dir = n.position.sub(p.position).setY(0).normalize(); n.bumpT = 2.5;
+    if (speed > 5.4) { n.ragdoll(dir.clone().multiplyScalar(speed * 0.55), dir.clone().multiplyScalar(45).setY(12)); p.hurt(n.position, 0.6); this.audio.play('impact', 0.5, 1.1); if (n.security) this.crime('assault', n.position); }
+    else if (speed > 1.8) { n.stagger(dir, speed); this.audio.play('impact', 0.2, 1.7); } else return;
+    if (Math.random() < 0.6) { n.says(1.8); this.hud.subtitle(n.security ? 'Security' : 'Student', pick(LINES_BUMP), 2000); }
+  }
+
   private npcPunchPlayer(n: NPC) {
     const p = this.player;
-    if (!p.onFoot || p.dodging) return;
-    p.takeDamage(n.security ? 9 : 7);
-    this.audio.play('impact', 0.4, 1.4);
-    this.cam.shake = 0.15;
+    if (!p.onFoot) return; if (p.dodging) { p.counter = 0.9; return; } // slipped it: the answer hits harder
+    const front = Math.cos(Math.atan2(n.position.x - p.position.x, n.position.z - p.position.z) - p.humanoid.yaw) > 0.2, held = p.guarding && front && p.stamina > 0.05;
+    if (held) p.stamina = Math.max(0, p.stamina - 0.14); p.takeDamage((n.security ? 9 : 7) * (held ? 0.15 : 1));
+    this.audio.play('impact', held ? 0.22 : 0.4, held ? 1.8 : 1.4);
+    this.cam.shake = held ? 0.05 : 0.15; if (held) return;
     if (p.health <= 0) {
       const dir = p.position.sub(n.position).setY(0).normalize();
       p.ragdoll(dir.clone().multiplyScalar(2), dir.multiplyScalar(80).setY(30));
-    } else if (!p.humanoid.currentName.startsWith('Punch')) {
-      p.humanoid.play(Math.random() < 0.5 ? 'Hit_Chest' : 'Hit_Head', 0.05, { once: true, restart: true, speed: 1.4 });
-    }
+    } else p.hurt(n.position, 1);
   }
 
   private dropCash(n: NPC) {
