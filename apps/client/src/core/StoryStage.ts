@@ -63,6 +63,8 @@ export class StoryStage {
       return { x: best.x, z: best.z, r: 10, name: 'FIRST GATE', spot: { ...best, yaw: Math.atan2(road.x - best.x, road.z - best.z) }, road };
     }
     const b = find(ref); if (!b) return null;
+    const near = { x: b.center[0], z: b.center[1], name: b.name ?? ref, r: Math.sqrt(b.area) * 0.75 + 8 };
+    if (b.door) return { ...near, spot: b.door, road: kerb(b.door.x, b.door.z) };
     // in front of the wall that faces the road, wherever nothing is in the way
     const w = frontWall(b.pts, b.center, roads); let spot = { x: w.mid[0] + w.n[0] * 3, z: w.mid[1] + w.n[1] * 3 };
     search: for (let out = 2.4; out < 12; out += 1.2) for (const side of [0, 2.5, -2.5, 5, -5, 8, -8]) {
@@ -70,7 +72,7 @@ export class StoryStage {
       const x = w.mid[0] + w.n[0] * out + w.t[0] * side, z = w.mid[1] + w.n[1] * out + w.t[1] * side;
       if (open(x, z)) { spot = { x, z }; break search; }
     }
-    return { x: b.center[0], z: b.center[1], name: b.name ?? ref, r: Math.sqrt(b.area) * 0.75 + 8, spot: { ...spot, yaw: Math.atan2(w.n[0], w.n[1]) }, road: kerb(spot.x, spot.z) };
+    return { ...near, spot: { ...spot, yaw: Math.atan2(w.n[0], w.n[1]) }, road: kerb(spot.x, spot.z) };
   }
 
   // ---------------------------------------------------------------- people
