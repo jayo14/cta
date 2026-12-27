@@ -65,7 +65,7 @@ Small, quick, often funny. Each has at least two ways to respond, and some come 
 **Sitting down** is a real action. Sit anywhere for a minute and the lead thinks about whatever happened last. There are lines for good days as well.
 
 ## Campus calendar
-Matriculation, departmental week, cultural day (food from every region, and everybody's jollof is the best), the inter-college football cup, fellowship and mosque programmes that anyone may attend, a talent night in the Multipurpose Hall, exam-week silence, blood-donation day, sign-out. Social evenings happen in halls, common rooms, and the cafeteria, never in clubs.
+Matriculation, departmental week, cultural day (food from every region, and everybody's jollof is the best), the inter-college football cup, fellowship and mosque programmes that anyone may attend, a talent night in the 700-seat auditorium, exam-week silence, blood-donation day, sign-out. Social evenings happen in halls, common rooms, and the cafeteria, never in clubs.
 
 ## Phone
 Calls, texts, voice notes, room group chats ("B12 Parliament", "F07: No Cooker"), and **CampusGist**, an anonymous gossip page. Rumours about the player appear there, sometimes true and often exaggerated, and people greet you differently because of them. In Year 3 you can discover who runs it: the Librarian.

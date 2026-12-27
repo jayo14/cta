@@ -26,7 +26,7 @@ The complete blueprint for all four years is in [`story/`](story/README.md): cha
 ## Opening scenes
 Each new game opens at West Gate 1 and runs for about 85 seconds (`src/gameplay/Openings.ts`; Enter or Space skips it).
 
-**The night before the story**, the same for both leads: one month ago, 11:48 PM. A man in a suit carries a Ghana-must-go bag of school fees out of the gate and hands it to the Plug, the agent who sells "payments". "If dem check portal?" "Portal go say no record." A guard's torch finds them and the car gets away. The man is never named here and his face stays in shadow, so the player knows about the theft before the leads do, but not who did it. (He is Mr. Bello.)
+**The night before the story**, the same for both leads: one month ago, 11:48 PM. A man in a suit carries a Ghana-must-go bag of school fees out of the gate and hands it to the Plug, the agent who sells "payments". "What if they check the portal?" "The portal will say there is no record." A guard's torch finds them and the car gets away. The man is never named here and his face stays in shadow, so the player knows about the theft before the leads do, but not who did it. (He is Mr. Bello.)
 
 Then the first week of the session, late afternoon:
 - **Tobi:** his mother warns him off the okada boys. Security wants a fees receipt; the portal shows "no record" for him and two hundred others, and nobody has seen the money.
