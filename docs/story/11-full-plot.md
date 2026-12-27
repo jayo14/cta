@@ -68,7 +68,11 @@ He smiles for a long time. Later that week she sees a girl, **Muna**, come out o
 
 His errands are risky: count who paid for Cole's compulsory handouts, find the old contest forms, get one person to talk. In return he will have Dare's signed paper heard properly. **Unlike Cole, he keeps his word**, but he never says more than you need.
 
+**Friday, sit down.** Halima tells Favour it is a meeting. It is rice, on the floor of Dare's room. Favour says she can eat standing. For the first time she sits. She laughs, too loudly, and says the thing she has been carrying: before the contest Bright tried to tell her that Jide had carried the bag. *"I said, later. I was not busy. I was not listening."*
+
 **They win the contest.** The form has room for one founder. Cole tells Favour to put only her name, or Dare's paper goes to the panel tonight. She signs. Part of her is saving Dare. Part of her wanted it. She doesn't explain.
+
+**Let it slide.** After that Favour lets go of everything at once. She sleeps until nine, lets people pay later, and stops writing things down. It feels wonderful for three weeks. Then Femi asks for nine bags that were paid for in May. The order book is blank, and Bright has been sewing at night to cover it, without a word. She opens the book again. *"The list is for the work. The beach is for me. I mixed them up."*
 
 **Bright has failed out.** He was sewing their orders every night. Cole offers to "correct" his results if Bright sews for him. Bright packs his needles.
 
@@ -106,6 +110,22 @@ Chef. Who was there the night Dare told them about the paper. Who heard every pl
 **Then, for Chef:** let him sit alone, or eat one last plate with him.
 
 **The last scene.** A new session. The photocopier dies. A small fresher borrows a needle from the person behind them.
+
+---
+# How Favour changes
+Never in one step. She does not stop being Favour; she finds out what the strictness was for.
+
+| When | What we see | What it costs, or gives |
+|---|---|---|
+| 100 level | A list for everything, even eating. "I do not take food from strangers." | It works. The queue moves, the bags sell |
+| 200 level | "Tell me later. We are four minutes behind." | The first real price: Bright was telling her who had carried the bag, and she did not listen. The wire was cut |
+| 300 level, March and April | She eats by the door, then on the floor. Her first "it's" slips out | People tell her things now |
+| 300 level, May to June | Too far: blank pages, "It'll be fine." | Nine bags nobody can find, and Bright awake until three |
+| 300 level, June to August | She opens the book again, and keeps the beach | Too late for Bright, and she knows why: *"When you were strict I sewed until twelve. When you were not, I sewed until three."* |
+| 400 level | One line on the plan: "Get out alive." Then, frightened, she is certain again, and wrong about Bright | A real apology, with no hurry in it |
+| Convocation | She laughs at the girl who numbered a queue by nine o'clock | She is still the one who can do it |
+
+How it sounds: no short forms at all until that Friday, then one, then a few. Never everywhere: when she is afraid or angry they go again.
 
 ---
 # People, places and missions

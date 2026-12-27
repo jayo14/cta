@@ -21,11 +21,15 @@ export const GREETING_LINES: Record<Way, { them: string[]; Dare: string[]; Favou
   wave: { them: ['Hi, {n}!', 'Hello!', 'Hey, {n}. See you around.', 'Hi! I am late, sorry!'], Dare: ['Hey!', 'Hi there.'], Favour: ['Hello.', 'Hi. How are you?'] },
   respect: { them: ['Good {t}. How are your studies?', 'Good {t}. God bless you.', 'Good {t}, my dear.', '{T}. Well done.'], Dare: ['Good {t}, {s}.'], Favour: ['Good {t}, {s}.'] },
 };
+/** Favour from the third year on, once she has learnt to sit down. */
+const LOOSER: Partial<Record<Way, string[]>> = { hug: ['I\'ve missed you too. Come here.', 'I\'m well! Tired, but well.', 'It\'s good to see you. Sit with me later?', 'Slow down, I\'m not going anywhere.'], wave: ['Hey! I like that shirt.', 'Hi. Don\'t run, you\'ll make it.'] };
 export const partOfDay = (hour: number) => (hour >= 4 && hour < 12 ? 'morning' : hour < 16 && hour >= 12 ? 'afternoon' : 'evening');
 
 export interface GreetingHost {
   player: () => Player; npcs: () => NPC[]; gender: () => 'male' | 'female'; hour: () => number;
   sound: (s: GreetingSound, at: THREE.Vector3) => void; say: (who: string, text: string, ms: number) => void; later: (s: number, f: () => void) => void;
+  /** how far Favour has come (docs/story/11-full-plot.md) */
+  looser?: () => boolean;
 }
 interface One { g: Greeting | null; a: NPC | null; b: NPC; was: 'walk' | 'idle'; wasA: 'walk' | 'idle'; t: number; dur: number; way: Way }
 
@@ -58,7 +62,7 @@ export class Greetings {
     return true;
   }
   private talk(w: Way, n: NPC) {
-    const h = this.host, me = h.gender() === 'male' ? 'Dare' : 'Favour', t = partOfDay(h.hour()), fill = (s: string) => s.replace('{n}', me).replace('{t}', t).replace('{T}', `Good ${t}`).replace('{s}', n.female ? 'ma' : 'sir'), L = GREETING_LINES[w], mine = fill(pick(L[me])), theirs = fill(pick(L.them)), who = LABEL[n.role];
+    const h = this.host, me = h.gender() === 'male' ? 'Dare' : 'Favour', t = partOfDay(h.hour()), fill = (s: string) => s.replace('{n}', me).replace('{t}', t).replace('{T}', `Good ${t}`).replace('{s}', n.female ? 'ma' : 'sir'), L = GREETING_LINES[w], mine = fill(pick(me === 'Favour' && h.looser?.() && Math.random() < 0.7 ? LOOSER[w] ?? L[me] : L[me])), theirs = fill(pick(L.them)), who = LABEL[n.role];
     if (w === 'respect') { h.say(me, mine, 1600); h.later(1.5, () => { if (n.upright) { n.says(2); h.say(who, theirs, 2200); } }); } else { n.says(2); h.say(who, theirs, 2000); h.later(2.1, () => { if (h.player().onFoot) h.say(me, mine, 1800); }); }
   }
 

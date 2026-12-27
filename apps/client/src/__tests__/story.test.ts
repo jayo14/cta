@@ -99,10 +99,15 @@ function play(lead: Lead, how: How = {}) {
 }
 
 const ORDER = (lead: Lead) => ['clearance', 'first-gate', 'first-bag', 'the-note', lead === 'male' ? 'almost-even' : 'come-alone', 'man-by-the-library',
-  'seven-hundred-seats', 'you-owe-me', 'old-forms', 'one-name', 'three-corners', 'the-drawer', 'the-stitch', 'convocation'];
+  'seven-hundred-seats', 'you-owe-me', 'old-forms', 'sit-down', 'one-name', 'let-it-slide', 'three-corners', 'the-drawer', 'the-stitch', 'convocation'];
 const LEADS = ['male', 'female'] as const;
 
 describe('the story', () => {
+  it('Favour loosens little by little: never a contraction before 300 level, a few after it, and never all at once', () => {
+    const said = (lead: Lead) => story(lead).map((m) => { const own: string[] = []; for (const s of m.steps) { const add = (l: unknown) => { for (const x of (l as [string | null, string][] | undefined) ?? []) if (x[0] === 'Favour') own.push(x[1]); }; add((s as { lines?: unknown }).lines); for (const o of (s as { options?: { lines?: unknown }[] }).options ?? []) add(o.lines); } return { id: m.id, short: own.filter((t) => /'(s|m|re|ll|ve|t|d)\b/.test(t)).length, all: own.length }; });
+    for (const lead of LEADS) { const l = said(lead), at = (id: string) => l.findIndex((x) => x.id === id), first = l.findIndex((x) => x.short); expect(first).toBe(at('sit-down')); expect(l[first].short).toBe(1);
+      expect(l[at('let-it-slide')].short).toBeGreaterThan(1); for (const x of l.filter((y) => y.all > 3)) expect(x.short / x.all, x.id).toBeLessThan(0.75); expect(l.slice(at('three-corners')).some((x) => x.short)).toBe(true); }
+  });
   for (const lead of LEADS) for (const pick of [0, 1, 2]) it(`can be played start to finish by the ${lead} lead, always taking option ${pick + 1}`, () => {
     const { w, s, seen } = play(lead, { pick });
     expect(s.finished).toBe(true);
@@ -241,8 +246,8 @@ describe('the story', () => {
   it('goes through five years in order, on days that fit what is said', () => {
     for (const lead of LEADS) {
       const { w } = play(lead);
-      expect(w.dates).toEqual(['Monday 2 November 2026', 'Monday 15 February 2027', 'Monday 6 December 2027', 'Friday 12 May 2028', 'Monday 26 March 2029', 'Friday 11 May 2029',
-        'Monday 6 August 2029', 'Friday 26 April 2030', 'Monday 29 April 2030', 'Thursday 30 January 2031', 'Monday 20 October 2031']);
+      expect(w.dates).toEqual(['Monday 2 November 2026', 'Monday 15 February 2027', 'Monday 6 December 2027', 'Friday 12 May 2028', 'Monday 26 March 2029', 'Friday 13 April 2029', 'Friday 11 May 2029',
+        'Monday 11 June 2029', 'Monday 6 August 2029', 'Friday 26 April 2030', 'Monday 29 April 2030', 'Thursday 30 January 2031', 'Monday 20 October 2031']);
       expect(w.school.held(w.day, w.hour) - w.school.total).toBeLessThan(40); // five years, but nobody is marked absent for the parts that were skipped
     }
   });
@@ -256,7 +261,7 @@ describe('the story', () => {
 
   it('counts the level up as the chapters pass', () => {
     const ids = ORDER('male');
-    expect([0, 4, 7, 11].map((n) => levelOf(ids.slice(0, n)))).toEqual([100, 200, 300, 400]);
+    expect([0, 4, 7, 13].map((n) => levelOf(ids.slice(0, n)))).toEqual([100, 200, 300, 400]);
   });
 
   it('only sends people to classes that exist', () => { for (const g of LEADS) expect(TIMETABLE[g].length).toBe(10); });
