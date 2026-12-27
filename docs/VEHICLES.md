@@ -55,6 +55,40 @@ damaged), and light up with the headlamps. The clock on the dashboard shows the 
   displays), `vehicles/Steering.ts` (wheels and hands).
 - The rear-view mirrors show a plain sky colour, not a true reflection.
 
+## Damage
+
+Built after looking at how the GTA games do it: the older ones swap parts and use the engine's smoke as the gauge (white, then
+grey, then black, then fire); GTA IV bends any panel by the force and direction of the blow; GTA V adds parts that fall off.
+
+| Health | What you see |
+|---|---|
+| 1000 to 651 | dents, cracks, missing lamps and mirrors only |
+| 650 to 391 | light smoke from the engine |
+| 390 to 250 | dark smoke |
+| below 250 | fire, and a warning to get out; it explodes 2.2 to 3 seconds later |
+| 0 | the burnt wreck |
+
+- **Dents** follow the crash: where it hit, which way and how fast the vehicle's speed changed. Files: `vehicles/Damage.ts`.
+- **What breaks:** the four lamps, both mirrors and every window (cracked first, then gone). A broken lamp gives no light, the mirror and
+  the glass fall on the road.
+- **What does it:** crashes, a fist (a little), a club, bullets (three times as much near the engine), and another vehicle blowing up
+  within 9 m. Attacking a vehicle in front of people is a crime; blowing one up is a big one.
+- **Fire and explosion:** the driver, riders and passers-by run. Vehicles close by catch fire in turn. If you stay inside you faint and wake
+  up at the Health Centre. File: `core/Havoc.ts`; smoke and flames in `render/Fumes.ts`, flying pieces in `render/Debris.ts`,
+  burnt ground in `render/Scorches.ts`, sounds (made in code) in `core/Noises.ts`.
+- **The wreck** is one burnt shell for every vehicle, stretched and turned a little each time, so nobody can tell what it was. It burns out
+  in about half a minute and is towed away once nobody is looking. To use it anywhere else: `loadWreck()` once, then
+  `makeWreck(half)` from `vehicles/Wreck.ts`. The model is built by `.claude/skills/luigi/wreck/build.py`.
+- **Cars in car parks** are scenery until you drive, hit or shoot them, or something explodes nearby. Then a real one takes their place.
+
+My own numbers, not measured: how deep metal goes in, how much a crash costs, the blast's reach and strength.
+
+## Drivers and people on foot
+
+Vehicles are solid to people. A slow one leans on them and they step aside; one that really drives into them throws them. Drivers see
+people ahead along the bend they are taking, stop short, sound the horn, and creep on after a long wait. They back away from walls and go
+round a wreck. File: `vehicles/Traffic.ts`; tests in `src/__tests__/onfoot.test.ts`.
+
 ## How it works
 
 - **Engine and gears.** Each engine has a torque curve. The box picks a gear by speed and pedal, drops a gear when you floor it, and
@@ -87,10 +121,11 @@ the published power and torque points.
 ## Checked by
 
 `src/__tests__/drive.test.ts` drives every vehicle and fails if power, top speed, sprint, stopping distance, drifting, recovery or
-staying upright move away from the figures above.
+staying upright move away from the figures above. `damage.test.ts`, `havoc.test.ts` and `onfoot.test.ts` do the same for damage, fire and people.
 
 ## Sources
 
+- Damage: [Grand Theft Wiki](https://www.grandtheftwiki.com/Vehicle_Damage), [GTA Wiki](https://gta.fandom.com/wiki/Vehicle_Damage), [open.mp on San Andreas' health and smoke levels](https://open.mp/docs/scripting/resources/vehiclehealth), [fire and explosion guide](https://particlefx.studio/guides/fire-spritesheet), [explosion sound from noise](https://audiodev.blog/explosions/), [a burnt car photographed](https://www.thedrive.com/news/heres-whats-left-of-the-only-ford-ghia-probe-i-concept-after-its-trailer-fire)
 - Camry: [Cars.com](https://www.cars.com/research/toyota-camry-2002/specs/102924/), [auto-data](https://auto-data.net/en/toyota-camry-v-xv30-2.4-16v-152hp-automatic-28636), [gear ratios](https://en.wikipedia.org/wiki/Toyota_U_transmission), [MotorWeek test](https://motorweek.org/road_tests/2002_toyota_camry_program_2104), [Auto123](https://auto123.com/en/new-cars/technical-specs/toyota/camry/2002/base/le)
 - Highlander 2004-07: [Motor Matchup 2004](https://www.motormatchup.com/catalog/Toyota/Highlander/2004/V6-FWD), [Motor Matchup 2007](https://www.motormatchup.com/catalog/Toyota/Highlander/2007/V6-4DR-AWD), [Auto123 2005 test](https://www.auto123.com/en/news/2005-toyota-highlander-test-drive/53772/?page=2), [Auto123 2002 test](https://www.auto123.com/en/news/2002-toyota-highlander-road-test/43211/?page=2)
 - Highlander 2008-10: [Car and Driver test, copied on a forum](https://www.cheersandgears.com/forums/topic/19184-cd-2008-highlander-review), [Cars.com](https://www.cars.com/reviews/our-view-2008-toyota-highlander-1420689264613)
