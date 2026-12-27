@@ -12,7 +12,7 @@ import type { Physics } from '../physics/Physics';
 import type { RoadGraph } from '../world/RoadGraph';
 import { clamp, damp, pick, rand, wrapAngle } from '../core/math';
 
-export type NPCState = 'walk' | 'idle' | 'flee' | 'fight' | 'chase' | 'hit' | 'ragdoll' | 'getup' | 'greet' | 'down' | 'gone';
+export type NPCState = 'walk' | 'idle' | 'flee' | 'fight' | 'chase' | 'hit' | 'ragdoll' | 'getup' | 'greet' | 'held' | 'down' | 'gone';
 
 
 export const LINES_BEG_YES = ['Here, take ₦{n}.', 'I can spare ₦{n}. That is all I have.', '₦{n}. You owe me, and I will remember.', 'Take ₦{n}. Eat something.'];
@@ -93,6 +93,8 @@ export class NPC {
   get sheltering() { return this.wet && !!this.caught.has; }
   /** Stands still for a moment. */
   waits(t: number) { this.state = 'idle'; this.timer = t; }
+  /** Somebody who is there already, at a wheel or on a bench, becomes one of the people on foot. */
+  takeOver(h: Humanoid, role: Role) { this.humanoid.dispose(); this.humanoid = h; this.role = role; this.ready = true; if (h.person?.dressed.spec.wear.some((w) => w.id.startsWith('raincoat'))) { this.caught.has = null; this.coat = true; } }
   /** friends they walk with */
   crew: Crew | null = null;
   /** day, hour and place that people dress for (the game keeps it up to date) */
@@ -150,7 +152,7 @@ export class NPC {
   update(dt: number, roads: RoadGraph, playerPos: THREE.Vector3, playerOnFoot: boolean) {
     if (!this.ready) return;
     const h = this.humanoid;
-    if (this.state === 'gone') return;
+    if (this.state === 'gone' || this.state === 'held') return; // held: something else moves them (getting out of a vehicle)
     if (this.state === 'ragdoll' || this.state === 'down') {
       h.update(dt);
       this.timer += dt;
@@ -342,7 +344,7 @@ export class NPC {
 
   private getUp() {
     const p = this.humanoid.recover(); this.body.setEnabled(true); this.body.teleport(new THREE.Vector3(p.x, 0.1, p.z)); this.humanoid.root.position.copy(this.body.feet); this.humanoid.grounded = false; this.vel.set(0, 0, 0);
-    this.health = Math.max(this.health, 40); this.after = this.brave ? 'fight' : 'flee'; this.threat.copy(this.body.feet).add(new THREE.Vector3(1, 0, 0)); this.state = 'getup'; this.timer = (this.humanoid.clip('Get_Up')?.duration ?? 1.2) / 1.15;
+    this.health = Math.max(this.health, 40); this.after = this.brave ? 'fight' : 'flee'; this.threat.copy(this.body.feet).add(new THREE.Vector3(1, 0, 0)); this.state = 'getup'; this.timer = (this.humanoid.clip('Get_Up')?.duration ?? 1.2) / 1.15; this.humanoid.update(0);
   }
   /** Knocked off their stride, not off their feet. */
   stagger(dir: THREE.Vector3, hard: number) {

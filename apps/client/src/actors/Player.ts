@@ -149,6 +149,10 @@ export class Player {
   /** what the body is busy with, if anything */
   get busy() { return this.act?.name ?? (this.sig ? 'strike' : null); }
 
+  /** Somewhere the lead goes on their own feet (a car door): any key of movement calls it off. */
+  errand: { to: () => { at: THREE.Vector3; yaw: number; left: number }; arrive: () => void; cancel: () => void; t: number } | null = null;
+  /** last touches to the pose, after the clips */
+  posed: ((dt: number) => void) | null = null;
   /** One step of life on foot. */
   update(dt: number, input: Input, cam: FollowCamera) {
     const h = this.humanoid, st = this.stride;
@@ -156,7 +160,8 @@ export class Player {
     this.pistol.update(dt);
     if (this.scripted) { this.act = null; h.grounded = false; h.update(dt); this.showPhone(); return; }
     if (this.state !== 'foot') { this.sig = null; this.act = null; this.foe = null; this.guarding = false; this.phone.visible = false; }
-    if (this.state === 'driving') { h.grounded = false; h.update(dt); return; }
+    if (this.state !== 'foot') this.errand = null;
+    if (this.state === 'driving') { h.grounded = false; h.update(dt); this.posed?.(dt); return; }
     if (this.state === 'ragdoll' || this.state === 'down') {
       h.update(dt);
       this.ragdollTimer += dt;
@@ -165,7 +170,8 @@ export class Player {
     }
     if (Math.abs(wrapAngle(h.yaw - st.yaw)) > 0.001) st.stop(h.yaw); // somebody turned the lead from outside
 
-    const { forward, right } = cam.basis(), mx = input.axis('KeyA', 'KeyD'), mz = input.axis('KeyS', 'KeyW'), wish = new THREE.Vector3().addScaledVector(forward, mz).addScaledVector(right, mx), moving = wish.lengthSq() > 0.01; if (moving) wish.normalize();
+    const { forward, right } = cam.basis(), mx = input.axis('KeyA', 'KeyD'), mz = input.axis('KeyS', 'KeyW'), wish = new THREE.Vector3().addScaledVector(forward, mz).addScaledVector(right, mx); let moving = wish.lengthSq() > 0.01; if (moving) wish.normalize();
+    let going = 0, facing: number | undefined; if (this.errand) { const e = this.errand; e.t += dt; if ((moving && e.t > 0.3) || e.t > 7 || input.wasPressed('Space')) { this.errand = null; e.cancel(); } else { const { at, yaw, left } = e.to(); wish.set(at.x - this.body.feet.x, 0, at.z - this.body.feet.z); const d = wish.length(); if (left < 0.12 || (left < 0.45 && this.stride.speed < 0.25 && e.t > 0.5)) { this.errand = null; this.stride.stop(this.stride.yaw); e.arrive(); if (this.act) { this.perform(dt, cam); return; } wish.set(0, 0, 0); moving = false; } else { wish.divideScalar(d || 1); moving = true; going = clamp(left * 3.2, 0.7, left > 2.6 ? 4 : 2.4); if (left < 0.5) facing = yaw; } } }
     { // the head goes where the camera looks, as far as a neck allows, or to whoever the lead is dealing with
       const p = this.body.feet; h.gaze.to = this.foe ? (this.ahead_ ??= new THREE.Vector3()).copy(this.foe.position).setY(this.foe.position.y + 1.5) : this.facing ?? (this.aiming ? null : (this.ahead_ ??= new THREE.Vector3()).set(p.x + forward.x * 9, p.y + 1.55 + Math.sin(cam.pitch + 0.1) * 5, p.z + forward.z * 9)); }
     if (this.sig) { this.signature(dt, cam); return; }
@@ -190,8 +196,8 @@ export class Player {
     // ---- how fast, and which way
     const run = input.isDown('ShiftLeft') && moving && this.stamina > 0.05 && !this.walkToggle, sprinting = run && !this.crouched && !this.aiming && !this.foe && !this.guarding;
     this.stamina = clamp(this.stamina + (sprinting ? -0.12 * (1 + 0.6 * this.heat) : 0.18 * (1 - 0.4 * this.heat)) * dt, 0, 1);
-    let speed = this.crouched ? (run ? PACE.sneak : PACE.crouch) : this.walkToggle ? PACE.walk : sprinting ? PACE.sprint : PACE.jog; if (this.aiming || this.guarding) speed = Math.min(speed, 1.6); else if (this.foe) speed = run ? 3.2 : 2;
-    const at = this.foe?.position, face = this.aiming ? Math.atan2(forward.x, forward.z) : at ? Math.atan2(at.x - this.body.feet.x, at.z - this.body.feet.z) : undefined;
+    let speed = this.crouched ? (run ? PACE.sneak : PACE.crouch) : this.walkToggle ? PACE.walk : sprinting ? PACE.sprint : PACE.jog; if (going) speed = going; if (this.aiming || this.guarding) speed = Math.min(speed, 1.6); else if (this.foe) speed = run ? 3.2 : 2;
+    const at = this.foe?.position, face = this.aiming ? Math.atan2(forward.x, forward.z) : at ? Math.atan2(at.x - this.body.feet.x, at.z - this.body.feet.z) : facing;
     st.update(dt, { x: wish.x, z: wish.z, speed, face, grounded: ground });
     if (!moving && face === undefined && this.facing && ground) { const turn = wrapAngle(Math.atan2(this.facing.x - this.body.feet.x, this.facing.z - this.body.feet.z) - st.yaw); st.stop(st.yaw + turn * damp(5, dt)); } // turn to whoever you are talking with
     h.yaw = st.yaw;
@@ -253,7 +259,7 @@ export class Player {
     if (!on) { this.stillT = 0; if (this.airT > 0.12 && !(/^Jump_(Start|Run)/.test(h.currentName) && h.progress < 0.85)) h.play('Jump_Loop', 0.25); return; }
     h.gait.set.idle = this.foe ? 'Fight_Idle' : 'Idle_Loop';
     if (v < 0.12 && !this.foe && !this.aiming && !this.crouched) { this.idle(dt); return; } this.stillT = 0;
-    h.move({ ahead: st.ahead, left: st.left, crouch: this.low, strafe: this.aiming || !!this.foe }, /^Jump/.test(h.currentName) ? 0.12 : 0.2);
+    h.move({ ahead: st.ahead, left: st.left, crouch: this.low, strafe: this.aiming || !!this.foe || !!this.errand }, /^Jump/.test(h.currentName) ? 0.12 : 0.2);
   }
   private groundAt = (x: number, y: number, z: number) => { const g = this.physics.touch({ x, y: y + 0.55, z }, { x: 0, y: -1, z: 0 }, 1.1, GROUND); return g ? { y: y + 0.55 - g.toi, n: new THREE.Vector3(g.normal.x, g.normal.y, g.normal.z) } : null; };
 
@@ -266,7 +272,7 @@ export class Player {
     else { const [f, l] = a.drive?.(a.t) ?? [0, 0], s = Math.sin(st.yaw), c = Math.cos(st.yaw); st.vel.lerp(new THREE.Vector3(s * f + c * l, 0, c * f - s * l), dt ? damp(24, dt) : 0); if (dt) { this.body.move(st.vel.x, st.vel.z, dt); this.settle(dt); if (this.act !== a || this.state !== 'foot') return; } }
     if (a.blow && a.t >= a.hitAt!) { const b = a.blow; a.blow = undefined; const dir = new THREE.Vector3(Math.sin(st.yaw), 0, Math.cos(st.yaw)); if (this.onPunch?.(this.body.feet.clone().add(new THREE.Vector3(0, 1.3, 0)), dir, b)) cam.shake = Math.max(cam.shake, 0.045 * b.force); }
     h.yaw = st.yaw; h.grounded = true; h.planted = a.planted ?? 1; h.stance.ground = a.planted === 0 ? null : this.groundAt; h.stance.pitch = h.stance.roll = 0;
-    h.update(dt); this.showPhone(); this.syncWeapons(); this.placeGun(cam); if (a.t >= a.dur) this.finish();
+    h.update(dt); this.posed?.(dt); this.showPhone(); this.syncWeapons(); this.placeGun(cam); if (a.t >= a.dur) this.finish();
   }
 
   /** A blow. Quick ones follow each other in threes; a heavy one takes longer and hits harder. The lead steps in to whoever is within a stride. */
@@ -290,8 +296,8 @@ export class Player {
     this.begin({ name: 'dodge', dur: 0.54, free: 0.4, safe: 0.36, planted: 0, drive: (t) => (t < 0.3 ? [f * v, l * v] : [0, 0]) });
   }
   /** Head over heels: out of a long fall, or low out of a sprint. */
-  private roll() {
-    const v = Math.max(4.2, Math.min(6.2, this.stride.speed)); this.humanoid.play('Roll', 0.06, { once: true, restart: true, speed: 1.55 }); this.body.crouch(true); this.onBody?.('roll', 0.6); const dur = this.humanoid.current ? this.humanoid.current.getClip().duration / 1.55 : 0.7;
+  private roll(v = Math.max(4.2, Math.min(6.2, this.stride.speed))) {
+    this.humanoid.play('Roll', 0.06, { once: true, restart: true, speed: 1.55 }); this.body.crouch(true); this.onBody?.('roll', 0.6); const dur = this.humanoid.current ? this.humanoid.current.getClip().duration / 1.55 : 0.7;
     this.begin({ name: 'roll', dur, free: dur * 0.8, planted: 0, safe: dur * 0.6, drive: (t) => [v * (1 - 0.45 * (t / dur)), 0], end: () => { if (!this.crouched) this.crouched = !this.body.crouch(false); } });
   }
   /** Over a wall with a hand on it, across a bonnet, or up onto something. */
@@ -317,7 +323,7 @@ export class Player {
   /** Something the game started may be stopped by the game. */
   stop(name: string) { if (this.act?.name === name) this.finish(); }
   /** Lets the game run something the whole body does (a greeting, a door). */
-  play(a: { dur: number; free?: number; clip?: ClipName; rate?: number; planted?: number; path?: Act['path']; each?: Act['each']; end?: () => void }) { if (a.clip) this.humanoid.play(a.clip, 0.15, { once: true, restart: true, speed: a.rate ?? 1 }); this.begin({ name: 'greet', free: 99, ...a }); }
+  play(a: { name?: Act['name']; dur: number; free?: number; clip?: ClipName; rate?: number; planted?: number; path?: Act['path']; each?: Act['each']; end?: () => void }) { if (a.clip) this.humanoid.play(a.clip, 0.15, { once: true, restart: true, speed: a.rate ?? 1 }); this.begin({ name: 'greet', free: 99, ...a }); }
 
   /** Standing about: every so often the lead does something of their own (not with a weapon in hand). */
   private idle(dt: number) {
@@ -420,6 +426,15 @@ export class Player {
     v.sit(h, -1, 0.2);
   }
 
+  /** On the way in or out: the figure belongs to the vehicle, and nobody drives it. */
+  boards(v: Vehicle) { this.vehicle = v; this.state = 'driving'; this.act = null; this.errand = null; this.body.setEnabled(false); if (this.crouched) { this.crouched = false; this.body.crouch(false); } this.low = 0; this.stride.stop(); this.setAim(false); }
+  /** Out of it and standing: at a place in the world, facing `yaw`. */
+  alights(at: THREE.Vector3, yaw: number, scene: THREE.Scene, speed?: THREE.Vector3) {
+    const h = this.humanoid; h.unseat(); scene.add(h.root); this.vehicle = null; this.leaning = false; this.state = 'foot'; this.act = null; this.body.setEnabled(true); this.body.teleport(at); h.root.position.copy(at); h.root.rotation.set(0, yaw, 0); h.yaw = yaw; this.stride.stop(yaw); this.top = this.viewY = at.y; this.wasGrounded = true; if (speed) this.stride.carry(speed.x, speed.z);
+  }
+  /** Out of a moving vehicle in a roll. */
+  dive(speed: THREE.Vector3) { this.stride.stop(Math.atan2(speed.x, speed.z)); this.humanoid.yaw = this.stride.yaw; this.stride.carry(speed.x, speed.z); this.roll(Math.min(9, speed.length())); }
+
   exitVehicle(scene: THREE.Scene) {
     const v = this.vehicle; if (!v) return;
     const speed = Math.abs(v.speed);
@@ -458,7 +473,7 @@ export class Player {
     const h = this.humanoid, p = h.recover(), floor = this.physics.touch({ x: p.x, y: p.y + 0.5, z: p.z }, { x: 0, y: -1, z: 0 }, 4, GROUND), y = floor ? p.y + 0.5 - floor.toi : 0;
     this.body.setEnabled(true); this.body.teleport(new THREE.Vector3(p.x, y + 0.02, p.z)); this.top = this.viewY = y; this.wasGrounded = true;
     h.root.position.copy(this.body.feet); this.state = 'foot'; this.stride.stop(h.yaw); const dur = (h.clip('Get_Up')?.duration ?? 1.5) / 1.15;
-    this.begin({ name: 'getup', dur, free: dur * 0.82, planted: 0, end: () => h.move({ ahead: 0, left: 0 }, 0.25) });
+    this.begin({ name: 'getup', dur, free: dur * 0.82, planted: 0, end: () => h.move({ ahead: 0, left: 0 }, 0.25) }); h.grounded = false; h.update(0);
   }
 
   respawn(at: THREE.Vector3, scene: THREE.Scene) {
