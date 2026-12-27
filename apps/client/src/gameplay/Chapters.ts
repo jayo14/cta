@@ -8,7 +8,7 @@ import type { Mission, Option, Step } from './Story';
  */
 export const NAMES: Record<Lead, string> = { male: 'Dare Adeyemi', female: 'Favour Okafor' };
 
-const SENATE = 'SENATE BUILDING', ADMIN = 'BURSARY & ADMIN', LT = 'LECTURE THEATRE', HALL = 'MULTIPURPOSE HALL';
+const SENATE = 'SENATE BUILDING', ADMIN = 'BURSARY & ADMIN', LT = 'LECTURE THEATRE', HALL = '700-SEAT AUDITORIUM';
 const ENG = 'COLLEGE OF ENGINEERING & TECHNOLOGY', CAF = 'cafeteria', LIB = 'library';
 
 /** Who appears on campus: body (a path, or a model among the students), height and shirt (null: as the model comes). */
@@ -262,7 +262,7 @@ export function story(lead: Lead): Mission[] {
     steps: [
       { do: 'date', on: '2028-05-12', hour: 9 }, // Students' Union Week
       { do: 'call', who: L('Favour', 'Bright'), initials: L('FA', 'BR'), after: 10, lines: m
-        ? [['Favour', 'The contest is today. Multipurpose Hall. Wear something with buttons.']]
+        ? [['Favour', 'The contest is today. The 700-seat auditorium. Wear something with buttons.']]
         : [['Bright', 'I have packed the bag. Jide helped me carry it to the hall.']] },
       { do: 'title' },
       { do: 'go', at: HALL, text: 'Get to the <b>{place}</b>.' },
