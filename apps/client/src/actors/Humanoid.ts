@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { enableSkinnedCulling, mergeSkinned } from '../render/Batching';
 import { loadGLTF, cloneScene, normalizeHeight } from '../core/Assets';
-import { clipsFor, leadClips, type ClipName, type Pace } from '../anim/AnimLibrary';
-import type { MoveSet } from '../anim/MoveSets';
+import { clipsFor, crowdClips, leadClips, type ClipName, type Pace } from '../anim/AnimLibrary';
+import { CROWD, type MoveSet } from '../anim/MoveSets';
 import { mapSkeleton, type SlotMap } from '../anim/Retarget';
 import { holdPose, measureBuild, type Build } from './Seating';
 import { solveLimb } from '../anim/Restyle';
@@ -13,6 +13,9 @@ import { loadBag, putOn, type Worn } from './Bags';
 import { inTote, loadLaptop } from './Laptops';
 import { Dye } from './Dye';
 import { Ragdoll } from './Ragdoll';
+import { dress, PersonMesh } from '../people/People';
+import type { Spec } from '../people/Spec';
+import type { Sex } from '../people/Library';
 import type { Physics } from '../physics/Physics';
 
 interface Template { scene: THREE.Object3D; clips: THREE.AnimationClip[]; height: number; map: SlotMap; pace?: Pace }
@@ -44,6 +47,18 @@ export function loadTemplate(url: string, height = 1.75, moves?: MoveSet): Promi
     })();
     templates.set(key, p);
   }
+  return p;
+}
+
+const rigs = new Map<string, Promise<Template | null>>();
+/** The skeleton everybody of one sex shares, with its clips. `height` is how tall it stands unscaled. */
+export function loadRig(sex: Sex, moves?: MoveSet): Promise<Template | null> {
+  const key = `${sex}|${moves?.id ?? ''}`; let p = rigs.get(key);
+  if (!p) rigs.set(key, (p = (async () => {
+    const gltf = await loadGLTF(`/assets/people/rig_${sex}.glb`); if (!gltf) return null; const scene = gltf.scene, map = mapSkeleton(scene, gltf);
+    const { clips, pace } = moves ? await leadClips(scene, gltf, map, moves) : { clips: await crowdClips(scene, gltf, map, CROWD[sex]), pace: undefined };
+    return { scene, clips: [...clips, ...splitBody(clips, map)], height: sex === 'male' ? 1.76 : 1.66, map, pace };
+  })()));
   return p;
 }
 
@@ -125,6 +140,24 @@ export class Humanoid {
     this.root.add(this.model);
     if (moves) this.dye = Dye.of(this.model, height);
     if (merge) mergeSkinned(this.model);
+    this.rigUp(t, height);
+    return true;
+  }
+
+  person: PersonMesh | null = null;
+  /** Become somebody made from parts: body, face, hair and clothes (src/people). */
+  async dress(spec: Spec, moves?: MoveSet) {
+    const [t, d] = await Promise.all([loadRig(spec.sex, moves), dress(spec)]); if (!t || !d) return false;
+    const lift = d.pieces.reduce((h, p) => Math.max(h, p.item.lift ?? 0), 0), k = spec.height / t.height; this.pace = t.pace; this.body = `${spec.sex}|${moves?.id ?? ''}|${spec.wear.map((w) => w.id).join()}`;
+    this.model = cloneScene(t.scene); this.model.scale.setScalar(k); this.model.position.y = lift * k; this.root.add(this.model);
+    const hands = this.model.getObjectByName('hands') as THREE.SkinnedMesh; this.rigUp(t, spec.height + lift * k);
+    this.person = new PersonMesh(d, hands.skeleton.bones, hands.skeleton.boneInverses); hands.parent!.add(this.person); hands.removeFromParent(); enableSkinnedCulling(this.model, spec.height);
+    return true;
+  }
+  /** Other clothes on the same person. */
+  async redress(spec: Spec) { const d = await dress(spec); if (!d || !this.person) return false; this.person.redress(d); this.body = `${spec.sex}||${spec.wear.map((w) => w.id).join()}`; const k = this.model.scale.x; this.model.position.y = d.pieces.reduce((h, p) => Math.max(h, p.item.lift ?? 0), 0) * k; return true; }
+
+  private rigUp(t: Template, height: number) {
     enableSkinnedCulling(this.model, height);
     // map the clone through the template's slots (it was mapped with the original glTF bone names, which three sanitises)
     const byName = new Map<string, THREE.Bone>();
@@ -142,7 +175,6 @@ export class Humanoid {
     if (front && back && thighL && shinL && thighR && shinR) this.skirt = [front, back, [[thighL, shinL], [thighR, shinR]]];
     this.play('Idle_Loop', 0);
     this.ready = true;
-    return true;
   }
 
   private dye: Dye | null = null;
@@ -342,7 +374,7 @@ export class Humanoid {
   dispose() {
     if (this.ragdoll?.active) this.ragdoll.dispose();
     this.root.removeFromParent();
-    this.mixer?.stopAllAction();
+    this.mixer?.stopAllAction(); this.person?.gone(); this.person = null;
   }
 }
 

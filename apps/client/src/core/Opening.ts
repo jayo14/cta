@@ -6,6 +6,7 @@ import type { FollowCamera } from '../render/FollowCamera';
 import type { Environment } from '../render/Environment';
 import type { Physics } from '../physics/Physics';
 import type { Audio } from './Audio';
+import { LOOKS } from '../people/Cast';
 import { OPENINGS, PEOPLE, sceneAt, type P3, type Scene, type Who } from '../gameplay/Openings';
 
 /** What a scene needs from the game. `gate` is the gate's root (its +z points into the campus); `mirror` is -1 when its local x runs right to left. */
@@ -32,7 +33,7 @@ export class Opening {
     const used = new Set(this.script.shots.flatMap((x) => Object.keys(x.cast ?? {})) as Who[]);
     for (const who of used) {
       const o = PEOPLE[who], h = new Humanoid(s.physics); h.root.visible = false; this.people.set(who, h);
-      void h.init(`/assets/characters/npc/${o.model}.glb`, o.height, o.shirt === null ? undefined : new THREE.Color(o.shirt), new THREE.Color(0x4a2c1a)).then((ok) => { if (ok && this.alive) s.scene.add(h.root); else h.dispose(); });
+      void h.dress({ ...LOOKS[who], height: o.height }).then((ok) => { if (ok && this.alive) s.scene.add(h.root); else h.dispose(); });
     }
     s.player.scripted = true;
     this.el.id = 'scene';

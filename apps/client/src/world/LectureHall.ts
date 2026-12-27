@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Humanoid } from '../actors/Humanoid';
-import { skinTone } from '../actors/NPC';
+import { ease } from '../actors/NPC';
+import { cast } from '../people/Looks';
 import type { Physics } from '../physics/Physics';
 import { mergeByMaterial } from '../render/Batching';
 
@@ -13,8 +14,6 @@ export const SEAT = { row: 2, x: -1.75, neighbour: -0.95 };
 /** Bench seat height, and how far below it a sitting figure's origin goes. */
 const BENCH = 0.46;
 
-const FEMALE = ['woman_Casual', 'woman_Punk', 'woman_Adventurer'], MALE = ['man_Casual', 'man_Casual2', 'man_Punk'];
-const SHIRTS = [0x2a9d8f, 0xe76f51, 0x3d5a80, 0xd9a420, 0x8d2b2b, 0xf1efe8, 0x4a3b6b, 0x2f6b3a, 0x1f7fa8, 0xc05c7e];
 /** row, x of everyone else in the class; the first is the neighbour */
 const CLASS: [number, number][] = [[2, -0.95], [0, -4.6], [0, -2.2], [0, 2.1], [0, 4.3], [1, -3.6], [1, -1.3], [1, 1.6], [1, 3.4], [2, -4.4], [2, 2.6], [3, -2.9], [3, 1.4], [3, 4.6]];
 
@@ -96,8 +95,8 @@ export class LectureHall {
     g.add(new THREE.HemisphereLight(0xfff4e0, 0xb8a588, 0.62));
 
     await Promise.all(CLASS.map(async ([r, x], i) => {
-      const f = i % 2 === 0, h = new Humanoid(this.physics), m = f ? FEMALE : MALE;
-      if (!(await h.init(`/assets/characters/npc/${m[i % m.length]}.glb`, f ? 1.62 + (i % 3) * 0.03 : 1.7 + (i % 4) * 0.03, new THREE.Color(SHIRTS[i % SHIRTS.length]), skinTone(), true))) return;
+      const h = new Humanoid(this.physics);
+      if (!(await h.dress(cast('student', i % 2 ? 'male' : 'female', 4100 + i, { day: 2, strict: true, ease })))) return;
       this.sit(h, r, x); h.mixer.setTime(i * 0.37); g.add(h.root); this.students.push(h);
     }));
     this.ready = true;

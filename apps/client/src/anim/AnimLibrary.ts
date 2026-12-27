@@ -44,6 +44,11 @@ export async function clipsFor(model: THREE.Object3D, gltf?: GLTF, map?: SlotMap
   return { clips, map: m };
 }
 
+/** The library's clips with the crowd's own stance and walk in place of its fighters'. */
+export async function crowdClips(model: THREE.Object3D, gltf: GLTF, map: SlotMap, style: MoveSet['style']) {
+  const { clips } = await clipsFor(model, gltf, map); if (!clips.length) return clips; const r = new Restyler(model, map, clips), own = new Map(Object.entries(style).filter(([n]) => clips.some((c) => c.name === n)).map(([n, p]) => [n, r.restyle(n, p)])); r.done(); return clips.map((c) => own.get(c.name) ?? c);
+}
+
 /** Speeds (m/s) at which each lead's own gaits keep their feet still on the ground. */
 export interface Pace { walk: number; jog: number; sprint: number }
 

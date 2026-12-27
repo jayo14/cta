@@ -50,7 +50,9 @@ import { loadCars } from '../vehicles/CarModels';
 import { loadKeke } from '../vehicles/KekeModel';
 import { loadWreck } from '../vehicles/Wreck';
 import { Vehicle, passengerCar, type Knock, type VehicleKind } from '../vehicles/Vehicle';
-import { TrafficManager, AIDriver } from '../vehicles/Traffic';
+import { TrafficManager, AIDriver, whoDrove } from '../vehicles/Traffic';
+import { startPeople, updatePeople } from '../people/People';
+import type { Role } from '../people/Looks';
 import type { CharacterBody } from '../actors/CharacterBody';
 import { road } from '../vehicles/Drive';
 import { Wanted, type Crime } from '../gameplay/Wanted';
@@ -86,6 +88,9 @@ const PLENTY: Record<Quality, number> = { low: 0.55, medium: 0.85, high: 1 };
 
 /** no mission target at the moment */
 const NOWHERE = new Guide({ route: () => null });
+
+/** Who walks by: mostly students on campus, everybody in the town. */
+function passerBy(campus: boolean): Role { const r = Math.random(); return campus ? (r < 0.8 ? 'student' : r < 0.87 ? 'lecturer' : r < 0.92 ? 'staff' : r < 0.94 ? 'cleaner' : r < 0.97 ? 'trader' : 'elder') : r < 0.5 ? 'student' : r < 0.66 ? 'trader' : r < 0.76 ? 'driver' : r < 0.86 ? 'elder' : r < 0.95 ? 'staff' : 'rider'; }
 
 export class Game {
   r: Renderer;
@@ -143,7 +148,7 @@ export class Game {
     progress('Starting physics…');
     await this.physics.init();
     this.env = new Environment(this.scene, this.r.renderer, this.quality === 'high' ? 4096 : this.quality === 'medium' ? 2048 : 1024);
-    await Promise.all([loadCars(), loadKeke(), loadWreck()]);
+    await Promise.all([loadCars(), loadKeke(), loadWreck(), startPeople(this.quality, this.r.renderer)]);
     this.world = new OSMWorld(this.physics, this.scene, PROFILES[this.quality]);
     await this.world.load(progress); wetWorld(this.world.group); this.rain = new Rain(this.scene, this.world.group, this.quality); this.lightning = new Lightning(this.scene);
     this.lightning.onStrike = (channels) => { const e = this.r.camera.position; this.soundscape.thunder(channels.map(({ points, power }) => ({ power, at: points.flatMap((p) => [p.x - e.x, p.y - e.y, p.z - e.z]) }))); };
@@ -786,7 +791,7 @@ export class Game {
       }
       npc.onPunchPlayer = (n) => this.npcPunchPlayer(n);
       (security ? this.guards : this.npcs).push(npc);
-      const ok = await npc.init();
+      const ok = await npc.init(security ? 'guard' : passerBy(inCampus));
       if (!ok || npc.state === 'gone') { npc.dispose(); const l = security ? this.guards : this.npcs; const k = l.indexOf(npc); if (k >= 0) l.splice(k, 1); return null; }
       this.scene.add(npc.humanoid.root);
       return npc;
@@ -801,7 +806,7 @@ export class Game {
     npc.placeAtPost(post.x, post.z, post.yaw, post.pose);
     npc.onPunchPlayer = (n) => this.npcPunchPlayer(n);
     this.npcs.push(npc);
-    const ok = await npc.init();
+    const ok = await npc.init(post.kind === 'okada' ? 'rider' : 'trader');
     if (!ok || npc.state === 'gone') { npc.dispose(); const k = this.npcs.indexOf(npc); if (k >= 0) this.npcs.splice(k, 1); return null; }
     this.scene.add(npc.humanoid.root);
     return npc;
@@ -1062,9 +1067,9 @@ export class Game {
   /** The thrown-out driver becomes a pedestrian who tumbles out and then flees or fights. */
   private async jackedDriver(v: Vehicle) {
     const exit = v.exitWorld();
-    const npc = new NPC(this.physics, new THREE.Vector3(exit.x, 0.05, exit.z));
+    const was = whoDrove.get(v), npc = new NPC(this.physics, new THREE.Vector3(exit.x, 0.05, exit.z), was ? was.sex === 'female' : undefined);
     npc.onPunchPlayer = (n) => this.npcPunchPlayer(n);
-    const ok = await npc.init();
+    const ok = await npc.init('driver', was);
     if (!ok) { npc.dispose(); return; }
     this.npcs.push(npc);
     this.scene.add(npc.humanoid.root);
@@ -1224,9 +1229,9 @@ export class Game {
 
   private async surrenderedDriver(v: Vehicle, from = this.player.position) {
     const exit = v.exitWorld();
-    const npc = new NPC(this.physics, new THREE.Vector3(exit.x, 0.05, exit.z));
+    const was = whoDrove.get(v), npc = new NPC(this.physics, new THREE.Vector3(exit.x, 0.05, exit.z), was ? was.sex === 'female' : undefined);
     npc.onPunchPlayer = (n) => this.npcPunchPlayer(n);
-    if (!(await npc.init())) { npc.dispose(); return; }
+    if (!(await npc.init('driver', was))) { npc.dispose(); return; }
     this.npcs.push(npc); this.scene.add(npc.humanoid.root);
     npc.body.teleport(new THREE.Vector3(exit.x, 0.05, exit.z));
     npc.humanoid.root.position.copy(npc.body.feet);
@@ -1867,6 +1872,8 @@ export class Game {
     const out = this.inRoom || this.flow === 'hall' || this.flow === 'set', ear = this.havoc.noises.ear, eye = this.r.camera, m = eye.matrixWorld.elements;
     ear.x = eye.position.x; ear.y = eye.position.y; ear.z = eye.position.z; ear.rx = m[0]; ear.rz = m[2]; ear.shut = this.soundscape.weather.roof;
     { const a = this.env.air, [tx, tz] = windTo(a), push = 0.4 + 5 * a.wind; this.havoc.update(dt, this.vehicles, eye, { sun: this.env.sun, hemi: this.env.hemi, horizon: this.env.sky.horizon, daylight: this.env.daylight }, [tx * push, tz * push], a.rain, out); }
+    NPC.setting.day = this.day % 7; NPC.setting.hour = this.env.time; NPC.setting.strict = this.world.isInCampus(p.position.x, p.position.z) && this.env.time > 7 && this.env.time < 17;
+    updatePeople(dt, this.r.camera, this.env.daylight);
     this.world.updateLights(this.env.daylight, this.r.camera.position, dt);
     this.updateActorShadows(dt);
     this.updateHUD(dt);

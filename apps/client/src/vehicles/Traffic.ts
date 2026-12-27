@@ -4,7 +4,12 @@ import { Humanoid } from '../actors/Humanoid';
 import { Physics, L, groups, RAPIER } from '../physics/Physics';
 import type { RoadGraph } from '../world/RoadGraph';
 import { clamp, pick } from '../core/math';
-import { MALE_MODELS, FEMALE_MODELS, SHIRTS, skinTone } from '../actors/NPC';
+import { NPC, ease } from '../actors/NPC';
+import { cast, type Role } from '../people/Looks';
+import type { Spec } from '../people/Spec';
+
+/** who sat at the wheel, so that the same person gets out of it */
+export const whoDrove = new WeakMap<Vehicle, Spec>();
 
 export type DriverMode = 'cruise' | 'chase' | 'parked';
 
@@ -52,10 +57,12 @@ export class AIDriver {
 
   constructor(public vehicle: Vehicle, private physics: Physics, private roads: RoadGraph) {}
 
+  private someone(role: Role, female: boolean) { return cast(role, female ? 'female' : 'male', Math.floor(Math.random() * 1e9), { ...NPC.setting, ease }); }
+
   async seat(scene: THREE.Scene, security = false) {
-    const h = new Humanoid(this.physics);
-    const model = security ? 'man_Swat' : pick(this.female ? FEMALE_MODELS : MALE_MODELS);
-    if (!(await h.init(`/assets/characters/npc/${model}.glb`, 1.75, new THREE.Color(security ? 0x232a33 : pick(SHIRTS)), skinTone()))) return;
+    const h = new Humanoid(this.physics), hired = ['keke', 'korope', 'danfo'].includes(this.vehicle.spec.kind); if (hired && !security) this.female = Math.random() < 0.02;
+    const who = this.someone(security ? 'guard' : hired ? 'driver' : pick(['lecturer', 'lecturer', 'staff', 'elder', 'student'] as const), !security && this.female);
+    if (!(await h.dress(who))) return; whoDrove.set(this.vehicle, who);
     this.humanoid = h;
     this.vehicle.sit(h);
     void scene;
@@ -66,7 +73,7 @@ export class AIDriver {
   async fill(n: number) {
     for (const seat of n === 3 ? [0, 2, 1] : n === 2 ? [0, 2] : n === 1 ? [pick([0, 2])] : []) {
       const h = new Humanoid(this.physics), female = Math.random() < 0.5;
-      if (!(await h.init(`/assets/characters/npc/${pick(female ? FEMALE_MODELS : MALE_MODELS)}.glb`, female ? 1.66 : 1.74, new THREE.Color(pick(SHIRTS)), skinTone()))) continue;
+      if (!(await h.dress(this.someone(Math.random() < 0.85 ? 'student' : 'staff', female)))) continue;
       if (this.gone) { h.dispose(); return; } // driven off or thrown out while loading
       this.riders.push(h); this.vehicle.sit(h, seat);
     }

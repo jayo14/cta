@@ -1,4 +1,4 @@
-import { CAST } from '../gameplay/Chapters';
+import { LOOKS } from '../people/Cast';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RAPIER, L, ALL, groups, type Physics } from '../physics/Physics';
@@ -117,8 +117,8 @@ export class HostelRoom {
 
     // Dare shares with Chef; Favour has the room to herself (her neighbour talks through the wall)
     if (female) return;
-    const h = new Humanoid(this.physics), chef = CAST.Chef, x = -W / 2 + 1.05, z = -D / 2 + 1.25;
-    if (!(await h.init(`/assets/characters/npc/${chef.model}.glb`, chef.height, new THREE.Color(chef.shirt!), new THREE.Color().setScalar(0.9)))) return;
+    const h = new Humanoid(this.physics), x = -W / 2 + 1.05, z = -D / 2 + 1.25;
+    if (!(await h.dress(LOOKS.Chef))) return;
     h.root.position.set(x, 0, z); h.yaw = Math.PI / 2; h.play('Sitting_Idle_Loop', 0, {});
     g.add(h.root);
     this.roommates.push(h);

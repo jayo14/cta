@@ -4,6 +4,9 @@ import { Humanoid } from './Humanoid';
 import { CharacterBody } from './CharacterBody';
 import { BAGS, type BagKind } from '../gameplay/Wardrobe';
 import type { Shelter } from './Umbrella';
+import { cast, type Role, type Setting } from '../people/Looks';
+import { atHand, roomLeft } from '../people/People';
+import type { Spec } from '../people/Spec';
 import type { Physics } from '../physics/Physics';
 import type { RoadGraph } from '../world/RoadGraph';
 import { damp, pick, rand, wrapAngle } from '../core/math';
@@ -27,6 +30,9 @@ const UP = new THREE.Vector3(0, 1, 0);
 const CROWD_BAGS: Record<'male' | 'female', BagKind[]> = { male: ['slim', 'slim', 'slim', 'slim', 'campus', 'campus', 'cargo', 'leather'], female: ['tote', 'tote', 'tote', 'slim', 'slim', 'campus'] };
 /** Multiplies the photographed skin: from the texture's own tone down to a deep brown. */
 export function skinTone() { const v = rand(0.5, 1); return new THREE.Color().setRGB(v, v * rand(0.94, 1), v * rand(0.9, 1)); }
+
+/** People lean towards clothes that are in memory already, and take nothing else once there is no room for more pictures. */
+export const ease = (id: string, sex: 'male' | 'female') => (atHand(`${sex[0]}_${id}`) ? 1.6 : roomLeft() > 14 ? 1 : 0);
 
 export class NPC {
   /** how hard it rains on everybody who is outside, 0 to 1 (the game sets it) */
@@ -81,13 +87,17 @@ export class NPC {
     this.body = new CharacterBody(physics, pos);
   }
 
-  async init() {
-    const model = this.security ? 'man_Swat' : pick(this.female ? FEMALE_MODELS : MALE_MODELS);
-    const tint = this.security ? new THREE.Color(0x232a33) : new THREE.Color(pick(SHIRTS));
-    const ok = await this.humanoid.init(`/assets/characters/npc/${model}.glb`, this.female ? rand(1.6, 1.72) : rand(1.68, 1.85), tint, skinTone(), true);
+  /** day, hour and place that people dress for (the game keeps it up to date) */
+  static setting: Setting = {};
+  role: Role = 'student';
+
+  /** `as`: be exactly this person instead of a new one. */
+  async init(role: Role = this.security ? 'guard' : 'student', as?: Spec) {
+    this.role = role;
+    const ok = await this.humanoid.dress(as ?? cast(role, this.female ? 'female' : 'male', Math.floor(Math.random() * 1e9), { ...NPC.setting, rain: NPC.rain, ease }));
     this.ready = ok;
     // about half the students carry a bag; traders and riders at a post do not
-    if (ok && !this.security && !this.post && Math.random() < 0.55) { const b = pick(CROWD_BAGS[this.female ? 'female' : 'male']); const pc = b === 'tote' && Math.random() < 0.6 ? pick(['elite', 'elite', 'tinka', 'mango'] as const) : null; void this.humanoid.carry(b, pick(BAGS[b].crowd), true, pc); }
+    if (ok && role === 'student' && !this.post && Math.random() < 0.55) { const b = pick(CROWD_BAGS[this.female ? 'female' : 'male']); const pc = b === 'tote' && Math.random() < 0.6 ? pick(['elite', 'elite', 'tinka', 'mango'] as const) : null; void this.humanoid.carry(b, pick(BAGS[b].crowd), true, pc); }
     return ok;
   }
 
