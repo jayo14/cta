@@ -24,17 +24,6 @@ export function cloneScene(src: THREE.Object3D): THREE.Object3D {
   return skeletonClone(src);
 }
 
-/** Scales an object uniformly so its bounding-box height equals `height`, and puts its feet at y=0. */
-export function normalizeHeight(obj: THREE.Object3D, height: number) {
-  obj.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(obj, true);
-  const h = box.max.y - box.min.y;
-  if (h > 0) obj.scale.multiplyScalar(height / h);
-  obj.updateMatrixWorld(true);
-  const box2 = new THREE.Box3().setFromObject(obj, true);
-  obj.position.y -= box2.min.y;
-}
-
 /** Scales so the largest horizontal dimension equals `size` and centres on x/z with base at y=0. */
 export function normalizeFootprint(obj: THREE.Object3D, size: number) {
   obj.updateMatrixWorld(true);

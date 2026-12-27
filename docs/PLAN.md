@@ -213,6 +213,6 @@ A pnpm monorepo, so client and server share the same types and game data.
 | Survival | Food meter (hunger) drains and then hurts. |
 | HUD and story | GTA-style HUD: money, alert stars, minimap with GPS route, full map with waypoints, phone calls, subtitles, mission cards. First story mission: "Campus Life". Autosave and save slot. |
 
-**Next:** okadas (motorbikes), more hustle missions, then M6 (academics and clearance story). Photoreal characters need the protagonist GLBs (see `apps/client/public/assets/characters/protagonist/README.md`).
+**Next:** okadas (motorbikes), more hustle missions, then M6 (academics and clearance story). The leads' faces come from the owner's sculpts (see `tools/people/leads/README.md`).
 
 Run it: `pnpm install && pnpm dev`, then open http://localhost:5173.

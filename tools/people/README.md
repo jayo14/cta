@@ -12,8 +12,15 @@ Everything is made here from numbers; nothing is copied from a photo. What peopl
 | `drape.py` | The cloth itself: small steps, stiff threads, gravity, friction, no passing through the body |
 | `garments.py` | The wardrobe. One function per garment, for men, women or both |
 | `bake.py` | Three levels of detail and one small texture (folds, seams, shade, second colour) per garment |
+| `skin.py` | Unwraps the body and the head, and paints skin, palms and nails |
+| `faces.py` | The faces: 12 young and 4 or 5 older ones of each sex to mix, blinking and talking, eyes, lashes, brows, beards, make-up |
+| `leads.py` | Dare's and Favour's faces, wrapped onto the owner's sculpts |
+| `scalp.py`, `hair.py`, `styles.py` | Hairlines and partings; plaits, twists, locs, coils and loose hair that hangs; the 40 styles |
+| `extras.py` | Shoes, socks, headwear, glasses, jewellery, lanyards |
+| `prints.py` | Ankara, adire, lace, checks, denim and what is printed on chests (invented words only) |
 | `quick.py` | Instant pictures for checking |
 | `build.py` | Makes garments and preview sheets |
+| `pack.py` | Writes everything for the game into `apps/client/public/assets/people` |
 
 ## Setting up
 
@@ -25,6 +32,10 @@ mkdir ara && cd ara && curl -s https://registry.npmjs.org/ara3d-data/-/ara3d-dat
 export MH_DATA=$PWD/package/assets PEOPLE_CACHE=/somewhere/for/results
 python tools/people/build.py jeans_baggy shirt_wide     # names or parts of names; none for all
 ```
+
+Then `python tools/people/pack.py` for everything, or with names or parts of names (`body:`, `f_all_back`, `apron`).
+In the game `src/people/` puts one person together from a description (`Spec.ts`): `Looks.ts` casts the crowd by role,
+`Cast.ts` holds the story's people and `src/gameplay/Closet.ts` what the leads can wear.
 
 MakeHuman stores the vertex numbers of a shape target as differences. Reading them as plain numbers silently
 does nothing, which is how the first crowd ended up with one body and one face for everybody.

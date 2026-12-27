@@ -14,7 +14,7 @@ from mh import BI, BODY, smooth
 from skin import LID, LIP
 
 FIT = {}
-GLB = Path(__file__).resolve().parents[2] / 'apps/client/public/assets/characters/protagonist'
+GLB = Path(__file__).resolve().parent / 'leads'
 # measured on the sculpts (tools/characters/build_protagonists.py): corners and lids of the eyes, the mouth
 MARKS = {
     'male': dict(tall=1.78, inner=(.0172, 1.637), outer=(.0503, 1.6365), top=1.6396, bottom=1.6280, mouth=(.0355, 1.5648, 1.5712, 1.5478)),

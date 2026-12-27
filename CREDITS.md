@@ -3,9 +3,10 @@
 | What | Source | Licence |
 |---|---|---|
 | Map data (roads, buildings, campus boundary) | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | ODbL 1.0 |
-| Protagonists (`assets/characters/protagonist`), built by `tools/characters/build_protagonists.py` | Models created with [Meshy](https://www.meshy.ai) by the project owner, from their own images (originals in `originals/characters`); rigged, coloured and textured by this repo's script | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as made on Meshy's free plan; this credit must stay |
+| The faces of Dare and Favour (`tools/people/leads`, carried over to the game's bodies by `tools/people/leads.py`) | Models created with [Meshy](https://www.meshy.ai) by the project owner, from their own images (originals in `originals/characters`); rigged, coloured, textured and fitted by this repo's scripts | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as made on Meshy's free plan; this credit must stay |
 | Loading and title art (`assets/title`) | Stills of this game, restyled by `tools/art/illustrate.py` | — |
-| NPC characters (`assets/characters`), built by `tools/characters/build_characters.py` | [MakeHuman](http://www.makehumancommunity.org) base mesh, skins, clothes and hair, via the [ara3d-data](https://www.npmjs.com/package/ara3d-data) npm package. Data Collection AB, Joel Palmius, Jonas Hauquier; community clothes and hair by Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront, wdg | CC0 |
+| Everybody's body and face shapes, skeleton weights and skin (`assets/people`), built by `tools/people` | [MakeHuman](http://www.makehumancommunity.org) base mesh and shape targets, via the [ara3d-data](https://www.npmjs.com/package/ara3d-data) npm package. Data Collection AB, Joel Palmius, Jonas Hauquier | CC0 |
+| Clothes, shoes, hair, make-up, accessories and cloth patterns (`assets/people`) | Made in code by this repo (`tools/people`): cut, sewn and draped from its own patterns | — |
 | Trees, plants, rocks (`assets/nature`; no longer drawn, replaced by `Trees.ts`) | [Quaternius](https://quaternius.com) (via quaternius-showcase) | CC0 |
 | Animations (`assets/anim`) | Quaternius Universal Animation Library (glTF conversion by J-Ponzo) | CC0 |
 | Props (`assets/props`), okada/truck models (`assets/vehicles`), sound effects (`assets/audio`) | [Kenney](https://kenney.nl) | CC0 |

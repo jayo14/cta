@@ -1,3 +1,4 @@
+import { leadSpec } from '../gameplay/Closet';
 import type { Spec } from './Spec';
 
 /** The story's people: always the same face, body, hair and clothes. All invented. */
@@ -36,3 +37,6 @@ export const LOOKS: Record<string, Spec> = {
   guard: officer(1.8, [12, 13, 0.2], 0x5a3a28), Guard1: officer(1.82, [13, 1, 0.3], 0x69442f), Guard2: officer(1.8, [14, 11, 0.4], 0x4b2f21),
   agent: man({ height: 1.75, face: [10, 3, 0.4], build: [0.5, 0, 0], skin: 0x5a3a28, hair: { id: 'fade', color: DARK }, beard: [5, 0.8], wear: [{ id: 'polo', a: 0xd9a420, t: 0x17181b, b: 0x17181b, print: 'rugby' }, { id: 'jeans_straight', a: 0x24262b, b: 0x5d6167, t: 0x5d6167, print: 'denim' }, { id: 'slides', a: 0x17181b, b: 0x232529, c: 0xf1efe9 }, { id: 'cap', a: 0x17181b, b: 0x17181b }] }),
 };
+
+/** How somebody in the story looks. The lead you do not play appears in the clothes they arrived in. */
+export function looksOf(who: string): Spec | undefined { return LOOKS[who] ?? (who === 'Dare' ? leadSpec('male') : who === 'Favour' ? leadSpec('female') : undefined); }
