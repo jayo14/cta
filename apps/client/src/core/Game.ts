@@ -46,6 +46,8 @@ import { SettingsPanel } from '../ui/SettingsPanel';
 import { Humanoid, loadRig } from '../actors/Humanoid';
 import { Player } from '../actors/Player';
 import { Crew } from '../actors/Crew';
+import { Radio, slotAt } from './Radio';
+import { myStation } from './MyMusic';
 import { Greetings, WAY_LABEL } from './Greetings';
 import { Boarding } from '../actors/Boarding';
 import { NPC, LINES_BEG_NO, LINES_BUMP, LINES_BEG_RICH, LINES_BEG_YES, LINES_FLEE, LINES_HAIL, LINES_HIT } from '../actors/NPC';
@@ -176,6 +178,7 @@ export class Game {
     progress('Students resuming…');
     await this.spawnStartingCrowd();
     progress('Sounds…');
+    this.radio = new Radio(this.audio, import.meta.env?.BASE_URL ?? '/'); this.radio.onChange = (st, it, tuned) => this.onRadio(st, it, tuned); await this.radio.load(); this.radio.put(await myStation()); SettingsPanel.onMusic = (st) => this.radio.put(st);
     await this.audio.load(['engine', 'engine-motorcycle', 'skid', 'impact', 'walking', 'jump', 'land', 'ambience']);
 
     this.headlight = new THREE.SpotLight(0xfff1d0, 0, 45, 0.55, 0.5, 1.2);
@@ -351,6 +354,7 @@ export class Game {
       if (has('volSfx')) this.audio.setVolume('sfx', s.volSfx);
       if (has('volVehicles')) this.audio.setVolume('vehicles', s.volVehicles);
       if (has('volAmbience')) this.audio.setVolume('ambience', s.volAmbience);
+      if (has('volRadio')) this.audio.setVolume('radio', s.volRadio);
       if (has('volUI')) this.audio.setVolume('ui', s.volUI);
       if (has('subtitles')) this.hud.subtitlesOn = s.subtitles;
       if (has('flashes')) { this.lightning.soft = !s.flashes; if (this.havoc) this.havoc.soft = !s.flashes; }
@@ -1373,6 +1377,26 @@ export class Game {
     this.audio.play('impact', 0.15, 2.6);
   }
 
+  radio!: Radio;
+  private dial = { t: 0, open: false, pick: 0, x: 0, y: 0 };
+  private slots() { return [{ id: 'off', name: 'Radio off' }, ...this.radio.stations.map((s) => ({ id: s.id, name: s.freq ? `${s.name} ${s.freq}` : s.name }))]; }
+  private songOf(id: string) { const s = this.radio.stations.find((x) => x.id === id); if (!s) return ''; const it = this.radio.on === s && this.radio.playing ? this.radio.playing : this.radio.now(s).item; return !it || it === s.ident ? s.about : it.artist ? `${it.title}, ${it.artist}` : it.title; }
+  private onRadio(s: { id: string; name: string; freq: string; ident?: unknown } | null, item: unknown, tuned: boolean) {
+    const v = this.player?.vehicle; if (!s) { if (v?.cabin) v.cabin.caption = ''; this.hud.radio(tuned && v ? { id: 'off', name: 'Radio off', song: '' } : null); return; }
+    if (!tuned && item === s.ident) return; this.hud.radio({ id: s.id, name: s.freq ? `${s.name} ${s.freq}` : s.name, song: this.songOf(s.id) });
+  }
+  /** At the wheel: R goes to the next station, held it opens the wheel of stations; the mouse wheel turns the dial. */
+  private updateRadio(dt: number) {
+    const i = this.input, p = this.player, v = p.state === 'driving' && !this.boarding.moving && this.flow === 'play' ? p.vehicle : null, d = this.dial, on = !!v && !v.wrecked && v.upsideDownTime < 1 && !this.roomMenu;
+    if (on && i.isDown('KeyR')) {
+      d.t += dt; if (!d.open && d.t > 0.24) { d.open = true; d.x = d.y = 0; d.pick = Math.max(0, this.slots().findIndex((s) => s.id === (this.radio.on?.id ?? 'off'))); }
+      if (d.open) { d.x += i.mouseDX; d.y += i.mouseDY; const l = Math.hypot(d.x, d.y); if (l > 130) { d.x *= 130 / l; d.y *= 130 / l; } i.mouseDX = i.mouseDY = 0; if (l > 28) d.pick = slotAt(d.x, d.y, this.slots().length); }
+    } else { if (on && d.t > 0) { if (d.open) { const id = this.slots()[d.pick].id; this.radio.tune(id === 'off' ? null : id); } else this.radio.next(); } d.t = 0; d.open = false; }
+    if (on && i.wheel) { this.radio.next(i.wheel > 0 ? 1 : -1); i.wheel = 0; }
+    this.hud.radioWheel(d.open ? { slots: this.slots(), pick: d.pick, song: this.songOf(this.slots()[d.pick].id) } : null);
+    const talk = this.tale?.talking || this.tale?.ringing || this.simTime < this.speakT; this.radio.update(dt, v, (talk ? 0.3 : 1) * (this.cam.drive.inside ? 1 : 0.78)); if (v?.cabin && this.radio.on) v.cabin.caption = `${this.radio.on.freq || ''} ${this.radio.on.name}`.trim().toUpperCase();
+  }
+
   /** Hold Tab: time slows, move the mouse toward a weapon, let go to equip. */
   private updateWheel(dt: number) {
     const i = this.input, p = this.player;
@@ -1877,9 +1901,9 @@ export class Game {
     }
     if (this.paused) { this.draw(0); this.input.endRender(); return; }
     this.updateOpening(dt);
-    this.updateWheel(dt);
+    this.updateWheel(dt); this.updateRadio(dt);
     const simT0 = performance.now();
-    this.physics.step(this.wheelOpen ? dt * 0.25 : dt);
+    this.physics.step(this.wheelOpen ? dt * 0.25 : this.dial.open ? dt * 0.35 : dt);
     this.simStats.push(performance.now() - simT0);
     if (this.bench) this.updateBench(dt);
     Vehicle.watcher.copy(this.cam.camera.position);

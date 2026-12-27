@@ -22,6 +22,7 @@ export interface SettingsData {
   volSfx: number;
   volVehicles: number;
   volAmbience: number;
+  volRadio: number;
   volUI: number;
   subtitles: boolean;
   /** lightning flickers; off, it is one slow, dim glow */
@@ -33,13 +34,13 @@ export const SETTINGS_KEY = 'cta.settings';
 
 export const DEFAULTS: SettingsData = {
   quality: 'medium', renderScale: 1, fov: 60, mouse: 1, invertY: false, view: 'middle', sway: true,
-  volMaster: 0.8, volSfx: 0.9, volVehicles: 0.8, volAmbience: 0.7, volUI: 0.8,
+  volMaster: 0.8, volSfx: 0.9, volVehicles: 0.8, volAmbience: 0.7, volRadio: 0.65, volUI: 0.8,
   subtitles: true, flashes: true, showFps: false,
 };
 
 const LIMITS: Partial<Record<keyof SettingsData, [number, number]>> = {
   renderScale: [0.5, 1], fov: [50, 90], mouse: [0.25, 3],
-  volMaster: [0, 1], volSfx: [0, 1], volVehicles: [0, 1], volAmbience: [0, 1], volUI: [0, 1],
+  volMaster: [0, 1], volSfx: [0, 1], volVehicles: [0, 1], volAmbience: [0, 1], volRadio: [0, 1], volUI: [0, 1],
 };
 
 /** Coerce untrusted (stored or edited) values to valid settings; unknown keys are dropped. */

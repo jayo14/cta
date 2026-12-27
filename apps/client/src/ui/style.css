@@ -318,6 +318,23 @@ body.map-open #clicktoplay { display: none !important; }
 #crosshair.gun b { width: 3px; height: 3px; left: -1.5px; top: -1.5px; }
 #crosshair.person { --c: #ff3b3b; }
 
+/* car radio: what is on, and the wheel to choose a station (hold R) */
+#radio { position: absolute; left: 50%; top: 74px; transform: translate(-50%, -8px); display: flex; align-items: center; gap: 12px; padding: 8px 18px 8px 12px; border-radius: var(--r); background: var(--glass); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
+#radio.on { opacity: 1; transform: translate(-50%, 0); }
+#radio .rmark svg { display: block; width: 34px; height: 34px; }
+#radio b { display: block; font: 800 20px/1.1 var(--display); letter-spacing: .6px; }
+#radio small { display: block; font: 500 14px/1.3 var(--ui); color: var(--muted); }
+#rwheel { position: absolute; left: 50%; top: 50%; width: 0; height: 0; display: none; }
+#rwheel::before { content: ''; position: absolute; left: -215px; top: -215px; width: 430px; height: 430px; border-radius: 50%; background: radial-gradient(circle, rgba(0,0,0,.42) 0 38%, rgba(0,0,0,.68) 39% 100%); border: 1px solid rgba(255,255,255,.16); }
+#rwheel .rslot { position: absolute; left: -36px; top: -36px; width: 72px; height: 72px; display: grid; place-items: center; border-radius: 50%; background: rgba(20,20,20,.72); border: 1px solid rgba(255,255,255,.14); }
+#rwheel .rslot svg { width: 38px; height: 38px; }
+#rwheel .rslot.on { background: rgba(242,194,0,.2); border-color: var(--gold); box-shadow: 0 0 16px rgba(242,194,0,.4); }
+#rwheel .rwname { position: absolute; left: -100px; top: -30px; width: 200px; min-height: 60px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+#rwheel .rwname b { font: 800 23px/1.1 var(--display); letter-spacing: .6px; }
+#rwheel .rwname small { margin-top: 5px; font: 500 14px/1.3 var(--ui); color: #d5d5d5; }
+.st-music { display: inline-flex; gap: 8px; }
+.st-music button, .st-file { padding: 5px 12px; border: 1px solid rgba(255,255,255,.3); border-radius: var(--r); background: rgba(255,255,255,.08); color: inherit; font: 600 13px var(--ui); cursor: pointer; }
+
 /* weapon wheel (hold Tab) */
 #wwheel { position: absolute; left: 50%; top: 50%; width: 0; height: 0; display: none; }
 #wwheel::before { content: ''; position: absolute; left: -165px; top: -165px; width: 330px; height: 330px; border-radius: 50%;
@@ -389,7 +406,7 @@ body.in-scene #hud > *:not(#pause) { visibility: hidden; }
 #scene .title { font-size: clamp(46px, 12vh, 128px); }
 
 /* ---------- school: handbook, class, exam portal, result slip ---------- */
-body.in-hall #hud .status, body.in-hall #hud .radar, body.in-hall #ride, body.in-hall #objective, body.in-hall #crosshair, body.in-hall #loc, body.in-hall #hint, body.in-hall #prompt { visibility: hidden; }
+body.in-hall #hud .status, body.in-hall #hud .radar, body.in-hall #ride, body.in-hall #radio, body.in-hall #objective, body.in-hall #crosshair, body.in-hall #loc, body.in-hall #hint, body.in-hall #prompt { visibility: hidden; }
 #handbook { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(5,8,7,.55); z-index: 13; }
 #handbook.on { display: flex; }
 .hb { width: min(1080px, 94vw); max-height: 92vh; overflow: hidden; background: #f3ecd9; color: #23201a; border-radius: 6px; box-shadow: 0 24px 70px rgba(0,0,0,.6); font: 400 12.5px/1.35 var(--ui); }

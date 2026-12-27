@@ -1,8 +1,8 @@
-export type Bus = 'sfx' | 'vehicles' | 'ambience' | 'ui';
+export type Bus = 'sfx' | 'vehicles' | 'ambience' | 'radio' | 'ui';
 
 /**
  * Small Web Audio wrapper: one-shots, an engine loop with pitch, a synthesized horn, and ambience.
- * Mixer: every sound goes to one of four buses (sfx, vehicles, ambience, ui) → a pause duck → master.
+ * Mixer: every sound goes to one of five buses (sfx, vehicles, ambience, radio, ui) → a pause duck → master.
  */
 export class Audio {
   ctx: AudioContext;
@@ -25,7 +25,7 @@ export class Audio {
     this.duck = this.ctx.createGain();
     this.duck.connect(this.master);
     const mk = () => { const g = this.ctx.createGain(); g.connect(this.duck); return g; };
-    this.bus = { sfx: mk(), vehicles: mk(), ambience: mk(), ui: this.ctx.createGain() };
+    this.bus = { sfx: mk(), vehicles: mk(), ambience: mk(), radio: mk(), ui: this.ctx.createGain() };
     this.bus.ui.connect(this.master); // menu sounds are not ducked by the pause
     const resume = () => this.ctx.state !== 'running' && this.ctx.resume();
     window.addEventListener('pointerdown', resume);
