@@ -1,9 +1,12 @@
 import type { Settings, SettingsData } from '../core/Settings';
+import { addMusic, clearMusic, myStation } from '../core/MyMusic';
+import type { Station } from '../core/Radio';
 
 type Row =
   | { kind: 'range'; key: keyof SettingsData; label: string; min: number; max: number; step: number; fmt: (v: number) => string }
   | { kind: 'select'; key: keyof SettingsData; label: string; options: [string, string][] }
-  | { kind: 'toggle'; key: keyof SettingsData; label: string };
+  | { kind: 'toggle'; key: keyof SettingsData; label: string }
+  | { kind: 'music'; key: 'music'; label: string };
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const SECTIONS: [string, Row[]][] = [
@@ -26,6 +29,8 @@ const SECTIONS: [string, Row[]][] = [
     { kind: 'range', key: 'volSfx', label: 'Effects', min: 0, max: 1, step: 0.01, fmt: pct },
     { kind: 'range', key: 'volVehicles', label: 'Vehicles', min: 0, max: 1, step: 0.01, fmt: pct },
     { kind: 'range', key: 'volAmbience', label: 'Ambience', min: 0, max: 1, step: 0.01, fmt: pct },
+    { kind: 'range', key: 'volRadio', label: 'Car radio', min: 0, max: 1, step: 0.01, fmt: pct },
+    { kind: 'music', key: 'music', label: 'Your own songs on the car radio' },
     { kind: 'range', key: 'volUI', label: 'Menus', min: 0, max: 1, step: 0.01, fmt: pct },
   ]],
   ['Interface', [
@@ -50,12 +55,20 @@ export class SettingsPanel {
     this.el.addEventListener('input', (e) => this.onInput(e.target as HTMLInputElement));
     this.el.addEventListener('change', (e) => this.onInput(e.target as HTMLInputElement));
     this.el.querySelector('[data-st="reset"]')!.addEventListener('click', () => { this.settings.reset(); this.onTick(true); });
+    const file = this.el.querySelector('#st-music') as HTMLInputElement; file.addEventListener('change', async () => { this.say('Adding…'); const n = await addMusic([...(file.files ?? [])]); file.value = ''; await this.count(n ? '' : 'These could not be read. '); this.onTick(true); });
+    this.el.querySelector('[data-st="clear"]')!.addEventListener('click', async () => { await clearMusic(); await this.count(); this.onTick(); });
     this.el.querySelector('[data-st="back"]')!.addEventListener('click', () => this.close());
     this.el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); this.close(); } });
   }
 
+  /** told when the player's own songs have changed */
+  static onMusic?: (s: Station) => void;
+  private say(t: string) { (this.el.querySelector('[data-out="music"]') as HTMLElement).textContent = t; }
+  private async count(first = '') { const s = await myStation(); this.say(`${first}${s.songs.length}`); SettingsPanel.onMusic?.(s); }
+
   private rowHtml(r: Row) {
     const id = `st-${r.key}`;
+    if (r.kind === 'music') return `<div class="st-row"><span>${r.label}</span><span class="st-music"><label class="st-file" for="${id}">Add songs</label><input id="${id}" type="file" accept="audio/*" multiple hidden><button data-st="clear">Remove all</button></span><output data-out="music"></output></div>`;
     if (r.kind === 'range') return `<label class="st-row" for="${id}"><span>${r.label}</span>
       <input id="${id}" type="range" data-key="${r.key}" min="${r.min}" max="${r.max}" step="${r.step}"><output data-out="${r.key}"></output></label>`;
     if (r.kind === 'select') return `<label class="st-row" for="${id}"><span>${r.label}</span>
@@ -72,6 +85,7 @@ export class SettingsPanel {
   /** Reflect current values in the controls (also after Reset). */
   private sync(s: SettingsData) {
     for (const [, rows] of SECTIONS) for (const r of rows) {
+      if (r.kind === 'music') continue;
       const input = this.el.querySelector(`[data-key="${r.key}"]`) as HTMLInputElement;
       const v = s[r.key];
       if (r.kind === 'toggle') input.checked = !!v;
@@ -81,7 +95,7 @@ export class SettingsPanel {
   }
 
   open(parent: HTMLElement) {
-    parent.appendChild(this.el);
+    parent.appendChild(this.el); if (typeof indexedDB !== 'undefined') void this.count();
     this.unsub = this.settings.subscribe((s) => this.sync(s));
     (this.el.querySelector('select, input') as HTMLElement | null)?.focus();
   }

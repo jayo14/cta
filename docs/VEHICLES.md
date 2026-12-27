@@ -133,3 +133,29 @@ staying upright move away from the figures above. `damage.test.ts`, `havoc.test.
 - Keke: [TVS Nigeria](https://www.tvsmotor.com/en/ng/our-products/tvs-king-deluxe), [TVS India](https://www.tvsmotor.com/three-wheelers/king-deluxe), [three-wheeler rollover study, IIT Delhi](https://web.iitd.ac.in/~achawla/PDF%20Files/ROLLOVER%20STABILITY%20OF%20THREE%20WHEELED%20VEHICLES.pdf)
 - Danfo: [auto-data, VW T4 2.0](https://www.auto-data.net/en/volkswagen-transporter-t4-panel-van-2.0-84hp-l2h1-50401)
 - Tyres and road: [friction table](https://hpwizard.com/tire-friction-coefficient.html), [combined slip](https://www.mathworks.com/help//vdynblks/ref/combinedslipwheel2dof.html), [Lund University](https://lup.lub.lu.se/search/files/4729887/8627779.pdf), [Car Physics for Games](https://rsms.me/etc/car-physics/), [VDrift on drifting](https://raw.githubusercontent.com/VDrift/vdrift/master/docs/Drifting_techniques.md)
+
+# The radio (`core/Radio.ts`)
+
+Every vehicle has one, and it comes on with its driver: kekes on street pop and juju, buses on highlife and gospel, cars on anything, or off. Each vehicle remembers its station.
+
+| Key | What it does |
+|---|---|
+| R | next station |
+| R held | the wheel of stations, in slow motion: move the mouse, let go |
+| Mouse wheel | one station on or back |
+
+| Station | |
+|---|---|
+| High Tide FM 100.1 | Afrobeats |
+| Last Bus Stop 107.1 | street pop and amapiano |
+| Veranda Radio 91.9 | highlife |
+| Party Rice FM 104.9 | juju and fuji |
+| Long Song Radio 88.1 | Afrobeat |
+| Sunday Best 95.3 | gospel |
+| Night Class 101.1 | slow songs |
+| Link Road FM 106.1 | the campus station: reading music, and whatever people bring |
+| My Music | the player's own files, added in the settings; they stay in the browser |
+
+All stations, artists and songs are invented; the frequencies are none that a real station near Lagos uses. The stations go on whether anybody listens or not, so you come back to a song further on. Small speakers sound small: a keke's has no bass and a hard middle. The radio goes down while somebody talks and dies with the vehicle.
+
+**The school's own station.** In 2018 the papers reported that the polytechnic's FM station on the Ikorodu campus was ready and licensed (101.9). No live stream of it was found on the internet. If it has one, and the school agrees, `python tools/radio/add.py linkroad --stream https://…` puts it on Link Road FM.

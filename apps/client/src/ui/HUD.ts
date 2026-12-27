@@ -1,3 +1,4 @@
+import { stationMark } from './RadioArt';
 /**
  * DOM heads-up display. Hierarchy, most important first: the road and the player, then the radar, then the
  * status panel (money, wanted level, clock). A vehicle's name comes up for a moment on getting in; its speed is
@@ -20,7 +21,8 @@ export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
   { title: 'Driving', rows: [
     ['W  /  S', 'Accelerate, brake'], ['A  D', 'Steer'], ['Space', 'Handbrake: pull it and steer to slide the tail out, then steer the other way to catch it'],
     ['V', 'Change the camera: near, middle, far, bonnet, driver\'s seat, film'], ['Q  /  E', 'Look left, look right'], ['C', 'Look behind'], ['Mouse', 'Look around'],
-    ['H', 'Horn'], ['F', 'Get out (bail out at speed)'], ['R', 'Flip upright'],
+    ['H', 'Horn'], ['F', 'Get out; faster than 29 km/h you jump'],
+    ['R', 'Radio: next station. Held: choose one. On its roof: turn the vehicle upright'], ['Mouse wheel', 'Radio: one station on or back'],
   ] },
   { title: 'Everywhere', rows: [
     ['M', 'Map: click a place to set your target'], ['J', 'Handbook: timetable, attendance, notes, results'], ['T', 'Skip one hour'], ['Shift + T', 'Try another kind of weather'],
@@ -34,6 +36,8 @@ const HINT_MS = 9000;
 const ZONE_MS = 3800;
 /** How long a vehicle's name stays on screen after getting in (ms). */
 export const RIDE_MS = 3000;
+/** How long the radio station and the song stay on screen (ms). */
+const RADIO_MS = 4500;
 
 /** the weather in the status panel, drawn like the weapon icons */
 const CLOUD = '<path d="M5.2 12.6h7.4a2.7 2.7 0 0 0 .4-5.4A4 4 0 0 0 5.3 6.3a3.2 3.2 0 0 0-.1 6.3z" fill="currentColor"/>', RAYS = '<path d="M9 1.6v1.9M9 14.5v1.9M1.6 9h1.9M14.5 9h1.9M3.8 3.8l1.3 1.3M12.9 12.9l1.3 1.3M3.8 14.2l1.3-1.3M12.9 5.1l1.3-1.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>';
@@ -100,6 +104,8 @@ export class HUD {
       </div>
       <div id="hint"><kbd>F1</kbd> Controls</div>
       <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b></b></div>
+      <div id="radio"><span class="rmark"></span><div><b></b><small></small></div></div>
+      <div id="rwheel"><div class="rwring"></div><div class="rwname"></div></div>
       <div id="wwheel"><div class="wring" id="wring"></div><div class="wname" id="wname"></div></div>
       <div class="radar"><div class="ways"></div><canvas id="minimap"></canvas>
         <div class="bars"><div id="hp"><i></i></div><div id="sapa"><i></i></div><div id="stam"><i></i></div></div>
@@ -244,6 +250,20 @@ export class HUD {
     this.el.ride.classList.toggle('on', !!v); if (!v) return;
     this.el.ride.firstElementChild!.textContent = v.name; this.el.ride.lastElementChild!.textContent = v.type === v.name ? '' : v.type;
     this.rideT = setTimeout(() => this.el.ride.classList.remove('on'), RIDE_MS);
+  }
+
+  private radioT?: ReturnType<typeof setTimeout>;
+  /** The station and the song, for a few seconds after either changes; null hides it. */
+  radio(r: { id: string; name: string; song: string } | null) {
+    const el = this.root.querySelector('#radio') as HTMLElement; clearTimeout(this.radioT); el.classList.toggle('on', !!r); if (!r) return;
+    el.querySelector('.rmark')!.innerHTML = stationMark(r.id); el.querySelector('b')!.textContent = r.name; el.querySelector('small')!.textContent = r.song; this.radioT = setTimeout(() => el.classList.remove('on'), RADIO_MS);
+  }
+  /** Radio wheel (hold R at the wheel); null hides it. The first slot is on top, the others follow clockwise. */
+  radioWheel(w: { slots: { id: string; name: string }[]; pick: number; song: string } | null) {
+    const el = this.root.querySelector('#rwheel') as HTMLElement, ring = el.firstElementChild as HTMLElement; el.style.display = w ? 'block' : 'none'; if (!w) { ring.dataset.k = ''; return; } this.radio(null);
+    const key = `${w.pick}|${w.song}|${w.slots.length}`; if (ring.dataset.k === key) return; ring.dataset.k = key; const n = w.slots.length;
+    ring.innerHTML = w.slots.map((s, i) => { const a = (i / n) * Math.PI * 2; return `<div class="rslot${i === w.pick ? ' on' : ''}" style="transform:translate(${(Math.sin(a) * 158).toFixed(0)}px,${(-Math.cos(a) * 158).toFixed(0)}px)">${stationMark(s.id)}</div>`; }).join('');
+    const name = el.lastElementChild as HTMLElement; name.innerHTML = '<b></b><small></small>'; name.firstElementChild!.textContent = w.slots[w.pick].name; name.lastElementChild!.textContent = w.song;
   }
 
   /** Weapon wheel (hold Tab); null hides it. */
