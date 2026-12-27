@@ -1,13 +1,9 @@
-import type { OSMWorld } from '../world/OSMWorld';
-import { WORLD_HALF } from '../world/OSMWorld';
-
 /**
  * DOM heads-up display. Hierarchy, most important first: the road and the player, then the radar, then the
  * status panel (money, wanted level, clock). A vehicle's name comes up for a moment on getting in; its speed is
  * on its own dashboard, never on the screen. Prompts appear only when they apply;
  * the full control list lives on a screen (F1), not on the play field.
  */
-type Blip = { x: number; z: number; color: string; size?: number };
 
 /** Controls, grouped for the F1 screen and the pause menu. */
 export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
@@ -25,7 +21,7 @@ export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
     ['H', 'Horn'], ['F', 'Get out (bail out at speed)'], ['R', 'Flip upright'],
   ] },
   { title: 'Everywhere', rows: [
-    ['M', 'Map (click to set a waypoint)'], ['J', 'Handbook: timetable, attendance, notes, results'], ['T', 'Skip one hour'], ['Shift + T', 'Try another kind of weather'],
+    ['M', 'Map: click a place to set your target'], ['J', 'Handbook: timetable, attendance, notes, results'], ['T', 'Skip one hour'], ['Shift + T', 'Try another kind of weather'],
     ['F1', 'This screen'], ['Esc', 'Pause menu'], ['F3', 'Performance readout'],
   ] },
 ];
@@ -53,11 +49,6 @@ const SKY_ICONS: Record<string, string> = {
 export class HUD {
   root: HTMLDivElement;
   private el: Record<string, HTMLElement> = {};
-  private map!: HTMLCanvasElement;
-  private mapCtx!: CanvasRenderingContext2D;
-  private base!: HTMLCanvasElement;
-  /** base map pixels per metre */
-  private readonly PX = 0.6;
   private shownMoney = 0;
   /** F1 controls screen; closed by default so the view is clean */
   helpVisible = false;
@@ -108,8 +99,7 @@ export class HUD {
       <div id="hint"><kbd>F1</kbd> Controls</div>
       <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b></b></div>
       <div id="wwheel"><div class="wring" id="wring"></div><div class="wname" id="wname"></div></div>
-      <div class="radar">
-        <canvas id="minimap" width="440" height="440"></canvas>
+      <div class="radar"><div class="ways"></div><canvas id="minimap"></canvas>
         <div class="bars"><div id="hp"><i></i></div><div id="sapa"><i></i></div><div id="stam"><i></i></div></div>
       </div>
       <div id="corner"><div id="ride"><b></b><span></span></div><div id="loc"><b></b><span></span></div></div>
@@ -119,7 +109,6 @@ export class HUD {
       <div id="phone"><div class="pscreen"><div class="pbar"><span id="pclock">18:00</span><span>4G</span></div>
         <div class="pavatar" id="pavatar">CR</div><div class="pname" id="pname"></div><div class="pstatus" id="pstatus"></div>
         <div class="pbtns" id="pbtns"><span class="ans"><kbd>E</kbd> Answer</span><span class="dec"><kbd>⌫</kbd> Decline</span></div></div></div>
-      <div id="bigmap"><canvas id="bigcanvas"></canvas><div class="mhint"><b>LASUSTECH · IKORODU</b> &nbsp; <kbd>LMB</kbd> set waypoint · <kbd>RMB</kbd> clear · <kbd>M</kbd> close</div></div>
       <div id="rmenu"><div class="rhead" id="rhead"></div><div class="rsub"><span id="rsub"></span><span id="rcount"></span></div><div id="ritems"></div><div class="rdesc" id="rdesc"></div>
         <div class="rkeys"><kbd>↑</kbd><kbd>↓</kbd> select · <kbd>E</kbd> choose · <kbd>⌫</kbd> back</div></div>
       <div id="banner"></div>
@@ -138,19 +127,9 @@ export class HUD {
     document.body.appendChild(this.root);
     const fade = document.createElement('div'); fade.id = 'fade'; document.body.appendChild(fade);
     for (const id of ['money', 'stars', 'time', 'date', 'sky', 'skyword', 'skyicon', 'skytemp', 'loc', 'ride', 'prompt', 'banner', 'feed', 'controls', 'hint', 'hp', 'sapa', 'stam', 'clicktoplay', 'pause', 'pnote',
-      'weapon', 'ammo', 'crosshair', 'objective', 'subtitle', 'mcard', 'phone', 'pname', 'pstatus', 'pavatar', 'pbtns', 'pclock', 'bigmap', 'rmenu', 'rhead', 'rsub', 'rcount', 'ritems', 'rdesc', 'wicon', 'wwheel', 'wring', 'wname'])
+      'weapon', 'ammo', 'crosshair', 'objective', 'subtitle', 'mcard', 'phone', 'pname', 'pstatus', 'pavatar', 'pbtns', 'pclock', 'rmenu', 'rhead', 'rsub', 'rcount', 'ritems', 'rdesc', 'wicon', 'wwheel', 'wring', 'wname'])
       this.el[id] = this.root.querySelector('#' + id)!;
     this.el.fade = fade;
-    this.map = this.root.querySelector('#minimap')!;
-    this.mapCtx = this.map.getContext('2d')!;
-    this.big = this.root.querySelector('#bigcanvas')!;
-    this.big.addEventListener('mousedown', (e) => {
-      if (!this.mapOpen) return;
-      e.preventDefault();
-      const w = this.bigToWorld(e.clientX, e.clientY);
-      this.onMapClick?.(e.button === 2 ? null : w);
-    });
-    this.big.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
   /** Reminder for new players: shown for a few seconds, then gone for good. */
@@ -191,136 +170,6 @@ export class HUD {
     this.el.pstatus.textContent = call.status; this.el.pclock.textContent = clock;
     this.el.pbtns.style.display = call.ringing ? 'flex' : 'none';
     this.el.phone.classList.toggle('ringing', call.ringing);
-  }
-
-  // ---------------------------------------------------------------- full map
-  private big!: HTMLCanvasElement;
-  private labels: { x: number; z: number; name: string }[] = [];
-  mapOpen = false;
-  onMapClick?: (w: { x: number; z: number } | null) => void;
-  private bigView = { s: 1, ox: 0, oy: 0 };
-  /** parts of the campus nobody has opened yet: fogged, and their buildings unnamed */
-  fog: { x: number; z: number; r: number }[] = [];
-  openMap(on: boolean) {
-    this.mapOpen = on;
-    this.el.bigmap.style.display = on ? 'block' : 'none';
-    if (on) { this.big.width = window.innerWidth; this.big.height = window.innerHeight; }
-  }
-  private bigToWorld(cx: number, cy: number) {
-    const v = this.bigView;
-    return { x: (cx - v.ox) / v.s / this.PX - WORLD_HALF.x, z: (cy - v.oy) / v.s / this.PX - WORLD_HALF.z };
-  }
-  drawBigMap(px: number, pz: number, heading: number, blips: Blip[], waypoint: { x: number; z: number } | null, route: [number, number][] | null) {
-    if (!this.mapOpen || !this.base) return;
-    const c = this.big, g = c.getContext('2d')!, W = c.width, H = c.height;
-    // centred on the player, ~1.2 km across the short side
-    const s = Math.min(W, H) / (1200 * this.PX);
-    const v = this.bigView; v.s = s;
-    v.ox = W / 2 - (px + WORLD_HALF.x) * this.PX * s;
-    v.oy = H / 2 - (pz + WORLD_HALF.z) * this.PX * s;
-    g.fillStyle = '#1b2418'; g.fillRect(0, 0, W, H);
-    g.save(); g.translate(v.ox, v.oy); g.scale(s, s);
-    g.drawImage(this.base, 0, 0);
-    const T = (x: number, z: number): [number, number] => [(x + WORLD_HALF.x) * this.PX, (z + WORLD_HALF.z) * this.PX];
-    g.fillStyle = 'rgba(8,10,14,.72)';
-    for (const f of this.fog) { const [a, b] = T(f.x, f.z); g.beginPath(); g.arc(a, b, f.r * this.PX, 0, Math.PI * 2); g.fill(); }
-    if (route && route.length > 1) {
-      g.strokeStyle = '#c45cf0'; g.lineWidth = 5 / s; g.lineJoin = 'round'; g.beginPath();
-      route.forEach(([x, z], i) => { const [a, b] = T(x, z); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.stroke();
-    }
-    for (const b of blips) { const [a, bb] = T(b.x, b.z); g.fillStyle = b.color; g.beginPath(); g.arc(a, bb, (b.size ?? 3) * 1.6 / s, 0, Math.PI * 2); g.fill(); }
-    g.save(); g.scale(1 / s, 1 / s);
-    g.font = '600 12px Inter, Arial'; g.textAlign = 'center'; g.fillStyle = '#f3ead2'; g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineWidth = 3;
-    for (const l of this.labels) { if (this.fog.some((f) => Math.hypot(f.x - l.x, f.z - l.z) < f.r * 0.6)) continue; const [a, b] = T(l.x, l.z); g.strokeText(l.name, a * s, b * s - 10); g.fillText(l.name, a * s, b * s - 10); }
-    for (const f of this.fog) { const [a, b] = T(f.x, f.z); g.strokeText('?', a * s, b * s + 4); g.fillText('?', a * s, b * s + 4); }
-    g.restore();
-    if (waypoint) { const [a, b] = T(waypoint.x, waypoint.z); this.pin(g, a, b, 1 / s, '#f5d742'); }
-    const [ax, az] = T(px, pz);
-    g.translate(ax, az); g.rotate(-heading + Math.PI); g.scale(1.6 / s, 1.6 / s);
-    g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
-    g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(0, 3); g.lineTo(-6, 7); g.closePath(); g.fill(); g.stroke();
-    g.restore();
-  }
-  private pin(g: CanvasRenderingContext2D, x: number, y: number, k: number, color: string) {
-    g.save(); g.translate(x, y); g.scale(k, k);
-    g.fillStyle = color; g.strokeStyle = '#000'; g.lineWidth = 2;
-    g.beginPath(); g.arc(0, -14, 8, Math.PI, 0); g.lineTo(0, 0); g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = '#000'; g.beginPath(); g.arc(0, -14, 3, 0, Math.PI * 2); g.fill();
-    g.restore();
-  }
-
-  /** Pre-render the whole campus map once. */
-  buildMap(world: OSMWorld) {
-    const W = Math.ceil(WORLD_HALF.x * 2 * this.PX), H = Math.ceil(WORLD_HALF.z * 2 * this.PX);
-    const c = document.createElement('canvas'); c.width = W; c.height = H;
-    const g = c.getContext('2d')!;
-    const tx = (x: number) => (x + WORLD_HALF.x) * this.PX, tz = (z: number) => (z + WORLD_HALF.z) * this.PX;
-    g.fillStyle = '#2f4a2d'; g.fillRect(0, 0, W, H);
-    if (world.campus.length) {
-      g.fillStyle = '#3b5a36'; g.strokeStyle = '#d8c28a'; g.lineWidth = 2;
-      g.beginPath(); world.campus.forEach(([x, z], i) => (i ? g.lineTo(tx(x), tz(z)) : g.moveTo(tx(x), tz(z)))); g.closePath(); g.fill(); g.stroke();
-    }
-    for (const b of world.buildings) {
-      g.fillStyle = b.name ? '#e0cc95' : b.inCampus ? '#9b9a8e' : '#6b6e66';
-      g.beginPath(); b.pts.forEach(([x, z], i) => (i ? g.lineTo(tx(x), tz(z)) : g.moveTo(tx(x), tz(z)))); g.closePath(); g.fill();
-    }
-    g.lineCap = 'round';
-    for (const e of world.roads.edges) {
-      const a = world.roads.nodes[e.a], b = world.roads.nodes[e.b];
-      g.strokeStyle = e.width >= 8 ? '#f0e2b0' : '#8d9096'; g.lineWidth = Math.max(2, e.width * this.PX);
-      g.beginPath(); g.moveTo(tx(a.x), tz(a.z)); g.lineTo(tx(b.x), tz(b.z)); g.stroke();
-    }
-    this.base = c;
-    this.labels = world.named.map((b) => ({ x: b.center[0], z: b.center[1], name: b.name!.replace(/\s*\(.*\)/, '') }));
-  }
-
-  /**
-   * Round radar, centred on the player and turned so the camera's forward is up. Off-map waypoints
-   * are pinned to the rim, so the player always knows which way to go.
-   */
-  drawMap(px: number, pz: number, heading: number, camYaw: number, blips: Blip[], waypoint: { x: number; z: number } | null = null, route: [number, number][] | null = null) {
-    const g = this.mapCtx, W = this.map.width, H = this.map.height;
-    const zoom = (W / 300) * 2.2; // screen px per base px
-    const cx = W / 2, cy = H / 2, R = W / 2 - 18;
-    g.save();
-    g.clearRect(0, 0, W, H);
-    g.fillStyle = '#2f4a2d'; g.fillRect(0, 0, W, H);
-    g.translate(cx, cy);
-    g.rotate(camYaw);
-    g.scale(zoom, zoom);
-    const bx = (px + WORLD_HALF.x) * this.PX, bz = (pz + WORLD_HALF.z) * this.PX;
-    g.drawImage(this.base, -bx, -bz);
-    const L = (x: number, z: number): [number, number] => [(x - px) * this.PX, (z - pz) * this.PX];
-    if (route && route.length > 1) {
-      g.strokeStyle = '#c45cf0'; g.lineWidth = 6 / zoom; g.lineJoin = 'round'; g.lineCap = 'round'; g.beginPath();
-      route.forEach(([x, z], i) => { const [a, b] = L(x, z); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.stroke();
-    }
-    for (const b of blips) {
-      g.fillStyle = b.color;
-      const [a, bb] = L(b.x, b.z);
-      g.beginPath(); g.arc(a, bb, (b.size ?? 3) / zoom * 1.5, 0, Math.PI * 2); g.fill();
-    }
-    g.restore();
-    // waypoint: in screen space, pinned to the rim when it is off the radar
-    if (waypoint) {
-      const dx = (waypoint.x - px) * this.PX * zoom, dz = (waypoint.z - pz) * this.PX * zoom;
-      const c = Math.cos(camYaw), sn = Math.sin(camYaw);
-      let sx = dx * c - dz * sn, sy = dx * sn + dz * c;
-      const d = Math.hypot(sx, sy);
-      if (d > R) { sx = (sx / d) * R; sy = (sy / d) * R; }
-      this.pin(g, cx + sx, cy + sy + 7, 0.8, '#f5d742');
-    }
-    // player arrow
-    g.save(); g.translate(cx, cy); g.rotate(-(heading - camYaw) + Math.PI);
-    g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke();
-    g.restore();
-    // north marker on the rim
-    const ndx = Math.sin(camYaw), ndy = -Math.cos(camYaw);
-    const nx = cx + ndx * R, ny = cy + ndy * R;
-    g.fillStyle = 'rgba(0,0,0,.7)'; g.beginPath(); g.arc(nx, ny, 11, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#fff'; g.font = '700 13px Inter, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('N', nx, ny + 0.5);
   }
 
   update(s: {

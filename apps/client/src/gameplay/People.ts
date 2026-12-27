@@ -20,6 +20,10 @@ export interface Person {
 export const waiting = (all: Person[], flags: ReadonlySet<string>, busy: string | null) =>
   all.filter((p) => p.name !== busy && !flags.has(`ally-${p.id}`) && p.after.every((f) => flags.has(f)));
 
+/** The areas of the map that nobody has shown you yet. */
+export const unseen = (all: Person[], flags: ReadonlySet<string> | undefined) => new Set(all.filter((p) => !flags?.has(`ally-${p.id}`)).flatMap((p) => p.opens.areas));
+
+/** The people a lead can meet. Nobody has to show them their own college: that part of the map is open from the first day. */
 export function people(lead: Lead): Person[] {
   const m = lead === 'male', L = <T>(dare: T, favour: T) => (m ? dare : favour), YOU = L('Dare', 'Favour');
   const person = (id: string, name: string, dept: string, at: string, after: string[], opens: Person['opens'], title: string, brief: string, pay: number, steps: Step[]): Person =>
@@ -33,7 +37,7 @@ export function people(lead: Lead): Person[] {
       { do: 'hand', who: 'Chidi', name: 'Chidi', at: 'ENGINEERING WORKSHOPS', item: 'voltage regulator', tip: 500,
         good: [['Chidi', '...This one will not burn anybody. Don\'t tell people I helped you.']], late: [['Chidi', 'They had locked the workshop. I climbed through a window for you. Don\'t tell people.']] },
     ]),
-    person('halima', 'Halima', 'Mass Communication', APP, ['housed'], { label: 'The press room', areas: ['applied-social-sciences'] }, 'ON THE RECORD', 'Campus news needs a witness who will not exaggerate.', 1000, [
+    person('halima', 'Halima', 'Mass Communication', APP, ['housed'], L({ label: 'The press room', areas: ['applied-social-sciences'] }, { label: 'Senate Building', areas: ['senate'] }), 'ON THE RECORD', 'Campus news needs a witness who will not exaggerate.', 1000, [
       { do: 'talk', who: 'Halima', at: APP, text: 'Talk to <b>Halima</b> at the <b>{place}</b>.', lines: [['Halima', 'Five hundred in one class. Go and count the people sitting on the floor, and don\'t invent.']] },
       { do: 'go', at: 'LECTURE THEATRE', text: 'Count the class at the <b>{place}</b>.' },
       { do: 'talk', who: 'Halima', at: APP, text: 'Take the number back to <b>Halima</b> at the <b>{place}</b>.', lines: [[YOU, L('Eighty-six on the floor. One sitting in the window. I counted them twice.', 'Eighty-six on the floor. One in the window. I counted twice.')], ['Halima', 'A source who counts twice. I will remember you.']] },

@@ -1,7 +1,7 @@
 {
  "_note": "Names for LASUSTECH campus buildings. Footprints are real (OpenStreetMap, Google Open Buildings and campus-2026.json). OpenStreetMap doesn't name most of them. 'sure' says how well each name is known: known = a sign, a public photo or the drone video of the school shows it; likely = several hints agree; guess = the place exists at the school but this block was chosen for it; invented = made up for the game. LASUSTECH has no hostel in use: the lodge is an invented rented house outside First Gate. Correct any of them here or with ?placeedit: the key is the building's id. role drives gameplay (hostel = safehouse, cafeteria = food, and so on). floors and style override the look. about is the line on the map card.",
  "spawn": {"near": "746264218"},
- "mainGate": [-1063, -630],
+ "mainGate": [-1063, -630], "secondGate": [-1005.9, -900.7],
  "eastGate": [1055.6, 611.4],
  "buildings": {
   "n:senate-hall": {"name": "SENATE BUILDING", "role": "senate", "floors": 3, "style": "campusWhite", "sure": "known", "about": "The Vice-Chancellor, the Registry and the Senate chamber."},

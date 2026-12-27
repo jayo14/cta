@@ -114,13 +114,13 @@ The map starts small: the gate, the clearance hall, the Activities Centre and yo
 | Who | Department | How you meet | Opens | Their missions |
 |---|---|---|---|---|
 | **Chidi** | Mechatronics | He laughs at Dare's charger | Workshops, Automotive Training Centre | Parts, robot contest, night testing |
-| **Halima** | Mass Communication | She photographs the photocopier rescue | Press room, College of Agric hall | Chasing stories, hiding sources |
+| **Halima** | Mass Communication | She photographs the photocopier rescue | Press room and the College of Applied Social Sciences (for Favour, whose own college that is: the Senate Building) | Chasing stories, hiding sources |
 | **Tega** | Art and Industrial Design | Bright needs dye and a logo | Studios and the sculpture garden | Designs, a secret store for bags |
-| **Muna** | Business Administration | Favour waits for her | Library quiet floor, chapel and mosque area | Slow, careful trust. No fighting |
+| **Muna** | Business Administration | Favour waits for her | Library quiet floor | Slow, careful trust. No fighting |
 | **Ibk** | Computer Science | Chidi introduces you | ICT Centre | Portal trouble, missing results |
-| **Captain** | Marketing | His team is one player short | Football field, Dean's Cup | Matches, crowds, guarding the stall |
-| **Aisha** | Agriculture | A delivery goes to the wrong place | Farm and fish farm | Keke runs, hiding stock |
-| **Femi** | Debate Society | Halima introduces you | 700-seat auditorium | Learning to speak before the panel |
+| **Captain** | Marketing | His team is one player short | Sports ground, Dean's Cup | Matches, crowds, guarding the stall |
+| **Aisha** | Agriculture | A delivery goes to the wrong place | College of Agriculture and the farms | Keke runs, hiding stock |
+| **Femi** | Debate Society | Halima introduces you | Students' Union Building | Learning to speak before the panel |
 
 The relationships feed one another. Fix Ibk's laptop and he finds the old contest form. Ignore Captain and nobody guards the stall the night Jide's boys come.
 
