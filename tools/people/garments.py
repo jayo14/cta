@@ -135,11 +135,11 @@ NECK = [('frontL', 'neckL'), ('back', 'neck'), ('frontR', 'neckR')]
 FRONT = [('frontL', 'frontL'), ('frontR', 'frontR')]
 
 
-def shirt(g, tuck=False, open_=False, fabric='cotton', long=True, buttons=7, fall=(.043, .072), pocket=True, epaulettes=False, over=(), turn=True, stand=.028, bicep=.195, cuff=.115, sleeve=.60, length_=.72, **k):
+def shirt(g, tuck=False, open_=False, fabric='cotton', long=True, buttons=7, fall=(.043, .072), pocket=True, epaulettes=False, over=(), turn=True, stand=.028, bicep=.195, cuff=.115, sleeve=.60, length_=.72, pins=None, **k):
     P, S = top(g, length_=length_, sleeve=sleeve, bicep=bicep, cuff=cuff, open_front=True, **k); y = WAIST[g]; M = landmarks(g); low = -(M['hps'][1] + .045 - y) - .045; cl = [(('sleeve' + q, lambda x, yy: yy < -sleeve + .055), .4) for q in 'LR'] if long else []; hold = []
     if tuck: L = -low + .05; P, S = top(g, length_=L, sleeve=sleeve, bicep=bicep, cuff=cuff, open_front=True, **k); band = lambda x, yy: yy < low; hold = [((p, band), .3, y) for p in OPEN]; cl += [((p, band), .5) for p in OPEN]
     if not open_: S = S + [tuple(FRONT)]
-    c = sew(g, P, S, fabric, hold=hold, cling=cl, over=tuple(over) if tuck else UNDER[g] + tuple(over)); s = Shell(c); collar(s, g, chain(c, NECK), fall=fall, turn=turn, stand=stand)
+    c = sew(g, P, S, fabric, hold=hold, cling=cl, over=tuple(over) if tuck else UNDER[g] + tuple(over), pins=pins); s = Shell(c); collar(s, g, chain(c, NECK), fall=fall, turn=turn, stand=stand)
     if tuck: s.cut(~(np.isin(s.piece, [s.names.index(p) for p in OPEN]) & (s.uv[:, 1] < low - .012)))
     nk = k.get('drop', .075)
     def draw(C):
@@ -176,7 +176,7 @@ def shirt_wide(g):
 
 
 @make('jacket')
-def shirt_open(g): return shirt(g, open_=True, long=False, fall=(.045, .08), fabric='cotton', over=((.9, 1.6, .007),), **pick(g, dict(chest=.62, length_=.64, shoulder=.55, arm=.275, neck=.085, drop=.10, sleeve=.265, bicep=.26, cuff=.27), dict(chest=.57, length_=.66, shoulder=.47, arm=.255, neck=.082, drop=.10, sleeve=.475, bicep=.215, cuff=.17)))
+def shirt_open(g): return shirt(g, open_=True, pins=yoke(g, .12, .02, .045, .013), long=False, fall=(.045, .08), fabric='cotton', over=((.9, 1.6, .007),), **pick(g, dict(chest=.62, length_=.64, shoulder=.55, arm=.275, neck=.085, drop=.10, sleeve=.265, bicep=.26, cuff=.27), dict(chest=.57, length_=.66, shoulder=.47, arm=.255, neck=.082, drop=.10, sleeve=.475, bicep=.215, cuff=.17)))
 
 
 @make('top')
