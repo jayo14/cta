@@ -161,7 +161,7 @@ export class StoryStage {
     let seen = false;
     if (dist < 26 && (Math.sin(a.h.yaw) * dx + Math.cos(a.h.yaw) * dz) / (dist || 1) > 0.45) {
       const o = new THREE.Vector3(p.x, 1.6, p.z), d = new THREE.Vector3(player.x, player.y + 1.2, player.z).sub(o), len = d.length();
-      const hit = this.physics.raycast(o, d.normalize(), len, groups(L.CHARACTER, L.WORLD | L.VEHICLE | L.PROP)); seen = !hit || hit.toi > len - 1.2;
+      const hit = this.physics.raycast(o, d.normalize(), len, groups(L.CHARACTER | L.SENSE, L.WORLD | L.VEHICLE | L.PROP)); seen = !hit || hit.toi > len - 1.2;
     }
     return { dist, seen, running, done: T.done };
   }
