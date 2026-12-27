@@ -12,13 +12,14 @@ import type { Physics } from '../physics/Physics';
 import type { RoadGraph } from '../world/RoadGraph';
 import { clamp, damp, pick, rand, wrapAngle } from '../core/math';
 
-export type NPCState = 'walk' | 'idle' | 'flee' | 'fight' | 'chase' | 'hit' | 'ragdoll' | 'down' | 'gone';
+export type NPCState = 'walk' | 'idle' | 'flee' | 'fight' | 'chase' | 'hit' | 'ragdoll' | 'getup' | 'down' | 'gone';
 
 
 export const LINES_BEG_YES = ['Here, take ₦{n}.', 'I can spare ₦{n}. That is all I have.', '₦{n}. You owe me, and I will remember.', 'Take ₦{n}. Eat something.'];
 export const LINES_BEG_NO = ['Sorry, I don\'t have any change.', 'Not today, please.', 'I am as broke as you are.', 'Excuse me, I have a class.', 'Ask your course rep.'];
 export const LINES_BEG_RICH = ['With a bag like that? Are you serious?', 'You should be lending me money.', 'Dressed like that, and you need change?', 'Sell the bag first, then ask me.'];
 export const LINES_HAIL = ['I love that outfit!', 'Look at you!', 'Where did you buy that?', 'Very sharp!'];
+export const LINES_BUMP = ['Watch where you are going!', 'Easy!', 'Are you blind?', 'Sorry... wait, that was you.', 'Say excuse me next time.', 'My shoulder!'];
 export const LINES_HIT = ['Hey! What is wrong with you?!', 'Do you want a fight?', 'Security! Security!', 'What did I do to you?!', 'You will regret that!'];
 export const LINES_FLEE = ['Look out!', 'Run!', 'Somebody call security!', 'Who drives like that?!'];
 
@@ -50,6 +51,8 @@ export class NPC {
   edge = 0; toNode = 0; side = 1;
   private target = new THREE.Vector3();
   private vel = new THREE.Vector3();
+  /** seconds until another bump counts */
+  bumpT = 0;
   /** how fast and which way they are walking (read only) */
   get pace(): Readonly<THREE.Vector3> { return this.vel; }
   /** a vehicle leans on them: enough standing about */
@@ -147,10 +150,11 @@ export class NPC {
     if (this.state === 'ragdoll' || this.state === 'down') {
       h.update(dt);
       this.timer += dt;
-      if (this.state === 'ragdoll' && this.timer > 3.5 && h.ragdoll.speed() < 0.5) this.getUp();
+      if (this.state === 'ragdoll' && this.timer > 2.6 && h.ragdoll.speed() < 0.5) this.getUp();
       return;
     }
-    this.punchCd -= dt;
+    this.punchCd -= dt; this.bumpT -= dt;
+    if (this.state === 'getup') { this.timer -= dt; h.root.position.copy(this.body.feet); h.update(dt); if (this.timer <= 0) { this.state = this.after; this.timer = 10; h.move({ ahead: 0, left: 0 }, 0.25); } return; }
     if (this.punchLand > 0) {
       this.punchLand -= dt;
       if (this.punchLand <= 0 && this.body.feet.distanceTo(playerPos) < 1.8) this.onPunchPlayer?.(this);
@@ -223,8 +227,8 @@ export class NPC {
           this.face(playerPos, dt);
           if (this.punchCd <= 0) {
             this.punchCd = this.security ? 1.0 : 1.3;
-            h.play(Math.random() < 0.5 ? 'Punch_Jab' : 'Punch_Cross', 0.08, { once: true, restart: true, speed: 1.4 });
-            this.punchLand = 0.25;
+            const c = pick(['Fight_JabL', 'Fight_JabR', 'Fight_Hook', 'Punch_Cross'] as const), slow = c === 'Fight_Hook' ? 0.8 : 1.05; // the shoulder goes back first: time enough to see it coming
+            h.play(c, 0.12, { once: true, restart: true, speed: slow }); this.punchLand = 0.36;
           }
         } else { speed = this.security ? 5.4 : 4.6; anim = 'run'; }
         break;
@@ -241,7 +245,7 @@ export class NPC {
     const dist = to.length();
     const want = dist > 0.2 && speed > 0 ? to.multiplyScalar(speed / dist) : new THREE.Vector3();
     this.vel.lerp(want, damp(8, dt));
-    if (this.vel.lengthSq() > 0.05) {
+    if (this.vel.lengthSq() > 0.05 && this.state !== 'hit') {
       h.yaw += wrapAngle(Math.atan2(this.vel.x, this.vel.z) - h.yaw) * damp(8, dt);
     }
     const before = pos.clone();
@@ -254,14 +258,15 @@ export class NPC {
     }
     if (this.stuck > 1.5 && !(this.crew && this.crew.lead !== this)) { this.stuck = 0; if (this.state === 'walk') { this.side *= -1; this.toNode = roads.other(this.edge, this.toNode); } }
 
-    const busy = h.currentName.startsWith('Punch') && h.progress < 0.95 || h.currentName.startsWith('Hit_') && h.progress < 0.9;
+    const busy = /^(Punch|Fight_|Kick)/.test(h.currentName) && h.currentName !== 'Fight_Idle' && h.progress < 0.95 || /^(Hit_|Dodge)/.test(h.currentName) && h.progress < 0.9;
+    const near = playerPos.distanceToSquared(this.body.feet) < 14 * 14; h.grounded = near && this.state !== 'hit'; h.planted = 1;
     if (!busy) {
-      const v = this.vel.length();
-      if (anim === 'run' && v > 2.5) h.play(v > 5 ? 'Sprint_Loop' : 'Jog_Fwd_Loop', 0.25, { speed: v / (v > 5 ? 6.8 : 3.9) });
-      else if (v > 0.3) h.play(this.female && h.has('Walk_Formal_Loop') && this.walkSpeed < 1.3 ? 'Walk_Formal_Loop' : 'Walk_Loop', 0.3, { speed: v / 1.5 });
-      else if (this.post?.pose === 'sit' && this.state === 'idle') h.play('Sitting_Idle_Loop', 0.4);
-      else h.play(anim === 'talk' ? 'Idle_Talking_Loop' : 'Idle_Loop', 0.3);
+      const v = this.vel.length(), f = this.vel.x * Math.sin(h.yaw) + this.vel.z * Math.cos(h.yaw); h.gait.set.idle = this.state === 'fight' || this.state === 'chase' ? 'Fight_Idle' : 'Idle_Loop';
+      if (v < 0.15 && this.post?.pose === 'sit' && this.state === 'idle') h.play('Sitting_Idle_Loop', 0.4);
+      else if (v < 0.15 && anim === 'talk') h.play('Idle_Talking_Loop', 0.3); else h.move({ ahead: Math.max(0, f), left: 0 }, 0.25);
+      if (near) { const spin = wrapAngle(h.yaw - this.yaw0) / Math.max(dt, 1e-3); h.stance.pitch = clamp(((v - this.v0) / Math.max(dt, 1e-3)) * 0.008, -0.08, 0.08); h.stance.roll = clamp(-spin * v * 0.008, -0.14, 0.14); } this.v0 = v;
     }
+    this.yaw0 = h.yaw;
     if (this.crew?.lead === this) this.crew.update(dt); this.watch(dt, playerPos);
     h.update(dt);
   }
@@ -269,6 +274,7 @@ export class NPC {
   private sayT = 0;
   /** has something to say to the lead for this many seconds */
   says(t: number) { this.sayT = t; this.seen = Math.max(this.seen, t); this.looks = true; }
+  private yaw0 = 0; private v0 = 0; private after: NPCState = 'flee';
   private seen = rand(0, 4); private looks = false;
   /** Eyes: on whoever is talking among friends, now and then on somebody passing close, and on the lead who stands in front of them. */
   private watch(dt: number, player: THREE.Vector3) {
@@ -313,8 +319,9 @@ export class NPC {
       this.ragdoll(dir.clone().multiplyScalar(2.5), dir.clone().multiplyScalar(110).setY(40));
       return true;
     }
-    this.humanoid.play(Math.random() < 0.5 ? 'Hit_Head' : 'Hit_Chest', 0.05, { once: true, restart: true, speed: 1.3 });
-    this.state = 'hit'; this.timer = 0.5;
+    const hard = dir.length() > 1.3; this.humanoid.play(hard ? 'Hit_Back' : Math.random() < 0.5 ? 'Hit_Head' : 'Hit_Chest', 0.05, { once: true, restart: true, speed: hard ? 1.25 : 1.2 }); this.humanoid.gait.set.idle = 'Fight_Idle';
+    this.vel.copy(dir).setY(0).multiplyScalar(hard ? 2.6 : 1.9); this.humanoid.yaw = Math.atan2(-dir.x, -dir.z); // back a step, facing whoever did it
+    this.punchLand = 0; this.state = 'hit'; this.timer = hard ? 0.62 : 0.45;
     return false;
   }
 
@@ -328,14 +335,12 @@ export class NPC {
   }
 
   private getUp() {
-    const p = this.humanoid.recover();
-    this.body.setEnabled(true);
-    this.body.teleport(new THREE.Vector3(p.x, 0.1, p.z));
-    this.humanoid.root.position.copy(this.body.feet);
-    this.health = Math.max(this.health, 40);
-    this.state = this.brave ? 'fight' : 'flee';
-    this.threat.copy(this.body.feet).add(new THREE.Vector3(1, 0, 0));
-    this.timer = 10;
+    const p = this.humanoid.recover(); this.body.setEnabled(true); this.body.teleport(new THREE.Vector3(p.x, 0.1, p.z)); this.humanoid.root.position.copy(this.body.feet); this.humanoid.grounded = false; this.vel.set(0, 0, 0);
+    this.health = Math.max(this.health, 40); this.after = this.brave ? 'fight' : 'flee'; this.threat.copy(this.body.feet).add(new THREE.Vector3(1, 0, 0)); this.state = 'getup'; this.timer = (this.humanoid.clip('Get_Up')?.duration ?? 1.2) / 1.15;
+  }
+  /** Knocked off their stride, not off their feet. */
+  stagger(dir: THREE.Vector3, hard: number) {
+    if (!this.upright || this.state === 'getup') return; this.humanoid.play('Hit_Chest', 0.06, { once: true, restart: true, speed: 1.2 }); this.vel.addScaledVector(dir, Math.min(3, hard * 0.6)); if (this.state === 'walk' || this.state === 'idle') { this.seen = 2; this.looks = true; }
   }
 
   dispose() {

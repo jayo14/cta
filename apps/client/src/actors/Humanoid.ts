@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { enableSkinnedCulling } from '../render/Batching';
 import { loadGLTF, cloneScene } from '../core/Assets';
-import { crowdClips, leadClips, type ClipName, type Pace } from '../anim/AnimLibrary';
+import { crowdClips, leadClips, type ClipName, type Travel } from '../anim/AnimLibrary';
+import { Gait, type GaitSet, type GaitWish, type Step } from '../anim/Gait';
+import { Stance } from '../anim/Stance';
 import { CROWD, type MoveSet } from '../anim/MoveSets';
 import { mapSkeleton, type SlotMap } from '../anim/Retarget';
 import { holdPose, measureBuild, type Build } from './Seating';
@@ -18,18 +20,20 @@ import type { Spec } from '../people/Spec';
 import type { Sex } from '../people/Library';
 import type { Physics } from '../physics/Physics';
 
-interface Template { scene: THREE.Object3D; clips: THREE.AnimationClip[]; height: number; map: SlotMap; pace?: Pace }
+interface Template { scene: THREE.Object3D; clips: THREE.AnimationClip[]; height: number; map: SlotMap; steps: Map<string, Step>; travel: Map<string, Travel> }
 const rigs = new Map<string, Promise<Template | null>>();
 /** The skeleton everybody of one sex shares, with its clips. `height` is how tall it stands unscaled. */
 export function loadRig(sex: Sex, moves?: MoveSet): Promise<Template | null> {
   const key = `${sex}|${moves?.id ?? ''}`; let p = rigs.get(key);
   if (!p) rigs.set(key, (p = (async () => {
     const gltf = await loadGLTF(`/assets/people/rig_${sex}.glb`); if (!gltf) return null; const scene = gltf.scene, map = mapSkeleton(scene, gltf);
-    const { clips, pace } = moves ? await leadClips(scene, gltf, map, moves) : { clips: await crowdClips(scene, gltf, map, CROWD[sex]), pace: undefined };
-    return { scene, clips: [...clips, ...splitBody(clips, map)], height: sex === 'male' ? 1.76 : 1.66, map, pace };
+    const { clips, steps, travel } = moves ? await leadClips(scene, gltf, map, moves) : await crowdClips(scene, gltf, map, CROWD[sex]);
+    return { scene, clips: [...clips, ...splitBody(clips, map)], height: sex === 'male' ? 1.76 : 1.66, map, steps, travel };
   })()));
   return p;
 }
+
+const WALKS: GaitSet = { idle: 'Idle_Loop', walk: 'Walk_Loop', jog: 'Jog_Fwd_Loop', sprint: 'Sprint_Loop', back: 'Walk_Back', left: 'Strafe_L', right: 'Strafe_R', crouch: 'Crouch_Idle_Loop', crouchWalk: 'Crouch_Fwd_Loop' };
 
 /** A skinned, animated, ragdoll-capable person. Gameplay (player / NPC) drives it. */
 export class Humanoid {
@@ -48,8 +52,15 @@ export class Humanoid {
   /** yaw in radians; model faces +Z at 0 */
   yaw = 0;
   ready = false;
-  /** speeds at which this lead's walk, jog and sprint clips do not slide (leads only) */
-  pace?: Pace;
+  /** the legs: gaits that follow the speed over the ground; and what the body does about the ground */
+  gait!: Gait; stance!: Stance;
+  /** feet planted, knees giving, leaning into turns. Off for people too far away to tell */
+  grounded = false;
+  /** 1 while the feet are on the ground, 0 in the air or in a tumble */
+  planted = 1;
+  /** how climbing clips spread their journey over their time */
+  travel = new Map<string, Travel>();
+  private want: GaitWish = { ahead: 0, left: 0 }; private lift = 0;
 
   constructor(private physics: Physics) {}
 
@@ -63,14 +74,14 @@ export class Humanoid {
   /** Become somebody made from parts: body, face, hair and clothes (src/people). */
   async dress(spec: Spec, moves?: MoveSet) {
     const [t, d] = await Promise.all([loadRig(spec.sex, moves), dress(spec)]); if (!t || !d) return false;
-    const lift = d.pieces.reduce((h, p) => Math.max(h, p.item.lift ?? 0), 0), k = spec.height / t.height; this.pace = t.pace; this.body = `${spec.sex}|${moves?.id ?? ''}|${spec.wear.map((w) => w.id).join()}`;
-    this.model = cloneScene(t.scene); this.model.scale.setScalar(k); this.model.position.y = lift * k; this.root.add(this.model);
+    const lift = d.pieces.reduce((h, p) => Math.max(h, p.item.lift ?? 0), 0), k = spec.height / t.height; this.body = `${spec.sex}|${moves?.id ?? ''}|${spec.wear.map((w) => w.id).join()}`;
+    this.model = cloneScene(t.scene); this.model.scale.setScalar(k); this.lift = this.model.position.y = lift * k; this.root.add(this.model);
     const hands = this.model.getObjectByName('hands') as THREE.SkinnedMesh; this.rigUp(t, spec.height + lift * k);
     this.person = new PersonMesh(d, hands.skeleton.bones, hands.skeleton.boneInverses); hands.parent!.add(this.person); hands.removeFromParent(); enableSkinnedCulling(this.model, spec.height);
     return true;
   }
   /** Other clothes on the same person. */
-  async redress(spec: Spec) { const n = ++this.wish, d = await dress(spec); if (!d || !this.person) return false; if (n !== this.wish) { undress(d); return false; }  this.person.redress(d); this.body = `${spec.sex}||${spec.wear.map((w) => w.id).join()}`; const k = this.model.scale.x; this.model.position.y = d.pieces.reduce((h, p) => Math.max(h, p.item.lift ?? 0), 0) * k; return true; }
+  async redress(spec: Spec) { const n = ++this.wish, d = await dress(spec); if (!d || !this.person) return false; if (n !== this.wish) { undress(d); return false; }  this.person.redress(d); this.body = `${spec.sex}||${spec.wear.map((w) => w.id).join()}`; const k = this.model.scale.x; this.lift = this.model.position.y = d.pieces.reduce((h, p) => Math.max(h, p.item.lift ?? 0), 0) * k; return true; }
 
   private rigUp(t: Template, height: number) {
     enableSkinnedCulling(this.model, height);
@@ -83,6 +94,7 @@ export class Humanoid {
     this.build = measureBuild(this.root, this.map, height);
     this.mixer = new THREE.AnimationMixer(this.model);
     for (const clip of t.clips) this.actions.set(clip.name, this.mixer.clipAction(clip));
+    const k = this.model.scale.x, steps = new Map([...t.steps].map(([n, s]) => [n, { ...s, v: [s.v[0] * k, s.v[1] * k] as [number, number] }])); this.gait = new Gait(this.actions, steps, { ...WALKS }); this.stance = new Stance(this.root, this.model, this.map); this.travel = t.travel;
     this.ragdoll = new Ragdoll(this.physics, this.map);
     for (const [name, tuning] of Object.entries(SWAY)) { const b = byName.get(name); if (b) this.sways.push(new Sway(b, tuning)); }
     const panel = (n: string) => this.sways.find((s) => s.bone.name === n), front = panel('skirt_front'), back = panel('skirt_back');
@@ -122,6 +134,7 @@ export class Humanoid {
   }
 
   has(name: ClipName) { return this.actions.has(name); }
+  clip(name: ClipName) { return this.actions.get(name)?.getClip(); }
 
   /** Upper-body layer (e.g. pistol aim) playing over the legs' locomotion; null returns to full-body clips. */
   upper?: THREE.AnimationAction;
@@ -130,8 +143,8 @@ export class Humanoid {
     if (!this.ready || this.ragdoll.active) return;
     if (!name) {
       if (!this.upper) return;
-      this.upper.fadeOut(fade); this.upper = undefined; this.upperName = '';
-      if (this.currentName) this.play(this.currentName as ClipName, fade, { restart: true, speed: this.current?.timeScale });
+      this.upper.fadeOut(fade); this.upper = undefined; this.upperName = ''; this.gait.layer(false, fade);
+      if (this.currentName && !this.gait.on) this.play(this.currentName as ClipName, fade, { restart: true, speed: this.current?.timeScale });
       return;
     }
     const a = this.actions.get(name + '__U');
@@ -144,9 +157,17 @@ export class Humanoid {
     if (this.upper && this.upper !== a) a.crossFadeFrom(this.upper, fade, true); else a.fadeIn(fade);
     a.play();
     this.upper = a; this.upperName = name;
-    if (!wasLayered && this.currentName) this.play(this.currentName as ClipName, fade, { restart: true, speed: this.current?.timeScale });
+    if (!wasLayered) this.gait.layer(true, fade); if (!wasLayered && this.currentName && !this.gait.on) this.play(this.currentName as ClipName, fade, { restart: true, speed: this.current?.timeScale });
   }
   get upperProgress() { const a = this.upper; return a ? a.time / a.getClip().duration : 1; }
+
+  /** Stand, walk or run: the legs follow this velocity (m/s, in the person's own frame) from now on. */
+  move(w: GaitWish, fade = 0.18) {
+    if (!this.ready || this.ragdoll.active) return; this.want = w;
+    if (this.gait.on) return; this.gait.start(this.current ? fade : 0); if (this.current) { if (fade > 0) this.current.fadeOut(fade); else this.current.stop(); } this.current = undefined; this.currentName = this.gait.set.idle;
+  }
+  /** Ground speeds (m/s) at which the clips do not slide at their own rate. */
+  get pace() { const v = (n: string) => { const s = this.gait?.steps.get(n); return s ? Math.hypot(...s.v) : 1; }; return { walk: v('Walk_Loop'), jog: v('Jog_Fwd_Loop'), sprint: v('Sprint_Loop') }; }
 
   play(name: ClipName, fade = 0.2, opts: { once?: boolean; speed?: number; restart?: boolean } = {}) {
     const a = (this.upper && this.actions.get(name + '__L')) || this.actions.get(name);
@@ -158,11 +179,24 @@ export class Humanoid {
     a.setLoop(opts.once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
     a.clampWhenFinished = !!opts.once;
     a.setEffectiveWeight(1);
+    if (this.gait.on) { this.gait.stop(fade); if (fade > 0) a.fadeIn(fade); }
     if (this.current && fade > 0) a.crossFadeFrom(this.current, fade, true);
     else if (this.current) this.current.stop();
     a.play();
     this.current = a; this.currentName = name;
     return a;
+  }
+
+  private frozen: { bones: [THREE.Object3D, THREE.Quaternion][]; hips: THREE.Vector3; t: number; dur: number } | null = null;
+  /** Whatever pose the body is in now melts into the clips over `dur` seconds (out of a fall, or a seat). Call after the root has its new place. */
+  melt(dur: number) {
+    const bones: [THREE.Object3D, THREE.Quaternion][] = []; for (const b of Object.values(this.map)) if (b) bones.push([b, b.quaternion.clone()]);
+    this.root.rotation.y = this.yaw; this.root.updateMatrixWorld(true); this.frozen = { bones, hips: this.map.hips!.getWorldPosition(new THREE.Vector3()), t: 0, dur };
+  }
+  private thaw(dt: number) {
+    const f = this.frozen!; f.t += dt; const u = Math.min(1, f.t / f.dur), k = u * u * (3 - 2 * u); if (u >= 1) { this.frozen = null; return; }
+    for (const [b, q] of f.bones) b.quaternion.copy(q.clone().slerp(b.quaternion, k));
+    const h = this.map.hips!; h.parent!.updateWorldMatrix(true, false); h.position.lerpVectors(h.parent!.worldToLocal(f.hips.clone()), h.position, k);
   }
 
   /** Normalised progress of the current one-shot action, 0..1 */
@@ -183,8 +217,11 @@ export class Humanoid {
       this.ragdoll.sync();
     } else {
       const seat = this.seated; seat?.undo?.();
+      this.gait.update(dt, this.want); if (this.gait.on) this.currentName = this.gait.main;
       this.mixer.update(dt);
       if (seat) { if (this.currentName === seat.clip) { seat.undo = holdPose(this.map); seat.fit(); } else this.seated = undefined; }
+      if (this.frozen) this.thaw(dt);
+      if (this.grounded && !this.seated) this.stance.update(dt, this.planted, this.yaw, this.lift); else if (this.stood) { this.stance.release(); this.model.quaternion.identity(); this.model.position.y = this.lift; } this.stood = this.grounded && !this.seated;
     }
     this.gaze.update(this, dt, !this.ragdoll.active && !this.upper && !/^(Punch|Hit|Melee|Signature|Death|Jump|Roll)/.test(this.currentName));
     if (this.worn) this.holdBag(dt);
@@ -193,6 +230,7 @@ export class Humanoid {
     for (const s of this.sways) s.update(dt);
   }
 
+  private stood = false;
   private armOut = 0;
   /** After the pose: rest a backpack on the back; hang a shoulder bag upright and keep that arm outside it. */
   private holdBag(dt: number) {
@@ -243,18 +281,19 @@ export class Humanoid {
   goRagdoll(velocity: THREE.Vector3, impulse?: THREE.Vector3, at?: THREE.Vector3) {
     if (!this.ready || this.ragdoll.active) return;
     this.mixer.stopAllAction();
+    this.gait.stop(0); this.gait.layer(false, 0); this.model.quaternion.identity(); this.model.position.y = this.lift; this.stance.release(); this.stood = false;
     this.current = undefined; this.currentName = ''; this.upper = undefined; this.upperName = '';
     this.ragdoll.activate(this.model, velocity, impulse, at);
   }
 
-  /** Back to animation at the ragdoll's resting position. Returns the new feet position. */
+  /**
+   * Out of the ragdoll and up from the ground where it came to rest, whichever way up that is: the limp pose melts into
+   * the clip of somebody getting to their feet. Returns where the hips lie.
+   */
   recover(): THREE.Vector3 {
-    const p = this.ragdoll.pelvisPosition();
-    this.ragdoll.dispose();
-    // reset bones to bind pose then let the animation take over
-    this.model.traverse((o) => { const s = o as THREE.SkinnedMesh; if (s.isSkinnedMesh) s.skeleton.pose(); });
-    this.play('Idle_Loop', 0, { restart: true });
-    return new THREE.Vector3(p.x, 0, p.z);
+    const { hips, spine3, head } = this.map, h = hips!.getWorldPosition(new THREE.Vector3()), top = (spine3 ?? head)!.getWorldPosition(new THREE.Vector3());
+    this.ragdoll.dispose(); this.yaw = Math.atan2(h.x - top.x, h.z - top.z); // feet first: the clip lies with its head behind it
+    this.play('Get_Up', 0, { restart: true, once: true, speed: 1.15 }); this.root.position.set(h.x, 0, h.z); this.melt(0.5); return h;
   }
 
   dispose() {
@@ -266,8 +305,8 @@ export class Humanoid {
 }
 
 /** Upper/lower body variants of clips, so an aim pose can layer over walking. */
-const UPPER_CLIPS = ['Pistol_Aim_Neutral', 'Pistol_Idle_Loop', 'Pistol_Shoot', 'Pistol_Reload'];
-const LOWER_CLIPS = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Jump_Loop', 'Jump_Land', 'Jump_Start', 'Crouch_Idle_Loop'];
+const UPPER_CLIPS = ['Guard', 'Pistol_Aim_Neutral', 'Pistol_Idle_Loop', 'Pistol_Shoot', 'Pistol_Reload'];
+const LOWER_CLIPS = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Jump_Loop', 'Jump_Land', 'Jump_Start', 'Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Walk_Back', 'Strafe_L', 'Strafe_R', 'Fight_Idle'];
 function splitBody(clips: THREE.AnimationClip[], map: SlotMap) {
   const top = map.spine2 ?? map.spine3 ?? map.spine1;
   if (!top) return [];
