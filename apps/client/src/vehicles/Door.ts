@@ -57,7 +57,7 @@ export class Door {
 
   /** The handle on the outside (or the pull on the inside), in the vehicle's own frame, wherever the door is now. */
   handle(within = false, out = new THREE.Vector3()) {
-    const [z, y] = this.cut.handle, [hx, hz] = this.cut.hinge, a = this.open * this.cut.wide, x = this.v.spec.half[0] - (within ? 0.13 : -0.01) - hx, dz = z + (within ? 0.12 : 0) - hz; return out.set(hx + x * Math.cos(a) - dz * Math.sin(a), y - (within ? 0.05 : 0), hz + x * Math.sin(a) + dz * Math.cos(a));
+    const [z, y] = this.cut.handle, [hx, hz] = this.cut.hinge, a = this.open * this.cut.wide, x = this.v.spec.half[0] - (within ? 0.21 : -0.01) - hx, dz = z + (within ? 0.12 : 0) - hz; return out.set(hx + x * Math.cos(a) - dz * Math.sin(a), y - (within ? 0.05 : 0), hz + x * Math.sin(a) + dz * Math.cos(a));
   }
   /** Swing it (0 to 1). */
   swing(to: number) {
