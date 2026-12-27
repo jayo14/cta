@@ -10,7 +10,7 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.spatial import cKDTree
 from PIL import Image
-import body, faces, mh, scalp, skin
+import body, faces, leads, mh, scalp, skin
 from bake import compact, simplify
 from mh import BI, BODY, BONES, W22, smooth
 
@@ -213,17 +213,17 @@ def extra(name):
 
 def person(g):
     """A body: the skin that can be seen, eyes, lashes and mouth, all faces, three moves of the face and the builds."""
-    s, tri = people(g); fig = body.figure(g); n0 = len(s.src); N = mh.normals(fig[:BODY], body.TRI); base = faces.head(g); F = [faces.head(g, k) - base for k in range(faces.count(g))]; moves = {k: faces.head(g, 0, k) - faces.head(g, 0) for k in faces.MOVES}; D = {a: (body.figure(g, a) - fig)[:BODY] for a in body.AXES[g]}
+    s, tri = people(g); fig = body.figure(g); n0 = len(s.src); N = mh.normals(fig[:BODY], body.TRI); base = faces.head(g); own = leads.shape(g); F = [faces.head(g, k) - base for k in range(faces.count(g))] + [own - base]; moves = {k: faces.head(g, 0, k) - faces.head(g, 0) for k in faces.MOVES}; D = {a: (body.figure(g, a) - fig)[:BODY] for a in body.AXES[g]}
     x = fig[:BODY][s.src]; n = N[s.src]; W = np.hstack([W22[:BODY][s.src], np.zeros((n0, len(EXTRA)))]); suv = np.where((s.chart == 0)[:, None], scalp.uv(g, faces.head(g)[:BODY][s.src]), 0)
     # the small parts of the face, each with its own changes
     raw = faces.raw; ex, eu, et = faces.eyes(g, raw(g)); parts = {}
-    def small(f):  # points for the plain face, every face and every move
-        P0 = f(None, None); return P0, [f(k, None) - P0 for k in range(len(F))], [f(0, k) - f(0, None) for k in moves]
+    def small(f, lead):  # points for the plain face, every face (the lead's last) and every move
+        P0 = f(None, None); return P0, [f(k, None) - P0 for k in range(len(F) - 1)] + [lead - P0], [f(0, k) - f(0, None) for k in moves]
     back = lambda k, m: faces._anchor(g, body.figure(g)) - faces._anchor(g, body.pose(g)(raw(g, k, m)))
-    eye = lambda rings, segs: small(lambda k, m: faces.eyes(g, raw(g, k), rings, segs)[0] + back(k, None)); hd = lambda k, m: faces.head(g, k, m)[:BODY]
-    for name, get, uv, t in (('eyes', eye(2, 8), faces.eyes(g, raw(g), 2, 8)[1], faces.eyes(g, raw(g), 2, 8)[2]), ('eye', eye(6, 18), faces.eyes(g, raw(g), 6, 18)[1], faces.eyes(g, raw(g), 6, 18)[2]), ('lash', small(lambda k, m: faces.lashes(g, hd(k, m), .0085 if g == 'female' else .0050)[0]), *faces.lashes(g, hd(None, None))[1:]), ('mouth', small(lambda k, m: faces.mouth(hd(k, m))[0]), None, faces.mouth(hd(None, None))[1]), ('teeth', small(lambda k, m: faces.mouth(hd(k, m if m != 'talk' else None))[2]), None, faces.mouth(hd(None, None))[3])):
+    eye = lambda rings, segs: small(lambda k, m: faces.eyes(g, raw(g, k), rings, segs)[0] + back(k, None), leads.eyes(g, rings, segs)[0]); hd = lambda k, m: faces.head(g, k, m)[:BODY]
+    for name, get, uv, t in (('eyes', eye(2, 8), faces.eyes(g, raw(g), 2, 8)[1], faces.eyes(g, raw(g), 2, 8)[2]), ('eye', eye(6, 18), faces.eyes(g, raw(g), 6, 18)[1], faces.eyes(g, raw(g), 6, 18)[2]), ('lash', small(lambda k, m: faces.lashes(g, hd(k, m), .0085 if g == 'female' else .0050)[0], faces.lashes(g, own[:BODY], .0085 if g == 'female' else .0050)[0]), *faces.lashes(g, hd(None, None))[1:]), ('mouth', small(lambda k, m: faces.mouth(hd(k, m))[0], faces.mouth(own[:BODY])[0]), None, faces.mouth(hd(None, None))[1]), ('teeth', small(lambda k, m: faces.mouth(hd(k, m if m != 'talk' else None))[2], faces.mouth(own[:BODY])[2]), None, faces.mouth(hd(None, None))[3])):
         q, fs, ms = get; nn = mh.normals(q, t); nn = nn if (nn[:, 2].mean() > 0) or name == 'mouth' else -nn; parts[name] = dict(p=q, uv=np.zeros((len(q), 2)) if uv is None else uv, n=nn, t=t, f=np.stack(fs), m=np.stack(ms))
-    o, count, T, hv = levels(g); J4, W4 = skinning(W[o]); meta = dict(count=count, tris=[len(q) for q in T], axes=list(D), faces=len(F), young=len(faces.YOUNG[g]), moves=list(moves), tall=body.TALL[g], head=BI['head'], joints={b if isinstance(b, str) else b[0]: [round(float(c), 4) for c in body.pose(g).J[i]] for i, b in enumerate(BONES)}, parts={k: [len(v['p']), len(v['t'])] for k, v in parts.items()}, brows=len(faces.BROWS[g]))
+    o, count, T, hv = levels(g); J4, W4 = skinning(W[o]); meta = dict(count=count, tris=[len(q) for q in T], axes=list(D), faces=len(F), lead=len(F) - 1, young=len(faces.YOUNG[g]), moves=list(moves), tall=body.TALL[g], head=BI['head'], joints={b if isinstance(b, str) else b[0]: [round(float(c), 4) for c in body.pose(g).J[i]] for i, b in enumerate(BONES)}, parts={k: [len(v['p']), len(v['t'])] for k, v in parts.items()}, brows=len(faces.BROWS[g]))
     a = dict(src=o.astype('<u2'), p=i16(x[o], 1 / MM), n=i8(n[o]), uv=i16(s.uv[o], 8192), scalp=i16(suv[o], 8192), chart=s.chart[o].astype('u1'), j=J4, w=W4, headed=hv.astype('<u2'), **{f'd_{k}': i8(v[s.src[o]], 1 / DELTA) for k, v in D.items()}, faces=i8(np.stack([f[:BODY][s.src[o[hv]]] for f in F]), 1 / DELTA), moves=i8(np.stack([moves[k][:BODY][s.src[o[hv]]] for k in moves]), 1 / DELTA), **index(T))
     for k, v in parts.items(): a.update({f'{k}_p': i16(v['p'], 1 / MM), f'{k}_n': i8(v['n']), f'{k}_uv': i16(v['uv'], 512 if k == 'lash' else 8192), f'{k}_t': v['t'].astype('<u2').ravel(), f'{k}_faces': i8(v['f'], 1 / DELTA), f'{k}_moves': i8(v['m'], 1 / DELTA)})
     size = box(OUT / f'body_{g}.bin', meta, a)
@@ -262,7 +262,7 @@ if __name__ == '__main__':
         for kind, name, meta, size, dt, err in pool.imap_unordered(one, jobs, chunksize=1):
             if err: bad += 1; print(name, 'FAILED\n' + err, flush=True); continue
             total += size; print(f'{name:24s} {size / 1024:6.0f} kB {dt:5.1f}s', flush=True)
-            if kind == 'body': M['body'][name] = {k: meta[k] for k in ('faces', 'young', 'moves', 'axes', 'tall', 'brows')}
+            if kind == 'body': M['body'][name] = {k: meta[k] for k in ('faces', 'lead', 'young', 'moves', 'axes', 'tall', 'brows')}
             elif kind == 'pictures': M['prints'] = meta
             else: M['items'][name] = meta
     M['items'] = dict(sorted(M['items'].items())); f.write_text(json.dumps(M, separators=(',', ':'))); print(f'{len(jobs)} made, {bad} failed, {total / 1e6:.1f} MB')
