@@ -1739,7 +1739,7 @@ export class Game {
     this.closeRoomMenu(); this.toggleBook(0);
     this.flow = f; this.flowTimer = 0; this.bustT = 0;
     if (f === 'busted') this.hud.banner('CAUGHT BY SECURITY', 'You were taken to the Security Post. Fine: half your money.', '#7fb2ff');
-    if (f === 'wasted') this.hud.banner('YOU FAINTED', 'You were rushed to the Health Centre. Bill: ₦1,000.', '#ff6b6b');
+    if (f === 'wasted') this.hud.banner('YOU FAINTED', 'You were rushed to the Medical Centre. Bill: ₦1,000.', '#ff6b6b');
     if (this.player.state === 'driving') this.player.vehicle!.input = { throttle: 0, brake: 1, steer: 0, handbrake: true };
   }
 
@@ -1850,7 +1850,7 @@ export class Game {
     const out = this.inRoom || this.flow === 'hall' || this.flow === 'set', ear = this.havoc.noises.ear, eye = this.r.camera, m = eye.matrixWorld.elements;
     ear.x = eye.position.x; ear.y = eye.position.y; ear.z = eye.position.z; ear.rx = m[0]; ear.rz = m[2]; ear.shut = this.soundscape.weather.roof;
     { const a = this.env.air, [tx, tz] = windTo(a), push = 0.4 + 5 * a.wind; this.havoc.update(dt, this.vehicles, eye, { sun: this.env.sun, hemi: this.env.hemi, horizon: this.env.sky.horizon, daylight: this.env.daylight }, [tx * push, tz * push], a.rain, out); }
-    this.world.updateLights(this.env.daylight, this.r.camera.position, dt, this.env.time);
+    this.world.updateLights(this.env.daylight, this.r.camera.position, dt);
     this.updateActorShadows(dt);
     this.updateHUD(dt);
     this.draw(dt);

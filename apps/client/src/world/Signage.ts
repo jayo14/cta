@@ -17,7 +17,7 @@ export interface SignContext {
 export function shortName(name: string) {
   let s = name.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
   const subs: [RegExp, string][] = [[/COLLEGE OF /, 'COL. OF '], [/ENVIRONMENTAL/, 'ENV.'], [/TECHNOLOGY/, 'TECH.'], [/DEPARTMENT/, 'DEPT.'],
-    [/ENGINEERING/, 'ENGR.'], [/SCIENCES?/, 'SCI.'], [/ ?& ?/, ' & '], [/BUILDING/, 'BLDG.'], [/STUDENT UNION/, 'SU']];
+    [/ENGINEERING/, 'ENGR.'], [/SCIENCES?/, 'SCI.'], [/ ?& ?/, ' & '], [/BUILDING/, 'BLDG.'], [/STUDENTS'? UNION/, 'SU']];
   for (const [re, to] of subs) if (s.length > 22) s = s.replace(re, to);
   return s.length > 30 ? s.slice(0, 29) + '…' : s;
 }

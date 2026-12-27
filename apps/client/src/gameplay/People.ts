@@ -25,12 +25,12 @@ export function people(lead: Lead): Person[] {
   const person = (id: string, name: string, dept: string, at: string, after: string[], opens: Person['opens'], title: string, brief: string, pay: number, steps: Step[]): Person =>
     ({ id, name, dept, at, after, opens, mission: { id: `side-${id}`, title, brief, pay, outcome: `${opens.label} is on your map`, steps: [{ do: 'title' }, ...steps] } });
   const ENG = 'COLLEGE OF ENGINEERING & TECHNOLOGY', ART = 'ART & INDUSTRIAL DESIGN STUDIOS', AGRIC = 'COLLEGE OF AGRICULTURE';
-  const APP = 'COLLEGE OF APPLIED SOCIAL SCIENCES', ENV = 'COLLEGE OF ENVIRONMENTAL DESIGN & TECH', HALL = 'MULTIPURPOSE HALL';
+  const APP = 'COLLEGE OF APPLIED SOCIAL SCIENCES', ENV = 'COLLEGE OF ENVIRONMENTAL DESIGN & TECH', HALL = '700-SEAT AUDITORIUM';
 
   return [
-    person('chidi', 'Chidi', 'Mechatronics', ENG + '#1', ['housed'], { label: 'Workshops', at: 'SCHOOL OF TECHNOLOGY', r: 130 }, 'PROVE IT', 'Chidi thinks your charger is a fire.', 1500, [
+    person('chidi', 'Chidi', 'Mechatronics', ENG + '#1', ['housed'], { label: 'Workshops', at: 'ENGINEERING WORKSHOPS', r: 130 }, 'PROVE IT', 'Chidi thinks your charger is a fire.', 1500, [
       { do: 'talk', who: 'Chidi', at: ENG + '#1', text: 'Talk to <b>Chidi</b> at the <b>{place}</b>.', lines: [['Chidi', 'You want me to respect this thing? Bring me a part from the workshop. Quickly, before they lock up.']] },
-      { do: 'hand', who: 'Chidi', name: 'Chidi', at: 'SCHOOL OF TECHNOLOGY', item: 'voltage regulator', tip: 500,
+      { do: 'hand', who: 'Chidi', name: 'Chidi', at: 'ENGINEERING WORKSHOPS', item: 'voltage regulator', tip: 500,
         good: [['Chidi', '...This one will not burn anybody. Don\'t tell people I helped you.']], late: [['Chidi', 'They had locked the workshop. I climbed through a window for you. Don\'t tell people.']] },
     ]),
     person('halima', 'Halima', 'Mass Communication', APP, ['housed'], { label: 'Press room', at: APP, r: 100 }, 'ON THE RECORD', 'Campus news needs a witness who will not exaggerate.', 1000, [
@@ -43,7 +43,7 @@ export function people(lead: Lead): Person[] {
       { do: 'eat', text: 'Buy a plate at the <b>{place}</b>.' },
       { do: 'hand', who: 'Tega', name: 'Tega', at: ART, item: 'plate of rice', tip: 300, good: [['Tega', 'Still hot. Here: three threads, one knot. Dated.']], late: [['Tega', 'Cold rice, small logo. Dated all the same.']] },
     ]),
-    person('muna', 'Muna', 'Business Administration', LIB_QUIET, [m ? 'saw-ch2' : 'saw-muna'], { label: 'Quiet floor, chapel and mosque', at: 'HEALTH CENTRE', r: 100 }, 'COMPANY', 'She does not want questions.', 0, [
+    person('muna', 'Muna', 'Business Administration', LIB_QUIET, [m ? 'saw-ch2' : 'saw-muna'], { label: 'Quiet floor, chapel and mosque', at: 'MEDICAL CENTRE', r: 100 }, 'COMPANY', 'She does not want questions.', 0, [
       { do: 'talk', who: 'Muna', at: LIB_QUIET, text: 'Sit with <b>Muna</b> at the <b>{place}</b>.', lines: [['Muna', L('Did Favour send you? I am fine.', 'Why are you following me? I am fine.')]] },
       { do: 'choose', title: 'Muna', sub: 'Her hands are folded tight', options: [
         { label: '"You don\'t have to say anything."', desc: 'Just stay.', lines: [[null, 'You sit until the library closes. She says goodnight.']] },
