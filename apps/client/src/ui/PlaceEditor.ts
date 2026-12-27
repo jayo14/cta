@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import { pointInPolygon } from '../core/math';
 import { WALL_STYLES } from '../world/Textures';
 import type { Building } from '../world/OSMWorld';
+import type { Region, RegionData } from '../world/Regions';
 
 /** Where label edits are kept between reloads until they are exported into campus-places.json. */
 export const PLACES_STORAGE_KEY = 'cta.places.overrides';
+/** the same for the names of areas (campus-regions.json), by id */
+export const REGIONS_STORAGE_KEY = 'cta.regions.names';
 
 export interface PlaceOverride { name?: string; role?: string; floors?: number; style?: string; delete?: boolean }
 
@@ -12,6 +15,15 @@ const ROLES = ['', 'senate', 'library', 'faculty', 'ict', 'lecture', 'hall', 'ca
 
 export function loadOverrides(): Record<string, PlaceOverride> {
   try { return JSON.parse(localStorage.getItem(PLACES_STORAGE_KEY) || '{}'); } catch { return {}; }
+}
+
+export function loadRegionNames(): Record<string, string> {
+  try { return JSON.parse(localStorage.getItem(REGIONS_STORAGE_KEY) || '{}'); } catch { return {}; }
+}
+/** The areas with corrected names; a name somebody put right counts as known. */
+export function renameRegions(data: RegionData, names: Record<string, string>): RegionData {
+  const put = (r: Region): Region => (names[r.id] ? { ...r, name: names[r.id], sure: 'known' } : r);
+  return { ...data, regions: data.regions.map(put), town: data.town.map(put) };
 }
 
 /** Merge saved overrides into the shipped labels. An override with no fields left removes the label. */
@@ -28,20 +40,21 @@ export function applyOverrides<T extends { name: string; role: string; floors?: 
 
 /**
  * `?placeedit`: walk or drive around campus, aim at a building and press B to name it, set its role,
- * floors and facade style. Edits are saved in this browser and applied on reload; "Export" downloads a
- * complete campus-places.json to commit. This is how a student who knows the campus fixes the labels.
+ * floors and facade style, or to rename the area you stand in. Edits are saved in this browser and applied on reload;
+ * "Export" downloads a complete campus-places.json (or campus-regions.json) to commit. This is how a student who knows the campus fixes the labels.
  */
 export class PlaceEditor {
   private el = document.createElement('div');
   private hint = document.createElement('div');
   private outline?: THREE.LineLoop;
   private sel?: Building;
+  private area?: Region;
   private ray = new THREE.Raycaster();
 
   constructor(
     private scene: THREE.Scene, private camera: THREE.Camera, private pickRoot: THREE.Object3D,
     private buildings: Building[], private places: Record<string, { name: string; role: string; floors?: number; style?: string }>,
-    private extras: Record<string, unknown>,
+    private extras: Record<string, unknown>, private regions: RegionData, private here: () => Region,
   ) {
     Object.assign(this.hint.style, {
       position: 'fixed', left: '12px', bottom: '12px', zIndex: '60', font: '12px/1.4 monospace', color: '#fff',
@@ -83,7 +96,7 @@ export class PlaceEditor {
     this.outline = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffd400, depthTest: false }));
     this.outline.renderOrder = 999;
     this.scene.add(this.outline);
-    const cur = this.places[String(b.id)] ?? { name: '', role: '' };
+    const cur = this.places[String(b.id)] ?? { name: '', role: '' }, area = this.area = this.here();
     const styles = ['', ...Object.keys(WALL_STYLES)];
     const opt = (list: string[], v: string | undefined) => list.map((o) => `<option value="${o}" ${o === (v ?? '') ? 'selected' : ''}>${o || '(auto)'}</option>`).join('');
     this.el.innerHTML = `
@@ -99,6 +112,8 @@ export class PlaceEditor {
         <button data-pe="save">Save</button><button data-pe="clear">Remove label</button>
         <button data-pe="export">Export JSON</button><button data-pe="close">Close</button>
       </div>
+      <label style="display:block;margin-top:12px;border-top:1px solid #ddd;padding-top:8px">Name of the area you stand in<br><input data-pef="area" style="width:100%" value="${area.name.replace(/"/g, '&quot;')}"></label>
+      <div style="display:flex;gap:6px;margin-top:6px"><button data-pe="area">Save area name</button><button data-pe="areas">Export areas</button></div>
       <div data-pemsg style="color:#166534;font-size:12px;margin-top:6px"></div>`;
     this.el.style.display = 'block';
     document.exitPointerLock?.();
@@ -110,6 +125,11 @@ export class PlaceEditor {
   private action(a: string) {
     const msg = this.el.querySelector('[data-pemsg]') as HTMLElement;
     if (a === 'close') { this.close(); return; }
+    if (a === 'area' && this.area) {
+      const names = loadRegionNames(), name = (this.el.querySelector('[data-pef="area"]') as HTMLInputElement).value.trim(); if (!name) return;
+      names[this.area.id] = name; this.area.name = name; localStorage.setItem(REGIONS_STORAGE_KEY, JSON.stringify(names)); msg.textContent = `This area is now called ${name}. Reload to see it on the map.`; return;
+    }
+    if (a === 'areas') { this.download(renameRegions(this.regions, loadRegionNames()), 'campus-regions.json'); msg.textContent = 'Downloaded campus-regions.json. Copy it to apps/client/public/data/.'; return; }
     if (a === 'export') { this.export(); msg.textContent = 'Downloaded campus-places.json. Copy it to apps/client/public/data/.'; return; }
     if (!this.sel) return;
     const id = String(this.sel.id), over = loadOverrides();
@@ -125,9 +145,12 @@ export class PlaceEditor {
   }
 
   export() {
-    const data = { ...this.extras, buildings: this.places };
+    this.download({ ...this.extras, buildings: this.places }, 'campus-places.json');
+  }
+
+  private download(data: unknown, name: string) {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'campus-places.json'; a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 

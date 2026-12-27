@@ -1,7 +1,7 @@
 type V2 = [number, number];
 
 export interface RoadNode { x: number; z: number; edges: number[] }
-export interface RoadEdge { a: number; b: number; width: number; hw: string; oneway: boolean; len: number }
+export interface RoadEdge { a: number; b: number; width: number; hw: string; oneway: boolean; len: number; dirt?: boolean; name?: string }
 
 /** Road network built from OSM ways. Nodes are merged where ways share coordinates (junctions). */
 export class RoadGraph {
@@ -18,15 +18,31 @@ export class RoadGraph {
     return i;
   }
 
-  addPolyline(pts: V2[], width: number, hw: string, oneway: boolean) {
+  addPolyline(pts: V2[], width: number, hw: string, oneway: boolean, dirt = false, name?: string) {
     for (let i = 0; i < pts.length - 1; i++) {
       const a = this.nodeAt(pts[i][0], pts[i][1]), b = this.nodeAt(pts[i + 1][0], pts[i + 1][1]);
       if (a === b) continue;
       const len = Math.hypot(this.nodes[b].x - this.nodes[a].x, this.nodes[b].z - this.nodes[a].z);
       const e = this.edges.length;
-      this.edges.push({ a, b, width, hw, oneway, len });
+      this.edges.push({ a, b, width, hw, oneway, len, dirt, name });
       this.nodes[a].edges.push(e); this.nodes[b].edges.push(e);
     }
+  }
+
+  /** Give a name to the nameless roads along `path`. */
+  christen(path: V2[], name: string) {
+    for (const e of this.edges) {
+      if (e.name) continue;
+      const a = this.nodes[e.a], b = this.nodes[e.b], x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+      for (let i = 1; i < path.length; i++) {
+        const [px, pz] = path[i - 1], dx = path[i][0] - px, dz = path[i][1] - pz, t = Math.max(0, Math.min(1, ((x - px) * dx + (z - pz) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(px + dx * t - x, pz + dz * t - z) < 2.5) { e.name = name; break; }
+      }
+    }
+  }
+  /** The name of the road at a point, if it has one and the point is on it. */
+  nameAt(x: number, z: number) {
+    const n = this.nearestPoint(x, z, 1); return n && n.d < n.width / 2 + 2.5 ? this.edges[n.edge].name : undefined;
   }
 
   finalize() {

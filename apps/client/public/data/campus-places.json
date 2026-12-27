@@ -43,6 +43,7 @@
   "1101224477": {"name": "SENIOR STAFF QUARTERS", "role": "staff", "floors": 1, "style": "houseCream", "sure": "guess", "about": "Quiet bungalows. Lecturers live here."},
   "793629099": {"name": "SECURITY OFFICE", "role": "security", "floors": 1, "style": "campusCream", "sure": "guess", "about": "Lost things, and people who need to explain themselves."},
   "793629097": {"name": "WORKS & SERVICES", "role": "other", "floors": 1, "style": "campusCream", "sure": "guess", "about": "Water, light and repairs."},
+  "n:sport-stand": {"name": "SPORTS PAVILION", "role": "other", "floors": 1, "style": "campusWhite", "sure": "guess", "about": "Changing rooms, and the table of the Dean's Cup."},
   "1132350416": {"name": "GOD'S TIME LODGE", "role": "hostel", "floors": 2, "sure": "invented", "about": "A rented house across from First Gate. Home."}
  }
 }

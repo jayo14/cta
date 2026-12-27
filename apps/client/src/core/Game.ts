@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Story, title, type Place, type StoryHost, type StorySave } from '../gameplay/Story';
+import { Story, type Place, type StoryHost, type StorySave } from '../gameplay/Story';
 import { NAMES, story as chapters } from '../gameplay/Chapters';
 import { people, waiting, type Person } from '../gameplay/People';
 import { Academics, clockText, DAYS, EXAM_HALL, NEEDED, weekday, type AcademicsSave, type Door } from '../gameplay/Academics';
@@ -58,7 +58,9 @@ import { loadAnimSource } from '../anim/AnimLibrary';
 import { writeSave, type SaveData } from '../gameplay/Save';
 import { dayOf, FIRST_DAY, later, longDate, shortDate } from './Calendar';
 import { describe, driverSpeed, hold, outdoors, SKIES, windTo } from '../gameplay/Weather';
-import { clamp, pick, rand } from './math';
+import { title } from './names';
+import { edgeDistance, type Region } from '../world/Regions';
+import { clamp, pick, pointInPolygon, rand } from './math';
 
 interface Pickup { mesh: THREE.Object3D; value: number; t: number }
 type Flow = 'scene' | 'play' | 'hall' | 'set' | 'busted' | 'wasted';
@@ -105,7 +107,10 @@ export class Game {
   crowd!: CampusCrowd;
   vendors!: Vendors;
   private locT = 0;
-  private location = '';
+  /** where the player is: the area, and the building or street in it */
+  private location = { area: '', spot: '' };
+  private area: Region | null = null;
+  private spot = '';
   private clock = new THREE.Clock();
   private rain!: Rain;
   private lightning!: Lightning;
@@ -138,7 +143,7 @@ export class Game {
     this.vendors = new Vendors(this.world.posts, (post) => this.spawnVendor(post));
     if (new URLSearchParams(location.search).has('placeedit')) {
       const { buildings, ...extras } = this.world.places;
-      this.placeEditor = new PlaceEditor(this.scene, this.r.camera, this.world.group, this.world.buildings, buildings, extras);
+      this.placeEditor = new PlaceEditor(this.scene, this.r.camera, this.world.group, this.world.buildings, buildings, extras, this.world.regions.data, () => this.world.regions.at(this.player.position.x, this.player.position.z));
     }
     this.cam = new FollowCamera(this.r.camera, this.physics);
     this.cam.yaw = this.world.spawnYaw; this.cam.pitch = -0.04; // level enough to take in the whole gate
@@ -499,9 +504,9 @@ export class Game {
   private peopleT = 0;
   /** whichever story has the screen */
   private get tale() { return this.side ?? this.story; }
-  private fogMap() {
-    this.hud.fog = this.people.filter((p) => !this.story?.flags.has(`ally-${p.id}`)).flatMap((p) => { const at = this.place(p.opens.at); return at ? [{ x: at.x, z: at.z, r: p.opens.r }] : []; });
-  }
+  /** the areas nobody has shown you yet: on the map without the names of their buildings */
+  private closed = new Set<string>();
+  private fogMap() { this.closed = new Set(this.people.filter((p) => !this.story?.flags.has(`ally-${p.id}`)).flatMap((p) => p.opens.areas)); }
   /** someone with a job for you who is waiting now, and not wanted by the main story at this moment */
   private waiting() {
     if (this.side) return [];
@@ -1908,20 +1913,20 @@ export class Game {
     this.route = r ? [[pp.x, pp.z], ...r, [w.x, w.z]] : null;
   }
 
+  /** The building you stand by, else the street you are on. */
+  private spotAt(x: number, z: number) {
+    const b = this.world.named.find((q) => Math.hypot(q.center[0] - x, q.center[1] - z) < Math.sqrt(q.area) + 25 && (pointInPolygon(x, z, q.pts) || edgeDistance(q.pts, x, z) < 10));
+    return b ? title(b.name!) : this.world.roads.nameAt(x, z) ?? '';
+  }
+
   private updateHUD(dt: number) {
     const p = this.player, pp = p.position;
     this.locT -= dt;
     if (this.locT <= 0) {
       this.locT = 0.5;
-      let best = '', bd = 70;
-      for (const b of this.world.named) {
-        const d = Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) - Math.sqrt(b.area) / 2;
-        if (d < bd && (b.role !== 'hostel' || d < 20)) { bd = d; best = b.name!; } // a rented house is no landmark
-      }
-      const inCampus = this.world.isInCampus(pp.x, pp.z);
-      const tc = (t: string) => t.toLowerCase().replace(/(?<!')\b\w/g, (c) => c.toUpperCase()).replace(/\b(Of|And)\b/g, (m) => m.toLowerCase());
-      this.location = best ? `${tc(best)}${inCampus ? ', LASUSTECH' : ''}` : inCampus ? 'LASUSTECH Campus' : 'Ikorodu';
-      if (this.inRoom && this.room) this.location = `${this.room.label}, ${tc(this.myHostel()?.name ?? 'Hostel')}`;
+      const area = this.area = this.world.regions.follow(this.area, pp.x, pp.z), spot = this.spotAt(pp.x, pp.z);
+      if (this.inRoom && this.room) this.location = { area: this.room.label, spot: title(this.myHostel()?.name ?? 'Hostel') };
+      else { this.location = { area: area.name, spot: spot && spot === this.spot && spot !== area.name ? spot : area.name === this.location.area ? this.location.spot : '' }; this.spot = spot; } // half a second on a street is only a crossing
     }
     const veh = p.state === 'driving' ? p.vehicle : null;
     // prompts
