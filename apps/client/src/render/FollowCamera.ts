@@ -1,20 +1,24 @@
 import * as THREE from 'three';
 import { Physics, L, groups } from '../physics/Physics';
-import { clamp, damp, lerp } from '../core/math';
+import { clamp, damp, lerp, wrapAngle } from '../core/math';
 import type { Input } from '../core/Input';
 import { DriveCamera, type Ride } from './DriveCamera';
+import { portrait, TalkShots, type Talk } from './PeopleCamera';
+
+/** How far behind on foot: near, middle, far (m). V goes round them. */
+export const DISTANCES = [2.3, 3.4, 5.6];
 
 /** The camera on foot: third person, orbiting, with collision. In a vehicle it hands over to `drive`. */
 export class FollowCamera {
   yaw = Math.PI;
   pitch = -0.18;
-  distance = 4.2;
-  private curDist = 4.2;
+  distance = DISTANCES[1];
+  private curDist = DISTANCES[1];
   private target = new THREE.Vector3();
   fovKick = 0;
   /** true while the player aims a weapon: tight over-the-shoulder view */
   aim = false;
-  private aimBlend = 0;
+  private aimBlend = 0; private rest = 54; private seen = new THREE.Vector3();
   private jolt = 0;
   get shake() { return this.jolt; }
   set shake(v: number) { this.jolt = v; this.drive.shake = v; }
@@ -29,6 +33,9 @@ export class FollowCamera {
   /** field of view at rest (settings); kicks and aiming are added on top */
   baseFov = 54;
   invertY = false;
+  /** two people talking, to be framed in turns; and somebody's face to zoom in on. Both given every picture, or null. */
+  talk: Talk | null = null; focus: THREE.Vector3 | null = null;
+  private shots = new TalkShots(); private talkBlend = 0; private zoom = 0;
   /** Photo mode for scripted visual QA: when set, the camera sits at `pos` looking at `look`. */
   photo: { pos: THREE.Vector3; look: THREE.Vector3; fov?: number } | null = null;
 
@@ -42,6 +49,11 @@ export class FollowCamera {
     if (this.camera.fov !== f) { this.camera.fov = f; this.camera.updateProjectionMatrix(); }
     return true;
   }
+
+  /** On foot: the next distance of three. */
+  next() { const i = DISTANCES.findIndex((d) => this.distance < d - 0.05); this.distance = i < 0 ? DISTANCES[0] : DISTANCES[i]; return this.distance; }
+  /** how far zoomed in on somebody, 0..1 */
+  get zoomed() { return this.zoom; }
 
   /** One frame in a vehicle. `quiet`: E is wanted for something else, so it does not look right. */
   ride(dt: number, input: Input, r: Ride, quiet = false) {
@@ -64,10 +76,15 @@ export class FollowCamera {
   update(dt: number, input: Input, focus: THREE.Vector3, opts: { moveVel?: THREE.Vector3 } = {}) {
     if (this.posed()) return;
     if (this.driving) this.alight(focus);
-    this.yaw -= input.mouseDX * this.sensitivity;
-    this.pitch = clamp(this.pitch - input.mouseDY * this.sensitivity * (this.invertY ? -1 : 1), -1.2, 0.6);
+    this.zoom += ((this.focus ? 1 : 0) - this.zoom) * damp(this.focus ? 7 : 9, dt); if (this.zoom < 0.002) this.zoom = 0;
+    const slow = lerp(1, Math.min(1, this.camera.fov / 60), this.zoom); // a long lens needs a steady hand
+    this.yaw -= input.mouseDX * this.sensitivity * slow;
+    this.pitch = clamp(this.pitch - input.mouseDY * this.sensitivity * slow * (this.invertY ? -1 : 1), -1.2, 0.6);
     if (input.wheel) this.distance = clamp(this.distance + input.wheel * 0.6, 2.2, 12);
 
+    if (this.focus && Math.abs(input.mouseDX) + Math.abs(input.mouseDY) < 6) { // the picture settles on the face
+      const e = this.camera.position, dx = this.focus.x - e.x, dy = this.focus.y - e.y, dz = this.focus.z - e.z, k = damp(6, dt); this.yaw += wrapAngle(Math.atan2(-dx, -dz) - this.yaw) * k; this.pitch += (clamp(Math.atan2(dy, Math.hypot(dx, dz)), -1.2, 0.6) - this.pitch) * k;
+    }
     let height = 1.55, wantDist = this.distance, shoulder = 0.35;
     wantDist = Math.min(wantDist, this.maxDist);
     this.aimBlend += ((this.aim ? 1 : 0) - this.aimBlend) * damp(10, dt);
@@ -94,15 +111,28 @@ export class FollowCamera {
     this.curDist = allowed < this.curDist ? allowed : lerp(this.curDist, allowed, damp(4, dt));
 
     const pos = pivot.clone().addScaledVector(dir, this.curDist);
+    if (this.zoom) pos.lerp(pivot.clone().addScaledVector(right, 0.12).addScaledVector(dir, -0.35), this.zoom); // past the lead's own shoulder
     if (pos.y < this.floorY + 0.3) pos.y = this.floorY + 0.3;
     if (this.jolt > 0) {
       pos.x += (Math.random() - 0.5) * this.jolt; pos.y += (Math.random() - 0.5) * this.jolt;
       this.jolt = Math.max(0, this.jolt - dt * 2);
     }
     this.camera.position.copy(pos);
-    this.camera.lookAt(pivot);
-    const fov = this.baseFov + this.fovKick - 14 * this.aimBlend;
-    if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov = lerp(this.camera.fov, fov, damp(4, dt)); this.camera.updateProjectionMatrix(); }
+    this.camera.lookAt(this.zoom ? pos.clone().sub(dir) : pivot);
+    let fov = this.baseFov + this.fovKick - 14 * this.aimBlend, quick = 4;
+    if (this.zoom) { fov = lerp(fov, this.focus ? portrait(this.focus.distanceTo(pos)) : fov, this.zoom); quick = 8; }
+    // a conversation: over the shoulder, unless the player starts to move or look about
+    const clear = (a: THREE.Vector3, b: THREE.Vector3) => { const d = b.clone().sub(a), l = d.length(), h = this.physics.raycast(a, d.divideScalar(l || 1), l, groups(L.CHARACTER, L.WORLD | L.VEHICLE)); return h ? h.toi / l : 1; };
+    if (this.talk) this.shots.start(this.talk, clear, pos);
+    this.talkBlend = clamp(this.talkBlend + (this.talk ? 1.6 : -2.4) * dt, 0, 1);
+    if (this.talkBlend > 0) {
+      if (this.talk) this.shots.update(dt, this.talk, clear); const k = this.talkBlend * this.talkBlend * (3 - 2 * this.talkBlend), s = this.shots.shot;
+      this.camera.position.lerpVectors(pos, s.pos, k); this.camera.lookAt(this.seen.lerpVectors(pivot, s.look, k)); this.camera.fov = lerp(this.rest, s.fov, k); this.camera.updateProjectionMatrix();
+      if (this.talk && k > 0.9) { this.yaw = Math.atan2(this.camera.position.x - s.look.x, this.camera.position.z - s.look.z); this.pitch = lerp(this.pitch, -0.1, damp(2, dt)); } // walking off starts from this direction
+      return;
+    }
+    this.shots.stop(); this.rest = this.camera.fov;
+    if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov = lerp(this.camera.fov, fov, damp(quick, dt)); this.camera.updateProjectionMatrix(); this.rest = this.camera.fov; }
   }
 
   /** Horizontal forward/right vectors for camera-relative movement. */

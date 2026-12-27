@@ -983,6 +983,7 @@ export class Game {
     }
     this.updateSet();
     for (const t of this.timers.filter((x) => x.t <= this.simTime)) { this.timers.splice(this.timers.indexOf(t), 1); t.fn(); }
+    if (p.onFoot && this.flow === 'play' && !this.inRoom && input.wasPressed('KeyV')) this.cam.next();
     if (!this.roomMenu && p.onFoot && this.flow === 'play') for (let k = 0; k < ORDER.length; k++) if (input.wasPressed('Digit' + (k + 1))) this.equip(ORDER[k]);
     this.cam.aim = p.aiming && p.aimHeld;
     this.stealTarget = p.aiming ? this.aimedVehicle() : null;
@@ -1396,6 +1397,30 @@ export class Game {
   }
 
   /** Is there a person under the centre dot (within reach of the weapon in hand)? */
+  /** whose face the camera is on while Z is held, and for how much longer the talking picture waits after the player moved */
+  private faceOf: Humanoid | null = null; private stirred = 0;
+  /** The camera on people: hold Z to bring a face up close; while two of them talk, it looks over their shoulders. */
+  private frameFaces(dt: number) {
+    const p = this.player, i = this.input, cam = this.cam, free = p.onFoot && !p.scripted && this.flow === 'play' && !p.aiming && !this.dressing?.open;
+    // ---- a face to zoom in on: the one nearest to the middle of the picture that nothing hides
+    if (!(free && i.isDown('KeyZ'))) this.faceOf = null;
+    else if (!this.faceOf || Math.abs(i.mouseDX) > 14) this.faceOf = this.faceAhead() ?? this.faceOf;
+    const f = this.faceOf?.map.head; cam.focus = f && this.faceOf!.root.parent ? f.getWorldPosition(cam.focus ?? new THREE.Vector3()).add(new THREE.Vector3(0, 0.03, 0)) : null;
+    // ---- a conversation
+    const moved = i.axis('KeyA', 'KeyD') || i.axis('KeyS', 'KeyW') || i.isDown('Space') || Math.abs(i.mouseDX) + Math.abs(i.mouseDY) > 3; this.stirred = moved ? 2.5 : this.stirred - dt;
+    const who = free && !cam.focus && this.stirred <= 0 ? this.hud.speaker : null, me = p.humanoid, other = who ? [...Humanoid.named].filter((h) => h !== me && h.root.visible && !h.seated && (who === me.called || who === h.called) && h.root.position.distanceTo(p.position) < 3.4).sort((a, b) => a.root.position.distanceTo(p.position) - b.root.position.distanceTo(p.position))[0] : null;
+    const eyes = (h: Humanoid) => h.map.head!.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.07, 0)); this.quiet = who && other ? 0.7 : this.quiet - dt;
+    cam.talk = other ? { me: eyes(me), them: eyes(other), who: who === me.called ? 0 : 1 } : free && this.stirred <= 0 && this.quiet > 0 ? cam.talk : null;
+  }
+  private quiet = 0;
+  private faceAhead(): Humanoid | null {
+    const c = this.r.camera, eye = c.position, look = c.getWorldDirection(new THREE.Vector3()), at = new THREE.Vector3(); let best: Humanoid | null = null, s0 = 0.955;
+    for (const h of [...this.npcs.filter((n) => n.ready && n.upright).map((n) => n.humanoid), ...Humanoid.named]) {
+      if (h === this.player.humanoid || !h.root.visible || !h.map.head) continue; h.map.head.getWorldPosition(at); const d = at.distanceTo(eye); if (d > 60) continue; const s = at.sub(eye).dot(look) / d; if (s <= s0) continue;
+      const hit = this.physics.raycast(eye, at.divideScalar(d), d - 0.4, groups(L.CHARACTER, L.WORLD | L.VEHICLE)); if (hit) continue; s0 = s; best = h;
+    }
+    return best;
+  }
   private personUnderDot() {
     const cam = this.r.camera, p = this.player;
     const spec = p.inv.spec;
@@ -1868,7 +1893,7 @@ export class Game {
         this.headlight.target.position.copy(this.headlight.position).addScaledVector(nose, 10).add(new THREE.Vector3(0, -1.5, 0));
       }
     } else {
-      this.cam.fovKick = p.onFoot && p.speed > 5 ? 4 : 0;
+      this.cam.fovKick = p.onFoot && p.speed > 5 ? 4 : 0; this.frameFaces(dt);
       this.cam.update(dt, this.input, p.position, { moveVel: p.velocity });
       this.audio.horn(false);
       this.headlight.intensity = 0;
