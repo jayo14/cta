@@ -84,19 +84,25 @@ export class CabinKit {
   }
 
   /** One mesh per finish. Grain and weave are laid on square to whichever way a face looks. `open`: how much daylight reaches a point that looks a certain way. */
-  into(root: THREE.Object3D, mats: Record<Finish, THREE.Material>, open?: (p: THREE.Vector3, n: THREE.Vector3) => number) {
-    for (const [f, list] of this.bins) {
+  into(root: THREE.Object3D, mats: Record<Finish, THREE.Material>, open?: (p: THREE.Vector3, n: THREE.Vector3) => number) { fit(root, this.made(open), mats); }
+  /** The same as geometry only, to be kept and used again. */
+  made(open?: (p: THREE.Vector3, n: THREE.Vector3) => number): Made {
+    const out: Made = []; for (const [f, list] of this.bins) {
       const g = mergeGeometries(list)!, P = g.attributes.position, N = g.attributes.normal, uv = new Float32Array(P.count * 2);
       for (let i = 0; i < P.count; i += 3) { // by whole triangles, or the pattern would shear across an edge
         const nx = Math.abs(N.getX(i) + N.getX(i + 1) + N.getX(i + 2)), ny = Math.abs(N.getY(i) + N.getY(i + 1) + N.getY(i + 2)), nz = Math.abs(N.getZ(i) + N.getZ(i + 1) + N.getZ(i + 2));
         for (let k = i; k < i + 3; k++) { const x = P.getX(k), y = P.getY(k), z = P.getZ(k); uv.set(ny >= nx && ny >= nz ? [x, z] : nx >= nz ? [z, y] : [x, y], k * 2); }
       }
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (open) shade(g, open);
-      const m = new THREE.Mesh(g, mats[f]); m.receiveShadow = true; m.userData.noMerge = true; root.add(m);
+      out.push([f, g]);
     }
-    this.bins.clear();
+    this.bins.clear(); return out;
   }
 }
+
+/** Parts of a cabin, one geometry for each finish. */
+export type Made = [Finish, THREE.BufferGeometry][];
+export function fit(root: THREE.Object3D, made: Made, mats: Record<Finish, THREE.Material>) { for (const [f, g] of made) { const m = new THREE.Mesh(g, mats[f]); m.receiveShadow = true; m.userData.noMerge = true; root.add(m); } }
 
 /** Store on every point how much of the sky's light reaches it. */
 export function shade(g: THREE.BufferGeometry, open: (p: THREE.Vector3, n: THREE.Vector3) => number, flip = 1) {
