@@ -36,7 +36,7 @@ type V2 = [number, number];
 interface OSMData { features: Feature[]; origin: { lat: number; lon: number } }
 /** `sure`: how certain the name is (known, likely, guess, or invented for the game); `about`: a line for the map and the notes. */
 export interface PlaceInfo { name: string; role: string; floors?: number; style?: string; sure?: 'known' | 'likely' | 'guess' | 'invented'; about?: string }
-interface Places { buildings: Record<string, PlaceInfo>; spawn: { near: string }; mainGate: V2; eastGate: V2 }
+interface Places { buildings: Record<string, PlaceInfo>; spawn: { near: string }; mainGate: V2; secondGate: V2; eastGate: V2 }
 
 export interface Building {
   id: number | string; pts: V2[]; center: V2; height: number; area: number; inCampus: boolean;
@@ -186,6 +186,8 @@ export class OSMWorld {
   campus: V2[] = [];
   gates: V2[] = [];
   mainGate: V2 = [0, 0];
+  /** First, Second and Third Gate */
+  get gatePoints(): V2[] { return [this.places.mainGate, this.places.secondGate, this.places.eastGate]; }
   /** Materials that glow at night (windows); intensity in userData.nightGlow. */
   glowMats: THREE.MeshStandardMaterial[] = [];
   /** Asphalt materials: glossier at night so lamps streak across them like a damp Lagos road. */
@@ -224,6 +226,8 @@ export class OSMWorld {
   buildingLOD?: BuildingLOD;
   /** car-park polygons from OSM (amenity=parking) */
   parkingLots: V2[][] = [];
+  /** football pitches, for the map */
+  fields: { ring: V2[]; sport: string }[] = [];
   parked?: ParkedCars;
   /** where vendors and okada riders wait (kiosks, gate stalls, the okada park) */
   posts: Post[] = [];
@@ -432,6 +436,7 @@ export class OSMWorld {
       if (!mat && !trodden) continue;
       const ring = cleanRing(f.pts!);
       if (ring.length < 3) continue;
+      if (kind === 'pitch') this.fields.push({ ring, sport: f.tags.sport ?? 'soccer' });
       if (earth) this.addGoalposts(ring);
       if (!mat) { this.wornAreas.push({ ring, wear: trodden }); continue; } // drawn by the ground itself
       const shape = new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x, -z)));

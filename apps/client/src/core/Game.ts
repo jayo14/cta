@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Story, type Place, type StoryHost, type StorySave } from '../gameplay/Story';
 import { NAMES, story as chapters } from '../gameplay/Chapters';
-import { people, waiting, type Person } from '../gameplay/People';
+import { people, waiting, type Person, unseen } from '../gameplay/People';
 import { Academics, clockText, DAYS, EXAM_HALL, NEEDED, weekday, type AcademicsSave, type Door } from '../gameplay/Academics';
 import { StoryStage } from './StoryStage';
 import { ExamScene, LectureScene, type HallStage } from './HallScenes';
@@ -59,6 +59,11 @@ import { writeSave, type SaveData } from '../gameplay/Save';
 import { dayOf, FIRST_DAY, later, longDate, shortDate } from './Calendar';
 import { describe, driverSpeed, hold, outdoors, SKIES, windTo } from '../gameplay/Weather';
 import { title } from './names';
+import { Guide, type Target } from './Guide';
+import { MapSheet } from '../ui/MapSheet';
+import { BigMap, type MapState } from '../ui/BigMap';
+import { Radar } from '../ui/Radar';
+import { fixedPlaces, type MapPlace } from '../ui/MapPlaces';
 import { edgeDistance, type Region } from '../world/Regions';
 import { clamp, pick, pointInPolygon, rand } from './math';
 
@@ -78,6 +83,9 @@ const leadModel = (g: 'male' | 'female') => `/assets/characters/protagonist/${g}
 
 /** how many of the puffs of a fire or a blast are drawn */
 const PLENTY: Record<Quality, number> = { low: 0.55, medium: 0.85, high: 1 };
+
+/** no mission target at the moment */
+const NOWHERE = new Guide({ route: () => null });
 
 export class Game {
   r: Renderer;
@@ -162,7 +170,10 @@ export class Game {
     this.headlight = new THREE.SpotLight(0xfff1d0, 0, 45, 0.55, 0.5, 1.2);
     this.scene.add(this.headlight, this.headlight.target);
 
-    this.hud.buildMap(this.world);
+    const sheet = new MapSheet(this.world), hud = this.hud.root;
+    this.own = new Guide(this.world.roads, true); this.job = new Guide(this.world.roads);
+    this.radar = new Radar(hud.querySelector('#minimap')!, hud.querySelector('.ways')!, sheet); this.map = new BigMap(hud, sheet);
+    this.map.onTarget = (t) => { this.own.set(t); this.audio.uiTick(!!t); };
     this.physics.onFixed.push((dt) => this.fixed(dt));
     this.wanted.onChange = (lvl, prev) => this.onWantedChange(lvl, prev);
   }
@@ -239,13 +250,15 @@ export class Game {
   private schoolUI = new SchoolUI(this.hud.root);
   private hall: LectureHall | null = null;
   private inHall: LectureScene | ExamScene | null = null;
-  private storyMark: { x: number; z: number } | null = null;
   private storyMenu: Parameters<StoryHost['menu']>[0] = null;
-  private waypoint: { x: number; z: number } | null = null;
-  private route: [number, number][] | null = null;
-  private routeT = 0;
-  private routeFrom = { x: 0, z: 0 };
-  mapOpen = false;
+  /** the player's own target, set on the map, and the one of the mission: each with its own way there */
+  own!: Guide;
+  job!: Guide;
+  map!: BigMap;
+  private radar!: Radar;
+  private places: MapPlace[] = [];
+  /** the signs on the map that come and go: the next class, people to meet, your room */
+  private signs: MapPlace[] = [];
   private fx!: ShotFX;
   private tyres!: TyreFX;
   /** crashes, fires, explosions and wrecks */
@@ -369,7 +382,7 @@ export class Game {
     // Esc releases the mouse: treat that as "pause"
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === this.r.renderer.domElement;
-      if (locked) { this.wasLocked = true; this.pause(false); } else if (this.wasLocked && !this.mapOpen) this.pause(true);
+      if (locked) { this.wasLocked = true; this.pause(false); } else if (this.wasLocked && !this.map.open) this.pause(true);
     });
     window.addEventListener('blur', () => { if (this.wasLocked) this.pause(true); });
     this.setupStory(); this.preset(new URLSearchParams(location.search));
@@ -439,8 +452,8 @@ export class Game {
 
   private setupStory() {
     const hud = this.hud;
-    hud.onMapClick = (w) => { this.waypoint = w; this.route = null; this.routeT = 0; };
     this.stage = new StoryStage(this.physics, this.scene, this.world);
+    this.places = fixedPlaces(this.world, (b) => this.place(b.name!)?.spot ?? { x: b.center[0], z: b.center[1] });
     // a save from the older story keeps its money and clock, and begins this story (and its classes) from the start
     const ids = new Set(chapters(this.gender).map((m) => m.id)), at = this.savedStory?.mission;
     if (this.doneMissions.some((id) => !ids.has(id)) || (at && !ids.has(at))) { this.doneMissions = []; this.savedStory = this.savedSchool = undefined; }
@@ -450,7 +463,7 @@ export class Game {
       objective: (o) => hud.objective(o),
       card: (k, t, sub) => hud.missionCard(k, t, sub),
       phone: (c) => hud.phone(c, this.env.hourString),
-      waypoint: (w) => { this.waypoint = this.storyMark = w; this.route = null; this.routeT = 0; },
+      waypoint: (w, name) => { const o = this.job.to; if (!w || !o || o.x !== w.x || o.z !== w.z) this.job.set(w && { x: w.x, z: w.z, name: name && title(name) }); },
       pay: (n) => { this.money = Math.max(0, this.money + n); if (n > 0) this.stats.earned += n; },
       money: () => this.money,
       notify: (t) => hud.notify(t),
@@ -506,7 +519,8 @@ export class Game {
   private get tale() { return this.side ?? this.story; }
   /** the areas nobody has shown you yet: on the map without the names of their buildings */
   private closed = new Set<string>();
-  private fogMap() { this.closed = new Set(this.people.filter((p) => !this.story?.flags.has(`ally-${p.id}`)).flatMap((p) => p.opens.areas)); }
+  /** Parts of the school that nobody has shown you yet stay dark on the map. */
+  private fogMap() { this.closed = unseen(this.people, this.story?.flags); }
   /** someone with a job for you who is waiting now, and not wanted by the main story at this moment */
   private waiting() {
     if (this.side) return [];
@@ -701,10 +715,9 @@ export class Game {
     this.schoolUI.book(page, { school: this.school, day: this.day, hour: this.env.time, name: NAMES[this.gender], dept: this.gender === 'male' ? 'Physics with Electronics' : 'Marketing' });
   }
 
-  private toggleMap(on = !this.mapOpen) {
-    if (on === this.mapOpen || this.paused) return;
-    this.mapOpen = on;
-    this.hud.openMap(on);
+  private toggleMap(on = !this.map.open) {
+    if (on === this.map.open || this.paused) return;
+    this.map.show(on, this.player.position);
     if (on) { this.audio.setEngine(null); document.exitPointerLock?.(); }
     else this.r.renderer.domElement.requestPointerLock?.();
   }
@@ -794,15 +807,17 @@ export class Game {
     return npc;
   }
 
-  /** Buy from a trader, or pay an okada rider to take you to your waypoint. */
+  /** Where an okada would take you: your own target, else the mission's. */
+  private get fareTo(): Target | null { return this.own.to ?? (this.stage.walking ? null : this.job.to); }
+  /** Buy from a trader, or pay an okada rider to take you to your target. */
   private serveAtPost(post: Post, npc: NPC) {
     npc.humanoid.play('Idle_Talking_Loop', 0.2);
     if (post.kind === 'okada') {
-      const pp = this.player.position;
-      if (!this.waypoint) { this.hud.subtitle('Okada rider', pick(OKADA_LINES)); this.hud.notify('Set a waypoint on the map (<b>M</b>) and an okada will take you there.', 3500); return; }
-      const dist = Math.hypot(this.waypoint.x - pp.x, this.waypoint.z - pp.z), fare = okadaFare(dist);
+      const pp = this.player.position, to = this.fareTo;
+      if (!to) { this.hud.subtitle('Okada rider', pick(OKADA_LINES)); this.hud.notify('Set a target on the map (<b>M</b>) and an okada will take you there.', 3500); return; }
+      const dist = Math.hypot(to.x - pp.x, to.z - pp.z), fare = okadaFare(dist);
       if (this.money < fare) { this.hud.subtitle('Okada rider', `It is ₦${fare}. Come back when you have it.`); return; }
-      const rp = this.world.roads.nearestPoint(this.waypoint.x, this.waypoint.z, 8);
+      const rp = this.world.roads.nearestPoint(to.x, to.z, 8);
       if (!rp) return;
       this.money -= fare;
       this.hud.subtitle('Okada rider', pick(['Hold on tightly!', 'Here we go.', 'Relax. I know the road.']));
@@ -812,7 +827,7 @@ export class Game {
         this.player.teleport(new THREE.Vector3(rp.p[0] - rp.dir[1] * side, 0.4, rp.p[1] + rp.dir[0] * side), this.cam.yaw);
         // the ride at ~9 m/s; a quarter of that on the compressed game clock, so a cross-campus trip costs ~20 min
         this.env.time = (this.env.time + dist / 9 / this.env.secondsPerHour / 4) % 24;
-        this.waypoint = null; this.route = null;
+        if (this.own.to === to) this.own.set(null);
         me.riding = me.scripted = this.passing = false; this.hud.fade(false);
         this.hud.notify(`The okada dropped you off. Fare: <b>₦${fare}</b>.`, 3000);
       });
@@ -930,9 +945,8 @@ export class Game {
       }
       if (story && !this.hallBusy) {
         story.update(dt, p.position.x, p.position.z);
-        if (this.stage.walking && this.waypoint && this.waypoint === this.storyMark) { this.waypoint = null; this.route = null; }
         const s = story.step, kerb = s?.do === 'drop' || s?.do === 'drive', who = s && 'who' in s && s.do !== 'call' ? s.who : null;
-        this.stage.update(dt, p.position, { at: this.stage.walking ? null : this.storyMark, wide: kerb, keep: who, speaking: this.simTime < this.speakT ? this.speaking : null, hidden: this.inRoom });
+        this.stage.update(dt, p.position, { at: this.stage.walking ? null : this.job.to, wide: kerb, keep: who, speaking: this.simTime < this.speakT ? this.speaking : null, hidden: this.inRoom });
       }
       if (this.storyMenu && !this.roomMenu && !this.roomBusy) { const m = this.storyMenu; this.roomMenu = { ...m, sel: 0, story: true, keep: true }; this.menuAt = p.position.clone(); }
     } else if (this.flow === 'hall') this.updateHall(dt);
@@ -1798,11 +1812,9 @@ export class Game {
     this.frameStats.push(dt * 1000);
     if (this.input.wasPressed('F3') || this.input.wasPressed('Backquote')) { this.input.consume('F3'); this.input.consume('Backquote'); this.perf.toggle(); }
     if (this.input.wasPressed('KeyM') && this.flow === 'play') { this.input.consume('KeyM'); this.toggleMap(); }
-    if (this.mapOpen && this.input.wasPressed('Escape')) { this.input.consume('Escape'); this.toggleMap(false); }
-    if (this.mapOpen) {
-      const p = this.player, pp = p.position;
-      this.updateRoute(0.016);
-      this.hud.drawBigMap(pp.x, pp.z, p.state === 'driving' && p.vehicle ? p.vehicle.yaw : p.humanoid.yaw, this.blips(), this.waypoint, this.route);
+    if (this.map.open && this.input.wasPressed('Escape')) { this.input.consume('Escape'); this.toggleMap(false); }
+    if (this.map.open) {
+      this.map.frame(dt, this.input, this.mapState(dt));
       this.input.endRender();
       return;
     }
@@ -1891,26 +1903,24 @@ export class Game {
     const w = this.soundscape.weather, v = this.player.vehicle; w.rain = a.rain; w.wind = a.wind; w.wet = a.wet; w.roof = this.inRoom || this.flow === 'hall' ? 1 : v ? (v.spec.kind === 'keke' ? 0.35 : 0.6) : 0;
   }
 
-  private blips() {
-    const blips: { x: number; z: number; color: string; size?: number }[] = [];
-    for (const g of this.guards) if (g.upright) { const q = g.position; blips.push({ x: q.x, z: q.z, color: '#4ea3ff', size: 4 }); }
-    for (const d of this.securityDrivers) { const q = d.vehicle.position; blips.push({ x: q.x, z: q.z, color: Date.now() % 600 < 300 ? '#ff4040' : '#4ea3ff', size: 5 }); }
-    for (const b of this.world.named) if (b.role === 'cafeteria') blips.push({ x: b.center[0], z: b.center[1], color: '#ffb347', size: 5 });
-    for (const b of this.world.named) if (b.role === 'health') blips.push({ x: b.center[0], z: b.center[1], color: '#ff6b6b', size: 5 });
-    for (const k of this.pickups) blips.push({ x: k.mesh.position.x, z: k.mesh.position.z, color: '#7ee081', size: 3 });
-    return blips;
+  /** What the map and the radar show at this moment. */
+  private mapState(dt: number): MapState {
+    const p = this.player, { x, z } = p.position, { own, job } = this, at = this.stage.walking ? null : job.to, m = this.tale.mission;
+    if (own.update(dt, x, z)) this.audio.uiTick(true); if (at) job.update(dt, x, z);
+    const signs: MapPlace[] = [], sign = (kind: 'mission' | 'target', t: Target, about?: string) => signs.push({ kind, name: t.name ?? 'Your target', x: t.x, z: t.z, to: t, from: 0, about });
+    if (at) sign('mission', at, m && `${m.title.slice(0, 1)}${m.title.slice(1).toLowerCase()}. ${m.brief}`); if (own.to) sign('target', own.to);
+    const dots = this.guards.filter((g) => g.upright).map((g) => ({ x: g.position.x, z: g.position.z, color: '#4ea3ff' }));
+    for (const d of this.securityDrivers) dots.push({ x: d.vehicle.position.x, z: d.vehicle.position.z, color: Date.now() % 600 < 300 ? '#ff4040' : '#4ea3ff' });
+    for (const k of this.pickups) dots.push({ x: k.mesh.position.x, z: k.mesh.position.z, color: '#7ee081' });
+    return { me: { x, z, yaw: p.state === 'driving' && p.vehicle ? p.vehicle.yaw : p.humanoid.yaw }, places: [...this.places, ...this.signs, ...signs], own, job: at ? job : NOWHERE, closed: this.closed, dots };
   }
-
-  /** GPS: re-plan the road route to the waypoint now and then, and drop it on arrival. */
-  private updateRoute(dt: number) {
-    const w = this.waypoint, pp = this.player.position;
-    if (!w) { this.route = null; return; }
-    if (Math.hypot(w.x - pp.x, w.z - pp.z) < 12 && !(this.tale.active && w === this.storyMark)) { this.waypoint = null; this.route = null; return; }
-    this.routeT -= dt;
-    if (this.route && this.routeT > 0 && Math.hypot(pp.x - this.routeFrom.x, pp.z - this.routeFrom.z) < 12) return;
-    this.routeT = 1.5; this.routeFrom = { x: pp.x, z: pp.z };
-    const r = this.world.roads.route(pp.x, pp.z, w.x, w.z);
-    this.route = r ? [[pp.x, pp.z], ...r, [w.x, w.z]] : null;
+  /** Your room, the next class if it is today, and whoever is waiting for you. */
+  private findSigns() {
+    const out: MapPlace[] = [], put = (kind: 'home' | 'class' | 'person', name: string, ref: string, about: string, letter?: string) => { const at = this.place(ref); if (at) out.push({ kind, name, x: at.spot.x, z: at.spot.z, to: at.spot, from: 0, about: about.replace('{place}', title(at.name)), letter }); };
+    if (this.housed) put('home', 'Your room', 'room', '{place}. Sleep, change your clothes, save the game.');
+    if (this.school.since !== null) { const { slot, day } = this.school.next(this.day, this.env.time); if (day === this.day) put('class', `${slot.code}, ${slot.hour}:00`, slot.at, '{place}'); }
+    for (const w of this.waiting()) put('person', w.name, w.at, `${w.dept}. Waiting at the {place}.`, w.name[0]);
+    this.signs = out;
   }
 
   /** The building you stand by, else the street you are on. */
@@ -1924,6 +1934,7 @@ export class Game {
     this.locT -= dt;
     if (this.locT <= 0) {
       this.locT = 0.5;
+      this.findSigns();
       const area = this.area = this.world.regions.follow(this.area, pp.x, pp.z), spot = this.spotAt(pp.x, pp.z);
       if (this.inRoom && this.room) this.location = { area: this.room.label, spot: title(this.myHostel()?.name ?? 'Hostel') };
       else { this.location = { area: area.name, spot: spot && spot === this.spot && spot !== area.name ? spot : area.name === this.location.area ? this.location.spot : '' }; this.spot = spot; } // half a second on a street is only a crossing
@@ -1936,9 +1947,9 @@ export class Game {
       if (v) prompt = v.driver === 'ai' ? `<kbd>F</kbd> Drag the driver out of the ${v.spec.label}` : `<kbd>F</kbd> Enter ${v.spec.label}`;
       else if (this.world.parked && this.world.parked.nearest(pp.x, pp.z, 3.6) >= 0) prompt = '<kbd>F</kbd> Break into the car';
       else if (!this.inRoom && this.vendors.nearby(pp.x, pp.z)) {
-        const vp = this.vendors.nearby(pp.x, pp.z)!;
+        const vp = this.vendors.nearby(pp.x, pp.z)!, to = this.fareTo;
         prompt = vp.post.kind === 'okada'
-          ? (this.waypoint ? `<kbd>E</kbd> Okada to your waypoint (₦${okadaFare(Math.hypot(this.waypoint.x - pp.x, this.waypoint.z - pp.z))})` : '<kbd>E</kbd> Talk to the okada rider')
+          ? (to ? `<kbd>E</kbd> Okada to ${to.name ?? 'your target'} (₦${okadaFare(Math.hypot(to.x - pp.x, to.z - pp.z))})` : '<kbd>E</kbd> Talk to the okada rider')
           : `<kbd>E</kbd> Buy from the ${WARES[vp.post.kind].seller.toLowerCase()}`;
       } else {
         const caf = this.world.named.find((b) => b.role === 'cafeteria' && Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) < Math.sqrt(b.area) * 0.75 + 6);
@@ -1961,10 +1972,7 @@ export class Game {
       prompt = 'Hold <kbd>RMB</kbd> or <kbd>R</kbd> to aim, then press <kbd>E</kbd> to steal.';
     this.hud.prompt(prompt);
 
-    const blips = this.blips();
-    this.updateRoute(dt);
-    const heading = veh ? veh.yaw : p.humanoid.yaw;
-    this.hud.drawMap(pp.x, pp.z, heading, this.cam.yaw, blips, this.waypoint, this.route);
+    if (this.flow === 'play') this.radar.draw(dt, this.mapState(dt), this.cam.yaw, veh ? Math.abs(veh.speed) : p.speed);
 
     this.hud.update({
       money: this.money, stars: this.wanted.level, flashing: this.wanted.evading, time: this.env.hourString, date: shortDate(this.day), sky: { ...describe(this.env.air, this.env.isNight), temp: this.env.air.temp },

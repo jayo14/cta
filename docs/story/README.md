@@ -8,7 +8,7 @@
 | Four levels | Four chapters, 14 missions for each lead, in `gameplay/Chapters.ts` |
 | Dr. Cole, Jide, Chef, Chidi, Mr. Lucas, Bright | On campus, talking in subtitles. Dr. Cole also teaches GST 111; Chef shares Dare's room |
 | Choices | Remembered; several change later lines |
-| Friends across departments | Eight short jobs, in `gameplay/People.ts`; each clears a fogged part of the big map and gives that person a part later |
+| Friends across departments | Eight short jobs, in `gameplay/People.ts`; each lights up a dark part of the map (M) and gives that person a part later |
 | The last choice | Deal, revenge or together. Together needs Mr. Lucas, Muna, Bright and your partner to trust you |
 
 Still simpler than the plot: no voices; faces do not move; the big scenes (the stage, the drawer, the panel) are told in subtitles; classes and exams are 100 level only, even in later chapters; the places the friends open are map areas, not new buildings; and the "First Gate" of the game is the modelled West Gate 1.

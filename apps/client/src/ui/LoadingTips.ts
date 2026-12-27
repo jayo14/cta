@@ -1,7 +1,7 @@
 /** Tips shown on the loading screen, one at a time. Keep them short, true to the game, and in its voice. */
 export const TIPS = [
   'Hold <b>Tab</b> to open the weapon wheel. Time slows down while you choose.',
-  'Press <b>M</b> for the campus map. Left-click to drop a waypoint.',
+  'Press <b>M</b> for the campus map. Click a place to set your target.',
   'The orange bar is <b>food</b>. It drops over time. Press <b>E</b> at the cafeteria to buy a plate before it runs out.',
   'Driving? Press <b>V</b> to change the camera, all the way to the driver\'s seat. Hold <b>Q</b> or <b>E</b> to look left or right.',
   'The stars fade if you stay out of sight. Security cannot chase you forever.',

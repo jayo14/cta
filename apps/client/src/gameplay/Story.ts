@@ -22,7 +22,8 @@ export interface StoryHost {
   objective(html: string | null): void;
   card(kicker: string, title: string, sub?: string): void;
   phone(call: { caller: string; initials: string; status: string; ringing: boolean } | null): void;
-  waypoint(w: { x: number; z: number } | null): void;
+  /** where the mission wants you, and what is there; null: nowhere */
+  waypoint(w: { x: number; z: number } | null, name?: string): void;
   /** money in (or out, if negative) */
   pay(naira: number): void;
   money(): number;
@@ -193,7 +194,7 @@ export class Story {
     if ((s.if && ![s.if].flat().every((f) => this.flags.has(f))) || (s.unless && this.flags.has(s.unless))) { this.next(true); return; }
     for (const [who, at] of s.with ?? []) h.cast(who, at);
     if (s.cue) h.cue(s.cue);
-    const go = (text: string, ref: string, kerb = false) => { const p = h.place(ref); this.show(text.replace('{place}', p ? title(p.name) : ref)); h.waypoint(p ? (kerb ? p.road : p.spot) : null); };
+    const go = (text: string, ref: string, kerb = false) => { const p = h.place(ref); this.show(text.replace('{place}', p ? title(p.name) : ref)); h.waypoint(p ? (kerb ? p.road : p.spot) : null, p?.name); };
     switch (s.do) {
       case 'call': this.t = s.after ?? 12; this.rings = 0; h.objective(null); h.waypoint(null); break;
       case 'title': h.card('NEW MISSION', this.mission!.title, this.mission!.brief); this.next(); break;
@@ -214,7 +215,7 @@ export class Story {
       case 'drive': go(s.text, s.at, true); break;
       case 'drop': h.board(null); h.cast(s.who, s.from, true); go(`Pick up <b>${s.name}</b> at the <b>{place}</b>.`, s.from, true); break;
       case 'hand': h.cast(s.who, s.at); this.clock = this.limit(null, s.at, HAND_PACE); go('', s.at); break;
-      case 'tail': h.walk(s.who, s.from, s.to); h.waypoint(h.place(s.from)?.spot ?? null); this.show(s.text); break;
+      case 'tail': { const p = h.place(s.from); h.walk(s.who, s.from, s.to); h.waypoint(p?.spot ?? null, p?.name); this.show(s.text); break; }
       case 'exam': go('Write your exam at the <b>{place}</b>.', 'exam'); break;
       case 'set': h.objective(null); h.waypoint(null); h.set(s.scene, s.at, s.on ? { day: dayOf(s.on), hour: s.hour ?? 9 } : undefined); break;
     }
@@ -354,7 +355,7 @@ export class Story {
         if (h.attended() >= s.count) { this.next(); break; }
         const l = h.lecture(); if (!l) break;
         this.show(`${s.count > 1 ? `Lectures <b>${h.attended()}/${s.count}</b> · ` : ''}${l.text}`);
-        const p = h.place(l.ref); if (p && this.t <= 0) { this.t = 2; h.waypoint(p.spot); }
+        const p = h.place(l.ref); if (p && this.t <= 0) { this.t = 2; h.waypoint(p.spot, p.name); }
         break;
       }
       case 'drive': if (h.ride()?.kind === s.ride) this.next(); break;
@@ -378,7 +379,7 @@ export class Story {
       if (!stopped) return;
       this.phase = 'ride'; h.cast(s.who, null); h.board(s.who);
       this.clock = this.limit(p.road, s.to, DROP_PACE); this.lines = [...s.chat]; this.t = 1;
-      const to = h.place(s.to); h.waypoint(to ? to.road : null);
+      const to = h.place(s.to); h.waypoint(to ? to.road : null, to?.name);
       return;
     }
     this.clock -= dt;

@@ -59,6 +59,17 @@ How exact it is: a Sentinel-2 pixel is 10 m wide, so the walls of a building you
 
 **Not usable: Google Maps / Google Earth.** The Google Maps Platform Terms (§3.2.3) forbid exporting or caching Maps content and "creat[ing] content based on Google Maps Content", for example tracing building outlines from satellite imagery or building 3D models from its imagery. Google Maps can be used as a personal *visual reference* while labelling, but nothing may be copied or traced from it into the game.
 
+### The map on the screen
+
+The map (M) and the corner map are drawn by the same code (`ui/MapSheet.ts`) from the data above, so they always agree with the world. They follow what the GTA games do: dark plain ground, grey roads whose thickness tells their class, white signs, and colour only for you, your own target (purple) and your mission (gold).
+
+- It is **cut out** along the school's boundary, plus the student streets outside First Gate (`streets` in `campus-regions.json`). The town beyond is still there to walk and drive through; its roads show faintly on the corner map, and on the big one only while you are out there.
+- **Names**: 34 areas and the streets, each marked `known`, `likely` or `guess` with the reason in `campus-regions.json`. Correct them in the game with `?placeedit` and the B key.
+- **Two targets** at once: a click sets your own, which goes away when you get there; the mission's stays. Each has its own route (`core/Guide.ts`).
+- **Legend** on the left: only the signs that are on the map now. A click on a row jumps to the nearest place of that kind.
+- Areas stay **dark** until somebody from there shows you round (`unseen` in `gameplay/People.ts`). Your own college is open from the first day.
+- No private business is named.
+
 ## 3. Architectural language, from the photos
 
 | Style ID | Where seen | Walls | Roof | Openings | Notes |
