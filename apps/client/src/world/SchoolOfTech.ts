@@ -151,7 +151,7 @@ export function buildSchoolOfTech(ctx: SiteContext, pts: V2[], facing: V2, wings
   if (lot) edgeOfTheLot(ctx, site, lot, hedges);
   dancers(site, -46, 2.5);
   const lit = [wide, slim, vent, louvre, entry];
-  return { root: site.finish(lit), glowMats: lit, palms: [], hedges, masts: [] };
+  return { door: site.stand(2.4, 5.6), root: site.finish(lit), glowMats: lit, palms: [], hedges, masts: [] };
 }
 
 type Mats = Record<'old' | 'pale' | 'deck' | 'under' | 'steel' | 'stone', THREE.MeshStandardMaterial>;

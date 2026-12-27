@@ -42,6 +42,8 @@ export interface Building {
   /** 'osm' (mapped by people) or 'ob' (Google Open Buildings, machine-detected from 2023 imagery) */
   source?: 'osm' | 'ob';
   name?: string; role?: string;
+  /** its real entrance, where a landmark module has built one */
+  door?: { x: number; z: number; yaw: number };
 }
 
 /** Half-extent of the playable world, in metres (x, z). Matches the fetched OSM bbox. */
@@ -818,14 +820,15 @@ export class OSMWorld {
       }
       this.signage = { monuments: sig.monuments, posts: sig.posts, arms: sig.arms, spots: sig.spots };
     };
+    const raise = (b: Building, l: Landmark) => { b.door = l.door; this.landmarks.push(l); };
     const sot = this.named.find((b) => b.name === 'SCHOOL OF TECHNOLOGY');
     if (sot) {
       const near = (p: V2, d: number) => Math.hypot(p[0] - sot.center[0], p[1] - sot.center[1]) < d;
-      this.landmarks.push(buildSchoolOfTech(ctx, sot.pts, this.fronts[String(sot.id)] ?? [0, -1], this.buildings.filter((b) => this.looks.get(String(b.id))?.ribs && near(b.center, 110)).map((b) => b.pts), this.parkingLots.find((l) => l.some((p) => near(p, 40))) ?? null));
+      raise(sot, buildSchoolOfTech(ctx, sot.pts, this.fronts[String(sot.id)] ?? [0, -1], this.buildings.filter((b) => this.looks.get(String(b.id))?.ribs && near(b.center, 110)).map((b) => b.pts), this.parkingLots.find((l) => l.some((p) => near(p, 40))) ?? null));
     }
     const lib = this.named.find((b) => b.role === 'library'), senate = this.named.find((b) => b.role === 'senate');
-    if (lib) this.landmarks.push(buildLibrary(ctx, lib.pts, lib.height));
-    if (senate) this.landmarks.push(buildSenate(ctx, senate.pts, senate.height));
+    if (lib) raise(lib, buildLibrary(ctx, lib.pts, lib.height));
+    if (senate) raise(senate, buildSenate(ctx, senate.pts, senate.height));
     this.glowMats.push(...this.landmarks.flatMap((l) => l.glowMats));
     buildCourts(ctx, this.courts);
     if (this.helipad) buildHelipad(ctx, this.helipad.at, this.helipad.up);

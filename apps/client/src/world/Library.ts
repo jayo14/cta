@@ -8,6 +8,8 @@ type V2 = [number, number];
 export type LibraryContext = SiteContext;
 
 export interface Landmark {
+  /** where somebody waits for you: at its real door, looking out */
+  door: { x: number; z: number; yaw: number };
   root: THREE.Group;
   glowMats: THREE.MeshStandardMaterial[];
   /** Extra palm positions for the vegetation pass. */
@@ -236,5 +238,5 @@ export function buildLibrary(ctx: SiteContext, pts: V2[], height: number): Landm
   site.add(new THREE.BoxGeometry(0.36, 0.04, 0.26), bronze, 0, 0.72, 0.36, fig).rotation.x = -0.6;
 
   const at = (l: V2[]) => l.map(([x, z]) => site.world(x, z));
-  return { root: site.finish([glass]), glowMats: [glass], palms: at([[-4.6, 7], [4.4, 7.5], [13, 11], [-5, 16]]), hedges, masts: at([[-9, 13]]) };
+  return { door: site.stand(1.3, z1 + 8), root: site.finish([glass]), glowMats: [glass], palms: at([[-4.6, 7], [4.4, 7.5], [13, 11], [-5, 16]]), hedges, masts: at([[-9, 13]]) };
 }

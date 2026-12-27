@@ -88,5 +88,5 @@ export function buildSenate(ctx: SiteContext, pts: V2[], height: number): Landma
   site.add(flag, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9, map: canvasTex(96, 48, (g) => { ['#0b7a3b', '#f4f4f0', '#0b7a3b'].forEach((c, i) => { g.fillStyle = c; g.fillRect(i * 32, 0, 32, 48); }); }) }), 1.1, 8.8, z + 15);
   const hedges: Landmark['hedges'] = [], at = (x: number, zz: number) => site.world(x, zz);
   for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, w = at(Math.sin(a) * 1.7, z + 15 + Math.cos(a) * 1.7); hedges.push([w[0], w[1], a]); }
-  return { root: site.finish([glass, doors]), glowMats: [glass, doors], palms: [at(-10, z + 19), at(10, z + 19)], hedges, masts: [] };
+  return { door: site.stand(2.4, z + 9), root: site.finish([glass, doors]), glowMats: [glass, doors], palms: [at(-10, z + 19), at(10, z + 19)], hedges, masts: [] };
 }

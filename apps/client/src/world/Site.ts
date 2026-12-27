@@ -52,6 +52,8 @@ export class Site {
   world(x: number, z: number): V2 { const v = new THREE.Vector3(x, 0, z).applyMatrix4(this.root.matrixWorld); return [v.x, v.z]; }
   local(p: V2): V2 { const v = this.root.worldToLocal(new THREE.Vector3(p[0], 0, p[1])); return [v.x, v.z]; }
   /** Paving on the ground from z0 to z1, its pattern in metres; trees and parked cars stay off it. */
+  /** somewhere to stand in front of it, looking out */
+  stand(x: number, z: number) { const p = this.world(x, z), q = this.world(x, z + 1); return { x: p[0], z: p[1], yaw: Math.atan2(q[0] - p[0], q[1] - p[1]) }; }
   pave(m: THREE.Material, w: number, z0: number, z1: number, x = 0, y = 0.03) {
     const g = new THREE.PlaneGeometry(w, z1 - z0).rotateX(-Math.PI / 2), uv = g.attributes.uv as THREE.BufferAttribute;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w, uv.getY(i) * (z1 - z0));
