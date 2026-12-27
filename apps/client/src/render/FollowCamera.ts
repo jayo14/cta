@@ -19,7 +19,7 @@ export class FollowCamera {
   /** true while the player aims a weapon: tight over-the-shoulder view */
   aim = false;
   private aimBlend = 0; private rest = 54; private seen = new THREE.Vector3();
-  private jolt = 0;
+  private jolt = 0; private low = 0; private fight = 0; private apart = 2; private still = 0;
   get shake() { return this.jolt; }
   set shake(v: number) { this.jolt = v; this.drive.shake = v; }
   /** Cap on the follow distance (tight rooms) */
@@ -73,7 +73,7 @@ export class FollowCamera {
     this.camera.near = 0.2; this.camera.updateProjectionMatrix();
   }
 
-  update(dt: number, input: Input, focus: THREE.Vector3, opts: { moveVel?: THREE.Vector3 } = {}) {
+  update(dt: number, input: Input, focus: THREE.Vector3, opts: { moveVel?: THREE.Vector3; /** how far down in a crouch, 0 to 1 */ low?: number; /** squared up to somebody: keep both in the picture */ foe?: THREE.Vector3 | null } = {}) {
     if (this.posed()) return;
     if (this.driving) this.alight(focus);
     this.zoom += ((this.focus ? 1 : 0) - this.zoom) * damp(this.focus ? 7 : 9, dt); if (this.zoom < 0.002) this.zoom = 0;
@@ -92,6 +92,11 @@ export class FollowCamera {
     // Look ahead: the pivot leads the player a little in the direction they are moving, so the road ahead
     // stays in view (capped at 1.6 m). On foot the pivot follows with light damping, which hides the
     // physics step's jitter; a teleport snaps instead of gliding across the map.
+    this.low += ((opts.low ?? 0) - this.low) * damp(8, dt); height -= 0.5 * this.low; this.fight += ((opts.foe ? 1 : 0) - this.fight) * damp(5, dt);
+    if (opts.foe) { // from behind the lead's shoulder with the other one beyond it; the mouse still has the last word
+      this.apart = lerp(this.apart, Math.hypot(opts.foe.x - focus.x, opts.foe.z - focus.z), damp(6, dt)); this.still = Math.abs(input.mouseDX) + Math.abs(input.mouseDY) > 1 ? 0 : this.still + dt; if (this.still > 0.35) this.yaw += wrapAngle(Math.atan2(focus.x - opts.foe.x, focus.z - opts.foe.z) + 0.42 - this.yaw) * damp(2.6, dt);
+    }
+    shoulder = lerp(shoulder, 0.5, this.fight); wantDist = lerp(wantDist, Math.min(this.maxDist, 2.5 + this.apart * 0.28), this.fight);
     const desired = new THREE.Vector3(focus.x, focus.y + height, focus.z);
     if (opts.moveVel) {
       const ahead = new THREE.Vector3(opts.moveVel.x, 0, opts.moveVel.z).multiplyScalar(0.22);

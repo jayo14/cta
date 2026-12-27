@@ -165,7 +165,8 @@ export class Humanoid {
   /** Stand, walk or run: the legs follow this velocity (m/s, in the person's own frame) from now on. */
   move(w: GaitWish, fade = 0.18) {
     if (!this.ready || this.ragdoll.active) return; this.want = w;
-    if (this.gait.on) return; this.gait.start(this.current ? fade : 0); if (this.current) { if (fade > 0) this.current.fadeOut(fade); else this.current.stop(); } this.current = undefined; this.currentName = this.gait.set.idle;
+    if (this.gait.on) return; if (this.current && this.currentName === this.gait.set.idle) { this.current.stopFading().stopWarping(); this.current.setEffectiveTimeScale(1); this.current = undefined; } // it is standing already: the same clip cannot fade out and in at once
+    this.gait.start(this.current ? fade : 0); if (this.current) { if (fade > 0) this.current.fadeOut(fade); else this.current.stop(); } this.current = undefined; this.currentName = this.gait.set.idle;
   }
   /** Ground speeds (m/s) at which the clips do not slide at their own rate. */
   get pace() { const v = (n: string) => { const s = this.gait?.steps.get(n); return s ? Math.hypot(...s.v) : 1; }; return { walk: v('Walk_Loop'), jog: v('Jog_Fwd_Loop'), sprint: v('Sprint_Loop') }; }
@@ -206,7 +207,17 @@ export class Humanoid {
     return a.time / a.getClip().duration;
   }
 
+  /** Shows the clips as they are `t` seconds in. (Never set the mixer's time directly: `update` would not know what it had written.) */
+  seek(t: number) { for (const [b, q] of this.raw) b.quaternion.copy(q); this.mixer.setTime(t); for (const [b, q] of this.raw) q.copy(b.quaternion); }
+
   setSpeed(s: number) { if (this.current) this.current.timeScale = s; }
+
+  private held: THREE.Object3D | null = null;
+  /** Something small in the right hand (a phone), lying in the palm with its back to it; null puts it away. */
+  holds(thing: THREE.Object3D | null) {
+    this.held?.removeFromParent(); this.held = thing; const b = this.map.handR, m = this.build?.handR; if (!thing || !b || !m) return;
+    const k = b.getWorldScale(new THREE.Vector3()).x || 1, y = m.finger.clone().normalize(), z = m.palm.clone().addScaledVector(y, -m.palm.dot(y)).normalize(); thing.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z)); thing.position.copy(y).multiplyScalar((m.length * 0.62) / k).addScaledVector(z, 0.022 / k); thing.scale.setScalar(1 / k); b.add(thing);
+  }
 
   /** Out of a vehicle: give the bones back to the clip. */
   unseat() { this.seated?.undo?.(); this.seated = undefined; }
@@ -309,7 +320,7 @@ export class Humanoid {
 }
 
 /** Upper/lower body variants of clips, so an aim pose can layer over walking. */
-const UPPER_CLIPS = ['Guard', 'Pistol_Aim_Neutral', 'Pistol_Idle_Loop', 'Pistol_Shoot', 'Pistol_Reload'];
+const UPPER_CLIPS = ['Idle_Arms', 'Idle_Phone', 'Walk_Text', 'Guard', 'Pistol_Aim_Neutral', 'Pistol_Idle_Loop', 'Pistol_Shoot', 'Pistol_Reload'];
 const LOWER_CLIPS = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop', 'Jump_Loop', 'Jump_Land', 'Jump_Start', 'Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Walk_Back', 'Strafe_L', 'Strafe_R', 'Fight_Idle'];
 function splitBody(clips: THREE.AnimationClip[], map: SlotMap) {
   const top = map.spine2 ?? map.spine3 ?? map.spine1;

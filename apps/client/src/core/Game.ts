@@ -1906,7 +1906,7 @@ export class Game {
       }
     } else {
       this.cam.fovKick = p.onFoot && p.speed > 5 ? 4 : 0; this.frameFaces(dt);
-      this.cam.update(dt, this.input, this.boarding.moving ? p.humanoid.root.getWorldPosition(new THREE.Vector3()) : p.position, { moveVel: p.velocity });
+      this.cam.update(dt, this.input, this.boarding.moving ? p.humanoid.root.getWorldPosition(new THREE.Vector3()) : p.position, { moveVel: p.velocity, low: p.lowered, foe: p.foe?.upright ? p.foe.position : null });
       this.audio.horn(false);
       this.headlight.intensity = 0;
     }

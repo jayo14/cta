@@ -1,0 +1,39 @@
+# How people move
+
+Everything here works the same for the two leads and, where it makes sense, for the crowd.
+
+## Walking and running (`anim/Gait.ts`, `actors/Stride.ts`, `anim/Stance.ts`)
+- Speeds: walk 1.4 m/s (people walk at about 1.3), jog 4, sprint 7, crouched 1.5, crouched in a hurry 2.6. A change of speed takes time; so does a turn, the more the faster you go. Turning right round in a run plants the feet first.
+- Every walking and running clip is measured on the body that uses it, and played at the rate at which its feet do not slide. Walk, jog and sprint melt into each other with their steps in time.
+- Feet that stand are held where they stand and follow kerbs and slopes; the body leans into a start, a stop and a bend.
+- The crowd: elders walk slowly (0.8 to 1.05 m/s), lecturers and staff formally, students in four styles. Some read or talk on the phone on the way, or fold their arms while they wait.
+
+## Over, under and down (`actors/Obstacle.ts`, `actors/Player.ts`)
+| What | When |
+|---|---|
+| Vault, a hand on it | Space at something up to 1.25 m high and narrow |
+| Slide across | Space at something up to 1.25 m high and up to about 2 m deep (a bonnet, a table) |
+| Climb up | Space at anything up to 2.15 m with room on top |
+| Crouch | C. You stay down while there is no room to stand up |
+| Roll | C in a sprint, or landing at a run from more than 1.7 m |
+| Falls | over 3.4 m hurts; over 6.5 m you go down |
+
+Nobody walks over or through anybody: people push past each other, the lighter one gives way more. Running into somebody makes them stagger; sprinting into them puts them on the ground.
+
+## Fighting
+Hold the right mouse button to square up; the camera keeps both in the picture. Left button: quick blows in threes. Q: a kick. Space tapped: dodge; held: arms up. A blow that is dodged or blocked just in time makes the next one of yours count for more. The others pull the shoulder back before they hit, so it can be seen coming.
+
+## Vehicles (`actors/Boarding.ts`, `vehicles/Door.ts`)
+- F: the lead walks round to the driver's door, opens it, gets in and pulls it shut. Any key of movement calls it off on the way.
+- Somebody at the wheel is taken by the shoulders and pulled out first. With the pistol (aim, then E) they get out by themselves, hands up.
+- F again: the vehicle is stopped first if it still rolls. Faster than 8 m/s (29 km/h) you jump: up to 14.5 m/s (52 km/h) in a roll, with a few scrapes; faster than that you tumble and it hurts. The vehicle rolls on by itself.
+- The door of each closed car is cut out of its bodywork along the model's own shut lines the first time it moves, a little at a time while you walk up, and put back when it shuts. Behind it is the same cabin you see from the driver's seat. Kekes have none: you step in from the nearer side.
+
+## Greeting (`actors/Greeting.ts`, `core/Greetings.ts`)
+G greets whoever is in front of you. Dare daps other men: the hands swing, slap and clasp, a short half hug with a pat on the back, and a snap of the fingers on the way out. Favour hugs other women: arms open, one over and one under, hands on the upper back, a pat, and a step back. Men and women wave to each other. Lecturers, elders and people at work get a nod and a good morning, sir or ma. Students who meet on the way sometimes greet each other in the same ways.
+
+How it is done: [the art of dap](https://www.ssesgauntlet.org/features/2023/03/21/the-art-of-dap/), [dap him up](https://folklore.usc.edu/dap-him-up/), [the finger snap of West Africa](https://en.wikipedia.org/wiki/Liberian_snap_handshake), [four rules of hugging (Guardian Nigeria)](https://guardian.ng/life/the-four-ultimate-rules-of-hugging/).
+
+## For whoever changes this
+- `Humanoid.update` first takes off everything that was added to the pose last time, then lets the clips write, then adds feet, arms and leaning again (`anim/Pose.ts`). Never set the mixer's time directly: use `seek`.
+- Walking speed is from published measurements; the other figures were chosen by eye and trial, not measured on students.

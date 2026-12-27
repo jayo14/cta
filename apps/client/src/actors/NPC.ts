@@ -4,6 +4,7 @@ import { Humanoid } from './Humanoid';
 import { CharacterBody } from './CharacterBody';
 import { BAGS, type BagKind } from '../gameplay/Wardrobe';
 import { Crew } from './Crew';
+import { phoneMesh } from '../gameplay/WeaponMeshes';
 import type { Shelter } from './Umbrella';
 import { cast, type Role, type Setting } from '../people/Looks';
 import { atHand, roomLeft } from '../people/People';
@@ -32,6 +33,7 @@ const CROWD_BAGS: Record<'male' | 'female', BagKind[]> = { male: ['slim', 'slim'
 export const ease = (id: string, sex: 'male' | 'female') => (atHand(`${sex[0]}_${id}`) ? 1.6 : roomLeft() > 14 ? 1 : 0);
 
 const AT = new THREE.Vector3();
+let phone: THREE.Object3D | null = null; const crowdPhone = () => { const p = (phone ??= phoneMesh()).clone(); p.visible = true; return p; };
 export class NPC {
   /** how hard it rains on everybody who is outside, 0 to 1 (the game sets it) */
   static rain = 0;
@@ -94,18 +96,32 @@ export class NPC {
   /** Stands still for a moment. */
   waits(t: number) { this.state = 'idle'; this.timer = t; }
   /** Somebody who is there already, at a wheel or on a bench, becomes one of the people on foot. */
-  takeOver(h: Humanoid, role: Role) { this.humanoid.dispose(); this.humanoid = h; this.role = role; this.ready = true; if (h.person?.dressed.spec.wear.some((w) => w.id.startsWith('raincoat'))) { this.caught.has = null; this.coat = true; } }
+  takeOver(h: Humanoid, role: Role) { this.humanoid.dispose(); this.humanoid = h; this.role = role; this.ready = true; this.carries(); if (h.person?.dressed.spec.wear.some((w) => w.id.startsWith('raincoat'))) { this.caught.has = null; this.coat = true; } }
   /** friends they walk with */
   crew: Crew | null = null;
   /** day, hour and place that people dress for (the game keeps it up to date) */
   static setting: Setting = {};
   role: Role = 'student';
 
+  /** how they carry themselves */
+  private carries() {
+    const g = this.humanoid.gait.set, r = Math.random(), old = this.role === 'elder', work = this.role === 'lecturer' || this.role === 'staff'; if (this.security) return;
+    g.walk = old ? 'Walk_Formal_Loop' : this.female ? (r < 0.62 ? 'Walk_F' : r < 0.8 ? 'Walk_Happy' : 'Walk_Loop') : work ? (r < 0.5 ? 'Walk_Formal_Loop' : 'Walk_Loop') : r < 0.45 ? 'Walk_Loop' : r < 0.85 ? 'Walk_Easy' : 'Walk_Happy';
+    this.walkSpeed = old ? rand(0.8, 1.05) : work ? rand(1.1, 1.35) : rand(1.1, 1.6); this.habit = this.role === 'student' || work ? (Math.random() < 0.16 ? 'text' : Math.random() < 0.08 ? 'call' : null) : null; this.habitT = rand(2, 30);
+  }
+  /** Reads or talks on the phone for a while, on the way or standing about; folds their arms while waiting. */
+  private habit: 'text' | 'call' | null = null; private habitT = 0; private doing: 'text' | 'call' | 'arms' | null = null;
+  private habits(dt: number, near: boolean) {
+    const h = this.humanoid, calm = (this.state === 'walk' || this.state === 'idle') && !this.wet && this.sayT <= 0 && this.crew?.speaker !== this && !(this.post?.pose === 'sit') && this.vel.length() < 2.2; this.habitT -= dt;
+    let want = this.doing; if (!calm || !near) want = null; else if (this.habitT <= 0) { this.habitT = rand(9, 26); want = this.doing ? null : this.state === 'idle' && !this.habit && Math.random() < 0.4 ? 'arms' : this.habit; } if (want === 'arms' && this.state !== 'idle') want = null; if (want === this.doing) return;
+    this.doing = want; h.setUpper(want ? ({ text: 'Walk_Text', call: 'Idle_Phone', arms: 'Idle_Arms' } as const)[want] : null, 0.35); h.holds(want === 'text' || want === 'call' ? crowdPhone() : null);
+  }
+
   /** `as`: be exactly this person instead of a new one. */
   async init(role: Role = this.security ? 'guard' : 'student', as?: Spec) {
     this.role = role;
     const ok = await this.humanoid.dress(as ?? cast(role, this.female ? 'female' : 'male', Math.floor(Math.random() * 1e9), { ...NPC.setting, rain: NPC.rain, ease }));
-    this.ready = ok; if (this.humanoid.person?.dressed.spec.wear.some((w) => w.id.startsWith('raincoat'))) { this.caught.has = null; this.coat = true; }
+    this.ready = ok; if (ok) this.carries(); if (this.humanoid.person?.dressed.spec.wear.some((w) => w.id.startsWith('raincoat'))) { this.caught.has = null; this.coat = true; }
     // about half the students carry a bag; traders and riders at a post do not
     if (ok && role === 'student' && !this.post && Math.random() < 0.55) { const b = pick(CROWD_BAGS[this.female ? 'female' : 'male']); const pc = b === 'tote' && Math.random() < 0.6 ? pick(['elite', 'elite', 'tinka', 'mango'] as const) : null; void this.humanoid.carry(b, pick(BAGS[b].crowd), true, pc); }
     return ok;
@@ -274,7 +290,7 @@ export class NPC {
       else if (v < 0.15 && anim === 'talk') h.play('Idle_Talking_Loop', 0.3); else h.move({ ahead: Math.max(0, f), left: 0 }, 0.25);
       if (near) { const spin = wrapAngle(h.yaw - this.yaw0) / Math.max(dt, 1e-3); h.stance.pitch = clamp(((v - this.v0) / Math.max(dt, 1e-3)) * 0.008, -0.08, 0.08); h.stance.roll = clamp(-spin * v * 0.008, -0.14, 0.14); } this.v0 = v;
     }
-    this.yaw0 = h.yaw;
+    this.yaw0 = h.yaw; this.habits(dt, near);
     if (this.crew?.lead === this) this.crew.update(dt); this.watch(dt, playerPos);
     h.update(dt);
   }
@@ -334,7 +350,7 @@ export class NPC {
   }
 
   ragdoll(velocity: THREE.Vector3, impulse?: THREE.Vector3, at?: THREE.Vector3) {
-    if (!this.upright) return;
+    if (!this.upright) return; this.doing = null; this.humanoid.holds(null);
     this.humanoid.update(0);
     this.body.setEnabled(false);
     this.humanoid.goRagdoll(velocity, impulse, at);

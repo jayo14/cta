@@ -363,16 +363,16 @@ export class Player {
     if (!h.ready || !hand || this.attached) return;
     this.attached = true;
     h.root.rotation.y = 0; h.yaw = 0;
-    h.play('Idle_Loop', 0, { restart: true }); h.mixer.update(0);
+    h.play('Idle_Loop', 0, { restart: true }); h.seek(0);
     h.root.updateMatrixWorld(true);
     attachToHand(this.club, hand, new THREE.Vector3(0, -0.9, 0.45), new THREE.Vector3(0, -0.04, 0.02));
     attachToHand(this.heldGun, hand, new THREE.Vector3(0, -0.75, 0.66), new THREE.Vector3(0, -0.03, 0.03));
     this.phone.visible = false;
     if (this.moves?.phone) {
       const p = this.moves.phone;
-      h.play(p.clip, 0, { restart: true }); h.mixer.setTime((p.from + p.to) / 2); h.root.updateMatrixWorld(true);
+      h.play(p.clip, 0, { restart: true }); h.seek((p.from + p.to) / 2); h.root.updateMatrixWorld(true);
       attachPhone(this.phone, hand, h.map.head!);
-      h.mixer.setTime(0); h.play('Idle_Loop', 0, { restart: true });
+      h.seek(0); h.play('Idle_Loop', 0, { restart: true });
     }
     this.syncWeapons();
   }
