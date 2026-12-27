@@ -1,4 +1,5 @@
 import type { AcademicsSave } from './Academics';
+import type { Worn } from './Closet';
 import type { StorySave } from './Story';
 
 /** Single-slot save game in localStorage. */
@@ -18,6 +19,8 @@ export interface SaveData {
   school?: AcademicsSave;
   /** hostel: outfit index, wardrobe stash, day counter, last day spare ammo was taken */
   outfit?: number;
+  /** what the lead has on (one id per section of gameplay/Closet.ts), what they bought, and the outfits they put together. Older saves only have `outfit` */
+  worn?: Worn; closet?: string[]; outfits?: { name: string; worn: Worn }[];
   /** bags owned, and the one being carried (null: none; absent in older saves) */
   bags?: string[];
   bag?: string | null;

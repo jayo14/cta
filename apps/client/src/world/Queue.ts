@@ -12,13 +12,14 @@ const OUT = 1.25, STEP = 0.66;
  * `door` is where it leads to. Whatever stands in the way (a tree, a bench) is stepped round or left out.
  */
 export class Queue {
-  private crowd = new Audience(true);
+  private crowd: Audience;
   private body: RAPIER.RigidBody;
   readonly at = new THREE.Vector3();
   ready = false;
   private gone = false;
 
-  constructor(private physics: Physics, scene: THREE.Scene, b: Building, door: { x: number; z: number }, count: number) {
+  constructor(private physics: Physics, scene: THREE.Scene, b: Building, door: { x: number; z: number }, count: number, kinds: number, eye: THREE.PerspectiveCamera) {
+    this.crowd = new Audience(true, kinds); this.crowd.eye = eye;
     this.at.set(b.center[0], 0, b.center[1]); this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     this.crowd.group.visible = false; scene.add(this.crowd.group);
     const line = this.line(b, door, count);

@@ -13,7 +13,7 @@ import '@fontsource/inter/600.css';
 import '@fontsource/inter/700.css';
 
 /** The largest files the campus needs, fetched into the browser's cache while the studio logo plays. */
-const EARLY = ['anim/AnimationLibrary_Godot_Standard.gltf', 'anim/AnimationLibrary_Godot_Standard.bin', 'characters/protagonist/male.glb', 'characters/protagonist/female.glb',
+const EARLY = ['anim/AnimationLibrary_Godot_Standard.gltf', 'anim/AnimationLibrary_Godot_Standard.bin', 'people/people.json', 'people/body_male.bin', 'people/body_female.bin', 'people/rig_male.glb', 'people/rig_female.glb', 'people/prints.webp',
   'vehicles/highlander.glb', 'vehicles/highlander08.glb', 'vehicles/camry_big_daddy.glb', 'vehicles/keke.glb', 'vehicles/korope.glb', 'audio/ambience.ogg'];
 const settings = new Settings();
 const urlQ = new URLSearchParams(location.search).get('q') as Quality | null;

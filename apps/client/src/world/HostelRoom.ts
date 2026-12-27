@@ -21,6 +21,8 @@ export class HostelRoom {
   /** Inside the door, where the player appears; yaw faces into the room. */
   entry = new THREE.Vector3();
   entryYaw = Math.PI;
+  /** in front of the wardrobe, facing into the room */
+  readonly mirror: { at: THREE.Vector3; yaw: number };
   roommates: Humanoid[] = [];
   built = false;
   private bodies: RAPIER.RigidBody[] = [];
@@ -35,6 +37,7 @@ export class HostelRoom {
   constructor(private physics: Physics, readonly origin: THREE.Vector3, readonly label: string) {
     this.group.position.copy(origin);
     this.entry.copy(origin).add(new THREE.Vector3(1.8, 0.05, D / 2 - 0.9));
+    this.mirror = { at: origin.clone().add(new THREE.Vector3(1.45, 0.05, 0.75)), yaw: -Math.PI / 2 };
   }
 
   /** Is a world point inside the room's walls? */

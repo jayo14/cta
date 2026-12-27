@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Spec } from '../people/Spec';
 import { Humanoid } from './Humanoid';
 import { CharacterBody } from './CharacterBody';
 import type { Physics } from '../physics/Physics';
@@ -82,11 +83,9 @@ export class Player {
     this.gun.visible = false;
   }
 
-  async init(modelUrl: string, fallbackUrl: string, height = 1.78, moves?: MoveSet) {
+  async init(looks: Spec, moves?: MoveSet) {
     this.moves = moves;
-    const ok = await this.humanoid.init(modelUrl, height, undefined, undefined, false, moves);
-    // The stand-in model gets a fixed skin tone; the user's own protagonist keeps its materials.
-    if (!ok) await this.humanoid.init(fallbackUrl, height, undefined, new THREE.Color(0x4a2c1a), false, moves);
+    if (!(await this.humanoid.dress(looks, moves))) throw new Error('the lead could not be loaded');
     this.attachWeapons();
   }
 

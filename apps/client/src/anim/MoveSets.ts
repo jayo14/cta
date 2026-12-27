@@ -33,7 +33,7 @@ const TOBI: MoveSet = {
   style: {
     Idle_Loop: {
       from: 'Idle_Loop', shift: [-0.045, -0.006, 0], step: { L: [0.05, 0.05, 14], R: [0, 0, -4] },
-      turn: { hips: [0, 4, -4], spine1: [3, 0, 3], spine2: [3, -2, 2], spine3: [4, -2, 1], neck: [2, 0, -2], head: [-7, 3, -4], upperarmL: [4, 0, 2], upperarmR: [-3, 0, -3], forearmL: [6, 0, 0] },
+      turn: { hips: [0, 4, -4], spine1: [1, 0, 3], spine2: [0, -2, 2], spine3: [0, -2, 1], neck: [-3, 0, -2], head: [-9, 3, -4], shoulderL: [0, 0, -3], shoulderR: [0, 0, 3], upperarmL: [4, 0, -8], upperarmR: [-3, 0, 8], forearmL: [6, 0, 0] },
     },
     Walk_Loop: {
       from: 'Walk_Loop', shift: [0, -0.012, 0], sway: { roll: 1.5, yaw: 3, side: 0.022 }, stride: 1.1, width: 1.15,

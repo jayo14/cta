@@ -13,7 +13,7 @@ import { loadBag, putOn, type Worn } from './Bags';
 import { inTote, loadLaptop } from './Laptops';
 import { Dye } from './Dye';
 import { Ragdoll } from './Ragdoll';
-import { dress, PersonMesh } from '../people/People';
+import { dress, PersonMesh, undress } from '../people/People';
 import type { Spec } from '../people/Spec';
 import type { Sex } from '../people/Library';
 import type { Physics } from '../physics/Physics';
@@ -144,7 +144,7 @@ export class Humanoid {
     return true;
   }
 
-  person: PersonMesh | null = null;
+  person: PersonMesh | null = null; private wish = 0;
   /** Become somebody made from parts: body, face, hair and clothes (src/people). */
   async dress(spec: Spec, moves?: MoveSet) {
     const [t, d] = await Promise.all([loadRig(spec.sex, moves), dress(spec)]); if (!t || !d) return false;
@@ -155,7 +155,7 @@ export class Humanoid {
     return true;
   }
   /** Other clothes on the same person. */
-  async redress(spec: Spec) { const d = await dress(spec); if (!d || !this.person) return false; this.person.redress(d); this.body = `${spec.sex}||${spec.wear.map((w) => w.id).join()}`; const k = this.model.scale.x; this.model.position.y = d.pieces.reduce((h, p) => Math.max(h, p.item.lift ?? 0), 0) * k; return true; }
+  async redress(spec: Spec) { const n = ++this.wish, d = await dress(spec); if (!d || !this.person) return false; if (n !== this.wish) { undress(d); return false; }  this.person.redress(d); this.body = `${spec.sex}||${spec.wear.map((w) => w.id).join()}`; const k = this.model.scale.x; this.model.position.y = d.pieces.reduce((h, p) => Math.max(h, p.item.lift ?? 0), 0) * k; return true; }
 
   private rigUp(t: Template, height: number) {
     enableSkinnedCulling(this.model, height);
