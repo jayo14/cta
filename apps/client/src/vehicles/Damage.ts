@@ -223,6 +223,18 @@ export class Damage {
   /** How far a part is from the thing that hit the vehicle: beside it, and `k` times as far as it lies behind the face that was hit. */
   private span(at: THREE.Vector3, b: Blow, k: number) { _p.copy(at).sub(b.at); const along = _p.dot(b.push) / (b.push.length() || 1); return Math.hypot(Math.max(0, Math.sqrt(Math.max(0, _p.lengthSq() - along * along)) - (b.wide < 0.2 ? 0 : b.wide)), Math.max(0, along) * k); }
 
+  /** Blacken the paint round a place, `k` of the way to soot each time. */
+  char(at: THREE.Vector3, reach: number, k: number) {
+    for (const s of this.sheets) {
+      const { col, pos } = s; if (!col) continue; let any = false;
+      for (let i = 0; i < col.length; i += 3) {
+        const d = Math.hypot(pos[i] - at.x, pos[i + 1] - at.y, pos[i + 2] - at.z); if (d > reach) continue;
+        const f = 1 - k * Math.min(1, (1 - d / reach) * 1.8) * (0.75 + 0.5 * noise(s.rest[i] * 6, s.rest[i + 1] * 6, s.rest[i + 2] * 6)); col[i] *= f; col[i + 1] *= f; col[i + 2] *= f; any = true;
+      }
+      if (any) { s.mesh.geometry.attributes.color.needsUpdate = true; s.mesh.geometry.userData.hurt = true; }
+    }
+  }
+
   // ---------------------------------------------------------------- the parts
   /** Middle of a lamp as new, or null if this vehicle has none there. */
   lampAt(k: number) { return this.lampPlace[k] === undefined ? (this.lampPlace[k] = this.findLamp(k)) : this.lampPlace[k]; }
@@ -292,7 +304,7 @@ export class Damage {
     const x = THREE.MathUtils.clamp(from.dot(a), box.min.x * 0.72, box.max.x * 0.72), y = THREE.MathUtils.clamp(from.dot(b), box.min.y * 0.5, box.max.y * 0.5), P: number[] = [], U: number[] = [], N: number[] = [];
     for (const i of p.tris) for (let v = i; v < i + 3; v++) { _p.fromArray(p.sheet.pos, v * 3); P.push(_p.x + p.n.x * 0.004, _p.y + p.n.y * 0.004, _p.z + p.n.z * 0.004); N.push(p.n.x, p.n.y, p.n.z); _p.fromArray(p.sheet.rest, v * 3).sub(p.at); U.push((_p.dot(a) - x) / 1.5 + 0.5, (_p.dot(b) - y) / 1.5 + 0.5); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-    const m = new THREE.Mesh(g, (web.userData.on ??= new THREE.MeshStandardMaterial({ map: web, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.35 }))); m.renderOrder = 3; p.web = m; this.v.mesh.body.add(m); this.bits.push(m);
+    const m = new THREE.Mesh(g, cracked(web)); m.renderOrder = 3; p.web = m; this.v.mesh.body.add(m); this.bits.push(m);
   }
   get glass() { return this.panes.map((p) => ({ at: p.at, n: p.n, area: p.area, state: p.state, front: p.front })); }
 
@@ -321,6 +333,10 @@ let hole: THREE.MeshStandardMaterial | null = null;
 /** an empty window in a side that has no opening behind it */
 const HOLE = () => (hole ??= new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 1, side: THREE.DoubleSide }));
 const SMASHED = () => (smashed ??= new THREE.MeshStandardMaterial({ color: 0x1b1c1d, roughness: 0.55, metalness: 0.4, side: THREE.DoubleSide, flatShading: true }));
+
+/** What broken parts are drawn with, so it can be made ready before the first crash. */
+export function brokenMaterials() { const t = crackTexture(); return [SMASHED(), HOLE(), ...(t ? [cracked(t)] : [])]; }
+const cracked = (t: THREE.Texture): THREE.Material => (t.userData.on ??= new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.35 }));
 
 let web: THREE.Texture | null = null;
 /** A star of cracks with rings between its rays, drawn once. */

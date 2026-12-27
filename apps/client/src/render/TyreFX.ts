@@ -14,13 +14,10 @@ interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: nu
 const SMOKE = { r: 0.82, g: 0.82, b: 0.84, a: 0.22, life: 1.8, from: 0.45, to: 2.7, rise: 0.55, carry: 0.1 };
 const DUST = { r: 0.66, g: 0.4, b: 0.25, a: 0.17, life: 2.1, from: 0.5, to: 3.2, rise: 0.45, carry: 0.16 };
 const SPRAY = { r: 0.8, g: 0.84, b: 0.88, a: 0.085, life: 0.6, from: 0.2, to: 1.35, rise: 1.15, carry: 0.5 };
-/** a hurt engine: first it steams, then it burns oil */
-const STEAM = { r: 0.86, g: 0.87, b: 0.88, a: 0.24, life: 1.6, from: 0.3, to: 1.9, rise: 1.5, carry: 0.3 };
-const BURNT = { r: 0.07, g: 0.066, b: 0.062, a: 0.5, life: 2.5, from: 0.4, to: 2.7, rise: 1.7, carry: 0.25 };
 const MUD = { r: 0.36, g: 0.21, b: 0.13, a: 0.4, life: 0.4, from: 0.1, to: 0.32, rise: 1.7, carry: 0.3 };
 
 /**
- * Skid marks, tyre smoke, dust, spray and engine smoke for every vehicle near the camera. Marks are one mesh of quads used in rotation, so the
+ * Skid marks, tyre smoke, dust and spray for every vehicle near the camera. Marks are one mesh of quads used in rotation, so the
  * oldest are painted over first; puffs are one set of points. Both only read what the tyres are already doing (Drive).
  */
 export class TyreFX {
@@ -55,7 +52,6 @@ export class TyreFX {
     this.squeal = this.rumble = 0; this.tick += dt;
     for (const v of vehicles) {
       const away = v.root.position.distanceTo(eye); if (away > REACH) { this.trails.delete(v); continue; }
-      if (v.health < 400) this.throw(v.health < 180 ? BURNT : STEAM, v.root.localToWorld(this.at.set(0, v.spec.engineAt[0], v.spec.engineAt[1])), v.velocity, dt * (v.health < 180 ? 26 : 14 + (400 - v.health) / 16), dt);
       if (v.body.isSleeping()) continue;
       this.wheels(v, dt, wet, 1 - away / REACH);
     }

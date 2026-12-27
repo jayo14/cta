@@ -112,16 +112,26 @@ export class StoryStage {
     const a = this.actors.get(who); this.actors.delete(who);
     if (a) { this.solid(a, false); this.unseat(a); a.h.dispose(); }
     if (this.tail?.who === who) this.tail = null;
+    if (this.stranded === who) this.stranded = null;
   }
   /** seat `who` behind the driver */
   async board(who: string, v: Vehicle) {
     const a = await this.make(who); if (!a) return;
-    this.solid(a, false); a.vehicle = v; a.ref = '';
+    this.solid(a, false); a.vehicle = v; a.ref = ''; if (this.stranded === who) this.stranded = null;
     v.sit(a.h, 0);
   }
   /** the vehicle a passenger is waiting in */
   get boarded(): Vehicle | null { for (const a of this.actors.values()) if (a?.vehicle) return a.vehicle; return null; }
   passenger(): string | null { for (const [w, a] of this.actors) if (a?.vehicle) return w; return null; }
+  /** a passenger who had to jump out, and will get into the next vehicle */
+  stranded: string | null = null;
+  /** Whoever rides in `v` gets out and stands well clear of it. */
+  jumpOut(v: Vehicle) {
+    for (const [who, a] of this.actors) if (a?.vehicle === v) {
+      this.unseat(a); const s = v.spec, side = new THREE.Vector3(-s.exitSide * (s.half[0] + 8), 0, -4), at = side.applyQuaternion(v.quaternion).add(v.position); if (this.world.grid.get(at.x, at.z) > 2) at.sub(v.position).multiplyScalar(-1).add(v.position);
+      a.at.set(at.x, 0, at.z); a.yaw = Math.atan2(v.position.x - at.x, v.position.z - at.z); this.put(a); this.stranded = who;
+    }
+  }
   actor(who: string) { return this.actors.get(who) ?? null; }
 
   // ---------------------------------------------------------------- the tail
@@ -198,6 +208,6 @@ export class StoryStage {
     }
     // people whose part is over leave once you are well away
     if ((this.sweep -= dt) > 0) return; this.sweep = 1;
-    for (const [who, a] of [...this.actors]) if (a && who !== o.keep && !a.vehicle && this.tail?.who !== who && a.h.root.position.distanceTo(player) > 70) this.dismiss(who);
+    for (const [who, a] of [...this.actors]) if (a && who !== o.keep && who !== this.stranded && !a.vehicle && this.tail?.who !== who && a.h.root.position.distanceTo(player) > 70) this.dismiss(who);
   }
 }
