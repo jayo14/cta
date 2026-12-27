@@ -162,7 +162,7 @@ export class Player {
     } else if (punching) {
       const want = Math.atan2(forward.x, forward.z);
       h.yaw += wrapAngle(want - h.yaw) * damp(16, dt);
-    }
+    } else if (this.facing) h.yaw += wrapAngle(Math.atan2(this.facing.x - this.body.feet.x, this.facing.z - this.body.feet.z) - h.yaw) * damp(5, dt); // turn to whoever you are talking with
 
     // jump
     if (input.wasPressed('Space') && this.body.grounded && !punching) {

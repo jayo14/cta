@@ -41,7 +41,7 @@ const COLOUR = /* glsl */`
     }
     c *= pow(t.z * 1.25, 1.0 + 1.6 * dot(c, vec3(0.33))); // folds, collars and seams have to show on white cloth too
   } else if (kind == 1) { // face: skin, make-up, lips, brows, beard, and the scalp with its hairline
-    vec4 t = pTex(pFace, vPuv, f0.w, dx, dy); float s = t.z * 1.25; pBump = t.xy * 2.0 - 1.0; pRough = 0.47; c = f0.rgb * pow(vec3(s), vec3(0.85, 1.05, 1.15)); pGlow = 0.07;
+    vec4 t = pTex(pFace, vPuv, f0.w, dx, dy); float s = t.z * 1.25; pBump = t.xy * 2.0 - 1.0; pRough = 0.47; c = f0.rgb * pow(vec3(s), vec3(0.85, 1.05, 1.15)); pGlow = 0.15;
     if (f5.w > 0.001) { vec4 k = pTex(pFace, vPuv, f6.x, dx, dy); c = mix(c, f5.rgb * s, k.b * floor(f5.w) / 100.0); c *= 1.0 + 0.45 * k.a * f6.y; c = mix(c, f4.rgb * s, k.g * f4.w); c = mix(c, vec3(0.004, 0.003, 0.003), k.r * f6.z); pRough -= 0.12 * k.a * f6.y; }
     float lip = smoothstep(0.07, 0.16, t.w), middle = smoothstep(0.22, 0.46, t.w); if (lip > 0.0) { c = mix(c, mix(f2.rgb, f1.rgb, middle) * pow(s, 1.1), lip); pRough = mix(pRough, mix(0.50, 0.36, f1.w), lip); }
     float b = pPick(pTex(pFace, vPuv, floor(f3.w / 4.0), dx, dy), f3.w); c = mix(c, f3.rgb, b * 0.9);

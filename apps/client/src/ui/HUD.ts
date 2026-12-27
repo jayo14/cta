@@ -13,6 +13,7 @@ export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
     ['Shift + LMB', 'Bare hands, sprinting: your own move (Dare barges, Favour sidesteps and shoves)'],
     ['1  2  3', 'Fist, club, Glock'], ['Tab (hold)', 'Weapon wheel'],
     ['F', 'Enter a vehicle'], ['E', 'Talk, buy, go to class'],
+    ['V', 'Change how far behind you the camera is'], ['Z (hold)', 'Zoom in on somebody\'s face'],
     ['RMB or R, then E', 'Carjack at gunpoint'],
   ] },
   { title: 'Driving', rows: [
