@@ -221,7 +221,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 1px 6px 2px; border-radi
   text-shadow: 0 1px 4px rgba(0,0,0,.8); }
 #hint.on { opacity: 1; }
 
-#subtitle { position: absolute; left: 12%; right: 12%; bottom: 36px; text-align: center; font: 600 17px/1.45 var(--ui); color: var(--text);
+#subtitle { position: absolute; left: max(12%, 236px); right: max(12%, 236px); bottom: 36px; text-align: center; font: 600 17px/1.45 var(--ui); color: var(--text);
   text-shadow: 0 1px 6px rgba(0,0,0,.9); opacity: 0; transition: opacity .3s; }
 
 #mcard { position: absolute; top: 18%; left: 50%; transform: translate(-50%, -12px); text-align: center; opacity: 0; transition: all .45s ease-out; }
