@@ -117,6 +117,7 @@ export function makeSource(gltf: GLTF, refClipName?: string): AnimSource {
 
 /** leg bones and the joint each one points at */
 const NEXT: Partial<Record<Slot, Slot>> = { thighL: 'shinL', shinL: 'footL', thighR: 'shinR', shinR: 'footR' };
+const ARMS: Partial<Record<Slot, Slot>> = { upperarmL: 'forearmL', forearmL: 'handL', upperarmR: 'forearmR', forearmR: 'handR' };
 
 /**
  * Standing clips from the library are fighting stances, feet well apart. A student waiting for a keke
@@ -125,8 +126,8 @@ const NEXT: Partial<Record<Slot, Slot>> = { thighL: 'shinL', shinL: 'footL', thi
 const STAND_EASY: Record<string, number> = { Idle_Loop: 0.68, Idle_Talking_Loop: 0.68 };
 const LEG = new Set<Slot>(['thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR']);
 
-/** Bakes all source clips onto `target` (a freshly loaded model in bind pose). fps controls sampling. */
-export function retargetClips(src: AnimSource, target: THREE.Object3D, tmap: SlotMap, fps = 30, only?: string[]): THREE.AnimationClip[] {
+/** Bakes all source clips onto `target` (a freshly loaded model in bind pose). fps controls sampling. `arms`: the two rest poses hold their arms differently. */
+export function retargetClips(src: AnimSource, target: THREE.Object3D, tmap: SlotMap, fps = 30, only?: string[], arms = false): THREE.AnimationClip[] {
   const sRoot = src.root;
   const mixer = new THREE.AnimationMixer(sRoot);
 
@@ -138,7 +139,7 @@ export function retargetClips(src: AnimSource, target: THREE.Object3D, tmap: Slo
   const sRef = new Map<Slot, THREE.Quaternion>();
   for (const s of slots) sRef.set(s, worldQuat(src.map[s]!));
   const limbDir = (map: SlotMap, s: Slot) => {
-    const next = NEXT[s], a = map[s], b = next && map[next]; if (!a || !b) return null;
+    const next = NEXT[s] ?? (arms ? ARMS[s] : undefined), a = map[s], b = next && map[next]; if (!a || !b) return null;
     return new THREE.Vector3().setFromMatrixPosition(b.matrixWorld).sub(new THREE.Vector3().setFromMatrixPosition(a.matrixWorld)).normalize();
   };
   const sDir = new Map(slots.map((s) => [s, limbDir(src.map, s)] as const));

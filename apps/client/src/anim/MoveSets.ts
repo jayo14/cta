@@ -2,7 +2,7 @@ import type { ClipName } from './AnimLibrary';
 import type { Move, Pose } from './Restyle';
 
 /** Clips made for a lead rather than taken from the library. */
-export type LeadClip = 'Melee_A' | 'Melee_B' | 'Signature' | 'Fidget_A' | 'Fidget_B';
+export type LeadClip = 'Melee_A' | 'Melee_B' | 'Signature' | 'Fidget_A' | 'Fidget_B' | 'Vault' | 'Bonnet';
 
 export interface Signature {
   name: string;
@@ -19,7 +19,7 @@ export interface Signature {
 export interface MoveSet {
   id: 'tobi' | 'amaka';
   style: Partial<Record<ClipName, Pose>>;
-  moves: Record<LeadClip, Move>;
+  moves: Omit<Record<LeadClip, Move>, 'Vault' | 'Bonnet'>;
   /** bare-hand blows: seconds each, damage, shove, and clip playback speed */
   melee: { swing: number; damage: [number, number]; force: number; speed: number };
   signature: Signature;
@@ -157,6 +157,23 @@ const AMAKA: MoveSet = {
   melee: { swing: 0.44, damage: [15, 24], force: 0.85, speed: 1 },
   signature: { name: 'Sidestep and shove', duration: 0.8, hit: [0.28, 0.5], path: [{ t: 0.2, ahead: 1.5, aside: 4.5 }, { t: 0.5, ahead: 5.5, aside: -2.6 }, { t: 0.8, ahead: 0.6, aside: 0 }], reach: 1.9, damage: [8, 14], force: 1.4, cost: 0.25, dodge: 0.4 },
   phone: { clip: 'Fidget_A', from: 0.35, to: 3.1 },
+};
+
+/** What both leads do the same way: one hand on the wall and the legs past it on the right; and across a bonnet sitting down. */
+export const SHARED: Record<'Vault' | 'Bonnet', Move> = {
+  Vault: { keys: [
+    { t: 0, from: 'Sprint_Loop', at: 0.1 },
+    { t: 0.12, from: 'Jump_Run', at: 0.1, turn: { spine1: [10, 0, -8], spine2: [6, 0, -6], head: [-14, 0, 6] }, reach: { L: { from: 'spine3', to: [0.3, -0.34, 0.34], elbow: [1, 0.2, -0.6], hand: [0, 0, 0] } } },
+    { t: 0.26, from: 'Jump_Run', at: 0.3, turn: { hips: [16, 6, -46], spine1: [6, 0, 16], spine2: [4, 0, 12], head: [-16, 0, 18], thighL: [-46, 0, 10], shinL: [40, 0, 0], thighR: [-34, 0, 0], shinR: [26, 0, 0], upperarmR: [0, 0, -30] }, reach: { L: { from: 'spine3', to: [0.24, -0.5, 0.06], elbow: [1, 0, -0.5] } } },
+    { t: 0.42, from: 'Jump_Run', at: 0.5, turn: { hips: [8, 4, -34], spine1: [6, 0, 12], spine2: [4, 0, 8], head: [-12, 0, 12], thighL: [-50, 0, 6], shinL: [36, 0, 0], upperarmR: [0, 0, -24] }, reach: { L: { from: 'spine3', to: [0.3, -0.42, -0.22], elbow: [1, 0, -0.5] } } },
+    { t: 0.6, from: 'Jump_Land', at: 0.04, turn: { spine1: [8, 0, 0] } },
+  ] },
+  Bonnet: { keys: [
+    { t: 0, from: 'Sprint_Loop', at: 0.1 },
+    { t: 0.16, from: 'Slide', at: 0.1, shift: [0, 0.3, 0], turn: { hips: [0, 10, -8], spine1: [10, 0, 0] }, reach: { R: { from: 'hips', to: [-0.34, 0.02, -0.22], elbow: [-1, 0, -1] } } },
+    { t: 0.6, from: 'Slide', at: 0.6, shift: [0, 0.3, 0], turn: { hips: [0, 10, -8], spine1: [10, 0, 0] }, reach: { R: { from: 'hips', to: [-0.34, 0.02, -0.22], elbow: [-1, 0, -1] } } },
+    { t: 0.85, from: 'Jump_Land', at: 0.04 },
+  ] },
 };
 
 export const MOVE_SETS = { male: TOBI, female: AMAKA };
