@@ -1,0 +1,15 @@
+[
+  { "clip": "Walk_Backwards", "name": "Walk_Back", "still": true }, { "clip": "Strafe_right", "name": "Strafe_L", "still": true }, { "clip": "Strafe_left", "name": "Strafe_R", "still": true },
+  { "clip": "Turn_Left_90", "name": "Turn_L90" }, { "clip": "Turn_Right_90", "name": "Turn_R90" }, { "clip": "Turn_Left_180", "name": "Turn_L180" }, { "clip": "Turn_Right_180", "name": "Turn_R180" },
+  { "clip": "Run Jump", "name": "Jump_Run" }, { "clip": "Jump_air", "name": "Jump_Air" }, { "clip": "Land_Three_Point", "name": "Land_Hard", "from": 0.56 },
+  { "clip": "ClimbUp_1m_RM", "name": "Climb_1m" }, { "clip": "Ledge Climb Up", "name": "Climb_Ledge", "to": 2.85 }, { "clip": "Slide", "name": "Slide" }, { "clip": "Slide_Start", "name": "Slide_Start" }, { "clip": "Slide_Exit", "name": "Slide_Exit" },
+  { "clip": "Fighting Idle", "name": "Fight_Idle" }, { "clip": "Fighting Left Jab", "name": "Fight_JabL" }, { "clip": "Fighting Right Jab", "name": "Fight_JabR" }, { "clip": "Melee_Hook", "name": "Fight_Hook" },
+  { "clip": "Kick Front", "name": "Kick_Front" }, { "clip": "Kick Side", "name": "Kick_Side" }, { "clip": "Defend", "name": "Guard" },
+  { "clip": "Dodge_back", "name": "Dodge_B" }, { "clip": "Dodge_left", "name": "Dodge_L" }, { "clip": "Dodge_right", "name": "Dodge_R" }, { "clip": "Hit_Knockback", "name": "Hit_Back" }, { "clip": "Dizzy", "name": "Dizzy" }, { "clip": "LayToIdle", "name": "Get_Up", "from": 0.4 },
+  { "clip": "Open Door", "name": "Door_Open" }, { "clip": "Sitting_Enter", "name": "Sit_Down" }, { "clip": "Sitting_Exit", "name": "Sit_Up" },
+  { "clip": "Idle_FoldArms", "name": "Idle_Arms" }, { "clip": "Idle_TalkingPhone", "name": "Idle_Phone" }, { "clip": "Idle Listening", "name": "Idle_Listen" }, { "clip": "Idle_A", "name": "Idle_A" }, { "clip": "Idle_Subtle", "name": "Idle_Subtle" },
+  { "clip": "Walk_Texting", "name": "Walk_Text", "still": true }, { "clip": "Walk_Female", "name": "Walk_F", "still": true }, { "clip": "Walk_Happy", "name": "Walk_Happy", "still": true }, { "clip": "Walk_Relaxed", "name": "Walk_Easy", "still": true }, { "clip": "Run_Female", "name": "Run_F", "still": true },
+  { "clip": "Greeting", "name": "Wave" }, { "clip": "Head Nod", "name": "Nod" }, { "clip": "Reject", "name": "Refuse" }, { "clip": "Angry", "name": "Angry" }, { "clip": "Confused", "name": "Confused" }, { "clip": "Clapping", "name": "Clap" }, { "clip": "Cheer_One_arm", "name": "Cheer" }, { "clip": "Sitting_Talking", "name": "Sit_Talk" },
+  { "clip": "Sword_Regular_A", "name": "Club_A" }, { "clip": "Sword_Regular_B", "name": "Club_B" }, { "clip": "Push", "name": "Shove" },
+  { "clip": "Rest Pose", "name": "Rest" }
+]

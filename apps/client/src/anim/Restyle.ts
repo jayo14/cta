@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Slot, SlotMap } from './Retarget';
+import type { Step } from './Gait';
 
 /**
  * Gives a character their own body language from the shared animation library.
@@ -236,16 +237,21 @@ export class Restyler {
     });
   }
 
-  /** Ground speed (m/s, at the model's present size) at which a walk or run clip's planted foot does not slide. */
-  groundSpeed(name: string) {
-    const c = this.clips.get(name)!, dt = 1 / 60, L = this.map.toeL ?? this.map.footL, R = this.map.toeR ?? this.map.footR; if (!L || !R) return 0;
-    const step: { y: number; v: number }[] = [];
+  /**
+   * How a gait covers the ground, at the model's present size: the velocity (to the left, ahead; m/s) at which the planted
+   * foot does not slide, and where in the cycle the left foot is furthest along the way (radians).
+   */
+  measure(name: string): Step {
+    const c = this.clips.get(name)!, dt = 1 / 60, L = this.map.toeL ?? this.map.footL, R = this.map.toeR ?? this.map.footR, step: { y: number; x: number; z: number }[] = []; if (!L || !R) return { name, dur: c.duration, v: [0, 0], phase: 0 };
     for (let t = 0; t < c.duration; t += dt) {
       this.set(this.sample(name, t)); const a = [wp(L), wp(R)];
       this.set(this.sample(name, t + dt)); const b = [wp(L), wp(R)];
-      for (const k of [0, 1]) step.push({ y: (a[k].y + b[k].y) / 2, v: -(b[k].z - a[k].z) / dt });
+      for (const k of [0, 1]) step.push({ y: (a[k].y + b[k].y) / 2, x: -(b[k].x - a[k].x) / dt, z: -(b[k].z - a[k].z) / dt });
     }
-    const low = Math.min(...step.map((s) => s.y)), v = step.filter((s) => s.y < low + 0.02).map((s) => s.v).sort((x, y) => x - y);
-    return v[Math.floor(v.length / 2)];
+    const low = [0, 1].map((k) => Math.min(...step.filter((_, i) => i % 2 === k).map((s) => s.y))), on = step.filter((s, i) => s.y < low[i % 2] + 0.02), // each foot against its own lowest: some clips stand on one heel
+      mid = (f: (s: { x: number; z: number }) => number) => { const v = on.map(f).sort((p, q) => p - q); return v[Math.floor(v.length / 2)]; };
+    const v: [number, number] = [mid((s) => s.x), mid((s) => s.z)], n = Math.hypot(...v) || 1; let co = 0, si = 0;
+    for (let k = 0; k < 24; k++) { this.set(this.sample(name, (k / 24) * c.duration)); const a = (k / 24) * 2 * Math.PI, d = wp(L).sub(wp(R)), z = (d.x * v[0] + d.z * v[1]) / n; co += z * Math.cos(a); si += z * Math.sin(a); }
+    return { name, dur: c.duration, v, phase: Math.atan2(si, co) };
   }
 }

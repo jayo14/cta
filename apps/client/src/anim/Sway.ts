@@ -71,9 +71,11 @@ function lift(thigh: THREE.Object3D, shin: THREE.Object3D) {
   DOWN.copy(shin.position).applyQuaternion(thigh.quaternion);
   return Math.atan2(DOWN.z, -DOWN.y);
 }
+/** However high a knee comes, in a climb, a kick or a tumble, the cloth goes no further than this from the hips (radians): it always covers the lap. */
+const COVER = 1.2;
 /** A skirt's front panel rides on whichever leg is further forward, its back panel on the one further back. */
 export function drapeSkirt(front: Sway, back: Sway, legs: [THREE.Object3D, THREE.Object3D][]) {
-  const a = legs.map(([thigh, shin]) => lift(thigh, shin));
+  const a = legs.map(([thigh, shin]) => Math.min(COVER, Math.max(-COVER, lift(thigh, shin))));
   front.hang.setFromAxisAngle(X, -Math.max(0, ...a));
   back.hang.setFromAxisAngle(X, -1.15 * Math.min(0, ...a) - Math.max(0, Math.min(...a)));
 }
