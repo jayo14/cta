@@ -57,6 +57,11 @@ export class Physics {
     return hit ? { toi: hit.timeOfImpact, collider: hit.collider } : null;
   }
 
+  /** The same, with the way the surface faces. */
+  touch(o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, maxToi: number, filterGroups?: number) {
+    const hit = this.world.castRayAndGetNormal(new RAPIER.Ray(o, d), maxToi, true, undefined, filterGroups); return hit ? { toi: hit.timeOfImpact, normal: hit.normal, collider: hit.collider } : null;
+  }
+
   /** Is there anything within `radius` of this spot? */
   occupied(at: { x: number; y: number; z: number }, radius: number, filterGroups?: number, exclude?: RAPIER.RigidBody) {
     return !!this.world.intersectionWithShape(at, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Ball(radius), undefined, filterGroups, undefined, exclude);
