@@ -198,7 +198,7 @@ def across(g, lines):
     """For every pixel of the scalp chart: 0 on a row, 1 halfway to the next one."""
     s = scalp.scalp(g); q = s.q; ds = []
     for L in lines: ds.append(cKDTree(L).query(q)[0])
-    d = np.sort(np.stack(ds, 1), 1)[:, :2]; return 2 * d[:, 0] / (d[:, 0] + d[:, 1] + 1e-9)
+    d = np.sort(np.stack(ds, 1), 1)[:, :2]; return 2 * d[:, 0] / (d[:, 0] + d[:, 1] + 1e-9) * (1 - .7 * smooth(.017, .022, d[:, 0]))  # what lies outside every row is combed hair, not a parting
 
 
 def dense(L, k=6):
