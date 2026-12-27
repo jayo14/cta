@@ -1,4 +1,4 @@
-"""Lagoon FM 100.9: Afrobeats."""
+"""High Tide FM 100.1: Afrobeats."""
 from band import Song
 import desk as D
 
