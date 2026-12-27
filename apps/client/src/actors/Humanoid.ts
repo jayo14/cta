@@ -91,6 +91,7 @@ export class Humanoid {
     this.map = {};
     for (const [slot, bone] of Object.entries(t.map)) { const b = byName.get(bone!.name); if (b) (this.map as any)[slot] = b; }
     if (!this.map.hips) this.map = mapSkeleton(this.model);
+    this.raw = Object.values(this.map).filter(Boolean).map((b) => [b!, b!.quaternion.clone()]);
     this.build = measureBuild(this.root, this.map, height);
     this.mixer = new THREE.AnimationMixer(this.model);
     for (const clip of t.clips) this.actions.set(clip.name, this.mixer.clipAction(clip));
@@ -216,9 +217,9 @@ export class Humanoid {
     if (this.ragdoll.active) {
       this.ragdoll.sync();
     } else {
-      const seat = this.seated; seat?.undo?.();
+      const seat = this.seated; seat?.undo?.(); for (const [b, q] of this.raw) b.quaternion.copy(q); // the mixer leaves joints alone that do not move: what was added on top of them last time comes off first
       this.gait.update(dt, this.want); if (this.gait.on) this.currentName = this.gait.main;
-      this.mixer.update(dt);
+      this.mixer.update(dt); for (const [b, q] of this.raw) q.copy(b.quaternion);
       if (seat) { if (this.currentName === seat.clip) { seat.undo = holdPose(this.map); seat.fit(); } else this.seated = undefined; }
       if (this.frozen) this.thaw(dt);
       if (this.grounded && !this.seated) this.stance.update(dt, this.planted, this.yaw, this.lift); else if (this.stood) { this.stance.release(); this.model.quaternion.identity(); this.model.position.y = this.lift; } this.stood = this.grounded && !this.seated;
@@ -230,6 +231,7 @@ export class Humanoid {
     for (const s of this.sways) s.update(dt);
   }
 
+  private raw: [THREE.Object3D, THREE.Quaternion][] = [];
   private stood = false;
   private armOut = 0;
   /** After the pose: rest a backpack on the back; hang a shoulder bag upright and keep that arm outside it. */
@@ -292,7 +294,7 @@ export class Humanoid {
    */
   recover(): THREE.Vector3 {
     const { hips, spine3, head } = this.map, h = hips!.getWorldPosition(new THREE.Vector3()), top = (spine3 ?? head)!.getWorldPosition(new THREE.Vector3());
-    this.ragdoll.dispose(); this.yaw = Math.atan2(h.x - top.x, h.z - top.z); // feet first: the clip lies with its head behind it
+    for (const [b, q] of this.raw) q.copy(b.quaternion); this.ragdoll.dispose(); this.yaw = Math.atan2(h.x - top.x, h.z - top.z); // feet first: the clip lies with its head behind it
     this.play('Get_Up', 0, { restart: true, once: true, speed: 1.15 }); this.root.position.set(h.x, 0, h.z); this.melt(0.5); return h;
   }
 

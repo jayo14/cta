@@ -59,6 +59,14 @@ export function blast(rate: number, rnd: Rnd = Math.random): Sound {
   return level(out, 0.72);
 }
 
+/** Hands: two palms meeting in a dap, a pat on somebody's back, a snap of the fingers. */
+export function hands(rate: number, what: 'slap' | 'pat' | 'snap', rnd: Rnd = Math.random): Sound {
+  const n = Math.floor(rate * 0.16), out = new Float32Array(n), [f, q, long] = what === 'slap' ? [1150, 0.9, 0.016] : what === 'pat' ? [230, 0.8, 0.024] : [2300, 3.2, 0.009];
+  const w = (TAU * f) / rate, a = Math.sin(w) / (2 * q); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; // noise through a band: flat palms are low and wide, a snap is high and narrow
+  for (let i = 0; i < n; i++) { const t = i / rate, x = (rnd() * 2 - 1) * (Math.exp(-t / long) + (what === 'slap' ? 0.5 * Math.exp(-((t - 0.011) ** 2) / 2e-6) : 0)) * Math.min(1, t / 0.0006), y = (a * (x - x2) + 2 * Math.cos(w) * y1 - (1 - a) * y2) / (1 + a); x2 = x1; x1 = x; y2 = y1; y1 = y; out[i] = y; }
+  return level(out, 0.9);
+}
+
 /** Fire, to be played round and round: a low flutter, and the snapping of what burns. */
 export function blaze(rate: number, seconds: number, rnd: Rnd = Math.random): Sound {
   const n = Math.floor(rate * seconds), out = new Float32Array(n), raw = Float32Array.from({ length: n }, () => rnd() * 2 - 1), beat = Array.from({ length: 7 }, () => [2 + Math.floor(rnd() * 40), rnd() * TAU, 0.4 + 0.6 * rnd()]); let a = 0, b = 0, c = 0;
@@ -70,10 +78,10 @@ export function blaze(rate: number, seconds: number, rnd: Rnd = Math.random): So
   return level(out, 0.9);
 }
 
-export type NoiseKind = 'crunch' | 'tap' | 'glass' | 'blast';
+export type NoiseKind = 'crunch' | 'tap' | 'glass' | 'blast' | 'slap' | 'pat' | 'snap';
 interface Place { x: number; y: number; z: number }
 /** metres at which each is half as loud as close by */
-const HALF: Record<NoiseKind, number> = { crunch: 22, tap: 12, glass: 14, blast: 70 };
+const HALF: Record<NoiseKind, number> = { crunch: 22, tap: 12, glass: 14, blast: 70, slap: 7, pat: 4, snap: 6 };
 
 /** Plays the noises above where they happen: weaker, duller and later the further away, and from the right side. */
 export class Noises {
@@ -85,13 +93,13 @@ export class Noises {
 
   private buffer(kind: NoiseKind | 'blaze', turn: number) {
     const key = `${kind}${turn}`, have = this.made.get(key); if (have) return have;
-    const rate = kind === 'blast' || kind === 'blaze' ? 22050 : 32000, d = kind === 'blast' ? blast(rate) : kind === 'glass' ? shatter(rate) : kind === 'blaze' ? blaze(rate, 5.3) : crunch(rate, kind === 'tap' ? 0.12 : 1);
+    const rate = kind === 'blast' || kind === 'blaze' ? 22050 : 32000, d = kind === 'blast' ? blast(rate) : kind === 'glass' ? shatter(rate) : kind === 'blaze' ? blaze(rate, 5.3) : kind === 'slap' || kind === 'pat' || kind === 'snap' ? hands(rate, kind) : crunch(rate, kind === 'tap' ? 0.12 : 1);
     const b = this.audio.ctx.createBuffer(1, d.length, rate); b.copyToChannel(d, 0); this.made.set(key, b); return b;
   }
   private side(at: Place, far: number) { const e = this.ear; return Math.max(-0.85, Math.min(0.85, (((at.x - e.x) * e.rx + (at.z - e.z) * e.rz) / Math.max(4, far)) * 0.85)); }
 
   /** Make them all now, so the first bang does not hold the game up. */
-  prepare() { for (let i = 0; i < 3; i++) for (const k of ['crunch', 'tap', 'glass'] as const) this.buffer(k, i); this.buffer('blast', 0); this.buffer('blaze', 0); }
+  prepare() { for (let i = 0; i < 3; i++) for (const k of ['crunch', 'tap', 'glass', 'slap', 'pat', 'snap'] as const) this.buffer(k, i); this.buffer('blast', 0); this.buffer('blaze', 0); }
 
   play(kind: NoiseKind, at: Place, loud = 1, pitch = 1) {
     const c = this.audio.ctx, e = this.ear, far = Math.hypot(at.x - e.x, at.y - e.y, at.z - e.z), g = loud / (1 + (far / HALF[kind]) ** 1.6); if (g < 0.012 || c.state !== 'running') return;
