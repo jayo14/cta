@@ -12,7 +12,7 @@ import { Convocation } from './Convocation';
 import { SchoolUI } from '../ui/School';
 import { ShotFX } from '../render/ShotFX';
 import { TyreFX } from '../render/TyreFX';
-import { BLAST, force, Havoc } from './Havoc';
+import { BLAST, force, Havoc, type BlowKind } from './Havoc';
 import { Lightning } from '../render/Lightning';
 import { Rain } from '../render/Rain';
 import { water, wetWorld } from '../render/Water';
@@ -33,6 +33,7 @@ import { Environment } from '../render/Environment';
 import { FollowCamera } from '../render/FollowCamera';
 import { Physics, L, groups } from '../physics/Physics';
 import { OSMWorld } from '../world/OSMWorld';
+import { CHASSIS_Y } from '../world/ParkedCars';
 import { Input } from './Input';
 import { HUD } from '../ui/HUD';
 import { Audio } from './Audio';
@@ -181,7 +182,7 @@ export class Game {
     this.scene.add(this.player.gun);
     this.fx = new ShotFX(this.scene);
     this.tyres = new TyreFX(this.scene);
-    this.havoc = new Havoc(this.scene, this.audio, this.fx, { knocked: (k) => this.onKnock(k), caught: (v) => this.onFire(v), blew: (v, at) => this.onBlast(v, at) });
+    this.havoc = new Havoc(this.scene, this.audio, this.fx, { knocked: (k) => this.onKnock(k), caught: (v) => this.onFire(v), soon: (at) => { for (const i of (this.world.parked?.within(at.x, at.z, 6.5) ?? []).slice(0, 4)) this.wakeParked(i); }, blew: (v, at) => this.onBlast(v, at) });
     this.havoc.prepare(); this.havoc.plenty = PLENTY[this.quality]; this.havoc.soft = !this.settings.get('flashes');
     road.at = (x, z) => this.world.surfaces.at(x, z);
   }
@@ -954,7 +955,7 @@ export class Game {
     this.walkers();
     this.traffic.update(dt, pp, (v) => this.removeVehicle(v));
     for (const v of this.vehicles) v.fixedUpdate(dt);
-    this.havoc?.fixed(dt, this.vehicles);
+    this.havoc?.fixed(dt, this.vehicles); this.wakeAhead(dt);
     this.vehiclePedestrianHits();
     this.pickupCash(pp);
     this.updateWanted(dt);
@@ -988,6 +989,20 @@ export class Game {
     if (i.wasPressed('KeyF')) { i.consume('KeyF'); this.player.exitVehicle(this.scene); this.audio.setEngine(null); }
   }
 
+  /** A car in a car park is scenery until it is driven, hit or blown up: put a real one in its place, same colour, same plate. */
+  private wakeParked(i: number) {
+    const parked = this.world.parked!, b = parked.occupied[i], kind = parked.kinds[i]; parked.take(i);
+    const v = new Vehicle(this.physics, kind, new THREE.Vector3(b.x, CHASSIS_Y[kind] + 0.02, b.z), b.yaw, b.color, i);
+    this.scene.add(v.root); this.vehicles.push(v); return v;
+  }
+  private lookAhead = 0;
+  /** Whatever the player is about to drive into in a car park had better be real by the time they get there. */
+  private wakeAhead(dt: number) {
+    const v = this.player.vehicle; if ((this.lookAhead -= dt) > 0 || !v || !this.world.parked) return; this.lookAhead = 0.1;
+    const s = v.speed; if (Math.abs(s) < 2.5) return;
+    const at = v.position.addScaledVector(v.forward, Math.sign(s) * v.spec.half[2]).addScaledVector(v.velocity, 0.35), i = this.world.parked.nearest(at.x, at.z, 3); if (i >= 0) this.wakeParked(i);
+  }
+
   private tryEnterVehicle() {
     const pp = this.player.position;
     let best: Vehicle | null = null, bd = Infinity;
@@ -1002,9 +1017,7 @@ export class Game {
     if (parked && pi >= 0) {
       const b = parked.occupied[pi];
       if (Math.hypot(b.x - pp.x, b.z - pp.z) - 1.35 < bd) {
-        parked.take(pi);
-        const v = new Vehicle(this.physics, parked.kinds[pi], new THREE.Vector3(b.x, 0.9, b.z), b.yaw, b.color, pi); // same car, same number plate
-        this.scene.add(v.root); this.vehicles.push(v);
+        const v = this.wakeParked(pi);
         best = v;
         this.crime('theft', v.position);
       }
@@ -1089,10 +1102,36 @@ export class Game {
       if (!toss(n.body.feet, (f) => { n.health -= 135 * f; }, (vel, imp, q) => n.ragdoll(vel, imp, q))) { if (n.position.distanceTo(at) < BLAST.fled) n.panic(at); } else if (n.health <= 0) killed = true;
     }
     if (p.state === 'foot') toss(p.position, (f) => p.takeDamage(125 * f), (vel, imp, q) => p.ragdoll(vel, imp, q));
-    if (v.blame) { this.crime('explosion', at); if (killed) this.crime('killPedestrian', at); }
+    for (const d of this.traffic.drivers) if (d.vehicle.position.distanceTo(at) < BLAST.fled) d.fright = 10;
+    if (v.blame) { this.wanted.report('explosion', this.witnesses(at) || this.npcs.some((n) => n.upright && n.position.distanceTo(at) < 90)); // everybody hears it
+      if (killed) this.crime('killPedestrian', at); }
   }
 
   // ------------------------------------------------------------------ guns
+  /** Nobody there to hit: is there a vehicle? The arm comes down, so look level and lower. */
+  private hitVehicle(origin: THREE.Vector3, dir: THREE.Vector3, reach: number, how: BlowKind) {
+    let toi = Infinity, at: THREE.Vector3 | null = null, way = dir;
+    for (const down of [0, 0.35, 0.7]) {
+      const d = dir.clone().setY(dir.y - down).normalize(), h = this.physics.raycast(origin, d, reach / Math.max(0.6, 1 - down * 0.4), groups(L.CHARACTER | L.SENSE, L.VEHICLE | L.WORLD), this.player.body.body);
+      if (h && h.toi < toi && this.vehicleAt(h.collider, origin.clone().addScaledVector(d, h.toi))) { toi = h.toi; at = origin.clone().addScaledVector(d, h.toi); way = d; }
+    }
+    if (!at) return false;
+    this.strikeVehicle(at, way, how); this.cam.shake = Math.max(this.cam.shake, how === 'club' ? 0.05 : 0.02); return true;
+  }
+  /** The vehicle a ray has hit, or the car in a car park, if it is one. */
+  private vehicleAt(c: { parent(): { handle: number } | null }, at: THREE.Vector3): Vehicle | number | null {
+    const body = c.parent()?.handle, v = this.vehicles.find((x) => x.body.handle === body); if (v) return v;
+    const i = this.world.parked?.nearest(at.x, at.z, 2.7) ?? -1; return i >= 0 && at.y < 1.9 ? i : null;
+  }
+  private vandalT = 0;
+  private strikeVehicle(at: THREE.Vector3, dir: THREE.Vector3, how: BlowKind) {
+    const h = this.physics.raycast(at.clone().addScaledVector(dir, -0.15), dir, 0.4, groups(L.CHARACTER | L.SENSE, L.VEHICLE | L.WORLD), this.player.body.body), hit = h && this.vehicleAt(h.collider, at); if (hit === null) return false;
+    const v = typeof hit === 'number' ? this.wakeParked(hit) : hit; this.havoc.strike(v, at, dir, how, true); if (v.wrecked) return true;
+    const drv = this.traffic.driverOf(v); if (drv) drv.fright = 9; // whoever is at the wheel gets away from here
+    // people report the attack, not every single blow of it
+    if (this.simTime > this.vandalT) { this.vandalT = this.simTime + 5; this.crime('vandalism', at); if (this.securityDrivers.some((d) => d.vehicle === v)) this.crime('resist', at); }
+    return true;
+  }
   private playerShoot() {
     const cam = this.r.camera, p = this.player;
     const origin = cam.position.clone(), dir = cam.getWorldDirection(new THREE.Vector3());
@@ -1129,8 +1168,7 @@ export class Game {
       if (!hit.upright) this.dropCash(hit);
       if (Math.random() < 0.5) this.later(0.4, () => this.hud.subtitle('Student', pick(['Somebody has been shot!', 'Run! There is a gun!', 'Who brings a gun to school?!']), 2400, '#ff8a6b'));
     } else if (wh) {
-      const v = this.vehicles.find((x) => x.position.distanceTo(at) < x.spec.half[2] + 0.8);
-      if (v) { v.damage(35); this.audio.play('impact', 0.5, 2.2); }
+      this.strikeVehicle(at, dir, 'shot');
     }
   }
 
@@ -1531,7 +1569,7 @@ export class Game {
       if (to.normalize().dot(dir) < 0.35) continue;
       if (d < hd) { hd = d; hit = n; }
     }
-    if (!hit) return false;
+    if (!hit) return this.hitVehicle(origin, dir, melee.reach, this.player.inv.current === 'club' ? 'club' : 'fist');
     this.audio.play('impact', melee.force > 1 ? 0.8 : 0.5, melee.force > 1 ? 1.0 : 1.6);
     if (melee.force > 1) this.cam.shake = Math.max(this.cam.shake, 0.06);
     const down = hit.punched(dir.clone().multiplyScalar(melee.force), rand(...melee.damage), melee.knock);
