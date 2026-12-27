@@ -8,6 +8,8 @@
 | Everybody's body and face shapes, skeleton weights and skin (`assets/people`), built by `tools/people` | [MakeHuman](http://www.makehumancommunity.org) base mesh and shape targets, via the [ara3d-data](https://www.npmjs.com/package/ara3d-data) npm package. Data Collection AB, Joel Palmius, Jonas Hauquier | CC0 |
 | Clothes, shoes, hair, make-up, accessories and cloth patterns (`assets/people`) | Made in code by this repo (`tools/people`): cut, sewn and draped from its own patterns | — |
 | Trees, plants, rocks (`assets/nature`; no longer drawn, replaced by `Trees.ts`) | [Quaternius](https://quaternius.com) (via quaternius-showcase) | CC0 |
+| Radio music (`assets/radio`): all 24 songs and the stations' own notes were written for this game (`tools/radio`) and played by a computer on these instruments: | [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) soundfont by S. Christian Collins, after FluidR3 by Frank Wen and FluidR3Mono by Michael Cowgill | MIT |
+| | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | CC0 |
 | Animations (`assets/anim/AnimationLibrary_Godot_Standard`) | Quaternius Universal Animation Library (glTF conversion by J-Ponzo) | CC0 |
 | More animations (`assets/anim/moves.glb`: climbing, dodging, sidesteps, getting up, phone calls and others) | [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) | CC0 |
 | Props (`assets/props`), okada/truck models (`assets/vehicles`), sound effects (`assets/audio`) | [Kenney](https://kenney.nl) | CC0 |

@@ -1,0 +1,300 @@
+{
+ "stations": [
+  {
+   "id": "lagoon",
+   "name": "High Tide FM",
+   "freq": "100.1",
+   "about": "Afrobeats",
+   "ident": {
+    "title": "High Tide FM",
+    "artist": "ident",
+    "file": "assets/radio/lagoon/ident.ogg",
+    "secs": 5.89,
+    "mark": "930135a58f61"
+   },
+   "songs": [
+    {
+     "title": "Small Chops",
+     "artist": "Carryover",
+     "file": "assets/radio/lagoon/small_chops.ogg",
+     "secs": 142.01,
+     "mark": "30b97255d553"
+    },
+    {
+     "title": "Shuttle Fare",
+     "artist": "Front Seat",
+     "file": "assets/radio/lagoon/shuttle_fare.ogg",
+     "secs": 128.99,
+     "mark": "30b97255d553"
+    },
+    {
+     "title": "Dusk on the Bridge",
+     "artist": "Blue Hour",
+     "file": "assets/radio/lagoon/dusk_on_the_bridge.ogg",
+     "secs": 132.2,
+     "mark": "30b97255d553"
+    }
+   ],
+   "extra": []
+  },
+  {
+   "id": "laststop",
+   "name": "Last Bus Stop",
+   "freq": "107.1",
+   "about": "Street pop and amapiano",
+   "ident": {
+    "title": "Last Bus Stop",
+    "artist": "ident",
+    "file": "assets/radio/laststop/ident.ogg",
+    "secs": 5.89,
+    "mark": "930135a58f61"
+   },
+   "songs": [
+    {
+     "title": "No Change",
+     "artist": "Conductor & Sons",
+     "file": "assets/radio/laststop/no_change.ogg",
+     "secs": 130.77,
+     "mark": "2bd6fed59ac7"
+    },
+    {
+     "title": "Hold Your Change",
+     "artist": "Yellow Bus Boys",
+     "file": "assets/radio/laststop/hold_your_change.ogg",
+     "secs": 124.23,
+     "mark": "2bd6fed59ac7"
+    },
+    {
+     "title": "Last Seat Home",
+     "artist": "Third Row",
+     "file": "assets/radio/laststop/last_seat_home.ogg",
+     "secs": 124.38,
+     "mark": "2bd6fed59ac7"
+    }
+   ],
+   "extra": []
+  },
+  {
+   "id": "veranda",
+   "name": "Veranda Radio",
+   "freq": "91.9",
+   "about": "Highlife",
+   "ident": {
+    "title": "Veranda Radio",
+    "artist": "ident",
+    "file": "assets/radio/veranda/ident.ogg",
+    "secs": 6.22,
+    "mark": "930135a58f61"
+   },
+   "songs": [
+    {
+     "title": "Sunday Rice",
+     "artist": "The Veranda Five",
+     "file": "assets/radio/veranda/sunday_rice.ogg",
+     "secs": 130.77,
+     "mark": "434a7f3b3bfc"
+    },
+    {
+     "title": "Under the Almond Tree",
+     "artist": "Uncle Bottle",
+     "file": "assets/radio/veranda/under_the_almond_tree.ogg",
+     "secs": 100.16,
+     "mark": "434a7f3b3bfc"
+    },
+    {
+     "title": "Good Evening, Neighbour",
+     "artist": "Evening Dress Band",
+     "file": "assets/radio/veranda/good_evening_neighbour.ogg",
+     "secs": 132.37,
+     "mark": "434a7f3b3bfc"
+    }
+   ],
+   "extra": []
+  },
+  {
+   "id": "party",
+   "name": "Party Rice FM",
+   "freq": "104.9",
+   "about": "Juju and fuji",
+   "ident": {
+    "title": "Party Rice FM",
+    "artist": "ident",
+    "file": "assets/radio/party/ident.ogg",
+    "secs": 5.74,
+    "mark": "930135a58f61"
+   },
+   "songs": [
+    {
+     "title": "Spray Softly",
+     "artist": "Alhaji Agbada & His Table Band",
+     "file": "assets/radio/party/spray_softly.ogg",
+     "secs": 128.52,
+     "mark": "503b564a05f4"
+    },
+    {
+     "title": "Canopy and Chairs",
+     "artist": "Aso Ebi Orchestra",
+     "file": "assets/radio/party/canopy_and_chairs.ogg",
+     "secs": 128.1,
+     "mark": "503b564a05f4"
+    },
+    {
+     "title": "Until the Cooler Is Empty",
+     "artist": "Second Canopy",
+     "file": "assets/radio/party/until_the_cooler_is_empty.ogg",
+     "secs": 131.72,
+     "mark": "503b564a05f4"
+    }
+   ],
+   "extra": []
+  },
+  {
+   "id": "longsong",
+   "name": "Long Song Radio",
+   "freq": "88.1",
+   "about": "Afrobeat",
+   "ident": {
+    "title": "Long Song Radio",
+    "artist": "ident",
+    "file": "assets/radio/longsong/ident.ogg",
+    "secs": 6.22,
+    "mark": "930135a58f61"
+   },
+   "songs": [
+    {
+     "title": "Queue Number Forty",
+     "artist": "The Tall Order Orchestra",
+     "file": "assets/radio/longsong/queue_number_forty.ogg",
+     "secs": 140.66,
+     "mark": "6de20e6a4264"
+    },
+    {
+     "title": "Generator Must Rest",
+     "artist": "Tunde Longsleeves & Band",
+     "file": "assets/radio/longsong/generator_must_rest.ogg",
+     "secs": 111.67,
+     "mark": "6de20e6a4264"
+    },
+    {
+     "title": "Come Back Tomorrow",
+     "artist": "The Tall Order Orchestra",
+     "file": "assets/radio/longsong/come_back_tomorrow.ogg",
+     "secs": 122.2,
+     "mark": "6de20e6a4264"
+    }
+   ],
+   "extra": []
+  },
+  {
+   "id": "sunday",
+   "name": "Sunday Best",
+   "freq": "95.3",
+   "about": "Gospel",
+   "ident": {
+    "title": "Sunday Best",
+    "artist": "ident",
+    "file": "assets/radio/sunday/ident.ogg",
+    "secs": 6.82,
+    "mark": "930135a58f61"
+   },
+   "songs": [
+    {
+     "title": "This Morning Too",
+     "artist": "Brother Praise & the Front Row Choir",
+     "file": "assets/radio/sunday/this_morning_too.ogg",
+     "secs": 118.33,
+     "mark": "b6376072aceb"
+    },
+    {
+     "title": "Count Them Again",
+     "artist": "Sister Morenike",
+     "file": "assets/radio/sunday/count_them_again.ogg",
+     "secs": 116.49,
+     "mark": "b6376072aceb"
+    },
+    {
+     "title": "Quiet Waters",
+     "artist": "The Vestry Singers",
+     "file": "assets/radio/sunday/quiet_waters.ogg",
+     "secs": 136.32,
+     "mark": "b6376072aceb"
+    }
+   ],
+   "extra": []
+  },
+  {
+   "id": "nightclass",
+   "name": "Night Class",
+   "freq": "101.1",
+   "about": "Slow songs",
+   "ident": {
+    "title": "Night Class",
+    "artist": "ident",
+    "file": "assets/radio/nightclass/ident.ogg",
+    "secs": 7.92,
+    "mark": "930135a58f61"
+   },
+   "songs": [
+    {
+     "title": "After the Last Lecture",
+     "artist": "Kemi Halogen",
+     "file": "assets/radio/nightclass/after_the_last_lecture.ogg",
+     "secs": 155.8,
+     "mark": "b690c6cc4f70"
+    },
+    {
+     "title": "Rain on the Roof",
+     "artist": "Dami & the Louvres",
+     "file": "assets/radio/nightclass/rain_on_the_roof.ogg",
+     "secs": 117.86,
+     "mark": "b690c6cc4f70"
+    },
+    {
+     "title": "Walk You to the Gate",
+     "artist": "Femi Sixstrings",
+     "file": "assets/radio/nightclass/walk_you_to_the_gate.ogg",
+     "secs": 105.43,
+     "mark": "b690c6cc4f70"
+    }
+   ],
+   "extra": []
+  },
+  {
+   "id": "linkroad",
+   "name": "Link Road FM",
+   "freq": "106.1",
+   "about": "The campus station",
+   "ident": {
+    "title": "Link Road FM",
+    "artist": "ident",
+    "file": "assets/radio/linkroad/ident.ogg",
+    "secs": 6.6,
+    "mark": "930135a58f61"
+   },
+   "songs": [
+    {
+     "title": "Reading Week",
+     "artist": "Second Floor, Left",
+     "file": "assets/radio/linkroad/reading_week.ogg",
+     "secs": 122.2,
+     "mark": "f86f5177e59e"
+    },
+    {
+     "title": "Library Fan",
+     "artist": "Quiet Please",
+     "file": "assets/radio/linkroad/library_fan.ogg",
+     "secs": 133.71,
+     "mark": "f86f5177e59e"
+    },
+    {
+     "title": "Borrowed Notes",
+     "artist": "Second Floor, Left",
+     "file": "assets/radio/linkroad/borrowed_notes.ogg",
+     "secs": 112.54,
+     "mark": "f86f5177e59e"
+    }
+   ],
+   "extra": []
+  }
+ ]
+}
