@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, wrapAngle } from '../core/math';
-import { solveLimb } from '../anim/Restyle';
+import { armTo, bend, handTo } from '../anim/Pose';
 import type { Humanoid } from './Humanoid';
 
 export type GreetingKind = 'dap' | 'hug';
@@ -21,7 +21,6 @@ const SCORE: Record<GreetingKind, { dur: number; /** metres between them */ gap:
 /** The value of a line of points at time t, eased in and out of each. */
 export function line(k: K[], t: number) { if (t <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (t < k[i][0]) { const u = (t - k[i - 1][0]) / (k[i][0] - k[i - 1][0]); return k[i - 1][1] + (k[i][1] - k[i - 1][1]) * u * u * (3 - 2 * u); } return k[k.length - 1][1]; }
 
-const UP = new THREE.Vector3(0, 1, 0);
 /** from how far apart (m) a greeting can begin */
 const NEAR = 1.3;
 export class Greeting {
@@ -60,9 +59,9 @@ export class Greeting {
     const s = SCORE[this.kind], t = this.t, right = line(s.right, t), left = line(s.left, t), lean = line(s.lean, t), turn = line(s.turn, t);
     for (const [h, o] of [[this.a, this.b], [this.b, this.a]] as const) { // eyes on each other, until they are close: then they look past the other's shoulder
       const past = clamp((0.72 - this.last) / 0.22, 0, 1), side = new THREE.Vector3(Math.cos(h.yaw), 0, -Math.sin(h.yaw)), on = new THREE.Vector3(Math.sin(h.yaw), 0, Math.cos(h.yaw));
-      h.gaze.to = (o.map.head ?? o.root).getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.05, 0)).addScaledVector(side, 0.5 * past).addScaledVector(on, 0.9 * past); this.bend(h, 0, turn); }
+      h.gaze.to = (o.map.head ?? o.root).getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.05, 0)).addScaledVector(side, 0.5 * past).addScaledVector(on, 0.9 * past); bend(h, 0, turn); }
     // they lean in from the hips until the chests are as close as they should be: people stand and are built differently
-    if (lean > 0.001) for (let k = 0; k < 2; k++) { const [p, q] = [this.a, this.b].map((h) => (h.map.spine3 ?? h.root).getWorldPosition(new THREE.Vector3())), way = this.from[1].clone().sub(this.from[0]).setY(0).normalize(), over = q.sub(p).dot(way) - s.chest * (this.a.model.scale.y + this.b.model.scale.y) / 2; const each = clamp(over / 2 / 0.4, -0.1, 0.34) * lean; for (const h of [this.a, this.b]) this.bend(h, each, 0); if (lean < 0.999) break; }
+    if (lean > 0.001) for (let k = 0; k < 2; k++) { const [p, q] = [this.a, this.b].map((h) => (h.map.spine3 ?? h.root).getWorldPosition(new THREE.Vector3())), way = this.from[1].clone().sub(this.from[0]).setY(0).normalize(), over = q.sub(p).dot(way) - s.chest * (this.a.model.scale.y + this.b.model.scale.y) / 2; const each = clamp(over / 2 / 0.4, -0.1, 0.34) * lean; for (const h of [this.a, this.b]) bend(h, each, 0); if (lean < 0.999) break; }
     const at = (h: Humanoid, x: number, y: number, z: number) => { const k = h.model.scale.y, c = Math.cos(h.yaw), n = Math.sin(h.yaw); return new THREE.Vector3(h.root.position.x + c * x + n * z, h.root.position.y + y * k, h.root.position.z - n * x + c * z); }, dir = (h: Humanoid, x: number, y: number, z: number) => new THREE.Vector3(Math.cos(h.yaw) * x + Math.sin(h.yaw) * z, y, Math.cos(h.yaw) * z - Math.sin(h.yaw) * x);
     const { a, b } = this;
     /** A place on somebody's back as they stand now: `x` to their left, `u` of the way from hips to neck, `off` clear of the cloth. */
@@ -73,31 +72,16 @@ export class Greeting {
       const swing = clamp((t - 0.34) / 0.26, 0, 1), met = swing * swing * (3 - 2 * swing), part = clamp((t - 1.96) / 0.22, 0, 1);
       for (const [h, o] of [[a, b], [b, a]] as const) {
         const own = h.build?.handR?.length ?? 0.17, wound = at(h, -0.36, 1.32, 0.06), palm = mid.clone().addScaledVector(dir(h, 0, 0, 1), -own * 0.52 - part * 0.12 + (t < 0.72 ? 0 : 0.012)).add(dir(h, -0.012, t < 0.72 ? 0 : -0.01, 0));
-        const to = wound.lerp(palm, met); this.arm(h, 'R', to, dir(h, -0.8, -0.9, -0.25), right); this.hand(h, 'R', dir(h, 0.12, t < 0.72 ? 0.15 : 0.45 * (1 - part), 1), dir(h, 1, 0.1, 0.05), right * met);
-        if (left > 0.01) { const pat = Math.max(0, Math.sin((t - 1.02) * Math.PI / 0.18)) * 0.05 * (t < 1.42 ? 1 : 0); this.arm(h, 'L', back(o, -0.09, 0.68, pat), dir(h, 1, -0.1, 0.1), left); this.hand(h, 'L', dir(h, -0.95, 0.3, 0.12), dir(h, -0.1, 0, -1), left); }
+        const to = wound.lerp(palm, met); armTo(h, 'R', to, dir(h, -0.8, -0.9, -0.25), right); handTo(h, 'R', dir(h, 0.12, t < 0.72 ? 0.15 : 0.45 * (1 - part), 1), dir(h, 1, 0.1, 0.05), right * met);
+        if (left > 0.01) { const pat = Math.max(0, Math.sin((t - 1.02) * Math.PI / 0.18)) * 0.05 * (t < 1.42 ? 1 : 0); armTo(h, 'L', back(o, -0.09, 0.68, pat), dir(h, 1, -0.1, 0.1), left); handTo(h, 'L', dir(h, -0.95, 0.3, 0.12), dir(h, -0.1, 0, -1), left); }
       }
     } else {
       const shut = clamp((t - 0.55) / 0.42, 0, 1), k = shut * shut * (3 - 2 * shut), sway = Math.sin((t - 1) * 3.2) * 0.02 * k * (t < 2.1 ? 1 : 0);
       for (const [h, o] of [[a, b], [b, a]] as const) { // the right arm over the other's shoulder, the left one under their arm; both hands high on the back
         const pat = Math.max(0, Math.sin((t - 1.26) * Math.PI / 0.23)) * 0.045 * (t > 1.26 && t < 1.72 ? 1 : 0), open = (x: number, y: number) => at(h, x, y, 0.36);
-        this.arm(h, 'R', open(-0.4, 1.28).lerp(back(o, 0.085 + sway, 0.8, pat), k), dir(h, -0.9, 0.5, 0.1), right); this.arm(h, 'L', open(0.4, 1.12).lerp(back(o, -0.085 + sway, 0.5), k), dir(h, 1, -0.25, 0.1), left);
-        this.hand(h, 'R', dir(h, 0.85, -0.45, 0.1).lerp(dir(h, 0.1, 0.1, 1), 1 - k), dir(h, 0.1, -0.1, -1).lerp(dir(h, 0.8, 0, 0.4), 1 - k), right); this.hand(h, 'L', dir(h, -0.95, 0.15, 0.1).lerp(dir(h, -0.1, 0.1, 1), 1 - k), dir(h, -0.1, 0, -1).lerp(dir(h, -0.8, 0, 0.4), 1 - k), left);
+        armTo(h, 'R', open(-0.4, 1.28).lerp(back(o, 0.085 + sway, 0.8, pat), k), dir(h, -0.9, 0.5, 0.1), right); armTo(h, 'L', open(0.4, 1.12).lerp(back(o, -0.085 + sway, 0.5), k), dir(h, 1, -0.25, 0.1), left);
+        handTo(h, 'R', dir(h, 0.85, -0.45, 0.1).lerp(dir(h, 0.1, 0.1, 1), 1 - k), dir(h, 0.1, -0.1, -1).lerp(dir(h, 0.8, 0, 0.4), 1 - k), right); handTo(h, 'L', dir(h, -0.95, 0.15, 0.1).lerp(dir(h, -0.1, 0.1, 1), 1 - k), dir(h, -0.1, 0, -1).lerp(dir(h, -0.8, 0, 0.4), 1 - k), left);
       }
     }
-  }
-
-  private bend(h: Humanoid, lean: number, turn: number) {
-    const q = new THREE.Quaternion(), root = h.root.getWorldQuaternion(new THREE.Quaternion());
-    for (const [s, k] of [['spine1', 0.6], ['spine2', 0.3], ['spine3', 0.1]] as const) { const b = h.map[s]; if (!b) continue; b.updateWorldMatrix(true, false); const p = b.parent!.getWorldQuaternion(q).invert().multiply(root); b.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0).applyQuaternion(p), lean * k)).premultiply(new THREE.Quaternion().setFromAxisAngle(UP.clone().applyQuaternion(p), turn * k)); }
-    h.root.updateMatrixWorld(true);
-  }
-  private arm(h: Humanoid, s: 'L' | 'R', to: THREE.Vector3, elbow: THREE.Vector3, k: number) {
-    const up = h.map[`upperarm${s}`], fore = h.map[`forearm${s}`], hand = h.map[`hand${s}`]; if (!up || !fore || !hand || k < 0.01) return; const was = [up.quaternion.clone(), fore.quaternion.clone()]; solveLimb(up, fore, hand, to, elbow);
-    up.quaternion.copy(was[0].slerp(up.quaternion, k)); fore.quaternion.copy(was[1].slerp(fore.quaternion, k)); up.updateMatrixWorld(true);
-  }
-  /** Turns a hand so that its fingers and its palm point the ways given. */
-  private hand(h: Humanoid, s: 'L' | 'R', finger: THREE.Vector3, palm: THREE.Vector3, k: number) {
-    const b = h.map[`hand${s}`], m = h.build?.[`hand${s}`]; if (!b || !m || k < 0.01) return; const basis = (f: THREE.Vector3, p: THREE.Vector3) => { const z = f.clone().normalize(), y = p.clone().addScaledVector(z, -p.dot(z)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z)); };
-    const want = basis(finger, palm).multiply(basis(m.finger, m.palm).invert()), own = b.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(want); b.quaternion.slerp(own, k); b.updateMatrixWorld(true);
   }
 }

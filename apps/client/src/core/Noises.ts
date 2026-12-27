@@ -67,6 +67,14 @@ export function hands(rate: number, what: 'slap' | 'pat' | 'snap', rnd: Rnd = Ma
   return level(out, 0.9);
 }
 
+/** A car door: the click of its latch, or the thud of it shutting. */
+export function door(rate: number, what: 'latch' | 'thud', rnd: Rnd = Math.random): Sound {
+  const n = Math.floor(rate * (what === 'thud' ? 0.42 : 0.14)), out = new Float32Array(n); let p = 0, low = 0;
+  const click = (at: number, f: number, long: number, loud: number) => { const from = Math.floor(at * rate); for (let i = 0; from + i < n && i < rate * long * 6; i++) out[from + i] += Math.sin((TAU * f * i) / rate) * Math.exp(-i / (rate * long)) * loud * (0.7 + 0.6 * rnd()); };
+  if (what === 'latch') { click(0.002, 1900, 0.004, 0.7); click(0.034, 1250, 0.006, 1); click(0.037, 2900, 0.003, 0.5); return level(out, 0.9); }
+  for (let i = 0; i < n; i++) { const t = i / rate; p += (TAU * (62 + 70 * Math.exp(-t / 0.018))) / rate; low += 0.06 * (rnd() * 2 - 1 - low); out[i] = Math.sin(p) * Math.exp(-t / 0.065) * Math.min(1, t / 0.002) + low * 2.4 * Math.exp(-t / 0.04); } click(0.004, 980, 0.005, 0.35); click(0.021, 1500, 0.003, 0.2); return level(out, 0.85);
+}
+
 /** Fire, to be played round and round: a low flutter, and the snapping of what burns. */
 export function blaze(rate: number, seconds: number, rnd: Rnd = Math.random): Sound {
   const n = Math.floor(rate * seconds), out = new Float32Array(n), raw = Float32Array.from({ length: n }, () => rnd() * 2 - 1), beat = Array.from({ length: 7 }, () => [2 + Math.floor(rnd() * 40), rnd() * TAU, 0.4 + 0.6 * rnd()]); let a = 0, b = 0, c = 0;
@@ -78,10 +86,10 @@ export function blaze(rate: number, seconds: number, rnd: Rnd = Math.random): So
   return level(out, 0.9);
 }
 
-export type NoiseKind = 'crunch' | 'tap' | 'glass' | 'blast' | 'slap' | 'pat' | 'snap';
+export type NoiseKind = 'crunch' | 'tap' | 'glass' | 'blast' | 'slap' | 'pat' | 'snap' | 'latch' | 'thud';
 interface Place { x: number; y: number; z: number }
 /** metres at which each is half as loud as close by */
-const HALF: Record<NoiseKind, number> = { crunch: 22, tap: 12, glass: 14, blast: 70, slap: 7, pat: 4, snap: 6 };
+const HALF: Record<NoiseKind, number> = { crunch: 22, tap: 12, glass: 14, blast: 70, slap: 7, pat: 4, snap: 6, latch: 7, thud: 14 };
 
 /** Plays the noises above where they happen: weaker, duller and later the further away, and from the right side. */
 export class Noises {
@@ -93,13 +101,13 @@ export class Noises {
 
   private buffer(kind: NoiseKind | 'blaze', turn: number) {
     const key = `${kind}${turn}`, have = this.made.get(key); if (have) return have;
-    const rate = kind === 'blast' || kind === 'blaze' ? 22050 : 32000, d = kind === 'blast' ? blast(rate) : kind === 'glass' ? shatter(rate) : kind === 'blaze' ? blaze(rate, 5.3) : kind === 'slap' || kind === 'pat' || kind === 'snap' ? hands(rate, kind) : crunch(rate, kind === 'tap' ? 0.12 : 1);
+    const rate = kind === 'blast' || kind === 'blaze' ? 22050 : 32000, d = kind === 'blast' ? blast(rate) : kind === 'glass' ? shatter(rate) : kind === 'blaze' ? blaze(rate, 5.3) : kind === 'slap' || kind === 'pat' || kind === 'snap' ? hands(rate, kind) : kind === 'latch' || kind === 'thud' ? door(rate, kind) : crunch(rate, kind === 'tap' ? 0.12 : 1);
     const b = this.audio.ctx.createBuffer(1, d.length, rate); b.copyToChannel(d, 0); this.made.set(key, b); return b;
   }
   private side(at: Place, far: number) { const e = this.ear; return Math.max(-0.85, Math.min(0.85, (((at.x - e.x) * e.rx + (at.z - e.z) * e.rz) / Math.max(4, far)) * 0.85)); }
 
   /** Make them all now, so the first bang does not hold the game up. */
-  prepare() { for (let i = 0; i < 3; i++) for (const k of ['crunch', 'tap', 'glass', 'slap', 'pat', 'snap'] as const) this.buffer(k, i); this.buffer('blast', 0); this.buffer('blaze', 0); }
+  prepare() { for (let i = 0; i < 3; i++) for (const k of ['crunch', 'tap', 'glass', 'slap', 'pat', 'snap', 'latch', 'thud'] as const) this.buffer(k, i); this.buffer('blast', 0); this.buffer('blaze', 0); }
 
   play(kind: NoiseKind, at: Place, loud = 1, pitch = 1) {
     const c = this.audio.ctx, e = this.ear, far = Math.hypot(at.x - e.x, at.y - e.y, at.z - e.z), g = loud / (1 + (far / HALF[kind]) ** 1.6); if (g < 0.012 || c.state !== 'running') return;

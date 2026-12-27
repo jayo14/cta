@@ -47,6 +47,7 @@ import { Humanoid, loadRig } from '../actors/Humanoid';
 import { Player } from '../actors/Player';
 import { Crew } from '../actors/Crew';
 import { Greetings, WAY_LABEL } from './Greetings';
+import { Boarding } from '../actors/Boarding';
 import { NPC, LINES_BEG_NO, LINES_BUMP, LINES_BEG_RICH, LINES_BEG_YES, LINES_FLEE, LINES_HAIL, LINES_HIT } from '../actors/NPC';
 import { loadCars } from '../vehicles/CarModels';
 import { loadKeke } from '../vehicles/KekeModel';
@@ -211,7 +212,13 @@ export class Game {
     this.tyres = new TyreFX(this.scene);
     this.havoc = new Havoc(this.scene, this.audio, this.fx, { knocked: (k) => this.onKnock(k), caught: (v) => this.onFire(v), soon: (at) => { for (const i of (this.world.parked?.within(at.x, at.z, 6.5) ?? []).slice(0, 4)) this.wakeParked(i); }, blew: (v, at) => this.onBlast(v, at) });
     this.havoc.prepare(); this.havoc.plenty = PLENTY[this.quality]; this.havoc.soft = !this.settings.get('flashes');
-    road.at = (x, z) => this.world.surfaces.at(x, z);
+    road.at = (x, z) => this.world.surfaces.at(x, z); await this.prepareCabins();
+  }
+  /** The inside of each kind of car, made once while the game loads, so that opening the first door does not hold everything up. */
+  private cabinsReady = false;
+  private async prepareCabins() {
+    if (this.cabinsReady) return; this.cabinsReady = true;
+    for (const [i, k] of (['saloon', 'suv', 'suv08', 'korope'] as const).entries()) { const v = new Vehicle(this.physics, k, new THREE.Vector3(i * 9, -60, 0), 0, 0xffffff, 0); while (v.door && !v.door.prepare()); v.dispose(); await new Promise((r) => setTimeout(r, 0)); }
   }
 
   /** Restore a saved game (called after loading, before start). */
@@ -950,7 +957,8 @@ export class Game {
     const p = this.player;
 
     if (this.flow === 'play') {
-      if (p.state === 'driving' && p.vehicle) this.driveInput(p.vehicle);
+      this.boarding.update(dt, (v) => { v.input = { throttle: 0, brake: v.speed > 0.4 ? 1 : 0, steer: 0, handbrake: v.speed < 1.5 }; });
+      if (p.state === 'driving' && p.vehicle && !this.boarding.busy) this.driveInput(p.vehicle);
       p.update(dt, input, this.cam);
     } else {
       p.update(dt, input, this.cam);
@@ -1042,7 +1050,7 @@ export class Game {
       if (up.y < 0.6) v.rightSelf();
     }
     if (v.horn) for (const n of this.npcs) if (n.upright && n.position.distanceTo(v.position) < 8 && Math.random() < 0.02) n.panic(v.position);
-    if (i.wasPressed('KeyF')) { i.consume('KeyF'); this.player.exitVehicle(this.scene); this.audio.setEngine(null); }
+    if (i.wasPressed('KeyF')) { i.consume('KeyF'); this.boarding.leave(v); }
   }
 
   /** A car in a car park is scenery until it is driven, hit or blown up: put a real one in its place, same colour, same plate. */
@@ -1073,42 +1081,28 @@ export class Game {
     if (parked && pi >= 0) {
       const b = parked.occupied[pi];
       if (Math.hypot(b.x - pp.x, b.z - pp.z) - 1.35 < bd) {
-        const v = this.wakeParked(pi);
-        best = v;
-        this.crime('theft', v.position);
+        best = this.wakeParked(pi); this.lifted.add(best);
       }
     }
-    if (!best) return;
-    const v = best;
-    if (v.driver === 'ai') {
-      const drv = this.traffic.driverOf(v) ?? this.securityDrivers.find((d) => d.vehicle === v);
-      const old = drv?.eject();
-      if (drv) {
-        this.traffic.drivers.splice(this.traffic.drivers.indexOf(drv), 1);
-        const si = this.securityDrivers.indexOf(drv); if (si >= 0) this.securityDrivers.splice(si, 1);
-      }
-      if (old) { old.dispose(); }
-      void this.ridersRun(v, drv?.clear() ?? 0);
-      this.jackedDriver(v);
-      this.crime('carjack', v.position);
-      this.hud.subtitle('You', pick(['Out! I need this!', 'Get down, please! Now!', 'I\'m sorry, it\'s an emergency!']), 2500, '#7ee081');
-    }
-    this.player.enterVehicle(v);
+    if (best) this.boarding.enter(best);
   }
-
-  /** The thrown-out driver becomes a pedestrian who tumbles out and then flees or fights. */
-  private async jackedDriver(v: Vehicle) {
-    const exit = v.exitWorld();
-    const was = whoDrove.get(v), npc = new NPC(this.physics, new THREE.Vector3(exit.x, 0.05, exit.z), was ? was.sex === 'female' : undefined);
-    npc.onPunchPlayer = (n) => this.npcPunchPlayer(n);
-    const ok = await npc.init('driver', was);
-    if (!ok) { npc.dispose(); return; }
-    this.npcs.push(npc);
-    this.scene.add(npc.humanoid.root);
-    npc.body.teleport(new THREE.Vector3(exit.x, 0.05, exit.z));
-    npc.humanoid.root.position.copy(npc.body.feet);
-    const side = new THREE.Vector3(1, 0, 0).applyQuaternion(v.quaternion);
-    npc.ragdoll(side.clone().multiplyScalar(2), side.multiplyScalar(60).setY(30));
+  /** Getting in and out of vehicles, for the lead and for whoever sat there before. */
+  readonly boarding = new Boarding({
+    player: () => this.player, scene: () => this.scene, sound: (k, at) => this.havoc?.noises.play(k, at, k === 'thud' ? 0.8 : 0.5),
+    blocked: (a, b, v) => { const d = b.clone().sub(a), l = d.length(); return !!this.physics.raycast(a, d.divideScalar(l), l, groups(L.CHARACTER | L.SENSE, L.WORLD | L.VEHICLE), v.body); },
+    halt: (v, on) => { const d = this.traffic.driverOf(v); if (!d) return; if (on) d.mode = 'parked'; else if (d.mode === 'parked') { d.mode = 'cruise'; d.fright = 6; } },
+    taking: (v, driven) => { if (driven) { this.crime('carjack', v.position); this.hud.subtitle('You', pick(['Out! I need this!', 'Get down, please! Now!', 'I\'m sorry, it\'s an emergency!']), 2500, '#7ee081'); } else if (this.lifted.delete(v)) this.crime('theft', v.position); },
+    driverOf: (v) => this.unseat(v),
+    seated: () => {}, left: () => this.audio.setEngine(null),
+  });
+  /** cars taken from a car park and not reported yet */
+  private lifted = new Set<Vehicle>();
+  /** Takes the driver away from the wheel, as one of the people on foot; the riders on the back bench get off and run. */
+  private unseat(v: Vehicle): NPC | null {
+    const drv = this.traffic.driverOf(v) ?? this.securityDrivers.find((d) => d.vehicle === v); if (!drv) { v.driver = null; return null; }
+    const old = drv.eject(); for (const l of [this.traffic.drivers, this.securityDrivers]) { const i = l.indexOf(drv); if (i >= 0) l.splice(i, 1); }
+    const n = drv.clear(); void this.ridersRun(v, n); if (!old) return null;
+    const npc = new NPC(this.physics, v.position, whoDrove.get(v)?.sex === 'female'); npc.takeOver(old, 'driver'); npc.onPunchPlayer = (m) => this.npcPunchPlayer(m); this.npcs.push(npc); return npc;
   }
 
   /** The people on the back bench jump out on both sides and run. */
@@ -1251,11 +1245,9 @@ export class Game {
     this.crime('carjack', v.position);
     this.later(1.1, () => {
       if (!this.vehicles.includes(v) || v.driver !== 'ai') return;
-      const old = drv.eject(); old?.dispose();
-      const i = this.traffic.drivers.indexOf(drv); if (i >= 0) this.traffic.drivers.splice(i, 1);
-      const si = this.securityDrivers.indexOf(drv); if (si >= 0) this.securityDrivers.splice(si, 1);
+      const n = this.unseat(v);
       this.hud.subtitle(v.spec.kind === 'keke' ? 'Keke driver' : 'Driver', pick(['Please, don\'t shoot! Take it!', 'It\'s yours! I saw nothing!', 'Okay, okay! Take the key!']), 2600, '#ff8a6b');
-      this.surrenderedDriver(v);
+      if (n) { n.brave = false; this.boarding.surrender(n, v, () => n.panic(this.player.position)); }
     });
   }
 
@@ -1897,7 +1889,7 @@ export class Game {
     this.tyres.update(dt, this.vehicles, this.cam.camera.position, 0.05 + 0.95 * this.env.daylight, road.wet);
     this.audio.skid(this.tyres.squeal, this.tyres.rumble);
 
-    const veh = p.state === 'driving' ? p.vehicle : null;
+    const veh = p.state === 'driving' && !this.boarding.moving ? p.vehicle : null; // the camera stays outside until they sit
     if (veh) {
       const at = veh.root.position, nose = new THREE.Vector3(0, 0, 1).applyQuaternion(veh.root.quaternion), train = veh.drive.train;
       this.eBusy = this.tale.ringing || (this.eBusy && this.input.isDown('KeyE')); // E answers a ringing phone, and does not also look right
@@ -1914,7 +1906,7 @@ export class Game {
       }
     } else {
       this.cam.fovKick = p.onFoot && p.speed > 5 ? 4 : 0; this.frameFaces(dt);
-      this.cam.update(dt, this.input, p.position, { moveVel: p.velocity });
+      this.cam.update(dt, this.input, this.boarding.moving ? p.humanoid.root.getWorldPosition(new THREE.Vector3()) : p.position, { moveVel: p.velocity });
       this.audio.horn(false);
       this.headlight.intensity = 0;
     }

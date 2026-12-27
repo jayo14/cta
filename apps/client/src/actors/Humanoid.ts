@@ -282,7 +282,9 @@ export class Humanoid {
   /** Switch to physics. velocity = current movement, impulse = the hit. */
   goRagdoll(velocity: THREE.Vector3, impulse?: THREE.Vector3, at?: THREE.Vector3) {
     if (!this.ready || this.ragdoll.active) return;
-    this.mixer.stopAllAction();
+    const now = this.raw.map(([b]) => b.quaternion.clone()), hips = this.map.hips?.position.clone(); this.mixer.stopAllAction(); // this puts everything back as it was before the first clip: arms out, legs straight
+    this.raw.forEach(([b, q], i) => { b.quaternion.copy(now[i]); q.copy(now[i]); }); if (hips) this.map.hips!.position.copy(hips);
+    this.model.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.frustumCulled = false; }); // it may tumble far from where it stood
     this.gait.stop(0); this.gait.layer(false, 0); this.model.quaternion.identity(); this.model.position.y = this.lift; this.stance.release(); this.stood = false;
     this.current = undefined; this.currentName = ''; this.upper = undefined; this.upperName = '';
     this.ragdoll.activate(this.model, velocity, impulse, at);
@@ -294,8 +296,8 @@ export class Humanoid {
    */
   recover(): THREE.Vector3 {
     const { hips, spine3, head } = this.map, h = hips!.getWorldPosition(new THREE.Vector3()), top = (spine3 ?? head)!.getWorldPosition(new THREE.Vector3());
-    for (const [b, q] of this.raw) q.copy(b.quaternion); this.ragdoll.dispose(); this.yaw = Math.atan2(h.x - top.x, h.z - top.z); // feet first: the clip lies with its head behind it
-    this.play('Get_Up', 0, { restart: true, once: true, speed: 1.15 }); this.root.position.set(h.x, 0, h.z); this.melt(0.5); return h;
+    for (const [b, q] of this.raw) q.copy(b.quaternion); this.ragdoll.dispose(); this.model.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.frustumCulled = true; }); this.yaw = Math.atan2(h.x - top.x, h.z - top.z); // feet first: the clip lies with its head behind it
+    this.play('Get_Up', 0, { restart: true, once: true, speed: 1.15 }); this.root.position.set(h.x, 0, h.z); this.melt(0.5); this.frozen!.hips.copy(h); return h; // from where they lie, not from where that would be under the new root
   }
 
   dispose() {
