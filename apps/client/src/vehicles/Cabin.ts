@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { backing, CabinKit, facing, finishes, outline, read, roofed, shade, swell, through, type Colours, type Finish, type P3 } from './CabinKit';
 import { clusterFaces, Display, type Cluster, type Dial, type Reading } from './CabinArt';
 import { STEERING, wheelTurn, type SteeringWheel } from './Steering';
+import { STAGE } from './Damage';
 import { DANFO_SIDES } from './VehicleModels';
 import type { Vehicle, VehicleKind } from './Vehicle';
 
@@ -496,7 +497,7 @@ export class Cabin {
     if (!this.group.visible) return;
     this.wheel?.quaternion.copy(this.wheel.userData.rest).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), wheelTurn(v.steer)));
     // an engine at work warms to the middle of the scale; a damaged one boils
-    const hot = v.health < 180 ? 1 : v.health < 400 ? 0.86 : 0.52; this.heat += (hot - this.heat) * Math.min(1, dt / 9); this.fuel = Math.max(0.08, this.fuel - Math.abs(v.speed) * dt * 2e-6);
+    const hot = v.health < STAGE.fire ? 1 : v.health < STAGE.light ? 0.86 : 0.52; this.heat += (hot - this.heat) * Math.min(1, dt / 9); this.fuel = Math.max(0.08, this.fuel - Math.abs(v.speed) * dt * 2e-6);
     this.dials!.update(dt, { speed: Math.abs(v.speed) * 3.6, rpm: v.wrecked ? 0 : v.drive.train.rpm / 1000, fuel: this.fuel, heat: this.heat }, v.lightsOn ? 1 : 0);
     const m = Math.floor(hour * 60) % 1440, time = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; this.clock?.say(time); this.radio?.say(this.caption || (this.clock ? 'OFF' : time));
     for (const l of this.lamps) l.emissiveIntensity = v.lightsOn ? 0.75 : 1.1;

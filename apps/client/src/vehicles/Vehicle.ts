@@ -355,6 +355,17 @@ export class Vehicle {
     this.health = Math.max(1, this.health - amount);
   }
 
+  /** Give it a push that is no crash: the change of speed (m/s) and of turning (rad/s). */
+  shove(dv: THREE.Vector3, turn?: THREE.Vector3) {
+    const v = this.body.linvel(), w = this.body.angvel(); this.body.setLinvel({ x: v.x + dv.x, y: v.y + dv.y, z: v.z + dv.z }, true); this.lastVel.add(dv);
+    if (turn) this.body.setAngvel({ x: w.x + turn.x, y: w.y + turn.y, z: w.z + turn.z }, true);
+  }
+  /** The end of it: nothing works any more, and it is thrown into the air. */
+  blowUp() {
+    if (this.wrecked) return; this.health = 0; this.horn = this.lightsOn = false; this.input = LEFT_ALONE;
+    const s = () => Math.random() - 0.5; this.shove(new THREE.Vector3(s(), 4.4 + s(), s()), new THREE.Vector3(s() * 2.4, s() * 1.6, s() * 2.4));
+  }
+
   /** Sync meshes from physics (render rate). `alpha` is how far time has moved on towards the next physics step. */
   render(alpha = 1) {
     const t = this.body.translation(), r = this.body.rotation(), s = this.spec, d = this.drive;

@@ -12,6 +12,7 @@ import { Convocation } from './Convocation';
 import { SchoolUI } from '../ui/School';
 import { ShotFX } from '../render/ShotFX';
 import { TyreFX } from '../render/TyreFX';
+import { BLAST, force, Havoc } from './Havoc';
 import { Lightning } from '../render/Lightning';
 import { Rain } from '../render/Rain';
 import { water, wetWorld } from '../render/Water';
@@ -46,7 +47,7 @@ import { Player } from '../actors/Player';
 import { NPC, LINES_BEG_NO, LINES_BEG_RICH, LINES_BEG_YES, LINES_FLEE, LINES_HAIL, LINES_HIT } from '../actors/NPC';
 import { loadCars } from '../vehicles/CarModels';
 import { loadKeke } from '../vehicles/KekeModel';
-import { Vehicle, passengerCar, type VehicleKind } from '../vehicles/Vehicle';
+import { Vehicle, passengerCar, type Knock, type VehicleKind } from '../vehicles/Vehicle';
 import { TrafficManager, AIDriver } from '../vehicles/Traffic';
 import { road } from '../vehicles/Drive';
 import { Wanted, type Crime } from '../gameplay/Wanted';
@@ -69,6 +70,9 @@ const QUEUE: Record<Quality, number> = { low: 40, medium: 70, high: 110 };
 
 const LEAD_HEIGHT = { male: 1.78, female: 1.68 };
 const leadModel = (g: 'male' | 'female') => `/assets/characters/protagonist/${g}.glb`;
+
+/** how many of the puffs of a fire or a blast are drawn */
+const PLENTY: Record<Quality, number> = { low: 0.55, medium: 0.85, high: 1 };
 
 export class Game {
   r: Renderer;
@@ -175,6 +179,8 @@ export class Game {
     this.scene.add(this.player.gun);
     this.fx = new ShotFX(this.scene);
     this.tyres = new TyreFX(this.scene);
+    this.havoc = new Havoc(this.scene, this.audio, this.fx, { knocked: (k) => this.onKnock(k), caught: (v) => this.onFire(v), blew: (v, at) => this.onBlast(v, at) });
+    this.havoc.prepare(); this.havoc.plenty = PLENTY[this.quality]; this.havoc.soft = !this.settings.get('flashes');
     road.at = (x, z) => this.world.surfaces.at(x, z);
   }
 
@@ -234,6 +240,8 @@ export class Game {
   mapOpen = false;
   private fx!: ShotFX;
   private tyres!: TyreFX;
+  /** crashes, fires, explosions and wrecks */
+  havoc!: Havoc;
   private timers: { t: number; fn: () => void }[] = [];
   private stealTarget: Vehicle | null = null;
   /** developer overlay (F3 / ?dev) and the stats behind it */
@@ -285,7 +293,7 @@ export class Game {
         const q = this.urlQuality ?? s.quality;
         if (q !== this.quality || has('renderScale')) {
           this.quality = q;
-          this.r.setQuality(q, s.renderScale); this.rain.setQuality(q);
+          this.r.setQuality(q, s.renderScale); this.rain.setQuality(q); if (this.havoc) this.havoc.plenty = PLENTY[q];
           this.env.setShadowRes(q === 'high' ? 4096 : q === 'medium' ? 2048 : 1024);
           this.world.setProfile(PROFILES[q]);
           this.world.foliage.update(0, this.r.camera.position, true);
@@ -302,7 +310,7 @@ export class Game {
       if (has('volAmbience')) this.audio.setVolume('ambience', s.volAmbience);
       if (has('volUI')) this.audio.setVolume('ui', s.volUI);
       if (has('subtitles')) this.hud.subtitlesOn = s.subtitles;
-      if (has('flashes')) this.lightning.soft = !s.flashes;
+      if (has('flashes')) { this.lightning.soft = !s.flashes; if (this.havoc) this.havoc.soft = !s.flashes; }
       if (has('showFps')) this.hud.showFps(s.showFps);
     });
   }
@@ -447,6 +455,7 @@ export class Game {
       date: (day, hour) => this.goToDate(day, hour),
       ride: () => {
         const v = this.player.vehicle, b = this.stage.boarded; if (!v) return null;
+        if (this.stage.stranded && !v.burning) void this.stage.board(this.stage.stranded, v); // had to jump out of the last one
         if (b && b !== v) { if (b.wrecked || !this.vehicles.includes(b)) { const w = this.stage.passenger(); if (w) void this.stage.board(w, v); } else return null; }
         return { kind: v.spec.kind, speed: v.speed };
       },
@@ -938,6 +947,7 @@ export class Game {
     for (const d of this.securityDrivers) d.chaseTarget.copy(pp);
     this.traffic.update(dt, pp, (v) => this.removeVehicle(v));
     for (const v of this.vehicles) v.fixedUpdate(dt);
+    this.havoc?.fixed(dt, this.vehicles);
     this.vehiclePedestrianHits();
     this.pickupCash(pp);
     this.updateWanted(dt);
@@ -968,10 +978,6 @@ export class Game {
       if (up.y < 0.6) v.rightSelf();
     }
     if (v.horn) for (const n of this.npcs) if (n.upright && n.position.distanceTo(v.position) < 8 && Math.random() < 0.02) n.panic(v.position);
-    if (v.impact > 4) {
-      this.audio.play('impact', clamp(v.impact / 12, 0.3, 1), 1, 'vehicles');
-      this.cam.shake = Math.min(0.6, v.impact * 0.04);
-    }
     if (i.wasPressed('KeyF')) { i.consume('KeyF'); this.player.exitVehicle(this.scene); this.audio.setEngine(null); }
   }
 
@@ -1038,6 +1044,41 @@ export class Game {
       if (!(await npc.init())) { npc.dispose(); continue; }
       this.npcs.push(npc); this.scene.add(npc.humanoid.root); npc.panic(v.position);
     }
+  }
+
+  // ------------------------------------------------------------------ crashes, fire and explosions
+  private onKnock(k: Knock) {
+    const mine = k.vehicle === this.player.vehicle, d = k.at.distanceTo(this.player.position);
+    if (mine) this.cam.shake = Math.max(this.cam.shake, Math.min(0.6, k.hard * 0.045));
+    if (k.hard > 5 && d < 60) for (const n of this.npcs) if (n.upright && n.position.distanceTo(k.at) < 5 + k.hard * 0.8) n.panic(k.at); // people jump at the bang
+  }
+
+  /** It is on fire: everybody in it gets out, while there is time. */
+  private onFire(v: Vehicle) {
+    if (v === this.player.vehicle) this.hud.notify('<b>The engine is on fire.</b> Get out! Press <kbd>F</kbd>.', 2600);
+    this.stage?.jumpOut(v); for (const n of this.npcs) if (n.upright && n.position.distanceTo(v.position) < 15) n.panic(v.position);
+    const drv = this.traffic.driverOf(v) ?? this.securityDrivers.find((d) => d.vehicle === v); if (!drv || v.driver !== 'ai') return;
+    const seen = v.position.distanceTo(this.player.position) < 110;
+    drv.eject()?.dispose(); const n = drv.clear(); for (const l of [this.traffic.drivers, this.securityDrivers]) { const i = l.indexOf(drv); if (i >= 0) l.splice(i, 1); }
+    if (seen) { void this.surrenderedDriver(v, v.position); void this.ridersRun(v, n); }
+  }
+
+  /** It has blown up: what stood near is thrown over, and everybody else runs. */
+  private onBlast(v: Vehicle, at: THREE.Vector3) {
+    const p = this.player, away = p.position.distanceTo(at); this.cam.shake = Math.max(this.cam.shake, 0.95 / (1 + (away / 11) ** 1.5));
+    if (p.vehicle === v) { p.takeDamage(999); p.exitVehicle(this.scene); this.audio.setEngine(null); }
+    if (this.stage) this.stage.jumpOut(v);
+    const toss = (pos: THREE.Vector3, hurt: (f: number) => void, throwIt: (vel: THREE.Vector3, imp: THREE.Vector3, at: THREE.Vector3) => void) => {
+      const d = pos.distanceTo(at), f = force(Math.max(0, d - 1.6), BLAST.people); if (f <= 0.03) return false;
+      const way = pos.clone().sub(at).setY(0).normalize(); hurt(f); throwIt(way.clone().multiplyScalar(8.5 * f + 1).setY(5 * f), way.multiplyScalar(160 * f).setY(120 * f), pos.clone().setY(pos.y + 0.9)); return true;
+    };
+    let killed = false;
+    for (const n of [...this.npcs, ...this.guards]) {
+      if (!n.upright) continue;
+      if (!toss(n.body.feet, (f) => { n.health -= 135 * f; }, (vel, imp, q) => n.ragdoll(vel, imp, q))) { if (n.position.distanceTo(at) < BLAST.fled) n.panic(at); } else if (n.health <= 0) killed = true;
+    }
+    if (p.state === 'foot') toss(p.position, (f) => p.takeDamage(125 * f), (vel, imp, q) => p.ragdoll(vel, imp, q));
+    if (v.blame) { this.crime('explosion', at); if (killed) this.crime('killPedestrian', at); }
   }
 
   // ------------------------------------------------------------------ guns
@@ -1113,7 +1154,7 @@ export class Game {
     });
   }
 
-  private async surrenderedDriver(v: Vehicle) {
+  private async surrenderedDriver(v: Vehicle, from = this.player.position) {
     const exit = v.exitWorld();
     const npc = new NPC(this.physics, new THREE.Vector3(exit.x, 0.05, exit.z));
     npc.onPunchPlayer = (n) => this.npcPunchPlayer(n);
@@ -1122,7 +1163,7 @@ export class Game {
     npc.body.teleport(new THREE.Vector3(exit.x, 0.05, exit.z));
     npc.humanoid.root.position.copy(npc.body.feet);
     npc.brave = false;
-    npc.panic(this.player.position);
+    npc.panic(from);
   }
 
   private interact() {
@@ -1718,9 +1759,11 @@ export class Game {
       this.audio.setEngine(veh.spec.kind === 'keke' ? 'engine-motorcycle' : 'engine', clamp((train.rpm - train.engine.idle) / (train.engine.limit - train.engine.idle), 0, 1), train.load);
       this.audio.horn(veh.horn, veh.spec.kind === 'keke');
       // headlight
-      this.headlight.intensity = lamps ? 60 : 0;
-      if (lamps) {
+      const [left, right] = veh.lamps, on = lamps && !veh.wrecked ? (+left + +right) / 2 : 0;
+      this.headlight.intensity = 60 * on;
+      if (on) {
         this.headlight.position.copy(at).addScaledVector(nose, veh.spec.half[2]).add(new THREE.Vector3(0, 0.6, 0));
+        if (left !== right) this.headlight.position.add(new THREE.Vector3((left ? 0.7 : -0.7) * veh.spec.half[0], 0, 0).applyQuaternion(veh.root.quaternion)); // from the one that still works
         this.headlight.target.position.copy(this.headlight.position).addScaledVector(nose, 10).add(new THREE.Vector3(0, -1.5, 0));
       }
     } else {
@@ -1740,6 +1783,9 @@ export class Game {
     this.env.update(this.flow === 'set' ? 0 : dt, p.position); // the clock waits for a scene
     this.r.exposure = this.env.exposure;
     this.updateWeather(dt);
+    const out = this.inRoom || this.flow === 'hall' || this.flow === 'set', ear = this.havoc.noises.ear, eye = this.r.camera, m = eye.matrixWorld.elements;
+    ear.x = eye.position.x; ear.y = eye.position.y; ear.z = eye.position.z; ear.rx = m[0]; ear.rz = m[2]; ear.shut = this.soundscape.weather.roof;
+    { const a = this.env.air, [tx, tz] = windTo(a), push = 0.4 + 5 * a.wind; this.havoc.update(dt, this.vehicles, eye, { sun: this.env.sun, hemi: this.env.hemi, horizon: this.env.sky.horizon, daylight: this.env.daylight }, [tx * push, tz * push], a.rain, out); }
     this.world.updateLights(this.env.daylight, this.r.camera.position, dt, this.env.time);
     this.updateActorShadows(dt);
     this.updateHUD(dt);
