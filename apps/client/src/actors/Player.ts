@@ -35,6 +35,8 @@ export class Player {
   /** how hard the sun beats down, 0 to 1: running tires you sooner and you get your breath back later */
   heat = 0;
   private moveVel = new THREE.Vector3();
+  /** how fast and which way they are walking (read only) */
+  get pace(): Readonly<THREE.Vector3> { return this.moveVel; }
   private punchSide = 0;
   private punchTimer = 0;
   private punchHitDone = true;

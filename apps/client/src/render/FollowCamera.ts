@@ -89,7 +89,7 @@ export class FollowCamera {
     const pivot = this.target.clone().addScaledVector(right, shoulder); // over-the-right-shoulder
 
     // collision: pull in when something is between pivot and camera
-    const hit = this.physics.raycast(pivot, dir, wantDist + 0.3, groups(L.CHARACTER, L.WORLD | L.VEHICLE));
+    const hit = this.physics.raycast(pivot, dir, wantDist + 0.3, groups(L.CHARACTER, L.WORLD));
     const allowed = hit ? Math.max(0.6, hit.toi - 0.3) : wantDist;
     this.curDist = allowed < this.curDist ? allowed : lerp(this.curDist, allowed, damp(4, dt));
 

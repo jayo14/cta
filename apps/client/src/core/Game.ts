@@ -50,6 +50,7 @@ import { loadKeke } from '../vehicles/KekeModel';
 import { loadWreck } from '../vehicles/Wreck';
 import { Vehicle, passengerCar, type Knock, type VehicleKind } from '../vehicles/Vehicle';
 import { TrafficManager, AIDriver } from '../vehicles/Traffic';
+import type { CharacterBody } from '../actors/CharacterBody';
 import { road } from '../vehicles/Drive';
 import { Wanted, type Crime } from '../gameplay/Wanted';
 import { loadAnimSource } from '../anim/AnimLibrary';
@@ -1101,7 +1102,7 @@ export class Game {
     // skip the stretch between camera and player
     const start = origin.clone().addScaledVector(dir, Math.max(0, p.position.clone().setY(origin.y).distanceTo(origin) - 0.2));
     const range = 120;
-    const wh = this.physics.raycast(start, dir, range, groups(L.CHARACTER, L.WORLD | L.VEHICLE), p.body.body);
+    const wh = this.physics.raycast(start, dir, range, groups(L.CHARACTER | L.SENSE, L.WORLD | L.VEHICLE), p.body.body);
     let toi = wh ? wh.toi : range;
     // people: ray vs a vertical capsule around each body
     let hit: NPC | null = null;
@@ -1581,38 +1582,45 @@ export class Game {
 
   /** Vehicles vs people: oriented-box test in vehicle space, then ragdoll with the car's momentum. */
   private vehiclePedestrianHits() {
-    const people: { pos: THREE.Vector3; hit: (vel: THREE.Vector3, imp: THREE.Vector3, at: THREE.Vector3) => void; isPlayer: boolean; npc?: NPC }[] = [];
+    const people: { pos: THREE.Vector3; body: CharacterBody; hit: (vel: THREE.Vector3, imp: THREE.Vector3, at: THREE.Vector3) => void; isPlayer: boolean; npc?: NPC }[] = [];
     for (const n of [...this.npcs, ...this.guards]) if (n.upright) people.push({
-      pos: n.body.feet, isPlayer: false, npc: n,
+      pos: n.body.feet, body: n.body, isPlayer: false, npc: n,
       hit: (vel, imp, at) => { n.health -= vel.length() * 7; n.ragdoll(vel, imp, at); },
     });
     if (this.player.onFoot) people.push({
-      pos: this.player.body.feet, isPlayer: true,
+      pos: this.player.body.feet, body: this.player.body, isPlayer: true,
       hit: (vel, imp, at) => { this.player.takeDamage(vel.length() * 4); this.player.ragdoll(vel, imp, at); },
     });
     for (const v of this.vehicles) {
       const vel = v.velocity; const speed = vel.length();
-      if (speed < 2.2) continue;
-      const vp = v.position, inv = v.quaternion.invert(), [hx, hy, hz] = v.spec.half;
+      if (speed < 0.05 || v.body.isSleeping()) continue;
+      const vp = v.position, inv = v.quaternion.invert(), [hx, hy, hz] = v.spec.half, spin = v.body.angvel().y;
       for (const person of people) {
         if (person.isPlayer && v === this.player.vehicle) continue;
-        if (Math.abs(person.pos.x - vp.x) > 6 || Math.abs(person.pos.z - vp.z) > 6) continue;
-        const local = person.pos.clone().add(new THREE.Vector3(0, 0.9, 0)).sub(vp).applyQuaternion(inv);
-        if (Math.abs(local.x) < hx + 0.35 && Math.abs(local.z) < hz + 0.4 && local.y > -hy - 1.2 && local.y < hy + 1.5) {
-          const at = person.pos.clone().add(new THREE.Vector3(0, 0.9, 0));
-          const throwVel = vel.clone().multiplyScalar(1.05).add(new THREE.Vector3(0, Math.min(speed * 0.35, 5), 0));
-          person.hit(throwVel, vel.clone().multiplyScalar(25).setY(speed * 10), at);
-          v.damage(speed * 3);
-          this.audio.play('impact', clamp(speed / 15, 0.3, 1), 0.9);
-          if (v === this.player.vehicle) {
-            this.cam.shake = 0.2;
-            const killed = person.npc ? person.npc.health <= 0 : false;
-            this.crime(killed ? 'killPedestrian' : 'hitPedestrian', person.pos);
-            if (person.npc) this.dropCash(person.npc);
-            if (Math.random() < 0.5) this.hud.subtitle('Student', pick(LINES_FLEE), 2200, '#ff8a6b');
-          }
-          for (const n of this.npcs) if (n.upright && n.position.distanceTo(person.pos) < 18) n.panic(person.pos);
+        const dx = person.pos.x - vp.x, dz = person.pos.z - vp.z; if (Math.abs(dx) > 6 || Math.abs(dz) > 6) continue;
+        const local = person.pos.clone().setY(person.pos.y + 0.9).sub(vp).applyQuaternion(inv), fast = speed > 2.2 ? 0.06 : 0, inX = hx + 0.31 + fast - Math.abs(local.x), inZ = hz + 0.31 + fast * 1.5 - Math.abs(local.z);
+        if (inX <= 0 || inZ <= 0 || local.y < -hy - 1.2 || local.y > hy + 1.5) continue;
+        // which face of it they are at, and how fast that face is coming at them
+        const side = inX < inZ, face = side ? new THREE.Vector3(Math.sign(local.x), 0, 0) : new THREE.Vector3(0, 0, Math.sign(local.z)); face.applyQuaternion(v.quaternion).setY(0).normalize();
+        const into = (vel.x + spin * dz) * face.x + (vel.z - spin * dx) * face.z;
+        if (into < 2.2) { // it leans on them, or brushes past: out of the way they go, to the side if they stand in front of it
+          if (local.y > hy + 0.9) continue;
+          const out = face.multiplyScalar(side ? inX : inZ); if (!side) out.addScaledVector(new THREE.Vector3(local.x < 0 ? -1 : 1, 0, 0).applyQuaternion(v.quaternion).setY(0), 0.8 * inZ);
+          out.clampLength(0, 0.12); person.body.nudge(out.x, out.z); person.npc?.moveAlong(); continue;
         }
+        const at = person.pos.clone().add(new THREE.Vector3(0, 0.9, 0));
+        const throwVel = vel.clone().multiplyScalar(1.05).add(new THREE.Vector3(0, Math.min(speed * 0.35, 5), 0));
+        person.hit(throwVel, vel.clone().multiplyScalar(25).setY(speed * 10), at);
+        v.damage(speed * 3);
+        this.audio.play('impact', clamp(speed / 15, 0.3, 1), 0.9);
+        if (v === this.player.vehicle) {
+          this.cam.shake = 0.2;
+          const killed = person.npc ? person.npc.health <= 0 : false;
+          this.crime(killed ? 'killPedestrian' : 'hitPedestrian', person.pos);
+          if (person.npc) this.dropCash(person.npc);
+          if (Math.random() < 0.5) this.hud.subtitle('Student', pick(LINES_FLEE), 2200, '#ff8a6b');
+        }
+        for (const n of this.npcs) if (n.upright && n.position.distanceTo(person.pos) < 18) n.panic(person.pos);
       }
     }
   }

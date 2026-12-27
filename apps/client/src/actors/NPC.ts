@@ -45,6 +45,10 @@ export class NPC {
   edge = 0; toNode = 0; side = 1;
   private target = new THREE.Vector3();
   private vel = new THREE.Vector3();
+  /** how fast and which way they are walking (read only) */
+  get pace(): Readonly<THREE.Vector3> { return this.vel; }
+  /** a vehicle leans on them: enough standing about */
+  moveAlong() { if (this.state === 'idle' && !this.post) this.timer = 0; }
   private stuck = 0;
   private timer = 0;
   private punchCd = 0;

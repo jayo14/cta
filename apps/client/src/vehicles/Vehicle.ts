@@ -218,7 +218,7 @@ export class Vehicle {
     );
     this.collider = w.createCollider(
       RAPIER.ColliderDesc.cuboid(...s.half).setDensity(0).setFriction(0.4).setRestitution(0.1)
-        .setCollisionGroups(groups(L.VEHICLE, L.WORLD | L.VEHICLE | L.RAGDOLL | L.PROP))
+        .setCollisionGroups(groups(L.VEHICLE, L.WORLD | L.VEHICLE | L.RAGDOLL | L.PROP | L.SENSE))
         .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS),
       this.body,
     );
@@ -226,7 +226,7 @@ export class Vehicle {
     const cab = s.cabin ?? [s.half[0] * 0.85, s.half[1] * 0.9, s.half[2] * 0.55, s.half[1] * 1.6, -s.half[2] * 0.1];
     this.upper = w.createCollider(
       RAPIER.ColliderDesc.cuboid(cab[0], cab[1], cab[2]).setTranslation(0, cab[3], cab[4])
-        .setDensity(0).setFriction(0.3).setCollisionGroups(groups(L.VEHICLE, L.WORLD | L.VEHICLE | L.RAGDOLL | L.PROP)),
+        .setDensity(0).setFriction(0.3).setCollisionGroups(groups(L.VEHICLE, L.WORLD | L.VEHICLE | L.RAGDOLL | L.PROP | L.SENSE)),
       this.body,
     );
 

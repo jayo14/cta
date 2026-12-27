@@ -9,6 +9,8 @@ export const L = {
   CHARACTER: 1 << 2,
   RAGDOLL: 1 << 3,
   PROP: 1 << 4,
+  /** rays and footsteps: vehicles and people answer to them, though their bodies never push each other about */
+  SENSE: 1 << 5,
 } as const;
 
 /** Rapier InteractionGroups: membership in the high 16 bits, filter (what it collides with) in the low 16. */

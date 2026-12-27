@@ -16,13 +16,14 @@ export class CharacterBody {
   vy = 0;
   grounded = false;
   readonly feet = new THREE.Vector3();
-  private queryGroups = groups(L.CHARACTER, L.WORLD | L.VEHICLE | L.PROP | L.CHARACTER);
+  private queryGroups = groups(L.CHARACTER | L.SENSE, L.WORLD | L.VEHICLE | L.PROP | L.CHARACTER);
+  private push = new THREE.Vector2();
 
   constructor(private physics: Physics, pos: THREE.Vector3) {
     const w = physics.world;
     this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(pos.x, pos.y + CENTER_Y, pos.z));
     this.collider = w.createCollider(
-      RAPIER.ColliderDesc.capsule(CAPSULE_HALF, CAPSULE_R).setCollisionGroups(groups(L.CHARACTER, L.WORLD | L.PROP | L.CHARACTER)),
+      RAPIER.ColliderDesc.capsule(CAPSULE_HALF, CAPSULE_R).setCollisionGroups(groups(L.CHARACTER, L.WORLD | L.PROP | L.CHARACTER | L.SENSE)),
       this.body,
     );
     this.kcc = w.createCharacterController(0.03);
@@ -31,15 +32,18 @@ export class CharacterBody {
     this.kcc.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
     this.kcc.setMinSlopeSlideAngle((55 * Math.PI) / 180);
     this.kcc.setApplyImpulsesToDynamicBodies(true);
-    this.kcc.setCharacterMass(75);
+    this.kcc.setCharacterMass(2.5); // all it does is push things: a person may rock a parked keke, not walk off with it
     this.feet.copy(pos);
   }
+
+  /** Something leans on them (a slowly moving vehicle): this many metres are added to their next step. */
+  nudge(x: number, z: number) { this.push.set(x, z); }
 
   /** Move by a horizontal velocity (m/s) for dt seconds, applying gravity. */
   move(vx: number, vz: number, dt: number) {
     this.vy -= 22 * dt; // a little heavier than real gravity feels better in third person
     if (this.grounded && this.vy < 0) this.vy = -2;
-    const desired = { x: vx * dt, y: this.vy * dt, z: vz * dt };
+    const desired = { x: vx * dt + this.push.x, y: this.vy * dt, z: vz * dt + this.push.y }; this.push.set(0, 0);
     this.kcc.computeColliderMovement(this.collider, desired, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, this.queryGroups);
     const m = this.kcc.computedMovement();
     const t = this.body.translation();
