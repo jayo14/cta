@@ -751,7 +751,7 @@ export class Game {
 
   private spawnParked() {
     const roads = this.world.roads;
-    // the forecourt outside West Gate 1: a keke rank along one side, a danfo loading, a couple of cars.
+    // the forecourt outside West Gate 1: a keke rank along one side, two koropes loading, a few cars.
     // Positions come from the gate, so nothing is left standing in the lanes through it.
     this.fillPark();
     // a few parked cars by named campus buildings

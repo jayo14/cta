@@ -62,19 +62,6 @@ export function layoutBays(ring: V2[], isFree: (x: number, z: number) => boolean
 /** Chassis centre height of each car resting on its wheels (from Vehicle SPECS: wheelY and a settled suspension). */
 export const CHASSIS_Y: Record<CarId, number> = { saloon: 0.66, suv: 0.74, suv08: 0.74, korope: 0.58 };
 
-const LOW_PAINT = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.3 });
-/** A ~150-triangle box car for parked cars beyond MID metres. */
-function lowCar(kind: CarId) {
-  const g = new THREE.Group();
-  const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
-  const suv = kind !== 'saloon', cabin = new THREE.MeshStandardMaterial({ color: 0x1b2430, roughness: 0.2 });
-  add(new THREE.BoxGeometry(1.78, suv ? 0.74 : 0.62, 4.6), LOW_PAINT, 0, 0.07, 0);
-  add(new THREE.BoxGeometry(1.5, 0.52, suv ? 3 : 2.3), cabin, 0, suv ? 0.68 : 0.64, suv ? -0.66 : -0.3);
-  const tyre = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.8 });
-  for (const [x, z] of [[0.78, 1.35], [-0.78, 1.35], [0.78, -1.35], [-0.78, -1.35]]) add(new THREE.CylinderGeometry(SPECS[kind].wheels[0].radius, SPECS[kind].wheels[0].radius, 0.24, 8).rotateZ(Math.PI / 2), tyre, x, SPECS[kind].wheels[0].radius - CHASSIS_Y[kind], z);
-  return g;
-}
-
 /** A car put together on its wheels, and the paint its copies recolour. */
 function standing(kind: CarId, car: VehicleMesh) {
   const template = new THREE.Group(); template.add(car.body);
@@ -83,22 +70,24 @@ function standing(kind: CarId, car: VehicleMesh) {
   return { template, paint: coat as THREE.Material };
 }
 
-/** Which copy stands in for a parked car `d` metres away: 0 detailed, 1 shell (if its model loaded), 2 box. */
-export const parkedTier = (d: number, hasShell: boolean) => (d < ParkedCars.NEAR ? 0 : hasShell && d < ParkedCars.MID ? 1 : 2);
+/** Which copy stands for a parked car `d` metres away: 0 detailed, 1 the thousand-triangle shell of the same car. Nothing plainer: a box shows as a box, however far off. */
+export const parkedTier = (d: number, hasShell: boolean) => (hasShell && d >= ParkedCars.NEAR ? 1 : 0);
 
-/** Every parked copy of one car: detailed within NEAR metres of the player, thousand-triangle shells to MID, boxes beyond. */
+/** The two shapes a kind of car is parked in, built once and shared by every car park. */
+type Shapes = { near: InstancedProp; shell?: InstancedProp };
+function shapes(kind: CarId): Shapes {
+  const near = standing(kind, makePrivateCar(kind, 0xffffff, 'parked')), far = makeCar(kind, 0xffffff, 'far'), shell = far && standing(kind, far);
+  return { near: new InstancedProp(near.template, [], { paint: near.paint, colors: [], collapse: true }), shell: shell ? new InstancedProp(shell.template, [], { paint: shell.paint, colors: [], collapse: true, castShadow: false }) : undefined };
+}
+
+/** Every copy of one car in one car park, so a car park behind the camera costs nothing. */
 class Fleet {
   readonly root = new THREE.Group();
-  readonly mid?: InstancedProp;
   readonly sets: (InstancedProp | undefined)[];
   readonly plates: ReturnType<typeof parkedPlates>;
-  constructor(kind: CarId, bays: Bay[], ids: number[]) {
+  constructor(kind: CarId, of: Shapes, bays: Bay[], ids: number[]) {
     const poses = bays.map((b) => poseMatrix(b.x, b.z, b.yaw, CHASSIS_Y[kind])), colors = bays.map((b) => b.color);
-    const near = standing(kind, makePrivateCar(kind, 0xffffff, 'parked')), shell = makeCar(kind, 0xffffff, 'far');
-    const prop = new InstancedProp(near.template, poses, { paint: near.paint, colors, collapse: true });
-    if (shell) { const m = standing(kind, shell); this.mid = new InstancedProp(m.template, poses, { paint: m.paint, colors, collapse: true, castShadow: false }); }
-    const far = new InstancedProp(lowCar(kind), poses, { paint: LOW_PAINT, colors, collapse: true, castShadow: false });
-    this.sets = [prop, this.mid, far]; for (const p of this.sets) if (p) this.root.add(p.root);
+    this.sets = [of.near, of.shell].map((p) => p && new InstancedProp(p, poses, { colors })); for (const p of this.sets) if (p) this.root.add(p.root);
     this.plates = parkedPlates(carPlates(kind), poses, ids); if (this.plates) this.root.add(this.plates.mesh);
   }
 }
@@ -116,21 +105,24 @@ export class ParkedCars {
   private tier: number[] = [];
   private taken = new Set<number>();
   static NEAR = 32;
-  static MID = 130;
   private colliders: (RAPIER.Collider | null)[] = [];
 
   constructor(private physics: Physics, lots: V2[][], isFree: (x: number, z: number) => boolean, seed = 7) {
     let s = seed; const rand = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
     this.root.name = 'parked-cars';
-    this.bays = lots.flatMap((ring) => layoutBays(ring, isFree, rand, 0.5));
+    const parks = lots.map((ring) => layoutBays(ring, isFree, rand, 0.5)); this.bays = parks.flat();
     this.occupied = this.bays.filter((b) => b.occupied);
     this.paintLines();
     if (!this.occupied.length) return;
     for (const _ of this.occupied) this.kinds.push(passengerCar(rand()));
     for (const kind of Object.keys(CHASSIS_Y) as CarId[]) {
-      const ids = this.kinds.flatMap((k, i) => (k === kind ? [i] : [])); if (!ids.length) continue;
-      const f = new Fleet(kind, ids.map((i) => this.occupied[i]), ids);
-      this.fleets.push(f); this.root.add(f.root); ids.forEach((i, j) => { this.spot[i] = [f, j]; });
+      if (!this.kinds.includes(kind)) continue;
+      const of = shapes(kind);
+      for (const park of parks) {
+        const here = new Set(park), ids = this.kinds.flatMap((k, i) => (k === kind && here.has(this.occupied[i]) ? [i] : [])); if (!ids.length) continue;
+        const f = new Fleet(kind, of, ids.map((i) => this.occupied[i]), ids);
+        this.fleets.push(f); this.root.add(f.root); ids.forEach((i, j) => { this.spot[i] = [f, j]; });
+      }
     }
     this.tier = this.occupied.map(() => -1);
     this.updateLOD(Infinity, Infinity);
@@ -161,10 +153,10 @@ export class ParkedCars {
     m.receiveShadow = true; this.root.add(m);
   }
 
-  /** Swap copies between the three sets by distance from (x, z). Cheap: call a few times a second. */
+  /** Swap copies between the two sets by distance from (x, z). Cheap: call a few times a second. */
   updateLOD(x: number, z: number) {
     this.occupied.forEach((b, i) => {
-      const [f, j] = this.spot[i], t = parkedTier(Math.hypot(b.x - x, b.z - z), !!f.mid);
+      const [f, j] = this.spot[i], t = parkedTier(Math.hypot(b.x - x, b.z - z), !!f.sets[1]);
       if (t === this.tier[i]) return;
       this.tier[i] = t; f.sets.forEach((p, k) => p?.setVisible(j, k === t));
     });

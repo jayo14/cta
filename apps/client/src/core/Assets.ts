@@ -9,7 +9,8 @@ const cache = new Map<string, Promise<GLTF | null>>();
 export function loadGLTF(url: string): Promise<GLTF | null> {
   let p = cache.get(url);
   if (!p) {
-    p = loader.loadAsync(url).catch((e) => {
+    // on a poor line one file in many may drop out: ask for it once more before doing without
+    p = loader.loadAsync(url).catch(() => new Promise((r) => setTimeout(r, 400)).then(() => loader.loadAsync(url))).catch((e) => {
       console.warn('[assets] could not load', url, e?.message ?? e);
       return null;
     });

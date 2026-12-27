@@ -152,8 +152,8 @@ const CAR_COLOURS = [0xc0c4c8, 0x111111, 0xf2f2f2, 0x8a1c1c, 0x1d3f6e, 0x5e6a71,
 /** A private car for traffic, car parks and the roadside: three in ten are Highlanders, the 2004-07 twice as common as the 2008-10. */
 export const passengerCar = (r = Math.random()): CarId => (r < 0.2 ? 'suv' : r < 0.3 ? 'suv08' : 'saloon');
 
-/** What drives by: on campus the union's kekes outnumber everything else, and very few of its shuttles are koropes. */
-export const trafficKind = (r = Math.random()): VehicleKind => (r < 0.6 ? 'keke' : r < 0.63 ? 'korope' : r < 0.71 ? 'danfo' : passengerCar());
+/** What drives by: on campus the union's kekes outnumber everything else, and few of its shuttles are koropes. No danfo until one has been built from photos like the rest. */
+export const trafficKind = (r = Math.random()): VehicleKind => (r < 0.6 ? 'keke' : r < 0.65 ? 'korope' : passengerCar());
 
 export interface VehicleInput { throttle: number; brake: number; steer: number; handbrake: boolean }
 const WORKING = [true, true, true, true];
