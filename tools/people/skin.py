@@ -53,7 +53,7 @@ LIP, LID = rings()
 def zones(g):
     """Quads of the two charts."""
     p = body.figure(g)[:BODY]; J = body.pose(g).J; c = p[Q].mean(1); W = W22[:BODY]; w = lambda *b: W[Q][..., [BI[k] for k in b]].sum(-1).mean(1); from tailor import landmarks; hp = landmarks(g)['hps']
-    neck = (ISL == 2) & (np.abs(c[:, 0]) < .168) & (c[:, 1] > hp[1] - np.where(c[:, 2] > hp[2], .175, .13)); sh = np.array([J[BI['upperarm.L']] * [s, 1, 1] for s in (1, -1)]); near = np.min([np.linalg.norm(c - q, axis=1) for q in sh], 0)
+    neck = (ISL == 2) & (np.abs(c[:, 0]) < .150) & (c[:, 1] > hp[1] - np.where(c[:, 2] > hp[2], .128, .115)); sh = np.array([J[BI['upperarm.L']] * [s, 1, 1] for s in (1, -1)]); near = np.min([np.linalg.norm(c - q, axis=1) for q in sh], 0)
     arm = np.isin(ISL, (4, 7)) | ((ISL == 2) & ((w('upperarm.L', 'forearm.L', 'hand.L', 'upperarm.R', 'forearm.R', 'hand.R') > .35) | ((near < .135) & (np.abs(c[:, 0]) > .12)))) & ~neck
     crotch = p[(np.abs(p[:, 0]) < .01) & (p[:, 1] < J[BI['hips'], 1]) & (np.abs(p[:, 2] - J[BI['hips'], 2]) < .05), 1].min(); leg = np.isin(ISL, (5, 8)) | ((ISL == 2) & (c[:, 1] < crotch - .07) & (w('hand.L', 'hand.R', 'forearm.L', 'forearm.R') < .1))
     return (ISL == 0) | neck, arm, leg

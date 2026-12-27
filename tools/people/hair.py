@@ -69,8 +69,8 @@ def rim(g, t, inside=.0):
 
 # ------------------------------------------------------------------ hanging ropes
 @njit(cache=True, fastmath=True)
-def _hang(x, v, rest, pin, D, o, h, gap, gy, r, steps, dt, comb, stiff):
-    N, M = x.shape[0], x.shape[1]; cell = 2.2 * r; T = 40009; head = np.empty(T, np.int64); nxt = np.empty(N * M, np.int64)
+def _hang(x, v, rest, pin, D, o, h, gap, gy, r, steps, dt, comb, stiff, face):
+    N, M = x.shape[0], x.shape[1]; cell = 2.2 * r; T = 40009; head = np.empty(T, np.int64); nxt = np.empty(N * M, np.int64); g = np.zeros(3)
     for s in range(steps):
         x0 = x.copy(); push = 1.0 if s < steps * .45 else 0.0
         for i in range(N):
@@ -106,8 +106,12 @@ def _hang(x, v, rest, pin, D, o, h, gap, gy, r, steps, dt, comb, stiff):
                                             if w > 0: c = (2 * r - d) / d / w * .5; x[i, j, 0] += dx * c * w0; x[i, j, 1] += dy * c * w0; x[i, j, 2] += dz * c * w0; x[ii, jj, 0] -= dx * c * w1; x[ii, jj, 1] -= dy * c * w1; x[ii, jj, 2] -= dz * c * w1
                                     b = nxt[b]
             for i in range(N):
+                for j in range(pin, M):  # keep the face free: locks slide off to their own side
+                    if face[1] < x[i, j, 1] < face[2] and x[i, j, 2] > face[3]:
+                        w = face[0] * min(1.0, (face[2] - x[i, j, 1]) / .03)
+                        if abs(x[i, j, 0]) < w: s_ = 1.0 if (comb[i, 0] >= 0) else -1.0; x[i, j, 0] += (s_ * w - x[i, j, 0]) * .25
                 for j in range(pin, M):
-                    d, nx, ny, nz = drape._field(D, o, h, x[i, j, 0], x[i, j, 1], x[i, j, 2]); low = r + (gap if x[i, j, 1] < gy else .001)
+                    d = drape._field(D, o, h, x[i, j], g); nx, ny, nz = g[0], g[1], g[2]; low = r + (gap if x[i, j, 1] < gy else .001)
                     if d < low:
                         c = low - d; x[i, j, 0] += nx * c; x[i, j, 1] += ny * c; x[i, j, 2] += nz * c
                         for k in range(3): x[i, j, k] += (x0[i, j, k] - x[i, j, k]) * .35  # grip on skin and cloth
@@ -117,14 +121,18 @@ def _hang(x, v, rest, pin, D, o, h, gap, gy, r, steps, dt, comb, stiff):
     return x
 
 
-def hang(g, start, way, length, r=.0045, nodes=22, comb=None, gap=.013, steps=420, stiff=.35, seed=0):
-    """Let ropes fall from the points `start` in the directions `way`. `comb`: a push per rope while they settle. Returns points (n, nodes, 3)."""
+def hang(g, start, way, length, r=.0045, nodes=22, comb=None, gap=.013, steps=420, stiff=.35, seed=0, ahead=None, wall=(.070, -.150, .040, .035)):
+    """Let ropes fall from the points `start` in the directions `way`. `comb`: a push per rope while they settle. `ahead`: which ones are laid over the shoulder to the front. `wall`: half width, bottom and top (from the middle of the head) and depth of the space kept free before the face. Returns points (n, nodes, 3)."""
     start, way = np.asarray(start, float), np.asarray(way, float); n = len(start); length = np.broadcast_to(np.asarray(length, float), n); rest = length / (nodes - 1); way = way / np.linalg.norm(way, axis=1, keepdims=True); rng = np.random.default_rng(seed)
     x = start[:, None] + way[:, None] * (rest[:, None] * np.arange(nodes))[..., None] + rng.normal(size=(n, nodes, 3)) * .0006 * (np.arange(nodes) > 1)[None, :, None]
     # laid out in the air first, bending outwards and down, so nothing starts inside the body
     s = (rest[:, None] * np.arange(nodes)); c = scalp.CENTRE[g]; out = start - c; out[:, 1] = 0; out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-6; f = smooth(.0, .09, s)[..., None]; x = x * (1 - f) + (start[:, None] + way[:, None] * .03 + out[:, None] * np.minimum(s, .085)[..., None] * 1.0 - np.array([0, 1.0, 0]) * np.maximum(0, s - .06)[..., None]) * f
+    if ahead is not None:
+        J = body.pose(g).J; sh = J[BI['shoulder.L']]
+        for i in np.where(ahead)[0]:
+            sx = 1.0 if start[i, 0] >= 0 else -1.0; far = .072 + .030 * rng.random(); q = np.array([start[i], start[i] + way[i] * .02, [sx * .080, start[i, 1] - .035, c[2] - .035], [sx * far * 1.02, sh[1] + .085, sh[2] + .02], [sx * far, sh[1] + .05, sh[2] + .11], [sx * far, sh[1] - .10, sh[2] + .19], [sx * far, sh[1] - 1.0, sh[2] + .19]]); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]; x[i] = np.stack([np.interp(rest[i] * np.arange(nodes), L, q[:, k]) for k in range(3)], 1)
     sdf, _ = body.collider(g); comb = np.zeros((n, 3)) if comb is None else np.asarray(comb, float); hp = body.pose(g).J[BI['neck'], 1] + .05
-    return _hang(x, np.zeros_like(x), rest, 2, sdf.d.astype(np.float64), sdf.o.astype(float), sdf.h, gap, hp, r, steps, 1 / 90, comb, stiff)
+    return _hang(x, np.zeros_like(x), rest, 2, sdf.d.astype(np.float64), sdf.o.astype(float), sdf.h, gap, hp, r, steps, 1 / 90, comb, stiff, np.array([wall[0], c[1] + wall[1], c[1] + wall[2], c[2] + wall[3]]))
 
 
 # ------------------------------------------------------------------ building
@@ -163,13 +171,13 @@ def cards(H, P, width, tile, swing=None, bow=.22, round_=.55, taper=.75, lift=0.
 @lru_cache(None)
 def _cap(g, res):
     """A regular grid of triangles over the hairy part of the head: chart positions, points, normals, triangles, metres inside the hairline."""
-    k = np.linspace(-.98, .98, res); c = np.stack(np.meshgrid(k, k), -1); p, n = on(g, c); ok = np.isfinite(p[..., 0]); d = np.where(ok, scalp.inside(g, np.nan_to_num(p)), -1); q = np.arange(res * res).reshape(res, res); quad = np.stack([q[:-1, :-1], q[:-1, 1:], q[1:, 1:], q[1:, :-1]], -1).reshape(-1, 4); keep = (ok.ravel()[quad].all(1)) & (d.ravel()[quad] > -.006).all(1); t = mh.tris(quad[keep]); u = np.unique(t); r = np.zeros(res * res, int); r[u] = np.arange(len(u)); p, n = p.reshape(-1, 3)[u], n.reshape(-1, 3)[u]; t = r[t]; f = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]); t = np.where(((f * n[t].mean(1)).sum(1) < 0)[:, None], t[:, ::-1], t); return c.reshape(-1, 2)[u], p, n, t, d.ravel()[u]
+    k = np.linspace(-.98, .98, res); c = np.stack(np.meshgrid(k, k), -1); p, n = on(g, c); ok = np.isfinite(p[..., 0]); d = np.where(ok, scalp.inside(g, np.nan_to_num(p)), -1); q = np.arange(res * res).reshape(res, res); quad = np.stack([q[:-1, :-1], q[:-1, 1:], q[1:, 1:], q[1:, :-1]], -1).reshape(-1, 4); keep = (ok.ravel()[quad].all(1)) & (d.ravel()[quad] > -.006).any(1); t = mh.tris(quad[keep]); u = np.unique(t); r = np.zeros(res * res, int); r[u] = np.arange(len(u)); p, n = p.reshape(-1, 3)[u], n.reshape(-1, 3)[u]; t = r[t]; f = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]); t = np.where(((f * n[t].mean(1)).sum(1) < 0)[:, None], t[:, ::-1], t); return c.reshape(-1, 2)[u], p, n, t, d.ravel()[u]
 
 
 def shells(H, thick, layers=5, res=26, tile='coil', scale=.075, shape=None, base=.0008, edge=.012):
     """Stacked see-through skins over the scalp: afros and short cuts with a fuzzy outline. `thick(c, p, d)`: hair length at chart position c, point p, d metres inside the hairline."""
-    g = H.g; c, p, n, t, d = _cap(g, res); L = thick(c, p, np.maximum(d, 0)) * smooth(-.002, edge, d); uv = p @ np.array([[1, 0, .35], [0, 1, 0.0]]).T / scale; a = np.arctan2(p[:, 0], p[:, 2] - scalp.CENTRE[g][2]); uv = np.stack([a * .085 / scale * 1.0, (p[:, 1]) / scale], 1) if False else c * scalp.WIDE * .095 / scale
-    for i in range(layers): f = (i + .25) / layers; x = p + n * (base + L * f)[:, None]; x = shape(x, f, c) if shape else x; keep = (L[t] > .0008).any(1); H.add(x, mh.normals(x, t), uv, f * .80, tile, t[keep], 0.0)
+    g = H.g; c, p, n, t, d = _cap(g, res); L = thick(c, p, np.maximum(d, 0)) * smooth(-.002, edge, d); uv = c * scalp.WIDE * .095 / scale
+    for i in range(layers): f = (i + .25) / layers; x = p + n * (base + L * f)[:, None]; x = shape(x, f, c) if shape else x; keep = (L[t] > .0003).any(1); H.add(x, mh.normals(x, t), uv, np.maximum(np.maximum(f * .80, 1.05 - 1.05 * smooth(-.001, edge * .75, d)), 1.05 - 1.05 * smooth(.0003, .0022, L)), tile, t[keep], 0.0)
     return H
 
 
