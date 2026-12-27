@@ -100,9 +100,11 @@ export function story(lead: Lead): Mission[] {
       { do: 'use', at: 'room', text: L('Build the charger in your room at <b>{place}</b>.', 'Write the price list in your room at <b>{place}</b>.'), prompt: L('Solder the charger', 'Cost it out'), hours: 2, lines: L<[string, string][]>([
         ['Dare', 'Power bank, two cables, one small switch... and we have light!'],
         ['Chef', 'Get your wires out of my pepper.'],
+        ['Favour', '(text) You said two hours. It has been two hours and ten minutes.'],
       ], [
         ['Favour', 'Eight thousand is an insult. Twenty. And nobody pays "later".'],
-        ['Neighbour', '(through the wall) Put me down for one! I will pay later!'],
+        ['Neighbour', '(through the wall) Put me down for one! I will pay later! Come and eat with us!'],
+        ['Favour', 'I have eaten. At one o\'clock. It is on the list.'],
       ]) },
       { do: 'talk', who: 'Chidi', at: ENG, text: L('Test the charger where the engineers sit, at the <b>{place}</b>.', 'Show the bag where the engineers sit, at the <b>{place}</b>.'), lines: [
         ['Chidi', 'Who soldered this? It is going to burn somebody.'],
@@ -239,8 +241,8 @@ export function story(lead: Lead): Mission[] {
     steps: [
       { do: 'date', on: '2028-05-12', hour: 9 }, // Students' Union Week
       { do: 'call', who: L('Favour', 'Bright'), initials: L('FA', 'BR'), after: 10, lines: m
-        ? [['Favour', 'The contest is today. The 700-seat auditorium. Wear something with buttons.']]
-        : [['Bright', 'I have packed the bag. Jide helped me carry it to the hall.']] },
+        ? [['Favour', 'The contest is today. The 700-seat auditorium. Wear something with buttons.'], ['Dare', 'Bright says Jide helped him to carry the bag. Is that...'], ['Favour', 'Tell me later. We are four minutes behind.']]
+        : [['Bright', 'I have packed the bag. Jide helped me carry it to the hall. Favour, is that...'], ['Favour', 'Tell me later, Bright. We are four minutes behind.']] },
       { do: 'title' },
       { do: 'go', at: HALL, text: 'Get to the <b>{place}</b>.' },
       { do: 'say', with: L<[string, string][]>([['Favour', HALL + '#2'], ['Bright', HALL + '#1']], [['Bright', HALL + '#1']]), lines: [
@@ -303,6 +305,45 @@ export function story(lead: Lead): Mission[] {
     ],
   };
 
+  // Favour loosens: here she sits down for the first time, and her first contraction slips out (docs/story/11-full-plot.md, "How Favour changes")
+  const floor: Mission = {
+    id: 'sit-down', title: 'SIT DOWN', brief: L('Friday. Even Favour is coming.', 'Friday. Nobody is selling anything.'), pay: 0, outcome: L('You heard Favour laugh', 'You sat down. Nothing fell apart.'),
+    steps: [
+      { do: 'date', on: '2029-04-13', hour: 17 }, // a Friday
+      { do: 'say', after: 4, lines: L<[string, string][]>([
+        ['Halima', '(text) Your room at six. I have told Favour it is a meeting.'],
+        ['Dare', 'It is not a meeting.'],
+        ['Halima', '(text) She must not know that.'],
+      ], [
+        ['Halima', '(text) Dare\'s room, six o\'clock. It is a meeting.'],
+        ['Favour', 'What is on the agenda?'],
+        ['Halima', '(text) Rice.'],
+      ]) },
+      { do: 'title' },
+      { do: 'use', at: 'room', text: L('Get back to your room at <b>{place}</b> before the food is finished.', 'Go to Dare\'s room at <b>{place}</b>. Twenty minutes, no more.'), prompt: 'Go in', lines: [
+        [null, 'Bright, Halima and Chef are on the floor round one tray. The fan is on. Somebody has made a space.'],
+        ['Chef', 'Shoes off. Sit down before it gets cold.'],
+        ['Favour', 'I can eat standing. I have orders to count.'],
+        ['Bright', 'We know. We have watched you eat standing since 100 level.'],
+      ] },
+      { do: 'choose', title: 'One Space on the Floor', sub: L('She is still holding her bag', 'Twenty minutes'), options: m ? [
+        { label: 'Move up, and say nothing', desc: 'She hates being told.', set: 'favour-sat', lines: [[null, 'You move up. Nobody looks at her. After a long minute she sits down, very straight, like somebody in an interview.'], ['Halima', 'She is SITTING. Nobody move.']] },
+        { label: '"Relax, the orders are not going anywhere."', desc: 'Somebody has to say it.', lines: [['Favour', 'That is exactly the problem with orders.'], [null, 'She eats by the door. But she eats, and she stays longer than twenty minutes.']] },
+      ] : [
+        { label: 'Sit on the floor with them', desc: 'The skirt will survive.', set: 'favour-sat', lines: [[null, 'You sit. The rice is in the middle, and nobody counts who takes what.'], ['Halima', 'She is SITTING. Nobody move.']] },
+        { label: 'Eat by the door', desc: 'It is closer to the orders.', lines: [[null, 'You eat by the door. After an hour you notice that you have put your bag down.'], ['Bright', 'The space is still here. Whenever you want it.']] },
+      ] },
+      { do: 'say', lines: [
+        [null, 'Chef tells the one about the lecturer and the goat. Favour laughs before she can stop it. It is much louder than anybody expected.'],
+        ['Favour', 'Bright tried to tell me about Jide and the bag, before the contest. I said, "later".'],
+        [L('Dare', 'Bright'), L('You were busy.', 'You were busy.')],
+        ['Favour', 'I was not busy. I was not listening. They are different things.'],
+        [null, 'It is half past nine. The orders are still there. They have not run away.'],
+        ['Favour', 'Good night. That was... it\'s good, that. Sitting down.'],
+      ] },
+    ],
+  };
+
   const oneName: Mission = {
     id: 'one-name', title: 'ONE NAME', brief: 'This time you win.', pay: 8000, outcome: 'Winner: one founder',
     steps: [
@@ -331,6 +372,50 @@ export function story(lead: Lead): Mission[] {
     ],
   };
 
+  // ...and here she lets go of too much at once, and finds out who has been carrying it
+  const slide: Mission = {
+    id: 'let-it-slide', title: 'LET IT SLIDE', brief: L('Favour has taken a day off. Then another. Then another.', 'You have taken a day off. Then another. Then another.'), pay: 0, outcome: 'The list is for the work',
+    steps: [
+      { do: 'date', on: '2029-06-11', hour: 9 },
+      { do: 'say', after: 5, lines: L<[string | null, string][]>([
+        [null, 'Since the contest Favour sleeps until nine. She laughs at everything. She has not asked you for a number in three weeks.'],
+        ['Halima', '(text) Beach again on Saturday! Favour is coming. Can you believe it?'],
+        ['Femi', '(text) Where is Favour? Nine bags. Paid for in May. Where are they?'],
+      ], [
+        [null, 'Since the contest you sleep until nine. You let people pay later. You have stopped writing things down. It feels wonderful.'],
+        ['Halima', '(text) Beach again on Saturday? You\'re fun now!'],
+        ['Favour', 'Why not? The orders will keep. It\'ll be fine.'],
+      ]) },
+      { do: 'title' },
+      { do: 'talk', who: 'Femi', at: CAF, text: 'Femi is waiting at the <b>{place}</b>, and he is not smiling.', lines: L<[string, string][]>([
+        ['Femi', 'Nine bags. Paid for in May. My whole debate team is asking me where they are.'],
+        ['Dare', 'Favour has it all written down. She writes down what time she eats.'],
+        ['Femi', 'I asked her. She said, "It\'ll be fine." Favour said that. I was frightened.'],
+      ], [
+        ['Femi', 'Nine bags. Paid for in May. My whole debate team is asking me where they are.'],
+        ['Favour', 'Nine? I... did not write it down.'],
+        ['Femi', 'You did not write it down. YOU.'],
+      ]) },
+      { do: 'use', at: 'room', text: 'Open the order book in your room at <b>{place}</b>.', prompt: 'Open the order book', hours: 2, lines: [
+        [null, 'Three weeks of blank pages. Money has come in, and nobody can say whose. And the bags that did go out?'],
+        [null, 'Bright sewed them. At night, alone, from what people told him in the corridor. He has said nothing to anybody.'],
+        ...L<[string, string][]>([['Dare', 'She let go of the whole rope at once.']], [['Favour', 'I wanted to put it down for a while. I didn\'t look where it fell.']]),
+      ] },
+      { do: 'choose', title: 'The Order Book', sub: L('Favour is sitting on the floor with it', 'Three blank weeks'), options: m ? [
+        { label: 'Sit down and go through it with her', desc: 'Every name, until it is right.', set: 'came-clean', lines: [['Favour', 'You don\'t have to do this.'], ['Dare', 'You numbered two hundred people for me once.']] },
+        { label: '"So the old Favour is back tomorrow?"', desc: 'You miss the list.', lines: [['Favour', 'No. She was tired, and she did not listen. I don\'t want her back.'], ['Favour', 'I just want her handwriting.']] },
+      ] : [
+        { label: 'Tell everybody, and pay it back from your share', desc: 'Nobody else did this.', set: 'came-clean', lines: [['Favour', 'I let it slide. Nobody else did. Some of you will wait, and I\'ll tell you how long.'], ['Femi', 'Put me last. I can wait. I cannot believe I am saying that.']] },
+        { label: 'New rules for everybody, twice as strict', desc: 'Never again.', lines: [['Bright', 'You have made a timetable for breathing.'], ['Favour', '...Cross that one out.']] },
+      ] },
+      { do: 'say', lines: [
+        ['Halima', 'So which one are you now? The one with the list, or the one at the beach?'],
+        ['Favour', 'Both. The list is for the work. The beach is for me. I mixed them up.'],
+        ['Favour', 'I\'m still finding out how much of each.'],
+      ] },
+    ],
+  };
+
   const corners: Mission = {
     id: 'three-corners', title: 'THREE CORNERS', brief: 'The results are out. Bright\'s are bad.', pay: 0, outcome: 'Jide says it is a shame. Chef makes jollof.',
     steps: [
@@ -339,7 +424,7 @@ export function story(lead: Lead): Mission[] {
       { do: 'title' },
       { do: 'talk', who: 'Bright', at: CAF + '#1', text: 'Find Bright at the <b>{place}</b>.', lines: [
         ['Bright', 'Two semesters below one point. I have failed out.'],
-        ['Bright', 'Every night I was sewing your orders. Nobody noticed that I never opened a book.'],
+        ['Bright', L('Every night I was sewing your orders. Nobody noticed that I never opened a book.', 'When you were strict I sewed until twelve. When you were not, I sewed until three. Nobody noticed that I never opened a book.')],
         ['Bright', 'Dr. Cole says he can correct it, if I sew for him.'],
       ] },
       { do: 'choose', title: 'Bright', sub: 'He is packing his needles', options: [
@@ -364,6 +449,7 @@ export function story(lead: Lead): Mission[] {
         ['Dare', 'Ten minutes. Nobody else hears about this.'],
         ['Chef', '(stirring) Are you finished?'],
       ] },
+      { do: 'say', lines: [['Dare', 'No timetable?'], ['Favour', 'One line. "Get out alive." See? I\'m learning.']] },
       { do: 'say', if: 'said-report', lines: [['Dare', 'You told me to report him in 100 level. I should have listened.']] },
       { do: 'until', hour: 21, text: 'Wait for Friday night.' },
       { do: 'go', at: ADMIN, text: 'Go to Cole\'s office, at the <b>{place}</b>.' },
@@ -395,7 +481,7 @@ export function story(lead: Lead): Mission[] {
       { do: 'talk', who: 'Bright', at: CAF + '#1', text: 'Go and find Bright at the <b>{place}</b>.', lines: [
         ['Bright', 'I went over to his side to see what he had. Every bag I sewed for him has the stitch.'],
         ['Bright', 'Even the one he calls the "first prototype". My hand is inside it.'],
-        [YOU, L('Bright... I don\'t deserve you.', 'I owe you an apology. I am bad at them.')],
+        [YOU, L('Bright... I don\'t deserve you.', 'I was frightened, and I went straight back to being sure. I\'m sorry. I\'m bad at this, but I\'m not in a hurry.')],
       ] },
       { do: 'title' },
       { do: 'use', at: ADMIN, with: [['Dr. Cole', ADMIN + '#1']], text: 'Cole is showing the prototype at the <b>{place}</b>. Photograph the lining.', prompt: 'Photograph the stitch', lines: [[null, 'One small crooked stitch. The same as the bag in Favour\'s room.']] },
@@ -424,7 +510,7 @@ export function story(lead: Lead): Mission[] {
       { do: 'set', scene: 'convocation' },
       { do: 'say', cue: 'wide', lines: [
         [null, 'Convocation. Every seat is taken, and somebody\'s mother is already crying.', 6500, 'wide'],
-        [YOU, L('Four years. And the first thing this school gave me was a queue.', 'Four years. The first thing this school gave me was a queue.'), 5000, 'aisle'],
+        [YOU, L('Four years. And the first thing this school gave me was a queue.', 'Four years. It began with a queue, and I\'d numbered it by nine o\'clock.'), 5000, 'aisle'],
         ['Dr. Cole', 'Look at you. Didn\'t I say I would help you? Sit. Enjoy your day.', 5600, 'cole'],
         [null, 'On the stage Mr. Lucas opens a file. He is not looking at Dr. Cole. He is looking at you.', 5800, 'panel'],
       ] },
@@ -465,7 +551,7 @@ export function story(lead: Lead): Mission[] {
     ],
   };
 
-  return [clearance, lodge, bag, note, favours, library, stage, owe, forms, oneName, corners, drawer, stitch, last];
+  return [clearance, lodge, bag, note, favours, library, stage, owe, forms, floor, oneName, slide, corners, drawer, stitch, last];
 }
 
 /** The level a lead is in, from the missions behind them. */

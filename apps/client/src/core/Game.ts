@@ -241,7 +241,7 @@ export class Game {
   // hostel
   private room: HostelRoom | null = null;
   /** daps, hugs, waves and a respectful good morning */
-  readonly greetings = new Greetings({ player: () => this.player, npcs: () => this.npcs, gender: () => this.gender, hour: () => this.env.time, sound: (k, at) => this.havoc?.noises.play(k, at, k === 'slap' ? 0.9 : 0.6), say: (w, t, ms) => this.hud.subtitle(w, t, ms), later: (t, fn) => this.later(t, fn) });
+  readonly greetings = new Greetings({ player: () => this.player, npcs: () => this.npcs, gender: () => this.gender, hour: () => this.env.time, sound: (k, at) => this.havoc?.noises.play(k, at, k === 'slap' ? 0.9 : 0.6), say: (w, t, ms) => this.hud.subtitle(w, t, ms), later: (t, fn) => this.later(t, fn), looser: () => !!this.story?.done.includes('sit-down') });
   inRoom = false;
   private roomDoor = new THREE.Vector3();
   private roomDoorYaw = 0;
