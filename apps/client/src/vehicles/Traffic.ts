@@ -42,7 +42,7 @@ export class AIDriver {
   mode: DriverMode = 'cruise';
   private stuckT = 0; private reverseT = 0; private blockedT = 0; private waitT = 0; private steered = 0;
   /** going round something that is not going to move: seconds left, and on which side (left positive) */
-  private around = 0; private side = 1; private patience = 6 + Math.random() * 5;
+  private around = 0; private side = 1; private patience = 6 + Math.random() * 5; private passing: RAPIER.Collider | null = null;
   honk = false;
   /** seconds for which something frightening makes them drive much faster than they should */
   fright = 0;
@@ -124,7 +124,16 @@ export class AIDriver {
       const look = 5 + Math.abs(speed) * 0.55;
       if (len - along < 2.5) this.advance();
       const remaining = len - along;
-      this.around = Math.max(0, this.around - dt); const aside = this.around > 0 ? this.side * (v.spec.half[0] * 2 + 1.1) : 0;
+      this.around = Math.max(0, this.around - dt);
+      let aside = this.around > 0 ? this.side * (v.spec.half[0] * 2 + 1.1) : 0;
+      if (this.passing?.isValid()) { // wide enough for the way it stands, and not back into the lane until the whole of it is behind
+        const o = this.passing.translation(), ux = dx / len, uz = dz / len, gap = (o.x - pos.x) * ux + (o.z - pos.z) * uz, own = v.spec.half[0], lane = e.oneway ? 0 : e.width * 0.25;
+        if (gap > -v.spec.half[2] - 4 && gap < 14) {
+          const h = this.passing.halfExtents() ?? { x: 1, z: 2.3 }, r = new THREE.Quaternion().copy(this.passing.rotation() as THREE.Quaternion), over = (x: number, z: number) => { const a = new THREE.Vector3(x, 0, z).applyQuaternion(r); return Math.abs(a.x * uz - a.z * ux); };
+          const wide = over(1, 0) * h.x + over(0, 1) * h.z + own + 0.75, off = (o.x - fromN.x) * uz - (o.z - fromN.z) * ux + lane;
+          this.around = Math.max(this.around, 0.6); if (gap > -1) desired = Math.min(desired, 2.8); aside = clamp(off + this.side * wide, lane - e.width / 2 + own - 1, lane + e.width / 2 - own + 1);
+        } else this.passing = null;
+      }
       if (remaining > look) target = this.lanePoint(this.edge, this.toNode, along + look, aside);
       else target = this.lanePoint(this.nextE, this.roads.other(this.nextE, this.toNode), look - remaining, aside);
       // slow down for the corner ahead
@@ -157,8 +166,8 @@ export class AIDriver {
       // nobody waits for a wall; for another vehicle they do, until they have had enough of it
       if (still && this.reverseT <= 0 && this.blockedT > (vehicle ? this.patience : 1.2)) {
         this.blockedT = 0; this.patience = 6 + Math.random() * 5; const back = this.physics.raycast(pos.clone().addScaledVector(fwd, -v.spec.half[2] - 0.2), fwd.clone().negate(), 3.2, groups(L.VEHICLE | L.SENSE, L.VEHICLE | L.CHARACTER | L.WORLD), v.body);
-        if (hit.toi < 3.4 && !back) this.reverseT = vehicle ? 1.3 : 1.5 + Math.random() * 0.8;
-        if (vehicle) { this.around = 7; this.side = this.free(v, 1) || !this.free(v, -1) ? 1 : -1; }
+        if (hit.toi < 3.4 && !back) this.reverseT = vehicle ? 2.4 : 1.5 + Math.random() * 0.8;
+        if (vehicle) { this.around = 7; this.passing = hit.collider; this.side = this.free(v, 1) || !this.free(v, -1) ? 1 : -1; }
       }
     } else this.blockedT = 0;
     // people: nobody drives into them, not even security on a chase (you, the one they are after, are another matter)
