@@ -426,3 +426,30 @@ body.in-hall #hud .status, body.in-hall #hud .radar, body.in-hall #ride, body.in
 #slip { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(5,8,7,.6); } #slip.on { display: flex; }
 .slip { width: min(600px, 92vw); padding: 22px 28px; background: #fbf8ee; color: #23201a; border-top: 6px solid #1d5b3a; box-shadow: 0 24px 70px rgba(0,0,0,.6); font: 400 15px/1.45 var(--ui); transform: rotate(-.6deg); }
 .slip header { margin-bottom: 14px; } .slip header b { display: block; font: 800 34px/1 var(--display); color: #1d5b3a; } .slip .gpa td { font: 700 18px var(--display); background: rgba(242,194,0,.28); }
+
+/* ---- the wardrobe */
+#dress { position: absolute; left: 32px; top: 28px; width: 372px; display: none; font: 500 15px var(--ui); color: var(--text); background: var(--glass-strong); border-radius: 10px; overflow: hidden; }
+#dress.on { display: block; }
+#dress .dtabs { display: flex; align-items: baseline; justify-content: space-between; padding: 16px var(--s3) 8px; }
+#dress .dtabs b { font: 800 26px/1 var(--display); letter-spacing: 1.5px; text-transform: uppercase; }
+#dress .dtabs span { color: var(--muted); font: 500 12px var(--ui); }
+#dress .dpips { display: flex; gap: 4px; padding: 0 var(--s3) 12px; }
+#dress .dpips i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .16); }
+#dress .dpips i.on { background: var(--gold); }
+#dress .dtop { display: flex; justify-content: space-between; align-items: center; padding: 8px var(--s3); border-top: 1px solid var(--hair); font: 600 14px var(--ui); }
+#dress .dtop em { display: inline-flex; gap: 3px; margin-left: 8px; vertical-align: 1px; }
+#dress .dtop em i { width: 14px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .18); }
+#dress .dtop em i.full { background: var(--gold); }
+#dress .dtop em i.half { background: linear-gradient(90deg, var(--gold) 50%, rgba(255, 255, 255, .18) 50%); }
+#dress .drow { display: flex; align-items: center; gap: 10px; padding: 9px var(--s3); border-top: 1px solid var(--hair); }
+#dress .drow.on { background: var(--gold); color: #111; font-weight: 600; }
+#dress .dchips { display: flex; width: 34px; }
+#dress .dchips i { width: 15px; height: 15px; margin-right: -5px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .75); }
+#dress .drow.on .dchips i { border-color: rgba(0, 0, 0, .55); }
+#dress .dname { flex: 1; }
+#dress .dright { color: var(--muted); font-size: 13px; }
+#dress .drow.on .dright { color: #111; }
+#dress .dcount { padding: 6px var(--s3) 0; text-align: right; color: var(--muted); font-size: 12px; border-top: 1px solid var(--hair); }
+#dress .ddesc { min-height: 44px; padding: 2px var(--s3) 10px; font: 400 14px/1.5 var(--ui); }
+#dress .dkeys { padding: 10px var(--s3); color: var(--muted); font: 500 12px/2 var(--ui); border-top: 1px solid var(--hair); }
+.dressing .radar, .dressing #prompt, .dressing #objective, .dressing #crosshair, .dressing #reticle { visibility: hidden; }

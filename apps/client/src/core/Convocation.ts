@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { Humanoid } from '../actors/Humanoid';
-import { skinTone } from '../actors/NPC';
+import { leadSpec, type Worn } from '../gameplay/Closet';
+import { LOOKS } from '../people/Cast';
+import { cast } from '../people/Looks';
+import type { Spec } from '../people/Spec';
 import { dressForConvocation, GRADUAND, OFFICIAL, type GownLook } from '../actors/Gown';
 import { loadLaptop, openLaptop } from '../actors/Laptops';
 import { MOVE_SETS } from '../anim/MoveSets';
@@ -8,7 +11,7 @@ import { solveLimb } from '../anim/Restyle';
 import type { ClipName } from '../anim/AnimLibrary';
 import type { Physics } from '../physics/Physics';
 import type { FollowCamera } from '../render/FollowCamera';
-import { clapHands, nod, type Mood } from '../world/Audience';
+import { clapHands, forGown, nod, type Mood } from '../world/Audience';
 import { ConvocationHall, HALL, rowZ, seatX, type Screen } from '../world/ConvocationHall';
 import { clamp, wrapAngle } from './math';
 
@@ -71,15 +74,14 @@ export const CUES: Record<string, Cue> = {
   'chef-alone': { from: [2.4, 2.4, 4.4], to: [2.8, 2.9, 7.4], look: [-0.7, 1.6, -9.2], fov: 38, secs: 8, screen: 'off', empty: true, dim: 0.36, props: ['pot'], cast: { Chef: sit(-1.1, UP - 0.44, -9.05, 0, { look: [-0.45, 1.1, -9.1] }), you: { at: [0.35, 0, 0.6], to: [0.35, 0, 6.8], pace: 1.0, face: 0 } } },
 };
 
-const NPC = '/assets/characters/npc/';
-/** Everybody with a part in it: body, height, shirt and gown. */
-const PARTS: Record<string, { model: string; height: number; shirt?: number; gown?: GownLook; bare?: boolean }> = {
-  'Dr. Cole': { model: 'man_Suit', height: 1.81, gown: OFFICIAL }, Chair: { model: 'man_Suit', height: 1.76, gown: OFFICIAL }, Registrar: { model: 'woman_Suit', height: 1.68, gown: OFFICIAL },
-  'Mr. Lucas': { model: 'man_Farmer', height: 1.73, shirt: 0x8d8a7d }, Bright: { model: 'man_Casual2', height: 1.74, gown: GRADUAND }, Muna: { model: 'woman_Formal', height: 1.64, gown: GRADUAND }, Jide: { model: 'man_Casual', height: 1.79, gown: GRADUAND, bare: true },
-  Femi: { model: 'man_Suit', height: 1.75 }, Chef: { model: 'man_Worker', height: 1.72, shirt: 0x8a5a2b }, Fresher: { model: 'woman_Adventurer', height: 1.6, shirt: 0xd9a420 }, Guard1: { model: 'man_Swat', height: 1.82, shirt: 0x24324a }, Guard2: { model: 'man_Swat', height: 1.8, shirt: 0x24324a },
-  Girl1: { model: 'woman_Casual', height: 1.65, gown: GRADUAND }, Girl2: { model: 'woman_Punk', height: 1.68, gown: GRADUAND }, Girl3: { model: 'woman_Adventurer', height: 1.63, gown: GRADUAND }, Girl4: { model: 'woman_Casual', height: 1.67, gown: GRADUAND },
+/** Everybody with a part in it: who they are, and their gown. Those without a gown come as they are. */
+const girl = (seed: number) => cast('student', 'female', seed, { day: 2, strict: true });
+const PARTS: Record<string, { look: Spec; gown?: GownLook; bare?: boolean }> = {
+  'Dr. Cole': { look: LOOKS['Dr. Cole'], gown: OFFICIAL }, Chair: { look: { ...LOOKS['Engr. Bakare'], face: [14, 16, 0.4], old: true, hair: { id: 'receding', color: 0x77736d } }, gown: OFFICIAL }, Registrar: { look: { ...LOOKS.Invigilator, face: [14, 12, 0.3], hair: { id: 'low_bun', color: 0x3a3632 } }, gown: OFFICIAL },
+  'Mr. Lucas': { look: LOOKS['Mr. Lucas'] }, Bright: { look: LOOKS.Bright, gown: GRADUAND }, Muna: { look: LOOKS.Muna, gown: GRADUAND }, Jide: { look: LOOKS.Jide, gown: GRADUAND, bare: true },
+  Femi: { look: LOOKS.Femi }, Chef: { look: LOOKS.Chef }, Fresher: { look: LOOKS.Fresher }, Guard1: { look: LOOKS.Guard1 }, Guard2: { look: LOOKS.Guard2 },
+  Girl1: { look: girl(11), gown: GRADUAND }, Girl2: { look: girl(23), gown: GRADUAND }, Girl3: { look: girl(35), gown: GRADUAND }, Girl4: { look: girl(47), gown: GRADUAND },
 };
-const LEADS = { Dare: ['male', 1.78], Favour: ['female', 1.68] } as const;
 const v3 = (p: P3) => new THREE.Vector3(...p);
 
 /** Plays the convocation inside its hall, one named shot at a time. The story says which. */
@@ -94,17 +96,18 @@ export class Convocation {
   /** how loud the applause should be, 0..1 */
   claps = 0;
 
-  constructor(readonly hall: ConvocationHall, private physics: Physics, private cam: FollowCamera, private lead: 'male' | 'female') {}
+  constructor(readonly hall: ConvocationHall, private physics: Physics, private cam: FollowCamera, private lead: 'male' | 'female', private worn: Worn = {}) {}
 
   async build(scene: THREE.Scene, full: number) {
     await this.hall.build(scene, full);
-    const add = async (name: string, url: string, height: number, shirt?: number, gown?: GownLook, moves?: 'male' | 'female') => {
-      const h = new Humanoid(this.physics); if (!(await h.init(url, height, shirt === undefined ? undefined : new THREE.Color(shirt), moves ? undefined : skinTone(), !moves, moves ? MOVE_SETS[moves] : undefined))) return;
-      h.root.visible = false; this.people.set(name, h); return gown ? () => dressForConvocation(h, gown, true) : undefined;
+    const add = async (name: string, look: Spec, gown?: GownLook, moves?: 'male' | 'female') => {
+      const h = new Humanoid(this.physics); if (!(await h.dress(gown ? forGown(look) : look, moves ? MOVE_SETS[moves] : undefined))) return;
+      h.root.visible = false; this.people.set(name, h); if (gown) { const p = h.person!; p.build(0); p.show(0); p.pinned = true; dressForConvocation(h, gown, true); }
     };
-    const dress = await Promise.all([...Object.entries(LEADS).map(([n, [g, h]]) => add(n, `/assets/characters/protagonist/${g}.glb`, h, undefined, GRADUAND, g)),
-      ...Object.entries(PARTS).map(([n, p]) => add(n, `${NPC}${p.model}.glb`, p.height, p.shirt, p.gown && (p.bare ? { ...p.gown, cap: false } : p.gown)))]);
-    for (const d of dress) d?.(); for (const h of this.people.values()) this.hall.group.add(h.root);
+    this.hall.audience.eye = this.cam.camera; const mine = this.lead === 'male' ? 'Dare' : 'Favour';
+    for (const [n, g] of [['Dare', 'male'], ['Favour', 'female']] as const) await add(n, leadSpec(g, n === mine ? this.worn : undefined), GRADUAND, g);
+    for (const [n, p] of Object.entries(PARTS)) await add(n, p.look, p.gown && (p.bare ? { ...p.gown, cap: false } : p.gown));
+    for (const h of this.people.values()) this.hall.group.add(h.root);
     // the few things people handle
     const steel = new THREE.MeshStandardMaterial({ color: 0xb8bcc0, roughness: 0.35, metalness: 0.85 }), black = new THREE.MeshStandardMaterial({ color: 0x1a1a1b, roughness: 0.6 });
     const pot = new THREE.Group(), mesh = (g: THREE.BufferGeometry, m: THREE.Material, p: P3, r: P3 = [0, 0, 0]) => { const o = new THREE.Mesh(g, m); o.position.set(...p); o.rotation.set(...r); o.castShadow = o.receiveShadow = true; pot.add(o); return o; };

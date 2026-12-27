@@ -12,7 +12,7 @@ const FACES = ['skin_male', 'skin_male_old', 'skin_female', 'skin_female_old', '
 const lin = new THREE.Color(), rgb = (hex: number) => { lin.setHex(hex); return [lin.r, lin.g, lin.b] as const; };
 
 /** What one person needs, loaded and in place. */
-export interface Dressed { spec: Spec; parts: Parts; pieces: Piece[]; palette: Float32Array; layers: string[] }
+export interface Dressed { spec: Spec; parts: Parts; pieces: Piece[]; palette: Float32Array; layers: string[]; hair: string }
 
 let cloth: Layers, face: Layers, print: Layers, tier = TIERS.medium, material: THREE.MeshStandardMaterial | null = null, begun: Promise<boolean> | null = null, renderer: THREE.WebGLRenderer | null = null;
 const printAt = new Map<string, number>();
@@ -63,8 +63,11 @@ export async function dress(spec: Spec): Promise<Dressed | null> {
   const boxes = await Promise.all([hairItem && !hairItem.empty ? loadItem(hairName) : null, ...names.map((n) => loadItem(n))]), pics = [...(hairItem ? [hairName] : []), ...names.filter((n) => !m.items[n].slots)];
   await Promise.all(pics.map(picture)); const layers = pics.filter((n) => cloth.has(n)); layers.forEach((n) => cloth.use(n)); if (names.some((n, i) => !boxes[i + 1] && /^(top|bottom|dress)$/.test(m.items[n].slot))) return null; // a garment that did not arrive: better nobody than somebody half dressed
   const worn = spec.wear.filter((w) => m.items[S + w.id]).map((wear, i) => ({ wear, item: m.items[S + wear.id], box: boxes[i + 1] })).filter((p): p is { wear: typeof p.wear; item: Item; box: Box } => !!p.box), pieces = records(worn);
-  return { spec, parts: { body, hair: boxes[0], pieces }, pieces, palette: palette(spec, pieces, hairItem ? hairName : ''), layers };
+  return { spec, parts: { body, hair: boxes[0], pieces }, pieces, palette: palette(spec, pieces, hairItem ? hairName : ''), layers, hair: hairItem ? hairName : '' };
 }
+
+/** Hands back what `dress` took, for somebody who will not be shown after all. */
+export function undress(d: Dressed) { for (const n of d.layers) cloth.release(n); }
 
 /** The numbers the shader reads (see Assemble: PERSON and RECORDS). */
 export function palette(spec: Spec, pieces: Piece[], hairName: string) {
@@ -102,6 +105,8 @@ export class PersonMesh extends THREE.SkinnedMesh {
   private levels: (THREE.BufferGeometry | null)[] = [null, null, null]; private seen = [0, 0, 0]; level = -1; wish = 2;
   /** keep the full version whatever the distance (cutscenes, the wardrobe) */
   hold = false;
+  /** the version there is stays, whatever the distance: something was cut to fit it (a gown) */
+  pinned = false;
   constructor(public dressed: Dressed, bones: THREE.Bone[], inverses: THREE.Matrix4[]) {
     super(empty, (material ??= personMaterial())); this.name = 'person'; this.castShadow = this.receiveShadow = true; this.bind(new PersonSkeleton(bones, inverses, dressed.palette), new THREE.Matrix4()); live.add(this); this.build(2); this.show(2);
   }
@@ -115,10 +120,12 @@ export class PersonMesh extends THREE.SkinnedMesh {
   /** 0 to 1: how far the mouth is open */
   talk(v: number) { (this.skeleton as PersonSkeleton).life(1, v); }
   /** Change clothes: new description, same skeleton. */
-  redress(d: Dressed) { this.release(); this.dressed = d; const old = this.skeleton, k = this.level < 0 ? 2 : this.level; this.skeleton = new PersonSkeleton(old.bones, old.boneInverses, d.palette); old.dispose(); this.levels = [null, null, null]; this.level = -1; this.build(k as 0 | 1 | 2); this.show(k); }
-  private release() { for (const n of this.dressed.layers) cloth.release(n); for (const g of this.levels) g?.dispose(); }
+  redress(d: Dressed) { this.pinned = false; this.release(); this.dressed = d; const old = this.skeleton, k = this.level < 0 ? 2 : this.level; this.skeleton = new PersonSkeleton(old.bones, old.boneInverses, d.palette); old.dispose(); this.levels = [null, null, null]; this.level = -1; this.build(k as 0 | 1 | 2); this.show(k); }
+  private release() { undress(this.dressed); for (const g of this.levels) g?.dispose(); }
+  /** lets go of one version, once something has been made from it */
+  forget(l: 0 | 1 | 2) { this.levels[l]?.dispose(); this.levels[l] = null; if (this.level === l) this.level = -1; }
   /** drop a version nobody has looked at for a while */
-  tidy(now: number) { this.seen[this.level] = now; for (let l = 0; l < 2; l++) if (this.levels[l] && l !== this.level && now - this.seen[l] > 20) { this.levels[l]!.dispose(); this.levels[l] = null; } }
+  tidy(now: number) { if (this.level >= 0) this.seen[this.level] = now; for (let l = 0; l < 2; l++) if (this.levels[l] && l !== this.level && now - this.seen[l] > 20) { this.levels[l]!.dispose(); this.levels[l] = null; } }
   gone() { if (!live.delete(this)) return; this.release(); this.skeleton.dispose(); this.removeFromParent(); }
 }
 
@@ -128,7 +135,7 @@ export function updatePeople(dt: number, camera: THREE.PerspectiveCamera, daylig
   clock += dt; people.pTime.value = clock; people.pDay.value = daylight; const lens = Math.tan((camera.fov * Math.PI) / 360) / 0.577, eye = camera.position, todo: [number, PersonMesh][] = [];
   for (const p of live) {
     let o: THREE.Object3D | null = p, shown = true, top: THREE.Object3D = p; while (o) { if (!o.visible) shown = false; top = o; o = o.parent; }
-    if (!(top as THREE.Scene).isScene || !shown) continue;
+    if (!(top as THREE.Scene).isScene || !shown || p.pinned) continue;
     const d = at.setFromMatrixPosition(p.skeleton.bones[0].matrixWorld).distanceTo(eye) * lens, k = p.level === 0 ? 1.15 : 1, j = p.level <= 1 ? 1.12 : 1; p.wish = p.hold || d < tier.near * k ? 0 : d < tier.middle * j ? 1 : 2;
     if (p.has(p.wish)) p.show(p.wish); else todo.push([d, p]); p.tidy(clock);
   }

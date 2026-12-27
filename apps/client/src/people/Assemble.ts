@@ -48,9 +48,9 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
   const NX = 40, NY = 40, front = new Float32Array(NX * NY).fill(-9), back = new Float32Array(NX * NY).fill(9), cell = (x: number, y: number) => { const i = Math.floor(x / 0.02) + NX / 2, j = Math.floor((y - 0.9) / 0.02); return i < 0 || j < 0 || i >= NX || j >= NY ? -1 : j * NX + i; };
   const reach = (at: number, n: number) => { const X = m.position; for (let i = at; i < at + n; i++) { const z = X[i * 3 + 2]; for (const dx of [-0.02, 0, 0.02]) for (const dy of [-0.02, 0, 0.02]) { const k = cell(X[i * 3] + dx, X[i * 3 + 1] + dy); if (k < 0) continue; if (z > front[k]) front[k] = z; if (z < back[k]) back[k] = z; } } };
   /** Chains, lanyards and towels lie on what is worn; a card moves as one piece. */
-  const over = (a: Record<string, any>, at: number, n: number) => {
+  const over = (a: Record<string, any>, at: number, n: number, gap = 0.008, top = 9) => {
     const X = m.position; let card = 0;
-    for (let i = 0; i < n; i++) { const x = (at + i) * 3, k = cell(X[x], X[x + 1]); if (k < 0) continue; const z = X[x + 2]; if (z > 0.03 && front[k] > -9) { const d = front[k] + (a.lanyard && a.slot[i] ? 0.016 : 0.008) - z; if (d > 0) { if (a.lanyard && a.slot[i]) card = Math.max(card, d); else X[x + 2] += d; } } else if (z < -0.03 && back[k] < 9) { const d = z - back[k] + 0.006; if (d > 0) X[x + 2] -= d; } }
+    for (let i = 0; i < n; i++) { const x = (at + i) * 3, k = X[x + 1] > top ? -1 : cell(X[x], X[x + 1]); if (k < 0) continue; const z = X[x + 2]; if (z > 0.03 && front[k] > -9) { const d = front[k] + (a.lanyard && a.slot[i] ? 0.016 : gap) - z; if (d > 0) { if (a.lanyard && a.slot[i]) card = Math.max(card, d); else X[x + 2] += d; } } else if (z < -0.03 && back[k] < 9) { const d = z - back[k] + gap * 0.75; if (d > 0) X[x + 2] -= d; } }
     if (card) for (let i = 0; i < n; i++) if (a.slot[i]) X[(at + i) * 3 + 2] += card;
   };
   /** Things on the head go along with its shape. */
@@ -60,8 +60,10 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
 
   // skin, but only where it can be seen
   points(B, nb, body.head.axes, v); m.uv.set(B.uv.subarray(0, nb * 2) as Int16Array, v * 2); m.cloth.set(B.scalp.subarray(0, nb * 2) as Int16Array, v * 2);
-  const src = B.src, chart = B.chart, skin = new Uint8Array(nb); for (let i = 0; i < nb; i++) { m.info[i * 4] = PERSON; m.info[i * 4 + 1] = chart[i] ? KIND.limb : KIND.face; }
+  const src = B.src, chart = B.chart, nrm = B.n, skin = new Uint8Array(nb); for (let i = 0; i < nb; i++) { m.info[i * 4] = PERSON; m.info[i * 4 + 1] = chart[i] ? KIND.limb : KIND.face; }
   for (const p of pieces) { const h = p.box.a.hides; if (!h) continue; for (let i = 0; i < nb; i++) if (h[src[i] >> 3] & (1 << (src[i] & 7))) skin[i] = 1; }
+  // the rim of skin that goes on under an edge dips away from the cloth
+  { const T = B[`t${lod}`], sink = new Uint8Array(nb); for (let i = 0; i < T.length; i += 3) { const k = skin[T[i]] + skin[T[i + 1]] + skin[T[i + 2]]; if (k && k < 3) for (let c = 0; c < 3; c++) { const j = T[i + c]; sink[j] = skin[j] ? 6 : 3; } } for (let i = 0; i < nb; i++) if (sink[i]) for (let c = 0; c < 3; c++) m.position[i * 3 + c] -= (nrm[i * 3 + c] / 127) * 0.001 * sink[i]; }
   for (let i = 0; i < nh; i++) { const k = headed[i]; if (k >= nb) continue; for (let c = 0; c < 3; c++) { m.position[k * 3 + c] += face[i * 3 + c]; m.blink[k * 4 + c] = B.moves[blinkAt + i * 3 + c]; m.talk[k * 4 + c] = B.moves[talkAt + i * 3 + c]; } }
   triangles(B[`t${lod}`], v, (a, b, c) => !(skin[a] && skin[b] && skin[c])); v += nb;
 
@@ -74,13 +76,14 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
     info(v, n, k === 'teeth' ? PERSON + 15 : PERSON, kind); triangles(B[`${k}_t`], v); v += n;
   }
 
+  let locks: [number, number] | null = null;
   if (hair) {
     const a = hair.a, n = hair.head.count[lod]; points(a, n, undefined, v); along(a, n, v); m.uv.set(a.uv.subarray(0, n * 2) as Int16Array, v * 2); info(v, n, PERSON, KIND.hair);
     for (let i = 0; i < n; i++) { m.info[(v + i) * 4 + 3] = a.tile[i]; m.aux[(v + i) * 4] = a.tip[i]; m.aux[(v + i) * 4 + 1] = a.shade[i]; m.aux[(v + i) * 4 + 2] = a.second[i]; }
-    triangles(a[`t${lod}`], v); v += n;
+    triangles(a[`t${lod}`], v); locks = [v, n]; v += n;
   }
 
-  const last = (p: Piece) => (p.item.slot === 'neck' ? 2 : p.item.slot === 'over' ? 1 : 0); for (const p of [...pieces].sort((x, y) => last(x) - last(y))) {
+  const last = (p: Piece) => (p.item.slot === 'neck' ? 3 : p.item.slot === 'over' ? 2 : OUTER.has(p.item.slot) ? 1 : 0); for (const p of [...pieces].sort((x, y) => last(x) - last(y))) {
     const { item, box } = p, a = box.a as Record<string, any>, n = box.head.count[lod] as number, at = v; points(a, n, box.head.axes, v); along(a, n, v);
     if (item.slots) { // shoes and accessories
       for (let i = 0; i < n; i++) { m.info[(v + i) * 4] = p.at + a.slot[i]; m.info[(v + i) * 4 + 1] = KIND.plain; m.aux[(v + i) * 4 + 1] = a.shade[i]; }
@@ -90,7 +93,7 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
     m.uv.set(a.uv.subarray(0, n * 2), v * 2); m.cloth.set(a.cloth.subarray(0, n * 2), v * 2); info(v, n, p.at, KIND.cloth);
     const inner = !OUTER.has(item.slot) && item.slot !== 'veil', under = item.slot === 'top' && (coat || wrap || rain);
     if (under) { const s = DELTA * (coat || rain ? 0.8 : 0.5); for (let i = 0; i < n * 3; i++) m.position[v * 3 + i] += a.tight[i] * s; }
-    if (item.slot === 'over' || item.slot === 'neck') over({}, v, n); // aprons and ties hang in front of the shirt
+    if (item.slot === 'over' || item.slot === 'neck') over({}, v, n); else if (OUTER.has(item.slot)) over({}, v, n, 0.004, (item.high ?? 9) - 0.1); // aprons and ties hang in front of the shirt, and no shirt comes through a jacket
     if (item.slot === 'bottom' && tops < 9) for (let i = 0; i < n; i++) { const s = Math.min(1, Math.max(0, (a.p[i * 3 + 1] * MM - tops + 0.11) / 0.08)) * DELTA; if (s) for (let c = 0; c < 3; c++) m.position[(v + i) * 3 + c] += a.tight[i * 3 + c] * s; }
     if (item.slot === 'top' || item.slot === 'jacket' || item.slot === 'dress') reach(v, n);
     const drop = new Uint8Array(n); let any = false;
@@ -102,5 +105,6 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
     }
     triangles(a[`t${lod}`], at, any ? (x, y, z) => !(drop[x] && drop[y] && drop[z]) : undefined); v += n;
   }
+  if (locks) over({}, ...locks, 0.003, spec.sex === 'male' ? 1.49 : 1.39); // long hair falls outside the clothes
   m.count = v; m.index = m.index.subarray(0, t); return m;
 }

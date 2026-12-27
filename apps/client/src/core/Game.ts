@@ -43,7 +43,7 @@ import { Vendors, WARES, okadaFare, OKADA_LINES } from '../gameplay/Vendors';
 import type { Post } from '../world/GateLife';
 import { Settings, type SettingsData } from './Settings';
 import { SettingsPanel } from '../ui/SettingsPanel';
-import { loadTemplate } from '../actors/Humanoid';
+import { loadRig } from '../actors/Humanoid';
 import { Player } from '../actors/Player';
 import { NPC, LINES_BEG_NO, LINES_BEG_RICH, LINES_BEG_YES, LINES_FLEE, LINES_HAIL, LINES_HIT } from '../actors/NPC';
 import { loadCars } from '../vehicles/CarModels';
@@ -51,7 +51,10 @@ import { loadKeke } from '../vehicles/KekeModel';
 import { loadWreck } from '../vehicles/Wreck';
 import { Vehicle, passengerCar, type Knock, type VehicleKind } from '../vehicles/Vehicle';
 import { TrafficManager, AIDriver, whoDrove } from '../vehicles/Traffic';
-import { startPeople, updatePeople } from '../people/People';
+import { dress, startPeople, undress, updatePeople } from '../people/People';
+import { leadSpec, START, styleOf, type Worn } from '../gameplay/Closet';
+import { DressingRoom, putOn, type DressingHost, type Outfit, type Section } from './DressingRoom';
+import { DressingPanel } from '../ui/DressingPanel';
 import type { Role } from '../people/Looks';
 import type { CharacterBody } from '../actors/CharacterBody';
 import { road } from '../vehicles/Drive';
@@ -79,9 +82,9 @@ const TRAFFIC_TARGET: Record<Quality, number> = { low: 7, medium: 12, high: 16 }
 const HALL_FULL: Record<Quality, number> = { low: 0.35, medium: 0.6, high: 1 };
 /** how many people stand in a queue */
 const QUEUE: Record<Quality, number> = { low: 40, medium: 70, high: 110 };
+/** and how many different ones there are among them, each in many colours */
+const KINDS: Record<Quality, number> = { low: 6, medium: 9, high: 12 };
 
-const LEAD_HEIGHT = { male: 1.78, female: 1.68 };
-const leadModel = (g: 'male' | 'female') => `/assets/characters/protagonist/${g}.glb`;
 
 /** how many of the puffs of a fire or a blast are drawn */
 const PLENTY: Record<Quality, number> = { low: 0.55, medium: 0.85, high: 1 };
@@ -184,13 +187,12 @@ export class Game {
   }
 
   /** Fetch both leads and bake their moves, so that either is ready the moment it is chosen. */
-  async preloadLeads() { for (const g of ['male', 'female'] as const) await loadTemplate(leadModel(g), LEAD_HEIGHT[g], MOVE_SETS[g]); }
+  async preloadLeads() { for (const g of ['male', 'female'] as const) { await loadRig(g, MOVE_SETS[g]); await dress(leadSpec(g)).then((d) => d && undress(d)); } }
 
   async loadLead(gender: 'male' | 'female') {
     this.gender = gender;
-    const custom = leadModel(gender);
-    const fallback = `/assets/characters/npc/${gender === 'male' ? 'man_Casual2' : 'woman_Casual'}.glb`;
-    await this.player.init(custom, fallback, LEAD_HEIGHT[gender], MOVE_SETS[gender]);
+    this.worn = { ...START[gender] }; this.closet = []; this.outfits = [];
+    await this.player.init(leadSpec(gender, this.worn), MOVE_SETS[gender]);
     this.bags = [...CARRIES[gender].owned]; this.bag = CARRIES[gender].worn; this.laptop = FIRST_LAPTOP[gender]; this.laptops = [this.laptop]; this.packed = true;
     this.applyOutfit();
     this.scene.add(this.player.humanoid.root);
@@ -215,7 +217,7 @@ export class Game {
     const at = new THREE.Vector3(...d.pos);
     this.player.respawn(at, this.scene);
     this.player.health = Math.max(30, d.health);
-    this.lastHour = d.time; this.outfit = d.outfit ?? 0; { const c = CARRIES[this.gender], mine = (d.bags ?? c.owned).filter((b): b is BagKind => c.all.includes(b as BagKind)); this.bags = mine; this.bag = d.bag === undefined ? c.worn : mine.find((b) => b === d.bag) ?? null; if (d.laptops) { this.laptops = d.laptops.filter((l): l is LaptopKind => l in LAPTOPS); this.laptop = this.laptops.find((l) => l === d.laptop) ?? null; } this.packed = d.packed ?? true; } this.stash = d.stash ?? 0; this.day = d.day ?? FIRST_DAY; this.ammoDay = d.ammoDay;
+    this.lastHour = d.time; this.worn = d.worn ? { ...START[this.gender], ...d.worn } : putOn(look(this.gender, d.outfit ?? 0).worn, START[this.gender]); this.closet = d.closet ?? []; this.outfits = d.outfits ?? []; { const c = CARRIES[this.gender], mine = (d.bags ?? c.owned).filter((b): b is BagKind => c.all.includes(b as BagKind)); this.bags = mine; this.bag = d.bag === undefined ? c.worn : mine.find((b) => b === d.bag) ?? null; if (d.laptops) { this.laptops = d.laptops.filter((l): l is LaptopKind => l in LAPTOPS); this.laptop = this.laptops.find((l) => l === d.laptop) ?? null; } this.packed = d.packed ?? true; } this.stash = d.stash ?? 0; this.day = d.day ?? FIRST_DAY; this.ammoDay = d.ammoDay;
     this.applyOutfit();
     if (d.weapons) { const inv = new Inventory(d.weapons.owned as WeaponId[], d.weapons.current as WeaponId); this.player.inv.owned = inv.owned; this.player.equip(inv.current); }
     if (d.ammo) { this.player.pistol.mag = d.ammo[0]; this.player.pistol.reserve = d.ammo[1]; }
@@ -232,7 +234,9 @@ export class Game {
   private roomBusy = false;
   private roomTalkT = 20;
   private hailT = 40;
-  outfit = 0;
+  /** what the lead has on, has bought, and has put together as outfits */
+  worn: Worn = {}; closet: string[] = []; outfits: Outfit[] = [];
+  private dressing: DressingRoom | null = null;
   /** bags this lead owns, and the one on them now */
   bags: BagKind[] = [];
   bag: BagKind | null = null;
@@ -373,7 +377,7 @@ export class Game {
     return writeSave({
       gender: this.gender, money: this.money, sapa: this.sapa, health: this.player.health, time: this.env.time,
       pos: [p.x, Math.max(p.y, 0) + 0.3, p.z], stats: this.stats,
-      outfit: this.outfit, bags: this.bags, bag: this.bag, laptops: this.laptops, laptop: this.laptop, packed: this.packed, stash: this.stash, day: this.day, ammoDay: this.ammoDay,
+      worn: this.worn, closet: this.closet, outfits: this.outfits, bags: this.bags, bag: this.bag, laptops: this.laptops, laptop: this.laptop, packed: this.packed, stash: this.stash, day: this.day, ammoDay: this.ammoDay,
       weapons: this.player.inv.toJSON(), ammo: [this.player.pistol.mag, this.player.pistol.reserve],
       missions: this.story?.done ?? this.doneMissions, story: this.story?.toJSON(), school: this.school?.toJSON(),
     });
@@ -672,7 +676,7 @@ export class Game {
     this.closeRoomMenu(); this.toggleBook(0); this.save(); // quit in there and the story comes back to this door
     p.scripted = true; this.hud.fade(true); this.hud.prompt(null);
     const b = this.findPlace('exam') ?? this.world.named[0], hall = new ConvocationHall(this.physics, new THREE.Vector3(b.center[0], -80, b.center[1]));
-    const c = new Convocation(hall, this.physics, this.cam, this.gender);
+    const c = new Convocation(hall, this.physics, this.cam, this.gender, this.worn);
     await Promise.all([c.build(this.scene, HALL_FULL[this.quality]), new Promise((r) => setTimeout(r, 700))]);
     this.flow = 'set'; this.showOutside(false); hall.group.visible = true;
     this.env.time = 10; this.lit = { ...this.env.tune }; Object.assign(this.env.tune, { sun: 0, hemi: 0, ibl: 0.3 });
@@ -713,7 +717,7 @@ export class Game {
     const ref = open ? this.story.queue : undefined, p = this.player.position, q = this.queue, far = (x: number, z: number, d: number) => Math.hypot(x - p.x, z - p.z) > d;
     if (q) { q.line.update(dt, p); if (far(q.line.at.x, q.line.at.z, q.ref === ref ? 260 : 80)) { q.line.dispose(); this.queue = null; } return; } // nobody vanishes in front of you
     const b = ref && this.findPlace(ref), at = ref && this.place(ref); if (!b || !at || far(b.center[0], b.center[1], 200)) return;
-    this.queue = { ref, line: new Queue(this.physics, this.scene, b, at.spot, QUEUE[this.quality]) };
+    this.queue = { ref, line: new Queue(this.physics, this.scene, b, at.spot, QUEUE[this.quality], KINDS[this.quality], this.r.camera) };
   }
 
   private toggleBook(page = (this.schoolUI.page + 1) % 3) {
@@ -941,7 +945,7 @@ export class Game {
         if (d > 170 && d < 400) this.fillPark();
         else if (d <= 170 && this.story?.step?.do === 'drive' && !this.freeKeke()) this.fillPark(true);
       }
-      if (input.wasPressed('KeyJ')) this.toggleBook();
+      if (input.wasPressed('KeyJ') && !this.dressing?.open) this.toggleBook();
       if (this.story && !this.hallBusy) this.updatePeople(dt);
       const story = this.story && this.tale;
       if (story?.ringing) {
@@ -966,6 +970,7 @@ export class Game {
     this.cam.aim = p.aiming && p.aimHeld;
     this.stealTarget = p.aiming ? this.aimedVehicle() : null;
     if (this.stealTarget && input.wasPressed('KeyE')) { input.consume('KeyE'); this.gunpointJack(this.stealTarget); }
+    if (this.dressing?.open) { this.dressing.keys(); input.consume('KeyE'); }
     if (this.roomMenu) this.roomMenuInput();
     if (input.wasPressed('KeyE') && p.onFoot && !this.roomBusy && this.flow === 'play' && !this.hallBusy) this.interact();
 
@@ -1244,7 +1249,8 @@ export class Game {
     if (this.roomMenu || this.tale.talking || this.passing) return;
     if (this.tale.interact()) return;
     const who = this.personHere(); if (who) { this.startSide(who); return; }
-    if (this.inRoom) { this.openRoomMenu(); return; }
+    if (this.dressing?.open) return;
+    if (this.inRoom) { if (this.byWardrobe()) this.openDressing(); else this.openRoomMenu(); return; }
     const cd = this.classDoor(); if (cd) { this.useClassDoor(cd); return; }
     const h = this.hostelDoor();
     if (h) {
@@ -1453,46 +1459,36 @@ export class Game {
     });
   }
 
+  private byWardrobe() { return !!this.room && this.player.position.distanceTo(this.room.mirror.at) < 1.3; }
   private openRoomMenu() {
     this.roomMenu = { title: this.gender === 'male' ? 'Room 4' : 'Room 6', sub: 'Options', sel: 0, items: [
       { label: 'Sleep', desc: 'Sleep until morning (or nap 4 hours). Restores health and saves your game.', fn: () => this.sleep() },
-      { label: 'Change Clothes', desc: 'Pick an outfit from your bag.', right: '›', fn: () => this.outfitMenu() },
-      { label: 'Bags', desc: 'Carry one, drop it, or order another from the boys who sell them on campus.', right: '›', fn: () => this.bagMenu() },
+      { label: 'Get Dressed', desc: 'Outfits, tops, bottoms, shoes, hair, face and everything small.', right: '›', fn: () => this.openDressing() },
+      { label: 'Bags', desc: 'Carry one, drop it, or order another from the boys who sell them on campus.', right: '›', fn: () => this.openDressing('bags') },
       { label: 'Laptop', desc: 'Pack it, leave it on the desk, or save up for a better one.', right: '›', fn: () => this.laptopMenu() },
-      { label: 'Use Wardrobe', desc: 'Hide money where security and thieves can\'t reach it. Spare ammo is in here too.', right: '›', fn: () => this.wardrobeMenu() },
+      { label: 'Hide Money', desc: 'Hide money where security and thieves can\'t reach it. Spare ammo is in here too.', right: '›', fn: () => this.wardrobeMenu() },
       { label: 'Leave Room', desc: 'Go back outside.', fn: () => this.leaveRoom() },
     ] };
     this.menuAt = this.player.position.clone();
   }
   private menuAt = new THREE.Vector3();
 
-  private outfitMenu() {
-    this.roomMenu = { title: 'Change Clothes', sub: 'Outfits', sel: this.outfit, back: () => { this.openRoomMenu(); this.roomMenu!.sel = 1; }, items: WARDROBE[this.gender].map((o, i) => ({
-      label: o.name, desc: o.desc, right: i === this.outfit ? '✓' : '',
-      fn: () => { this.outfit = i; this.applyOutfit(); this.outfitMenu(); this.roomMenu!.sel = i; this.hud.notify(`You changed into <b>${o.name}</b>.`, 2500); },
-    })) };
+  /** To the wardrobe: the lead stands in front of it and the clothes, hair and the rest are tried on (core/DressingRoom.ts). */
+  private openDressing(section?: Section) {
+    if (!this.room || !this.inRoom) return; this.closeRoomMenu(); const p = this.player, stand = this.room.mirror;
+    this.dressing ??= new DressingRoom(this.dressingHost(), new DressingPanel(this.hud.root));
+    p.teleport(stand.at, stand.yaw); p.scripted = true; p.humanoid.play('Idle_Loop', 0.2); this.dressing.start(stand.at, stand.yaw, section);
   }
-
-  /** Bags: carry, put down, or buy. What you carry changes how people treat you. */
-  private bagMenu(sel = 0) {
-    const s = this.status, put = (b: BagKind | null, at: number) => { this.bag = b; this.applyOutfit(); this.bagMenu(at); };
-    this.roomMenu = { title: 'Bags', sub: `Your look: ${statusName(s)}`, sel, back: () => { this.openRoomMenu(); this.roomMenu!.sel = 2; }, items: [
-      { label: 'No bag', desc: 'Hands free.', right: this.bag ? '' : '✓', fn: () => put(null, 0) },
-      ...CARRIES[this.gender].all.map((b, i) => {
-        const own = this.bags.includes(b), it = BAGS[b];
-        return { label: it.name, desc: it.desc, right: this.bag === b ? '✓' : own ? 'Yours' : '₦' + it.price.toLocaleString(), fn: () => {
-          if (!own) {
-            if (this.money < it.price) { this.hud.notify(`You need <b>₦${(it.price - this.money).toLocaleString()}</b> more for the ${it.name}.`, 3000); return; }
-            this.money -= it.price; this.bags.push(b); this.hud.notify(`You bought the <b>${it.name}</b>.`, 3000);
-          }
-          put(this.bag === b && own ? null : b, i + 1);
-        } };
-      }),
-    ] };
+  private dressingHost(): DressingHost {
+    const g = this, own = <K extends 'gender' | 'money' | 'worn' | 'closet' | 'outfits' | 'bag' | 'bags' | 'cam' | 'input'>(k: K) => ({ enumerable: true, get: () => g[k], set: (v: Game[K]) => { (g as Game)[k] = v; } });
+    return Object.defineProperties({ person: g.player.humanoid, tick: (loud: boolean) => g.audio.uiTick(loud), say: (html: string) => g.hud.notify(html, 2500), carry: () => g.takeBag(), done: () => { g.player.scripted = false; g.cam.yaw = g.player.humanoid.yaw + Math.PI; g.applyOutfit(); } } as unknown as DressingHost,
+      { gender: own('gender'), money: own('money'), worn: own('worn'), closet: own('closet'), outfits: own('outfits'), bag: own('bag'), bags: own('bags'), cam: own('cam'), input: own('input') });
   }
 
   private applyOutfit() {
-    this.player.humanoid.wear(look(this.gender, this.outfit));
+    void this.player.humanoid.redress(leadSpec(this.gender, this.worn)).then(() => this.takeBag());
+  }
+  private takeBag() {
     void this.player.humanoid.carry(this.bag, this.bag ? BAGS[this.bag].color : 0, false, this.packed ? this.laptop : null);
     this.tidyRoom();
   }
@@ -1518,11 +1514,11 @@ export class Game {
     ] };
   }
   /** 0..1: how the campus reads your clothes and bag */
-  get status() { return status(look(this.gender, this.outfit), this.bag, this.packed ? this.laptop : null); }
+  get status() { return status({ style: styleOf(this.gender, this.worn) }, this.bag, this.packed ? this.laptop : null); }
 
   private wardrobeMenu(sel = 0) {
     const fmt = (n: number) => '₦' + n.toLocaleString();
-    this.roomMenu = { title: 'Wardrobe', sub: `Stash ${fmt(this.stash)}`, sel, back: () => { this.openRoomMenu(); this.roomMenu!.sel = 4; }, items: [
+    this.roomMenu = { title: 'Behind the clothes', sub: `Stash ${fmt(this.stash)}`, sel, back: () => { this.openRoomMenu(); this.roomMenu!.sel = 4; }, items: [
       { label: 'Hide your money', right: fmt(this.money), desc: 'Money in the wardrobe is safe if you faint or security catch you.',
         fn: () => { const r = deposit(this.money, this.stash); this.money = r.money; this.stash = r.stash; this.wardrobeMenu(0); } },
       { label: 'Take your money', right: fmt(this.stash), desc: 'Collect everything you hid.',
@@ -1865,7 +1861,7 @@ export class Game {
     else this.updateQueue(dt);
     this.updateSoundscape(dt);
     this.fx.update(dt);
-    this.updateRoom(dt); this.updateHail(dt);
+    this.dressing?.update(dt); this.updateRoom(dt); this.updateHail(dt);
     this.env.update(this.flow === 'set' ? 0 : dt, p.position); // the clock waits for a scene
     this.r.exposure = this.env.exposure;
     this.updateWeather(dt);
@@ -1961,7 +1957,7 @@ export class Game {
       } else {
         const caf = this.world.named.find((b) => b.role === 'cafeteria' && Math.hypot(b.center[0] - pp.x, b.center[1] - pp.z) < Math.sqrt(b.area) * 0.75 + 6);
         const hd = this.inRoom ? null : this.hostelDoor();
-        if (this.inRoom) prompt = this.roomMenu || this.roomBusy ? null : '<kbd>E</kbd> Room options';
+        if (this.inRoom) prompt = this.roomMenu || this.roomBusy || this.dressing?.open ? null : this.byWardrobe() ? '<kbd>E</kbd> Open the wardrobe' : '<kbd>E</kbd> Room options';
         else if (hd) prompt = this.housed ? (this.wanted.level > 0 ? 'Lose the security first: the caretaker won\'t let you in.' : '<kbd>E</kbd> Enter your room') : '<kbd>E</kbd> Knock';
         else if (caf) prompt = '<kbd>E</kbd> Buy food (₦500)';
         else if (this.npcs.some((n) => n.upright && !n.post && n.state !== 'fight' && n.position.distanceTo(pp) < 2.2)) prompt = '<kbd>E</kbd> Ask for some change';

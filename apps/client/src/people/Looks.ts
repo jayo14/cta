@@ -47,6 +47,22 @@ export function dice(seed: number): Dice { let a = (seed * 2654435761) >>> 0; re
 /** what women wear where a list names something only men have */
 const HERS: Record<string, string> = { buba_short: 'buba', coverall_top: 'shirt_guard', jacket_blouson: 'jacket_denim', kufi: 'turban', fila: 'turban', kaftan: 'boubou', senator: 'boubou', agbada: 'boubou', jean_chain: 'bracelet' };
 
+/** The same clothes, hair and face on somebody else: other cloth, other skin. For crowds that are drawn in bulk. */
+export function recolour(s: Spec, seed: number): Spec {
+  const c = new Casting(s.sex, dice(seed), {}), man = s.sex === 'male', three = (set: Odds<[number, number, number]>): Partial<Wear> => { const [a, b, d] = c.of(set); return { a, b, c: d, t: b }; };
+  const wear = s.wear.map((w): Wear => {
+    if (w.print === 'denim') { const [a, b] = c.of(DENIM); return { ...w, a, b, t: b }; }
+    if (w.print?.startsWith('wax')) return { ...w, ...three(ANKARA), print: c.any(WAX) }; if (w.print?.startsWith('adire')) return { ...w, ...three(ADIRE) }; if (/^(floral|leaves)/.test(w.print ?? '')) return { ...w, ...three(FLORAL) };
+    if (/^shirt_(tuck|short)/.test(w.id)) return { ...w, a: c.of(OFFICE) }; if (/^shirt|^polo|^blouse/.test(w.id)) return { ...w, a: c.of(BOXY) }; if (/^(tee|tank|long_tee|hoodie)/.test(w.id)) return { ...w, a: c.of(man ? TEES : FITTED) };
+    if (/^(trousers|skirt|palazzo|track|cargos)/.test(w.id)) return { ...w, a: c.of(SLACKS) }; if (/^(senator|kaftan|buba|agbada|boubou|wrapper)/.test(w.id) && !w.print) return { ...w, a: c.of(NATIVE) };
+    if (w.id === 'hijab') return { ...w, a: c.any([BLACK, 0x2a1a20, 0x5a2430, STONE, NAVY]) }; return w;
+  });
+  // trousers, wrapper and top of one set stay one set
+  const top = wear.find((w) => /^(senator|kaftan|buba)/.test(w.id)), was = s.wear.find((w) => w.id === top?.id); if (top && was) for (const [i, w] of s.wear.entries()) if (/^(trousers|wrapper|skirt)/.test(w.id) && w.a === was.a) wear[i] = { ...wear[i], a: top.a, b: top.b, c: top.c, t: top.t, print: top.print };
+  const lips = man ? { lips: c.any([0x6a4038, 0x74473c, 0x5c3630, 0x7d4d42]) } : (() => { const [a, liner, shine] = c.of(LIPS); return { lips: a, liner, shine }; })();
+  return { ...s, ...lips, skin: c.of(SKIN), brow: Math.floor(c.r() * 4), hair: s.old ? s.hair : { ...s.hair, color: c.of(man ? HAIR_DARK : BRAIDS), tip: s.hair.tip === undefined ? undefined : c.any([0xb98a4e, 0x7a1f2c]) }, wear };
+}
+
 class Casting {
   wear: Wear[] = []; hair = 'low_cut'; hairColor = 0x15100d; tip?: number; second?: number; beard?: [number, number]; makeup?: Makeup; lips = 0x6a4038; liner?: number; shine = 0.25; nails?: number; old = false; grey = false;
   constructor(readonly sex: Sex, readonly r: Dice, readonly s: Setting) {}

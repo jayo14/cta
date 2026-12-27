@@ -15,7 +15,10 @@ const VERTEX = /* glsl */`
   varying vec2 vPuv, vPm; varying vec3 vPaux;
   flat varying vec4 f0, f1, f2, f3, f4, f5, f6; flat varying ivec2 fKind;
   uniform float pTime;
-  vec4 pAt(int k) { return texelFetch(boneTexture, ivec2(k & 15, k >> 4), 0); }`;
+  AT`;
+const LIVE = 'vec4 pAt(int k) { return texelFetch(boneTexture, ivec2(k & 15, k >> 4), 0); }';
+/** for people drawn in bulk: a sheet with one row of colours per person */
+const FROZEN = `uniform highp sampler2D pSheet; attribute float aRow; vec4 pAt(int k) { return texelFetch(pSheet, ivec2(k - ${PERSON}, int(aRow)), 0); }`;
 
 const FRAGMENT = /* glsl */`
   varying vec2 vPuv, vPm; varying vec3 vPaux;
@@ -67,12 +70,16 @@ const NORMAL = /* glsl */`
     if (d > 0.0) { float k = inversesqrt(d) * faceDirection; normal = normalize(T * k * pBump.x + B * k * pBump.y + normal * sqrt(max(0.05, 1.0 - dot(pBump, pBump)))); }
   }`;
 
-/** One material for every person: cloth, skin, eyes, hair and metal, told apart by each vertex. */
-export function personMaterial() {
+/**
+ * One material for every person: cloth, skin, eyes, hair and metal, told apart by each vertex.
+ * `sheet`: for people with frozen poses, drawn many at a time (world/Audience.ts); `more` then changes the shader further.
+ */
+export function personMaterial(sheet?: THREE.Texture, more?: (s: Parameters<THREE.Material['onBeforeCompile']>[0]) => void) {
   const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1, metalness: 1 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, people);
-    s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>\n${VERTEX}`).replace('#include <begin_vertex>', `#include <begin_vertex>
+    Object.assign(s.uniforms, people); if (sheet) s.uniforms.pSheet = { value: sheet };
+    const head = sheet ? VERTEX.replace('AT', FROZEN).replace(' attribute vec4 pBlink, pTalk;', '') : VERTEX.replace('AT', LIVE);
+    s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', `#include <skinning_pars_vertex>\n${head}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       {
         int at = int(pInfo.x), kind = int(pInfo.y); fKind = ivec2(kind, -1); vPaux = pAux.xyz; vPm = pMetre; f0 = pAt(at); f1 = f2 = f3 = f4 = f5 = f6 = vec4(0.0);
         vPuv = pUv * ((kind == 5 || kind == 4) ? ${HAIR_UV.toFixed(9)} : ${UV.toFixed(9)});
@@ -84,12 +91,12 @@ export function personMaterial() {
         else if (kind == 5) { f0 = pAt(at + 3); f1 = pAt(at + 4); f2 = pAt(at + 5); fKind.y = int(pInfo.w); }
         // a blink every few seconds, each person at their own time
         float beat = fract(pTime / (3.1 + life.w * 2.3) + life.w * 7.0) * (3.1 + life.w * 2.3), shut = max(life.x, smoothstep(0.0, 0.07, beat) * (1.0 - smoothstep(0.10, 0.24, beat)));
-        transformed += (pBlink.xyz * shut + pTalk.xyz * life.y) * 0.0004;
+        ${sheet ? '' : 'transformed += (pBlink.xyz * shut + pTalk.xyz * life.y) * 0.0004;'}
       }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAGMENT}`).replace('#include <map_fragment>', COLOUR)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pMetal;').replace('#include <normal_fragment_maps>', NORMAL)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * pGlow * pDay;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * pGlow * pDay;'); more?.(s);
   };
-  m.customProgramCacheKey = () => 'people'; return m;
+  m.customProgramCacheKey = () => (sheet ? 'people-frozen' : 'people'); return m;
 }
 export type { Layers };
