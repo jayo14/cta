@@ -47,6 +47,7 @@ import { Player } from '../actors/Player';
 import { NPC, LINES_BEG_NO, LINES_BEG_RICH, LINES_BEG_YES, LINES_FLEE, LINES_HAIL, LINES_HIT } from '../actors/NPC';
 import { loadCars } from '../vehicles/CarModels';
 import { loadKeke } from '../vehicles/KekeModel';
+import { loadWreck } from '../vehicles/Wreck';
 import { Vehicle, passengerCar, type Knock, type VehicleKind } from '../vehicles/Vehicle';
 import { TrafficManager, AIDriver } from '../vehicles/Traffic';
 import { road } from '../vehicles/Drive';
@@ -127,7 +128,7 @@ export class Game {
     progress('Starting physics…');
     await this.physics.init();
     this.env = new Environment(this.scene, this.r.renderer, this.quality === 'high' ? 4096 : this.quality === 'medium' ? 2048 : 1024);
-    await Promise.all([loadCars(), loadKeke()]);
+    await Promise.all([loadCars(), loadKeke(), loadWreck()]);
     this.world = new OSMWorld(this.physics, this.scene, PROFILES[this.quality]);
     await this.world.load(progress); wetWorld(this.world.group); this.rain = new Rain(this.scene, this.world.group, this.quality); this.lightning = new Lightning(this.scene);
     this.lightning.onStrike = (channels) => { const e = this.r.camera.position; this.soundscape.thunder(channels.map(({ points, power }) => ({ power, at: points.flatMap((p) => [p.x - e.x, p.y - e.y, p.z - e.z]) }))); };
@@ -871,6 +872,10 @@ export class Game {
       if (v.driver || v === this.player.vehicle) continue;
       if (v.position.distanceTo(p) > 450 && !this.traffic.driverOf(v)) this.removeVehicle(v);
     }
+    // burnt-out wrecks are towed away while nobody looks, sooner when there are many
+    const burnt = this.havoc.wrecks; for (const { v, age } of [...burnt]) {
+      const at = v.position; if ((age > 80 || burnt.length > 6) && at.distanceTo(p) > 45 && !this.frustum.intersectsSphere(new THREE.Sphere(at, 3))) this.removeVehicle(v);
+    }
   }
 
   private removeVehicle(v: Vehicle) {
@@ -1056,7 +1061,11 @@ export class Game {
   /** It is on fire: everybody in it gets out, while there is time. */
   private onFire(v: Vehicle) {
     if (v === this.player.vehicle) this.hud.notify('<b>The engine is on fire.</b> Get out! Press <kbd>F</kbd>.', 2600);
-    this.stage?.jumpOut(v); for (const n of this.npcs) if (n.upright && n.position.distanceTo(v.position) < 15) n.panic(v.position);
+    this.emptied(v); for (const n of this.npcs) if (n.upright && n.position.distanceTo(v.position) < 15) n.panic(v.position);
+  }
+  /** Everybody but the player leaves `v` and runs. */
+  private emptied(v: Vehicle) {
+    this.stage?.jumpOut(v);
     const drv = this.traffic.driverOf(v) ?? this.securityDrivers.find((d) => d.vehicle === v); if (!drv || v.driver !== 'ai') return;
     const seen = v.position.distanceTo(this.player.position) < 110;
     drv.eject()?.dispose(); const n = drv.clear(); for (const l of [this.traffic.drivers, this.securityDrivers]) { const i = l.indexOf(drv); if (i >= 0) l.splice(i, 1); }
@@ -1067,7 +1076,7 @@ export class Game {
   private onBlast(v: Vehicle, at: THREE.Vector3) {
     const p = this.player, away = p.position.distanceTo(at); this.cam.shake = Math.max(this.cam.shake, 0.95 / (1 + (away / 11) ** 1.5));
     if (p.vehicle === v) { p.takeDamage(999); p.exitVehicle(this.scene); this.audio.setEngine(null); }
-    if (this.stage) this.stage.jumpOut(v);
+    this.emptied(v);
     const toss = (pos: THREE.Vector3, hurt: (f: number) => void, throwIt: (vel: THREE.Vector3, imp: THREE.Vector3, at: THREE.Vector3) => void) => {
       const d = pos.distanceTo(at), f = force(Math.max(0, d - 1.6), BLAST.people); if (f <= 0.03) return false;
       const way = pos.clone().sub(at).setY(0).normalize(); hurt(f); throwIt(way.clone().multiplyScalar(8.5 * f + 1).setY(5 * f), way.multiplyScalar(160 * f).setY(120 * f), pos.clone().setY(pos.y + 0.9)); return true;

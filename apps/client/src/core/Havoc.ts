@@ -8,6 +8,7 @@ import { Scorches } from '../render/Scorches';
 import type { ShotFX } from '../render/ShotFX';
 import { brokenMaterials, STAGE, stageOf } from '../vehicles/Damage';
 import { Vehicle, type Knock } from '../vehicles/Vehicle';
+import { burntMaterial } from '../vehicles/Wreck';
 
 /** What the rest of the game does about it. */
 export interface HavocHost {
@@ -55,7 +56,7 @@ export class Havoc {
   /** While the game is loading: make the noises, and draw everything once, too small to see. Otherwise the first crash would hold the picture up. */
   prepare() {
     this.noises.prepare(); const g = (this.warm = new THREE.Group()), dot = new THREE.PlaneGeometry(1e-4, 1e-4); dot.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3));
-    for (const m of [...brokenMaterials(), ...this.scorches.materials()]) { const d = new THREE.Mesh(dot, m); d.frustumCulled = false; d.receiveShadow = true; g.add(d); } this.scene.add(g);
+    for (const m of [...brokenMaterials(), ...this.scorches.materials(), burntMaterial()]) { const d = new THREE.Mesh(dot, m); d.frustumCulled = false; d.receiveShadow = true; g.add(d); } this.scene.add(g);
   }
 
   // ------------------------------------------------------------------ a knock
@@ -120,13 +121,15 @@ export class Havoc {
   update(dt: number, vehicles: Vehicle[], camera: THREE.PerspectiveCamera, light: { sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; horizon: THREE.Color; daylight: number }, wind: [number, number], rain: number, hidden: boolean) {
     const F = this.fumes, eye = camera.position, P = this.plenty; let near = 1e9, glow = 0, loud = 0; const at = _b;
     F.wind.set(wind[0], wind[1]); this.charT -= dt; const char = this.charT <= 0; if (char) this.charT = 0.2;
+    for (const w of this.wrecks) if (w.v.wreck) w.v.wreck.heat = clamp((1.1 - w.age / 30) * (1 - 0.4 * rain), 0, 1);
     if (!hidden && dt > 0) for (const v of vehicles) {
       if (v.health >= STAGE.light) continue; const p = v.root.position, d = p.distanceTo(eye); if (d > 190) continue;
       const [y, z] = v.spec.engineAt, seen = dt * P * (d > 90 ? 0.6 : 1), vel = v.velocity, along = { x: vel.x * 0.3, y: vel.y * 0.3, z: vel.z * 0.3 };
       let fire = 0, where = v.root.localToWorld(_a.set(0, y + 0.22, z)).clone();
       if (v.wrecked) {
-        const w = this.wrecks.find((x) => x.v === v); if (!w) continue; const e = embers(w.age, rain), l = v.spec.half[2], top = v.root.localToWorld(_a.set(0, 0.55, -0.1 * l)).clone(); where = top; fire = e.fire;
-        F.give('flame', top, seen * 34 * fire, { about: 0.65, grow: 0.8 + 0.7 * fire }); F.give('flame', v.root.localToWorld(_a.set(0, 0.4, 0.62 * l)), seen * 18 * fire, { about: 0.45, grow: 0.5 + 0.6 * fire });
+        const w = this.wrecks.find((x) => x.v === v); if (!w) continue; const e = embers(w.age, rain), l = v.spec.half[2];
+        const [front, top, back] = (v.wreck?.fires ?? [_a.set(0, 0.4, 0.62 * l).clone(), _a.set(0, 0.55, -0.1 * l).clone(), _a.set(0, 0.3, -0.7 * l).clone()]).map((p) => v.root.localToWorld(p.clone())); where = top; fire = e.fire;
+        F.give('flame', top, seen * 34 * fire, { about: 0.65, grow: 0.8 + 0.7 * fire }); F.give('flame', front, seen * 18 * fire, { about: 0.45, grow: 0.5 + 0.6 * fire }); F.give('flame', back, seen * 14 * fire * fire, { about: 0.4, grow: 0.5 + 0.5 * fire });
         if (e.smoke > 0) F.give('column', _a.copy(top).setY(top.y + 0.9 * fire), seen * (3 + 7 * fire) * e.smoke, { about: 0.5, grow: 0.45 + 0.55 * e.smoke, dim: 0.45 + 0.5 * e.smoke });
         else if (e.haze > 0) F.give('haze', top, seen * 5 * e.haze, { about: 0.5, dim: e.haze });
         F.give('ember', top, seen * 9 * fire, { about: 0.6 });
