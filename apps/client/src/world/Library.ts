@@ -1,240 +1,240 @@
 import * as THREE from 'three';
-import { RAPIER, L, groups, ALL } from '../physics/Physics';
-import type { Physics } from '../physics/Physics';
-import type { RoadGraph } from './RoadGraph';
 import { plasterTexture } from './Textures';
 import { materials } from '../render/MaterialLibrary';
-import { mergeByMaterial } from '../render/Batching';
+import { drawCrest } from './CampusGate';
+import { Site, canvasTex, latticeMast, type SiteContext } from './Site';
 
 type V2 = [number, number];
-
-export interface LibraryContext {
-  physics: Physics; group: THREE.Group; roads: RoadGraph;
-  reserve: (x: number, z: number, r: number) => void;
-  isRoad?: (x: number, z: number) => boolean;
-  /** true where a building footprint lies (the entrance must face open ground) */
-  isBuilding?: (x: number, z: number) => boolean;
-}
+export type LibraryContext = SiteContext;
 
 export interface Landmark {
   root: THREE.Group;
   glowMats: THREE.MeshStandardMaterial[];
   /** Extra palm positions for the vegetation pass. */
   palms: V2[];
-  update(hour: number): void;
+  /** and of clipped hedge, two metres a piece, with its turn */
+  hedges: [x: number, z: number, yaw: number][];
+  /** and of tall narrow trees */
+  masts: V2[];
 }
 
-function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  draw(c.getContext('2d')!);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
-
-function clockFaceTexture() {
-  return canvasTex(256, 256, (g) => {
-    g.fillStyle = '#f4f2ea'; g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill();
-    g.lineWidth = 8; g.strokeStyle = '#1f3f7a'; g.stroke();
-    g.fillStyle = '#1b1b1b';
-    for (let i = 0; i < 60; i++) {
-      const a = (i / 60) * Math.PI * 2, big = i % 5 === 0;
-      g.save(); g.translate(128, 128); g.rotate(a);
-      g.fillRect(-(big ? 4 : 1.5), -112, big ? 8 : 3, big ? 22 : 9);
-      g.restore();
-    }
+/** The four sides of the smallest rectangle round a footprint: middle, outward normal, length. */
+function sides(pts: V2[]) {
+  let best = { area: Infinity, u: [1, 0] as V2, lo: [0, 0] as V2, hi: [0, 0] as V2 };
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 0.5) return;
+    const u: V2 = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
+    const a = pts.map((v) => v[0] * u[0] + v[1] * u[1]), b = pts.map((v) => -v[0] * u[1] + v[1] * u[0]);
+    const lo: V2 = [Math.min(...a), Math.min(...b)], hi: V2 = [Math.max(...a), Math.max(...b)], area = (hi[0] - lo[0]) * (hi[1] - lo[1]);
+    if (area < best.area) best = { area, u, lo, hi };
   });
+  const { u, lo, hi } = best, n: V2 = [-u[1], u[0]];
+  const at = (a: number, b: number): V2 => [a * u[0] + b * n[0], a * u[1] + b * n[1]];
+  const ma = (lo[0] + hi[0]) / 2, mb = (lo[1] + hi[1]) / 2, w = hi[0] - lo[0], d = hi[1] - lo[1];
+  return [
+    { mid: at(ma, hi[1]), n, len: w, deep: d }, { mid: at(ma, lo[1]), n: [-n[0], -n[1]] as V2, len: w, deep: d },
+    { mid: at(hi[0], mb), n: u, len: d, deep: w }, { mid: at(lo[0], mb), n: [-u[0], -u[1]] as V2, len: d, deep: w },
+  ];
 }
 
-function libSignTexture() {
-  return canvasTex(1024, 128, (g) => {
-    g.fillStyle = '#f3f3f0'; g.fillRect(0, 0, 1024, 128);
-    g.fillStyle = '#1f4f9a'; g.fillRect(0, 112, 1024, 16);
-    g.fillStyle = '#123b7c'; g.font = '800 78px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('LIBRARY COMPLEX', 512, 58);
-  });
+/** The side whose middle the walk leads up to, with open ground in front. */
+function entrance(ctx: SiteContext, pts: V2[]) {
+  let best = -Infinity, front = sides(pts)[0];
+  for (const s of sides(pts)) {
+    const np = ctx.roads.nearestPoint(s.mid[0] + s.n[0] * 3, s.mid[1] + s.n[1] * 3);
+    let blocked = 0;
+    if (ctx.isBuilding) for (let t = 4; t <= 32; t += 2) for (const o of [-6, 0, 6])
+      if (ctx.isBuilding(s.mid[0] + s.n[0] * t - s.n[1] * o, s.mid[1] + s.n[1] * t + s.n[0] * o)) blocked++;
+    const score = -(np ? np.d : 100) / 60 - blocked * 0.5;
+    if (score > best) { best = score; front = s; }
+  }
+  return front;
+}
+
+/** Follows the road graph from the entrance to the first junction, or for `reach` metres. */
+function walkFrom(ctx: SiteContext, p: V2, reach: number): V2[] {
+  const { nodes, edges } = ctx.roads;
+  let at = -1, d = 12;
+  nodes.forEach((n, i) => { const k = Math.hypot(n.x - p[0], n.z - p[1]); if (k < d) { d = k; at = i; } });
+  const line: V2[] = []; let last = -1, run = 0;
+  while (at >= 0 && run < reach) {
+    line.push([nodes[at].x, nodes[at].z]);
+    const on: number[] = nodes[at].edges.filter((e) => e !== last);
+    if (line.length > 1 && on.length !== 1) break;
+    if (!on.length) break;
+    last = on[0]; run += edges[last].len; at = ctx.roads.other(last, at);
+  }
+  return line;
 }
 
 /**
- * The Library Complex, from the reference photo: a central clock tower projecting from the main facade,
- * a canopy with the "LIBRARY COMPLEX" fascia over the entrance steps, a bronze reading figure on a plinth
- * in the forecourt, clipped hedges along the facade and palms. The block itself (grey render with blue
- * vertical louvres) is drawn by the building pass with the `libraryGrey` wall style.
+ * The Library Complex, from the drone video of the school and the Commons photo "LASPOTECH LIBRARY COMPLEX" (looked at, not copied):
+ * three pale-grey storeys behind walls of pierced screen blocks, a wide low roof whose gable faces the front, a recessed centre with
+ * tall panels and the crest over a scalloped canopy, a red-and-white mast at the corner, and a long paved walk between clipped hedges.
+ * The walls themselves are drawn by the building pass (wall style `libraryGrey`; the recess is in the footprint, campus-2026.json).
  */
-export function buildLibrary(ctx: LibraryContext, pts: V2[], height: number): Landmark {
-  // front = a long wall whose outside faces the nearest road
-  let longest = 0;
-  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; longest = Math.max(longest, Math.hypot(q[0] - p[0], q[1] - p[1])); }
-  let best = -Infinity, fi = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i], q = pts[(i + 1) % pts.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    if (len < longest * 0.4) continue;
-    const nx = (q[1] - p[1]) / len, nz = -(q[0] - p[0]) / len; // outward for a CCW ring in (x, z)
-    const mx = (p[0] + q[0]) / 2 + nx * 6, mz = (p[1] + q[1]) / 2 + nz * 6;
-    const np = ctx.roads.nearestPoint(mx, mz);
-    const d = np ? np.d : 100;
-    // the forecourt needs ~30 m of open ground in front of the wall
-    let blocked = 0;
-    if (ctx.isBuilding) for (let t = 4; t <= 32; t += 2) for (const o of [-6, 0, 6]) {
-      const tx = (q[0] - p[0]) / len, tz = (q[1] - p[1]) / len;
-      const x = (p[0] + q[0]) / 2 + nx * t + tx * o, z = (p[1] + q[1]) / 2 + nz * t + tz * o;
-      if (ctx.isBuilding(x, z)) blocked++;
+export function buildLibrary(ctx: SiteContext, pts: V2[], height: number): Landmark {
+  const f = entrance(ctx, pts), W = f.len, D = f.deep, H = height;
+  const site = new Site(ctx, 'library-complex', f.mid, f.n);
+  const RW = 8.6, RD = 4.5; // the recess
+
+  const pale = new THREE.MeshStandardMaterial({ map: plasterTexture('#c3c6c3', 71), roughness: 0.9 });
+  const white = new THREE.MeshStandardMaterial({ map: plasterTexture('#e2e3de', 72), roughness: 0.85 });
+  const stone = new THREE.MeshStandardMaterial({ map: plasterTexture('#b5b0a4', 73), roughness: 0.92 });
+  const pane = canvasTex(64, 64, (g) => { // sky at the top, the dark of the room below
+    const q = g.createLinearGradient(0, 0, 14, 64); q.addColorStop(0, '#83959d'); q.addColorStop(0.4, '#4c5c64'); q.addColorStop(0.42, '#35434a'); q.addColorStop(1, '#1b2429');
+    g.fillStyle = q; g.fillRect(0, 0, 64, 64);
+  });
+  const glass = new THREE.MeshStandardMaterial({ map: pane, roughness: 0.18, metalness: 0.3, emissive: 0xffdcaa, emissiveIntensity: 0 });
+  glass.userData.nightGlow = 0.42;
+  const unlit = new THREE.MeshStandardMaterial({ map: pane, roughness: 0.18, metalness: 0.3 });
+  const sheet = new THREE.MeshStandardMaterial({ map: canvasTex(128, 8, (g) => {
+    g.fillStyle = '#a29a87'; g.fillRect(0, 0, 128, 8);
+    for (let x = 0; x < 128; x += 16) { g.fillStyle = '#847d6c'; g.fillRect(x, 0, 3, 8); g.fillStyle = '#b5ae9c'; g.fillRect(x + 3, 0, 2, 8); }
+  }), roughness: 0.6, metalness: 0.25, side: THREE.DoubleSide });
+  sheet.map!.wrapS = sheet.map!.wrapT = THREE.RepeatWrapping;
+  const lime = new THREE.MeshStandardMaterial({ color: 0x8d9a2a, roughness: 1, flatShading: true });
+  const bronze = new THREE.MeshStandardMaterial({ color: 0x3f3a33, roughness: 0.42, metalness: 0.7 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x9da2a5, roughness: 0.45, metalness: 0.7 });
+  const mastRed = new THREE.MeshStandardMaterial({ color: 0xa8362a, roughness: 0.6 }), mastWhite = new THREE.MeshStandardMaterial({ color: 0xd9d6cd, roughness: 0.6 });
+
+  // ---- ground floor: solid wall with a ribbon of dark windows, all the way round (the storeys above are screens)
+  const ribbon = (len: number, x: number, z: number, turn: number) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = turn; site.root.add(g);
+    site.add(new THREE.BoxGeometry(len, 3.05, 0.16), pale, 0, 1.52, 0.02, g);
+    for (const [y, d] of [[3.2, 0.6], [6.55, 0.4], [H - 0.15, 0.3]]) site.add(new THREE.BoxGeometry(len + 0.02, 0.26, d), white, 0, y, d / 2 - 0.05, g);
+    const n = Math.max(1, Math.round(len / 4)), w = len / n;
+    for (let i = 0; i < n; i++) {
+      const cx = -len / 2 + (i + 0.5) * w;
+      site.add(new THREE.BoxGeometry(w - 0.5, 1.35, 0.1), (i * 7 + Math.round(x)) % 5 < 2 ? unlit : glass, cx, 1.95, 0.09, g).castShadow = false;
+      for (const k of [-1 / 6, 1 / 6]) site.add(new THREE.BoxGeometry(0.05, 1.35, 0.06), white, cx + k * (w - 0.5) * 1, 1.95, 0.13, g).castShadow = false;
+      site.add(new THREE.BoxGeometry(w - 0.3, 0.1, 0.24), white, cx, 1.22, 0.12, g).castShadow = false;
     }
-    const score = len / longest - d / 60 - blocked * 0.5;
-    if (score > best) { best = score; fi = i; }
-  }
-  const p = pts[fi], q = pts[(fi + 1) % pts.length], flen = Math.hypot(q[0] - p[0], q[1] - p[1]);
-  const nx = (q[1] - p[1]) / flen, nz = -(q[0] - p[0]) / flen;
-
-  const root = new THREE.Group(); root.name = 'library-complex';
-  root.position.set((p[0] + q[0]) / 2, 0, (p[1] + q[1]) / 2);
-  root.rotation.y = Math.atan2(nx, nz); // local +Z = out of the facade, +X along it
-  ctx.group.add(root);
-
-  const grey = new THREE.MeshStandardMaterial({ map: plasterTexture('#aeb1b2', 71), roughness: 0.9 });
-  const white = new THREE.MeshStandardMaterial({ map: plasterTexture('#eeeeea', 72), roughness: 0.85 });
-  const blue = new THREE.MeshStandardMaterial({ color: 0x2559a8, roughness: 0.45, metalness: 0.4 });
-  const darkGlass = new THREE.MeshStandardMaterial({ color: 0x1d2a35, roughness: 0.12, metalness: 0.5, emissive: 0xffdcaa, emissiveIntensity: 0 });
-  darkGlass.userData.nightGlow = 0.9;
-  const hedge = new THREE.MeshStandardMaterial({ color: 0x3f6a2a, roughness: 1 });
-  const bronze = new THREE.MeshStandardMaterial({ color: 0x6f4c2a, roughness: 0.35, metalness: 0.85 });
-  const stone = new THREE.MeshStandardMaterial({ map: plasterTexture('#c9c3b5', 73), roughness: 0.9 });
-  const glowMats = [darkGlass];
-
-  const add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = root) => {
-    const mesh = new THREE.Mesh(g, m); mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
   };
-  const cols: { hx: number; hy: number; hz: number; x: number; y: number; z: number }[] = [];
-
-  // ---- clock tower
-  const TW = 5.6, TD = 4.4, TH = height + 8.5, tz = TD / 2 - 1.2;
-  add(new THREE.BoxGeometry(TW, TH, TD), grey, 0, TH / 2, tz);
-  cols.push({ hx: TW / 2, hy: TH / 2, hz: TD / 2, x: 0, y: TH / 2, z: tz });
-  const front = tz + TD / 2;
-  // tall glazed slot with blue vertical louvres up the tower front
-  add(new THREE.BoxGeometry(2.4, height - 1.2, 0.1), darkGlass, 0, 4.4 + (height - 5.6) / 2, front + 0.02);
-  for (let i = 0; i < 7; i++) add(new THREE.BoxGeometry(0.12, height - 1.2, 0.45), blue, -1.2 + i * 0.4, 4.4 + (height - 5.6) / 2, front + 0.25).castShadow = false;
-  // white bands and the clock stage
-  add(new THREE.BoxGeometry(TW + 0.3, 0.35, TD + 0.3), white, 0, height + 0.2, tz);
-  const clockY = TH - 2.6;
-  add(new THREE.BoxGeometry(TW + 0.5, 0.4, TD + 0.5), white, 0, TH - 0.2, tz);
-  add(new THREE.BoxGeometry(TW + 0.2, 0.3, TD + 0.2), blue, 0, TH + 0.15, tz);
-  const roofG = new THREE.ConeGeometry((Math.max(TW, TD) / 2) * 1.2, 2.4, 4, 1); roofG.rotateY(Math.PI / 4); roofG.scale(1, 1, TD / TW);
-  add(roofG, blue, 0, TH + 1.5, tz);
-  // clocks on the front and both sides; hands are meshes so they keep game time
-  const faceMat = new THREE.MeshStandardMaterial({ map: clockFaceTexture(), roughness: 0.5, emissive: 0xfff2d0, emissiveIntensity: 0 });
-  faceMat.userData.nightGlow = 0.5; glowMats.push(faceMat);
-  const handMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.6 });
-  const hands: { hour: THREE.Object3D; min: THREE.Object3D }[] = [];
-  const faces: [number, number, number, number][] = [[0, front + 0.03, 0, 0], [TW / 2 + 0.03, tz, Math.PI / 2, 1], [-TW / 2 - 0.03, tz, -Math.PI / 2, 1]];
-  for (const [x, z, ry] of faces) {
-    const holder = new THREE.Group(); holder.position.set(x, clockY, z); holder.rotation.y = ry; root.add(holder);
-    const face = new THREE.Mesh(new THREE.CircleGeometry(1.35, 40), faceMat); holder.add(face);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.08, 6, 40), blue); holder.add(rim);
-    const hour = new THREE.Group(), min = new THREE.Group();
-    const hm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.75, 0.03), handMat); hm.position.set(0, 0.3, 0.04); hour.add(hm);
-    const mm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.1, 0.03), handMat); mm.position.set(0, 0.47, 0.07); min.add(mm);
-    hour.userData.noMerge = min.userData.noMerge = true;
-    holder.add(hour, min);
-    hands.push({ hour, min });
+  const wing = (W - RW) / 2;
+  for (const s of [-1, 1]) {
+    ribbon(wing, s * (RW / 2 + wing / 2), 0, 0);
+    ribbon(D, s * W / 2, -D / 2, s * Math.PI / 2);
   }
+  ribbon(W, 0, -D, Math.PI);
 
-  // ---- entrance canopy with the fascia sign, on two columns, over three steps
-  const CW = 10, CD = 4.6, CY = 4.3;
-  const cz = front + CD / 2;
-  add(new THREE.BoxGeometry(CW, 0.35, CD), white, 0, CY, cz);
-  const sign = new THREE.MeshStandardMaterial({ map: libSignTexture(), roughness: 0.6, emissive: 0xffffff, emissiveIntensity: 0.05 });
-  add(new THREE.BoxGeometry(CW, 0.95, 0.18), white, 0, CY + 0.6, front + CD);
-  const sp = new THREE.Mesh(new THREE.PlaneGeometry(CW - 0.3, 0.86), sign); sp.position.set(0, CY + 0.6, front + CD + 0.1); root.add(sp);
-  for (const sx of [-1, 1]) {
-    add(new THREE.CylinderGeometry(0.25, 0.25, CY, 14), white, sx * (CW / 2 - 0.6), CY / 2, front + CD - 0.5);
-    cols.push({ hx: 0.25, hy: CY / 2, hz: 0.25, x: sx * (CW / 2 - 0.6), y: CY / 2, z: front + CD - 0.5 });
-  }
-  for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(CW - 1.5 - i * 0.6, 0.16, CD + 1.2 - i * 0.7), stone, 0, 0.08 + i * 0.16, front + (CD + 1.2) / 2 - i * 0.35 + 0.2).castShadow = false;
-  // entrance doors
-  add(new THREE.BoxGeometry(3.2, 2.7, 0.08), darkGlass, 0, 1.85, front + 0.02);
-
-  // ---- clipped hedges along the facade either side of the tower
-  const hl = Math.max(0, flen / 2 - TW / 2 - 3);
-  if (hl > 2) for (const sx of [-1, 1]) {
-    const x = sx * (TW / 2 + 1.5 + hl / 2);
-    add(new THREE.BoxGeometry(hl, 0.9, 1.0), hedge, x, 0.45, 1.6);
-    cols.push({ hx: hl / 2, hy: 0.45, hz: 0.5, x, y: 0.45, z: 1.6 });
-  }
-
-  // ---- forecourt: statue of a seated reader on a plinth, ringed by a low hedge
-  const SZ = front + CD + 9;
-  add(new THREE.BoxGeometry(2.6, 0.5, 2.6), stone, 0, 0.25, SZ);
-  add(new THREE.BoxGeometry(1.9, 1.3, 1.9), white, 0, 1.15, SZ);
-  add(new THREE.BoxGeometry(2.1, 0.14, 2.1), blue, 0, 1.87, SZ);
-  const ring = new THREE.TorusGeometry(3.1, 0.38, 6, 28); ring.rotateX(Math.PI / 2);
-  add(ring, hedge, 0, 0.38, SZ).castShadow = false;
-  cols.push({ hx: 1.3, hy: 1, hz: 1.3, x: 0, y: 1, z: SZ });
-  const fig = new THREE.Group(); fig.position.set(0, 1.94, SZ); fig.scale.setScalar(1.35); root.add(fig);
-  const cap = (len: number, r: number, x: number, y: number, z: number, rx = 0, rz = 0) => {
-    const m = add(new THREE.CapsuleGeometry(r, len, 4, 8), bronze, x, y, z, fig); m.rotation.set(rx, 0, rz); return m;
+  // ---- the roof: two wide slopes, ridge running back from the front, set back over the recess
+  const eave = H + 0.15, pitch = 0.115, over = 0.7, rise = (x: number) => eave + (W / 2 - Math.abs(x)) * pitch;
+  const pos: number[] = [], uv: number[] = [];
+  const quad = (a: THREE.Vector3Tuple, b: THREE.Vector3Tuple, c: THREE.Vector3Tuple, d: THREE.Vector3Tuple, along: 0 | 2) => {
+    for (const p of [a, b, c, a, c, d]) { pos.push(...p); uv.push(p[along] / 2, 0.5); }
   };
-  add(new THREE.BoxGeometry(0.9, 0.42, 0.55), bronze, 0, 0.21, -0.1, fig);                  // bench block
-  cap(0.42, 0.22, 0, 0.82, -0.12, -0.12);                                                   // torso, leaning to the book
-  add(new THREE.SphereGeometry(0.14, 12, 10), bronze, 0, 1.25, -0.02, fig);                 // head, bowed
-  for (const sx of [-1, 1]) {
-    cap(0.38, 0.1, sx * 0.13, 0.48, 0.15, Math.PI / 2);                                     // thighs
-    cap(0.38, 0.09, sx * 0.13, 0.2, 0.38);                                                   // shins
-    cap(0.32, 0.065, sx * 0.2, 0.78, 0.12, -1.0, sx * -0.25);                                // forearms to the book
+  for (const s of [-1, 1]) {
+    const e = s * (W / 2 + over), r = s * RW / 2;
+    quad([e, rise(e), over], [r, rise(r), over], [r, rise(r), -D - over], [e, rise(e), -D - over], 2);
+    quad([r, rise(r) - 0.5, over - RD], [0, rise(0) - 0.5, over - RD], [0, rise(0) - 0.5, -D - over], [r, rise(r) - 0.5, -D - over], 2);
+    // ribbed gable ends, front and back, and the cheeks where the roof steps back over the recess
+    quad([e, eave - 0.25, over], [r, eave - 0.25, over], [r, rise(r), over], [e, rise(e), over], 0);
+    quad([r, eave - 0.25, over - RD], [0, eave - 0.25, over - RD], [0, rise(0) - 0.5, over - RD], [r, rise(r) - 0.5, over - RD], 0);
+    quad([r, eave - 0.25, over], [r, eave - 0.25, over - RD], [r, rise(r), over - RD], [r, rise(r), over], 2);
+    quad([e, eave - 0.25, -D - over], [0, eave - 0.25, -D - over], [0, rise(0), -D - over], [e, rise(e), -D - over], 0);
   }
-  const book = add(new THREE.BoxGeometry(0.36, 0.04, 0.26), bronze, 0, 0.72, 0.36, fig); book.rotation.x = -0.6;
+  const roof = new THREE.BufferGeometry();
+  roof.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); roof.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  roof.computeVertexNormals();
+  site.add(roof, sheet);
+  site.solid(W / 2, 0.5, D / 2, 0, H + 0.4, -D / 2);
+  // water tanks and dishes in the well behind the ridge
+  for (const [x, z] of [[-1.6, -D * 0.62], [0.9, -D * 0.62]]) site.add(new THREE.CylinderGeometry(0.95, 1, 2, 14), bronze, x, rise(x) + 0.7, z);
 
-  // interlocking-paver forecourt, and a paved walk out to the nearest road
-  root.updateMatrixWorld(true);
-  const pavMat = materials.get('paversGrey', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'decal');
-  const slab = (w: number, z0: number, z1: number) => {
-    const g = new THREE.PlaneGeometry(w, z1 - z0); g.rotateX(-Math.PI / 2); g.translate(0, 0.03, (z0 + z1) / 2);
-    const uv = g.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - 0.5) * w, uv.getY(i) * (z1 - z0)); // metres
-    const m = add(g, pavMat, 0, 0, 0); m.castShadow = false;
-  };
-  slab(Math.max(CW + 10, 18), 0.2, SZ + 5);
-  // paved walk from the forecourt to the nearest road, laid straight to the kerb
-  const endW = new THREE.Vector3(0, 0, SZ + 4).applyMatrix4(root.matrixWorld);
-  const np = ctx.roads.nearestPoint(endW.x, endW.z, 8);
-  if (np && np.d > 3 && np.d < 140) {
-    const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
-    const a = new THREE.Vector3(0, 0, SZ + 4), b = new THREE.Vector3(np.p[0], 0, np.p[1]).applyMatrix4(inv);
-    const dir = b.clone().sub(a); const L = dir.length() - np.width / 2;
-    if (L > 2) {
-      const g = new THREE.PlaneGeometry(3.5, L); g.rotateX(-Math.PI / 2);
-      const uv = g.attributes.uv as THREE.BufferAttribute;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - 0.5) * 3.5, uv.getY(i) * L); // metres
-      g.translate(0, 0.035, L / 2);
-      const m = add(g, pavMat, a.x, 0, a.z); m.castShadow = false;
-      m.rotation.y = Math.atan2(dir.x, dir.z);
-      for (let t = 0; t <= L; t += 4) { const w = a.clone().addScaledVector(dir.clone().normalize(), t).applyMatrix4(root.matrixWorld); ctx.reserve(w.x, w.z, 2.5); }
+  // ---- the recessed centre
+  const back = -RD;
+  site.box(RW - 0.02, H, 0.1, pale, 0, H / 2, back + 0.06);
+  site.box(RW - 0.5, 0.85, 0.1, glass, 0, H - 0.75, back + 0.14);
+  for (const x of [-2.75, 0, 2.75]) site.box(1.95, H - 6.9, 0.5, white, x, H - 1.35 - (H - 6.9) / 2, back + 0.36);
+  for (const x of [-1.38, 1.38]) site.box(0.6, H - 6.9, 0.08, glass, x, H - 1.35 - (H - 6.9) / 2, back + 0.14);
+  for (const x of [-2.7, 2.7]) { site.box(1.7, 1.5, 0.1, white, x, 4.75, back + 0.14); site.box(1.5, 1.3, 0.1, glass, x, 4.75, back + 0.18); }
+  const crest = new THREE.MeshStandardMaterial({ map: canvasTex(128, 128, (g) => drawCrest(g, 64, 60, 116)), transparent: true, alphaTest: 0.4, roughness: 0.6 });
+  site.add(new THREE.PlaneGeometry(1.25, 1.25), crest, 0, 4.8, back + 0.2).castShadow = false;
+  // doors behind white grilles
+  site.box(6.6, 2.7, 0.1, glass, 0, 1.75, back + 0.16);
+  for (let x = -3.1; x <= 3.1; x += 0.62) site.box(0.06, 2.7, 0.06, white, x, 1.75, back + 0.26).castShadow = false;
+
+  // the scalloped canopy, on white posts
+  const CW = RW + 0.6, z1 = 1.5, folds = 5, fw = CW / folds, CY = 3.25;
+  const shell = new THREE.Shape(); shell.moveTo(-CW / 2, 0);
+  const arc = (y: number, back: boolean) => { for (let i = 0; i < folds * 6; i++) { const k = (i + 1) / (folds * 6), x = back ? CW / 2 - k * CW : -CW / 2 + k * CW; shell.lineTo(x, y + Math.abs(Math.sin((x + CW / 2) / fw * Math.PI)) * 0.5); } };
+  arc(0, false); shell.lineTo(CW / 2, 0.16); arc(0.16, true); shell.closePath();
+  site.add(new THREE.ExtrudeGeometry(shell, { depth: z1 - back, bevelEnabled: false, curveSegments: 1 }), white, 0, CY, back);
+  for (const s of [-1, 1]) for (const z of [z1 - 0.3, -1.6]) site.box(0.26, CY, 0.26, white, s * (CW / 2 - 0.35), CY / 2, z, true);
+  const board = new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: 0xffffff, emissiveIntensity: 0.05, map: canvasTex(1024, 200, (g) => {
+    g.fillStyle = '#bcd6ea'; g.fillRect(0, 0, 1024, 200); g.strokeStyle = '#1f4f9a'; g.lineWidth = 12; g.strokeRect(6, 6, 1012, 188);
+    g.fillStyle = '#12397a'; g.font = '800 104px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('LIBRARY COMPLEX', 512, 104, 960);
+  }) });
+  site.box(4.6, 0.9, 0.08, board, 0, CY + 1.05, z1 - 0.5);
+  for (const x of [-2.1, 2.1]) site.box(0.06, 0.7, 0.06, steel, x, CY + 0.4, z1 - 0.55).castShadow = false;
+
+  // the front lawn has no trees but the palms
+  for (let x = -24; x <= 26; x += 3) for (let z = 1; z <= 24; z += 3) site.keepClear(x, z, 2.2, true);
+
+  // steps in the middle, a ramp either side between low walls, planters of clipped yellow shrub
+  for (let i = 0; i < 3; i++) site.box(4.2, 0.14, z1 - back - i * 0.4, stone, 0, 0.07 + i * 0.14, (z1 + back) / 2 + (3 - i) * 0.2);
+  for (const s of [-1, 1]) {
+    for (const x of [2.5, 4.5]) site.box(0.22, 0.75, 7, white, s * x, 0.37, z1 + 3.3, true);
+    site.box(0.9, 0.35, 5, stone, s * 3.1, 0.17, z1 + 3.8, true);
+    for (let i = 0; i < 9; i++) { // clipped by hand: a row of uneven cushions
+      const b = site.add(new THREE.IcosahedronGeometry(0.42 + 0.06 * Math.sin(i * 2.3), 1), lime, s * 3.1 + 0.05 * Math.sin(i * 5), 0.55, z1 + 1.6 + i * 0.55); b.scale.y = 0.85; b.rotation.y = i;
     }
   }
 
-  // palms flanking the forecourt
-  const palmsLocal: V2[] = [[-7, SZ - 2], [7, SZ - 2], [-CW / 2 - 2.5, front + 2], [CW / 2 + 2.5, front + 2]];
-  root.updateMatrixWorld(true);
-  const toW = (x: number, z: number) => new THREE.Vector3(x, 0, z).applyMatrix4(root.matrixWorld);
-  const palms = palmsLocal.map(([x, z]) => { const w = toW(x, z); return [w.x, w.z] as V2; });
+  // ---- forecourt, car shade, flags, dish, mast
+  const brick = materials.get('pavers', { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 'library');
+  site.pave(brick, 6, z1, 13.2);
+  site.pave(brick, 8.4, 9.5, 20.5, 7.1, 0.026);
+  const shade = new THREE.MeshStandardMaterial({ color: 0x747b80, roughness: 0.7, side: THREE.DoubleSide });
+  for (const z of [12.6, 17.4]) {
+    const g = new THREE.PlaneGeometry(5.6, 4.8, 6, 1).rotateX(-Math.PI / 2), p = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) p.setY(i, -0.09 * p.getX(i) ** 2 * 0.5);
+    g.computeVertexNormals(); site.add(g, shade, 7.9, 3, z);
+    for (const x of [5.7, 10.1]) site.box(0.1, 2.6, 0.1, steel, x, 1.3, z, true);
+  }
+  const flag = (l: string, m: string, r: string) => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9, map: canvasTex(96, 48, (g) => { [l, m, r].forEach((c, i) => { g.fillStyle = c; g.fillRect(i * 32, 0, 32, 48); }); }) });
+  [flag('#1f4f9a', '#f0f0ec', '#1f4f9a'), flag('#0b7a3b', '#f4f4f0', '#0b7a3b'), flag('#1f4f9a', '#f0f0ec', '#1f4f9a')].forEach((m, i) => { // the country's between two of the school's
+    const x = -10 - i * 2.2, z = 12;
+    site.add(new THREE.CylinderGeometry(0.04, 0.06, 7.4, 8), white, x, 3.7, z); site.solid(0.08, 3, 0.08, x, 3, z);
+    const g = new THREE.PlaneGeometry(1.5, 0.8, 8, 1), p = g.attributes.position as THREE.BufferAttribute;
+    for (let k = 0; k < p.count; k++) p.setZ(k, Math.sin(p.getX(k) * 3.4) * 0.1);
+    g.computeVertexNormals(); site.add(g, m, x + 0.8, 6.8, z);
+  });
+  const dish = site.add(new THREE.SphereGeometry(1.5, 20, 8, 0, Math.PI * 2, 0, 0.72), new THREE.MeshStandardMaterial({ color: 0xdcdcd8, roughness: 0.6, side: THREE.DoubleSide }), W / 2 + 7, 2.9, 7); dish.rotation.set(0.9, 0.5, Math.PI);
+  site.box(0.14, 2.2, 0.14, steel, W / 2 + 7, 1.1, 7, true);
+  const mast = latticeMast(26, (y) => (Math.floor(y / 4) % 2 ? mastWhite : mastRed), 0.75, 0.35); mast.position.set(W / 2 - 0.6, 0, 2.4); site.root.add(mast);
+  site.solid(0.8, 13, 0.8, W / 2 - 0.6, 13, 2.4);
 
-  // keep trees and parked cars out of the forecourt
-  for (let z = front; z <= SZ + 4; z += 3) { const w = toW(0, z); ctx.reserve(w.x, w.z, 6); }
-
-  const body = ctx.physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-  const qr = new THREE.Quaternion().setFromEuler(root.rotation);
-  for (const c of cols) {
-    const w = toW(c.x, c.z);
-    ctx.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(c.hx, c.hy, c.hz).setTranslation(w.x, c.y, w.z)
-      .setRotation({ x: qr.x, y: qr.y, z: qr.z, w: qr.w }).setCollisionGroups(groups(L.WORLD, ALL)), body);
+  // ---- the walk: a stone kerb and a clipped hedge on both sides as far as the first junction, open where cars turn onto the parking blocks
+  const line = walkFrom(ctx, site.world(0, z1), 150), hedges: Landmark['hedges'] = [];
+  const path = [site.world(0, 13), ...line.filter((p) => site.local(p)[1] > 15)];
+  const parking = (x: number, z: number) => (x < 0 ? z > 22.5 && z < 37 : z < 22);
+  for (let i = 0, run = 0; i < path.length - 1; i++) {
+    const a = site.local(path[i]), b = site.local(path[i + 1]), len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len;
+    for (const s of [-1, 1]) for (let t = 1; t < len; t += 2) {
+      const x = a[0] + ux * t - uz * s * 2.62, z = a[1] + uz * t + ux * s * 2.62;
+      if (parking(x, z)) continue;
+      site.box(0.18, 0.3, Math.min(2, len - t + 1) - 0.03, stone, x, 0.09, z).rotation.y = Math.atan2(ux, uz);
+      if (Math.floor((run + t) / 2) % 17 < 2) continue; // a way through to the lawn every 34 m
+      const p = site.world(x - uz * s * 1.1, z + ux * s * 1.1); if (ctx.isBuilding?.(p[0], p[1])) continue;
+      const q = site.world(x - uz * s * 1.1 + ux, z + ux * s * 1.1 + uz);
+      hedges.push([p[0], p[1], Math.atan2(-(q[1] - p[1]), q[0] - p[0])]); ctx.lawn(p[0], p[1], 1.6);
+    }
+    run += len;
   }
 
-  mergeByMaterial(root, new Set(glowMats));
+  // ---- on the lawn: a seated reader in bronze inside a round stone kerb
+  const fig = new THREE.Group(); fig.position.set(13, 0.7, 34); fig.rotation.y = -0.7; fig.scale.setScalar(1.35); site.root.add(fig);
+  const rim = new THREE.TorusGeometry(2.6, 0.22, 6, 28).rotateX(Math.PI / 2); site.add(rim, stone, 13, 0.2, 34);
+  site.box(1.7, 0.7, 1.5, stone, 13, 0.35, 34); site.solid(1, 1.2, 1, 13, 1.2, 34); site.keepClear(13, 34, 5, true);
+  const limb = (len: number, r: number, x: number, y: number, z: number, rx = 0, rz = 0) => { site.add(new THREE.CapsuleGeometry(r, len, 4, 8), bronze, x, y, z, fig).rotation.set(rx, 0, rz); };
+  site.add(new THREE.BoxGeometry(0.9, 0.42, 0.55), bronze, 0, 0.21, -0.1, fig);
+  limb(0.42, 0.22, 0, 0.82, -0.12, -0.12);
+  site.add(new THREE.SphereGeometry(0.14, 12, 10), bronze, 0, 1.25, -0.02, fig);
+  for (const s of [-1, 1]) { limb(0.38, 0.1, s * 0.13, 0.48, 0.15, Math.PI / 2); limb(0.38, 0.09, s * 0.13, 0.2, 0.38); limb(0.32, 0.065, s * 0.2, 0.78, 0.12, -1, s * -0.25); }
+  site.add(new THREE.BoxGeometry(0.36, 0.04, 0.26), bronze, 0, 0.72, 0.36, fig).rotation.x = -0.6;
 
-  return {
-    root, glowMats, palms,
-    update(hour: number) {
-      const h = hour % 12, m = (hour * 60) % 60;
-      for (const hd of hands) { hd.hour.rotation.z = -(h / 12) * Math.PI * 2; hd.min.rotation.z = -(m / 60) * Math.PI * 2; }
-    },
-  };
+  const at = (l: V2[]) => l.map(([x, z]) => site.world(x, z));
+  return { root: site.finish([glass]), glowMats: [glass], palms: at([[-4.6, 7], [4.4, 7.5], [13, 11], [-5, 16]]), hedges, masts: at([[-9, 13]]) };
 }
