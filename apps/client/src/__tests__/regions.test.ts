@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import osm from '../../public/data/campus-osm.json';
 import now from '../../public/data/campus-2026.json';
+import open from '../../public/data/campus-openbuildings.json';
 import places from '../../public/data/campus-places.json';
 import data from '../../public/data/campus-regions.json';
 import { edgeDistance, heart, HOLD, Regions, type RegionData } from '../world/Regions';
@@ -13,6 +14,7 @@ import { pointInPolygon } from '../core/math';
 
 type V2 = [number, number];
 const named = data as unknown as RegionData, regions = new Regions(named), outline = (now as unknown as CampusUpdate).outline;
+const today = campusToday(structuredClone((osm as unknown as { features: MapFeature[] }).features), now as unknown as CampusUpdate, (open as unknown as { features: { id: string; pts: V2[] }[] }).features).features;
 const school = (x: number, z: number) => named.regions.filter((r) => pointInPolygon(x, z, r.poly));
 
 describe('the names of the parts of the school', () => {
@@ -39,11 +41,17 @@ describe('the names of the parts of the school', () => {
   });
 
   it('has the named buildings in the areas called after them', () => {
-    const features = campusToday(structuredClone((osm as unknown as { features: MapFeature[] }).features), now as unknown as CampusUpdate).features;
-    const where = (name: string) => { const id = Object.entries(places.buildings).find(([, b]) => b.name === name)![0], pts = features.find((f) => String(f.id) === id)!.pts!; return regions.at(pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length).id; };
-    for (const [name, id] of [['SENATE BUILDING', 'senate'], ['LIBRARY COMPLEX', 'library'], ['ICT CENTRE', 'ict-centre'], ['SCHOOL OF TECHNOLOGY', 'school-of-technology'], ['COMPUTER ENGINEERING', 'engineering'], ['ENGINEERING WORKSHOPS', 'engineering'], ['ESTATE MANAGEMENT', 'environmental-design'], ['ACTIVITIES CENTRE', 'activities-centre'],
-      ['MEDICAL CENTRE', 'medical-centre'], ['COLLEGE OF AGRICULTURE', 'agriculture'], ['STAFF CENTRE', 'staff-centre'], ['BUSINESS ADMINISTRATION', 'applied-social-sciences'], ['700-SEAT AUDITORIUM', 'applied-social-sciences'], ["STUDENTS' UNION BUILDING", 'students-union'], ['BURSARY & ADMIN', 'admin'], ['STAFF PRIMARY SCHOOL', 'staff-school'],
-      ['SPORTS PAVILION', 'sports-ground'], ['UNIVERSITY CENTRAL AUDITORIUM', 'central-auditorium'], ['750-SEAT AUDITORIUM', 'new-auditorium'], ['UTILEX FARM', 'utilex-farm'], ["GOD'S TIME LODGE", 'first-gate']]) expect(where(name), name).toBe(id);
+    const where = (name: string) => { const id = Object.entries(places.buildings).find(([, b]) => b.name === name)![0], pts = today.find((f) => String(f.id) === id)!.pts!; return regions.at(pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length).id; };
+    const seen = new Set<string>();
+    for (const [id, names] of Object.entries({
+      'first-gate': ["GOD'S TIME LODGE"], 'sports-ground': ['SECURITY OFFICE', 'SPORTS PAVILION'], 'staff-school': ['STAFF PRIMARY SCHOOL', 'STAFF SECONDARY SCHOOL'], 'senior-quarters': ['SENIOR STAFF QUARTERS'], 'works-yard': ['WORKS & SERVICES'],
+      'activities-centre': ['ACTIVITIES CENTRE'], 'ict-centre': ['ICT CENTRE', 'PTDF BUILDING', 'LECTURE THEATRE'], admin: ['BURSARY & ADMIN', 'MASS COMMUNICATION'], 'students-union': ["STUDENTS' UNION BUILDING"], senate: ['SENATE BUILDING'],
+      'school-of-technology': ['SCHOOL OF TECHNOLOGY', 'COLLEGE OF BASIC SCIENCES', 'SCIENCE LABORATORIES'], 'applied-social-sciences': ['COLLEGE OF APPLIED SOCIAL SCIENCES', 'BUSINESS ADMINISTRATION', '700-SEAT AUDITORIUM'], library: ['LIBRARY COMPLEX'],
+      engineering: ['COLLEGE OF ENGINEERING & TECHNOLOGY', 'ENGINEERING WORKSHOPS', 'ELECTRICAL & ELECTRONIC ENGINEERING', 'COMPUTER ENGINEERING', 'MECHANICAL ENGINEERING', 'CIVIL ENGINEERING', 'FOOD SCIENCE & TECHNOLOGY'],
+      'environmental-design': ['COLLEGE OF ENVIRONMENTAL DESIGN & TECH', 'ART & INDUSTRIAL DESIGN STUDIOS', 'ESTATE MANAGEMENT'], 'medical-centre': ['MEDICAL CENTRE'], agriculture: ['COLLEGE OF AGRICULTURE', 'AGRIC AUDITORIUM', 'AUTOMOTIVE TRAINING CENTRE'],
+      'staff-centre': ['STAFF CENTRE'], 'central-auditorium': ['UNIVERSITY CENTRAL AUDITORIUM'], 'new-auditorium': ['750-SEAT AUDITORIUM'], 'utilex-farm': ['UTILEX FARM', 'POULTRY HOUSE'],
+    })) for (const name of names) { seen.add(name); expect(where(name), name).toBe(id); }
+    expect(Object.values(places.buildings).map((b) => b.name).filter((n) => !seen.has(n))).toEqual([]);
   });
 
   it('opens areas that exist, each by one person', () => {
@@ -69,8 +77,8 @@ describe('the names of the parts of the school', () => {
 
 describe('the names of the roads', () => {
   it('finds each on the ground, and leaves the streets that have their own', () => {
-    const g = new RoadGraph(), features = campusToday(structuredClone((osm as unknown as { features: MapFeature[] }).features), now as unknown as CampusUpdate).features;
-    for (const f of features) if (f.t === 'road' && f.pts && f.tags.highway && !/path|footway|construction|proposed/.test(f.tags.highway)) g.addPolyline(f.pts, 6, f.tags.highway, false, false, f.tags.name);
+    const g = new RoadGraph();
+    for (const f of today) if (f.t === 'road' && f.pts && f.tags.highway && !/path|footway|construction|proposed/.test(f.tags.highway)) g.addPolyline(f.pts, 6, f.tags.highway, false, false, f.tags.name);
     for (const r of named.roads) g.christen(r.path, r.name);
     g.finalize();
     for (const r of named.roads) { const [a, b] = r.line ?? [r.path[0], r.path[1]], at: V2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; const near = g.nearestPoint(...at, 1)!; expect(near.d, r.name).toBeLessThan(9); expect(g.edges[near.edge].name, r.name).toBe(r.name); }
