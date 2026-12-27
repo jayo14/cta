@@ -85,7 +85,7 @@ export class StoryStage {
     if (!(LOOKS[who] ? await h.dress(LOOKS[who]) : await h.init(c.model, c.height))) { this.actors.delete(who); return null; }
     if (!this.actors.has(who)) { h.dispose(); return null; } // sent away while loading
     const a: Actor = { h, ref: '', at: new THREE.Vector3(), yaw: 0 };
-    this.actors.set(who, a);
+    this.actors.set(who, a); h.called = who;
     return a;
   }
   /** stand `who` in front of a place (or on the verge beside its kerb) */
@@ -204,7 +204,7 @@ export class StoryStage {
       if (!a.vehicle && this.tail?.who !== who) { // look at whoever comes close, and talk with the hands
         const dx = player.x - p.x, dz = player.z - p.z, want = near < 6 ? Math.atan2(dx, dz) : a.yaw;
         a.h.yaw += wrapAngle(want - a.h.yaw) * clamp(dt * 4, 0, 1);
-        a.h.play(o.speaking === who ? 'Idle_Talking_Loop' : 'Idle_Loop', 0.3);
+        a.h.play(o.speaking === who ? 'Idle_Talking_Loop' : 'Idle_Loop', 0.3); a.h.gaze.to = near < 9 ? (a.h.gaze.to ?? new THREE.Vector3()).set(player.x, player.y + 1.52, player.z) : null;
       }
       a.h.update(dt);
     }

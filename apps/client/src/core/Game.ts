@@ -43,8 +43,9 @@ import { Vendors, WARES, okadaFare, OKADA_LINES } from '../gameplay/Vendors';
 import type { Post } from '../world/GateLife';
 import { Settings, type SettingsData } from './Settings';
 import { SettingsPanel } from '../ui/SettingsPanel';
-import { loadRig } from '../actors/Humanoid';
+import { Humanoid, loadRig } from '../actors/Humanoid';
 import { Player } from '../actors/Player';
+import { Crew } from '../actors/Crew';
 import { NPC, LINES_BEG_NO, LINES_BEG_RICH, LINES_BEG_YES, LINES_FLEE, LINES_HAIL, LINES_HIT } from '../actors/NPC';
 import { loadCars } from '../vehicles/CarModels';
 import { loadKeke } from '../vehicles/KekeModel';
@@ -194,7 +195,7 @@ export class Game {
     this.worn = { ...START[gender] }; this.closet = []; this.outfits = [];
     await this.player.init(leadSpec(gender, this.worn), MOVE_SETS[gender]);
     this.bags = [...CARRIES[gender].owned]; this.bag = CARRIES[gender].worn; this.laptop = FIRST_LAPTOP[gender]; this.laptops = [this.laptop]; this.packed = true;
-    this.applyOutfit();
+    this.applyOutfit(); this.player.humanoid.called = gender === 'male' ? 'Dare' : 'Favour';
     this.scene.add(this.player.humanoid.root);
     this.player.humanoid.root.position.copy(this.world.spawn);
     this.player.humanoid.yaw = this.world.spawnYaw + Math.PI;
@@ -795,12 +796,28 @@ export class Game {
       }
       npc.onPunchPlayer = (n) => this.npcPunchPlayer(n);
       (security ? this.guards : this.npcs).push(npc);
-      const ok = await npc.init(security ? 'guard' : passerBy(inCampus));
+      const role: Role = security ? 'guard' : inCampus && this.pressDay(center) ? 'press' : passerBy(inCampus), ok = await npc.init(role);
       if (!ok || npc.state === 'gone') { npc.dispose(); const l = security ? this.guards : this.npcs; const k = l.indexOf(npc); if (k >= 0) l.splice(k, 1); return null; }
       this.scene.add(npc.humanoid.root);
+      if (role === 'press') void this.friends(npc, 3 + Math.floor(Math.random() * 3)); else if (role === 'student' && Math.random() < 0.3) void this.friends(npc, Math.random() < 0.65 ? 1 : 2);
       return npc;
     }
     return null;
+  }
+
+  /** Mass Communication in its shirts: on weekdays, one group at a time, mostly near its own building. */
+  private pressDay(near: THREE.Vector3) {
+    const h = this.env.time, d = this.day % 7; if (h < 8 || h > 17 || d === 0 || d === 6 || this.npcs.some((n) => n.role === 'press')) return false;
+    const b = this.world.named.find((x) => x.name === 'MASS COMMUNICATION'); return Math.random() < (b && Math.hypot(b.center[0] - near.x, b.center[1] - near.z) < 180 ? 0.3 : 0.02);
+  }
+  /** Some more people who came with this one. */
+  private async friends(lead: NPC, n: number) {
+    const all = [lead];
+    for (let i = 0; i < n && lead.upright; i++) {
+      const female = Math.random() < (lead.role === 'press' ? 0.5 : 0.7) ? lead.female : !lead.female, at = lead.position, npc = new NPC(this.physics, new THREE.Vector3(at.x + (i % 2 ? -0.8 : 0.8), 0.2, at.z - 0.9 - (i >> 1)), female);
+      if (!(await npc.init(lead.role)) || !lead.upright) { npc.dispose(); continue; } npc.joins(lead); npc.onPunchPlayer = (x) => this.npcPunchPlayer(x); npc.onArrive = lead.onArrive; this.npcs.push(npc); this.scene.add(npc.humanoid.root); all.push(npc);
+    }
+    if (all.length > 1) new Crew(all);
   }
 
   /** A trader or okada rider at a fixed post (kiosks, gate stalls, the okada park). */
@@ -820,7 +837,7 @@ export class Game {
   private get fareTo(): Target | null { return this.own.to ?? (this.stage.walking ? null : this.job.to); }
   /** Buy from a trader, or pay an okada rider to take you to your target. */
   private serveAtPost(post: Post, npc: NPC) {
-    npc.humanoid.play('Idle_Talking_Loop', 0.2);
+    npc.humanoid.play('Idle_Talking_Loop', 0.2); npc.says(2.6);
     if (post.kind === 'okada') {
       const pp = this.player.position, to = this.fareTo;
       if (!to) { this.hud.subtitle('Okada rider', pick(OKADA_LINES)); this.hud.notify('Set a target on the map (<b>M</b>) and an okada will take you there.', 3500); return; }
@@ -971,6 +988,8 @@ export class Game {
     this.stealTarget = p.aiming ? this.aimedVehicle() : null;
     if (this.stealTarget && input.wasPressed('KeyE')) { input.consume('KeyE'); this.gunpointJack(this.stealTarget); }
     if (this.dressing?.open) { this.dressing.keys(); input.consume('KeyE'); }
+    { const who = this.hud.speaker, me = p.humanoid; p.facing = null;
+      for (const h of Humanoid.named) { h.gaze.talking = h.called === who; if (h !== me && who && (who === h.called || who === me.called) && h.root.visible && h.root.position.distanceTo(p.position) < 6) p.facing = h.root.position.clone().setY(h.root.position.y + 1.5); } }
     if (this.roomMenu) this.roomMenuInput();
     if (input.wasPressed('KeyE') && p.onFoot && !this.roomBusy && this.flow === 'play' && !this.hallBusy) this.interact();
 
@@ -1274,7 +1293,7 @@ export class Game {
     const n = this.npcs.find((x) => x.upright && !x.post && x.state !== 'fight' && x.position.distanceTo(pp) < 2.2);
     if (n) {
       n.state = 'idle'; (n as any).timer = 3;
-      n.humanoid.play('Idle_Talking_Loop', 0.2);
+      n.humanoid.play('Idle_Talking_Loop', 0.2); n.says(2.4);
       if (Math.random() < begChance(this.status)) {
         const amt = Math.round(rand(1, 5)) * 100;
         this.money += amt;
@@ -1565,7 +1584,7 @@ export class Game {
     if ((this.hailT -= dt) > 0) return;
     this.hailT = 3;
     if (this.flow !== 'play' || this.status < 0.55 || this.inRoom || this.player.state === 'driving' || this.roomMenu || this.passing || this.tale.talking || this.tale.ringing || this.wanted.level > 0) return;
-    const pp = this.player.position; if (!this.npcs.some((n) => n.upright && !n.post && n.state === 'walk' && n.position.distanceTo(pp) < 4)) return;
+    const pp = this.player.position, fan = this.npcs.find((n) => n.upright && !n.post && n.state === 'walk' && n.position.distanceTo(pp) < 4); if (!fan) return; fan.says(2);
     this.hud.subtitle('Student', pick(LINES_HAIL), 2200); this.hailT = rand(60, 120);
   }
 
@@ -1593,7 +1612,7 @@ export class Game {
     this.audio.play('impact', melee.force > 1 ? 0.8 : 0.5, melee.force > 1 ? 1.0 : 1.6);
     if (melee.force > 1) this.cam.shake = Math.max(this.cam.shake, 0.06);
     const down = hit.punched(dir.clone().multiplyScalar(melee.force), rand(...melee.damage), melee.knock);
-    if (Math.random() < 0.4 && hit.upright) this.hud.subtitle('Student', pick(LINES_HIT), 2200, '#ff8a6b');
+    if (Math.random() < 0.4 && hit.upright) { hit.says(1.8); this.hud.subtitle('Student', pick(LINES_HIT), 2200, '#ff8a6b'); }
     this.crime(down ? 'knockout' : 'assault', hit.position);
     if (hit.security) this.crime('resist', hit.position);
     if (down) this.dropCash(hit);

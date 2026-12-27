@@ -3,13 +3,14 @@ import { SIDEWALK_OFFSET } from '../world/StreetDressing';
 import { Humanoid } from './Humanoid';
 import { CharacterBody } from './CharacterBody';
 import { BAGS, type BagKind } from '../gameplay/Wardrobe';
+import { Crew } from './Crew';
 import type { Shelter } from './Umbrella';
 import { cast, type Role, type Setting } from '../people/Looks';
 import { atHand, roomLeft } from '../people/People';
 import type { Spec } from '../people/Spec';
 import type { Physics } from '../physics/Physics';
 import type { RoadGraph } from '../world/RoadGraph';
-import { damp, pick, rand, wrapAngle } from '../core/math';
+import { clamp, damp, pick, rand, wrapAngle } from '../core/math';
 
 export type NPCState = 'walk' | 'idle' | 'flee' | 'fight' | 'chase' | 'hit' | 'ragdoll' | 'down' | 'gone';
 
@@ -34,10 +35,13 @@ export function skinTone() { const v = rand(0.5, 1); return new THREE.Color().se
 /** People lean towards clothes that are in memory already, and take nothing else once there is no room for more pictures. */
 export const ease = (id: string, sex: 'male' | 'female') => (atHand(`${sex[0]}_${id}`) ? 1.6 : roomLeft() > 14 ? 1 : 0);
 
+const AT = new THREE.Vector3();
 export class NPC {
   /** how hard it rains on everybody who is outside, 0 to 1 (the game sets it) */
   static rain = 0;
   /** What this one does about it. Umbrellas are fewer than they were (most now carry a thin nylon coat, or nothing). */
+  /** has a raincoat on, and lets it rain */
+  private coat = false;
   private readonly caught = { by: rand(0.08, 0.3), has: (Math.random() < 0.34 ? 'umbrella' : Math.random() < 0.4 ? 'book' : null) as Shelter | null, run: rand(2.8, 3.5), seed: Math.random() };
   private wet = false;
   humanoid: Humanoid;
@@ -87,6 +91,8 @@ export class NPC {
     this.body = new CharacterBody(physics, pos);
   }
 
+  /** friends they walk with */
+  crew: Crew | null = null;
   /** day, hour and place that people dress for (the game keeps it up to date) */
   static setting: Setting = {};
   role: Role = 'student';
@@ -95,7 +101,7 @@ export class NPC {
   async init(role: Role = this.security ? 'guard' : 'student', as?: Spec) {
     this.role = role;
     const ok = await this.humanoid.dress(as ?? cast(role, this.female ? 'female' : 'male', Math.floor(Math.random() * 1e9), { ...NPC.setting, rain: NPC.rain, ease }));
-    this.ready = ok;
+    this.ready = ok; if (this.humanoid.person?.dressed.spec.wear.some((w) => w.id.startsWith('raincoat'))) { this.caught.has = null; this.coat = true; }
     // about half the students carry a bag; traders and riders at a post do not
     if (ok && role === 'student' && !this.post && Math.random() < 0.55) { const b = pick(CROWD_BAGS[this.female ? 'female' : 'male']); const pc = b === 'tote' && Math.random() < 0.6 ? pick(['elite', 'elite', 'tinka', 'mango'] as const) : null; void this.humanoid.carry(b, pick(BAGS[b].crowd), true, pc); }
     return ok;
@@ -158,7 +164,7 @@ export class NPC {
     let anim: 'walk' | 'run' | 'idle' | 'talk' = 'idle';
     const pos = this.body.feet;
     // rain: up go the umbrellas and the books; whoever has no umbrella runs once it falls in earnest
-    const c = this.caught, wet = !this.post && NPC.rain > c.by * (this.wet ? 0.6 : 1), dry = c.has === 'umbrella' || this.security;
+    const c = this.caught, wet = !this.post && NPC.rain > c.by * (this.wet ? 0.6 : 1), dry = c.has === 'umbrella' || this.coat || this.security;
     if (wet !== this.wet) { this.wet = wet; if (!this.security) h.shelter(wet ? c.has : null, c.seed); if (wet && this.state === 'idle') this.timer = Math.min(this.timer, rand(0.3, 2)); }
     const hurry = wet && !dry && NPC.rain > 0.3;
 
@@ -168,6 +174,14 @@ export class NPC {
           this.target.set(this.post.x, 0, this.post.z);
           if (this.target.distanceTo(pos) < 0.6) { this.state = 'idle'; this.timer = Infinity; }
           speed = this.walkSpeed; anim = 'walk';
+          break;
+        }
+        const lead = this.crew && this.crew.lead !== this ? this.crew.lead : null;
+        if (lead) { // with friends: keep your place beside them, and stand in the ring when they stop
+          this.crew!.slot(this, this.target); const d = this.target.distanceTo(pos); this.edge = lead.edge; this.toNode = lead.toNode; this.side = lead.side; this.goal = lead.goal; this.goalNode = lead.goalNode; this.leaving = lead.leaving;
+          if (d > 16 || !lead.upright || !['walk', 'idle'].includes(lead.state)) { this.crew!.drop(this); break; }
+          if (lead.state === 'idle') { if (d < 0.35) { speed = 0; this.face(this.crew!.middle(new THREE.Vector3()), dt); anim = this.crew!.speaker === this ? 'talk' : 'idle'; } else { speed = Math.min(1.5, 0.4 + d); anim = 'walk'; } }
+          else { this.target.addScaledVector(lead.vel, 0.7); speed = clamp(lead.vel.length() + (d - 0.2) * 0.9, 0, lead.vel.length() + 2.2); anim = speed > 2.4 ? 'run' : 'walk'; }
           break;
         }
         const node = roads.nodes[this.toNode];
@@ -190,7 +204,7 @@ export class NPC {
         break;
       }
       case 'idle':
-        this.timer -= dt; anim = this.timer > 2 && Math.random() < 0.002 ? 'talk' : 'idle';
+        this.timer -= dt; anim = this.crew ? (this.crew.speaker === this ? 'talk' : 'idle') : this.timer > 2 && Math.random() < 0.002 ? 'talk' : 'idle';
         if (this.post) { anim = Math.random() < 0.004 ? 'talk' : anim; this.face(new THREE.Vector3(pos.x + Math.sin(this.post.yaw), 0, pos.z + Math.cos(this.post.yaw)), dt); }
         if (this.timer <= 0) this.state = 'walk';
         break;
@@ -243,7 +257,7 @@ export class NPC {
     if ((this.state === 'chase' || this.state === 'flee' || this.state === 'fight') && this.stuck > 0.5) {
       this.stuck = 0; this.detour = (Math.random() < 0.5 ? 1 : -1) * rand(0.9, 1.5); this.detourT = rand(1.2, 2.2);
     }
-    if (this.stuck > 1.5) { this.stuck = 0; if (this.state === 'walk') { this.side *= -1; this.toNode = roads.other(this.edge, this.toNode); } }
+    if (this.stuck > 1.5 && !(this.crew && this.crew.lead !== this)) { this.stuck = 0; if (this.state === 'walk') { this.side *= -1; this.toNode = roads.other(this.edge, this.toNode); } }
 
     const busy = h.currentName.startsWith('Punch') && h.progress < 0.95 || h.currentName.startsWith('Hit_') && h.progress < 0.9;
     if (!busy) {
@@ -253,13 +267,30 @@ export class NPC {
       else if (this.post?.pose === 'sit' && this.state === 'idle') h.play('Sitting_Idle_Loop', 0.4);
       else h.play(anim === 'talk' ? 'Idle_Talking_Loop' : 'Idle_Loop', 0.3);
     }
+    if (this.crew?.lead === this) this.crew.update(dt); this.watch(dt, playerPos);
     h.update(dt);
+  }
+
+  private sayT = 0;
+  /** has something to say to the lead for this many seconds */
+  says(t: number) { this.sayT = t; this.seen = Math.max(this.seen, t); this.looks = true; }
+  private seen = rand(0, 4); private looks = false;
+  /** Eyes: on whoever is talking among friends, now and then on somebody passing close, and on the lead who stands in front of them. */
+  private watch(dt: number, player: THREE.Vector3) {
+    const g = this.humanoid.gaze, p = this.body.feet, dx = player.x - p.x, dz = player.z - p.z, d = Math.hypot(dx, dz); g.talking = false; if (d > 26) { g.to = null; return; }
+    if ((this.seen -= dt) <= 0) { this.looks = !this.looks && Math.random() < (d < 4 ? 0.85 : 0.5); this.seen = this.looks ? rand(1.2, 3.4) : rand(1.5, 7); }
+    const ahead = (Math.sin(this.humanoid.yaw) * dx + Math.cos(this.humanoid.yaw) * dz) / (d || 1), say = this.crew?.speaker; this.sayT -= dt; g.talking = this.upright && (say === this || this.sayT > 0);
+    if (this.state === 'fight' || this.state === 'chase' || this.sayT > 0 || (this.state === 'idle' && d < 2.6) || (this.looks && d < 11 && ahead > 0.1)) g.to = AT.clone().set(player.x, player.y + 1.52, player.z);
+    else if (say && say !== this) g.to = say.position.setY(p.y + 1.5); else if (say === this) { const o = this.crew!.members.find((m) => m !== this)!; g.to = o.position.setY(p.y + 1.5); } else g.to = null;
   }
 
   private face(p: THREE.Vector3, dt: number) {
     const d = p.clone().sub(this.body.feet);
     this.humanoid.yaw += wrapAngle(Math.atan2(d.x, d.z) - this.humanoid.yaw) * damp(10, dt);
   }
+
+  /** Goes the way somebody else is going. */
+  joins(o: NPC) { this.edge = o.edge; this.toNode = o.toNode; this.side = o.side; this.goal = o.goal; this.goalNode = o.goalNode; this.goalLabel = o.goalLabel; this.goalHour = o.goalHour; this.walkSpeed = o.walkSpeed; this.state = 'walk'; this.humanoid.yaw = o.humanoid.yaw; this.humanoid.root.position.copy(this.body.feet); }
 
   resumeWalking(roads: RoadGraph) {
     if (this.post) { this.state = 'walk'; return; }
@@ -313,7 +344,7 @@ export class NPC {
   }
 
   dispose() {
-    this.state = 'gone';
+    this.crew?.drop(this); this.state = 'gone';
     this.humanoid.dispose();
     this.body.dispose();
   }

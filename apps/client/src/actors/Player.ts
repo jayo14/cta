@@ -70,6 +70,8 @@ export class Player {
   private phone = phoneMesh();
   /** Set by Game: a signature move began */
   onSignature?: () => void;
+  /** somebody's face to look at while talking */
+  facing: THREE.Vector3 | null = null; private ahead_?: THREE.Vector3;
   /** Cutscenes pose the lead themselves */
   scripted = false;
   /** Indoors: no drawing the pistol */
@@ -122,6 +124,8 @@ export class Player {
       return;
     }
 
+    { // the head goes where the camera looks, as far as a neck allows, or to whoever the lead is talking with
+      const f = cam.basis().forward, p = this.body.feet; h.gaze.to = this.facing ?? (this.aiming ? null : (this.ahead_ ??= new THREE.Vector3()).set(p.x + f.x * 9, p.y + 1.55 + Math.sin(cam.pitch + 0.1) * 5, p.z + f.z * 9)); }
     if (this.sig) { this.signature(dt, cam); return; }
 
     if (input.wasPressed('CapsLock') || input.wasPressed('KeyX')) this.walkToggle = !this.walkToggle;

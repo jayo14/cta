@@ -6,7 +6,7 @@ import { Player } from '../actors/Player';
 import hud from '../ui/HUD.ts?raw';
 
 /** somebody with no model: remembers where they were put and which clip they were given */
-const dummy = () => ({ root: new THREE.Group(), map: {}, yaw: 0, currentName: '', progress: 1, seated: undefined, ragdoll: {}, update() {}, unseat() {}, play(name: string) { this.currentName = name; } });
+const dummy = () => ({ gaze: { to: null }, root: new THREE.Group(), map: {}, yaw: 0, currentName: '', progress: 1, seated: undefined, ragdoll: {}, update() {}, unseat() {}, play(name: string) { this.currentName = name; } });
 const keys = (...down: string[]) => ({ isDown: (k: string) => down.includes(k), wasPressed: (k: string) => down.includes(k), axis: () => 0, mouseDown: [false, false, false], mousePressed: [false, false, false], consume() {} });
 
 describe('getting into a vehicle', () => {

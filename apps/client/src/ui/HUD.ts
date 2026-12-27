@@ -144,7 +144,11 @@ export class HUD {
   // ---------------------------------------------------------------- story UI
   private subT?: ReturnType<typeof setTimeout>;
   /** GTA-style subtitle at the bottom of the screen. */
+  /** whose line is on the screen, and until when (ms) */
+  private voice: { who: string | null; until: number } = { who: null, until: 0 };
+  get speaker() { return performance.now() < this.voice.until ? this.voice.who : null; }
   subtitle(speaker: string | null, text: string, ms = 3500, color = '#ffd34d') {
+    this.voice = { who: speaker, until: performance.now() + Math.min(ms, 900 + text.length * 62) };
     if (!this.subtitlesOn) return;
     clearTimeout(this.subT);
     this.el.subtitle.innerHTML = speaker ? `<b style="color:${color}">${speaker}:</b> ${text}` : text;
