@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Humanoid } from '../actors/Humanoid';
-import { skinTone } from '../actors/NPC';
+import { LOOKS } from '../people/Cast';
 import type { Player } from '../actors/Player';
 import type { FollowCamera } from '../render/FollowCamera';
 import type { Physics } from '../physics/Physics';
@@ -17,11 +17,6 @@ export interface HallStage { hall: LectureHall; physics: Physics; player: Player
 /** Average mark needed to go on to second semester. */
 export const PASS = 40;
 
-const STAFF: Record<string, { model: string; height: number; shirt: number | null }> = {
-  'Dr. Fashola': { model: 'man_Suit', height: 1.77, shirt: null }, 'Mr. Okon': { model: 'man_Casual2', height: 1.74, shirt: 0xe8e4d8 },
-  'Dr. Cole': { model: 'man_Suit', height: 1.81, shirt: null }, 'Engr. Bakare': { model: 'man_Suit', height: 1.8, shirt: 0x5a4632 },
-  'Dr. Eze': { model: 'woman_Suit', height: 1.68, shirt: null }, Invigilator: { model: 'woman_Formal', height: 1.68, shirt: 0x3d3f63 },
-};
 const pressedDigit = (i: Input) => [0, 1, 2, 3].find((k) => i.wasPressed('Digit' + (k + 1)) || i.wasPressed('Numpad' + (k + 1)));
 const goOn = (i: Input) => i.wasPressed('KeyE') || i.wasPressed('Enter') || i.wasPressed('Space');
 
@@ -30,9 +25,9 @@ abstract class HallScene {
   protected staff: Humanoid;
   private gone = false;
   constructor(protected s: HallStage, who: string) {
-    const { hall, player } = s, o = STAFF[who];
+    const { hall, player } = s;
     this.staff = new Humanoid(s.physics);
-    void this.staff.init(`/assets/characters/npc/${o.model}.glb`, o.height, o.shirt === null ? undefined : new THREE.Color(o.shirt), skinTone(), true).then((ok) => { if (ok && !this.gone) hall.group.add(this.staff.root); });
+    void this.staff.dress(LOOKS[who]).then((ok) => { if (ok && !this.gone) hall.group.add(this.staff.root); });
     player.scripted = true; hall.show(true);
     hall.sit(player.humanoid, SEAT.row, SEAT.x); player.humanoid.root.position.add(hall.origin);
     document.body.classList.add('in-hall');

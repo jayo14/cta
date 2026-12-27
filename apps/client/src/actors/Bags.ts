@@ -67,12 +67,12 @@ function figure(root: THREE.Object3D, model: THREE.Object3D, map: SlotMap): Figu
     const top = m.skeleton.bones.find((b) => !(b.parent as THREE.Bone)?.isBone)!, M = inv.clone().multiply(top.parent!.matrixWorld).multiply(m.bindMatrix);
     if (m === host) toLocal = M;
     const p = m.geometry.attributes.position, si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, uv = m.geometry.attributes.uv, idx = m.geometry.index, base = pos.length / 3, arm: boolean[] = [];
-    const allHair = /hair|braid/i.test(`${m.name} ${(m.material as THREE.Material).name ?? ''}`), someHair = m.name === 'person' && !!uv;
+    const allHair = /hair|braid/i.test(`${m.name} ${(m.material as THREE.Material).name ?? ''}`), someHair = m.name === 'person' && !!uv, info = m.geometry.attributes.pInfo;
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i).applyMatrix4(M); pos.push(v.x, v.y, v.z);
       const w: [number, number][] = []; let a = 0;
       for (let k = 0; k < 4; k++) { const q = sw.getComponent(i, k), b = m.skeleton.bones[si.getComponent(i, k)]?.name; if (q <= 0 || !b) continue; if (arms.has(b)) a += q; else w.push([index.get(b) ?? 0, q]); }
-      const hair = allHair || (someHair && uv.getX(i) > HAIR[0] && uv.getY(i) > HAIR[1] && uv.getX(i) < HAIR[2]);
+      const hair = allHair || (info ? info.getY(i) === 5 || info.getY(i) === 6 : false) || (someHair && uv.getX(i) > HAIR[0] && uv.getY(i) > HAIR[1] && uv.getX(i) < HAIR[2]);
       weights.push(hair ? [] : w); arm.push(hair || a > 0.55);
     }
     const n = idx ? idx.count : p.count;

@@ -160,3 +160,18 @@ const AMAKA: MoveSet = {
 };
 
 export const MOVE_SETS = { male: TOBI, female: AMAKA };
+
+/** How everybody else carries themselves: the library's fighters let their arms hang, look up and stand with their feet together. */
+export const CROWD: Record<'male' | 'female', Partial<Record<ClipName, Pose>>> = {
+  male: {
+    Idle_Loop: { from: 'Idle_Loop', shift: [0, 0.004, 0], step: { L: [-0.035, 0.01, -2], R: [0.035, -0.02, 4] }, turn: { spine1: [-2, 0, 0], spine3: [-3, 0, 0], neck: [-5, 0, 0], head: [-6, 0, 0], shoulderL: [0, 0, -3], shoulderR: [0, 0, 3], upperarmL: [0, 0, -9], upperarmR: [0, 0, 9], forearmL: [-4, 0, 0], forearmR: [-4, 0, 0] } },
+    Idle_Talking_Loop: { from: 'Idle_Talking_Loop', step: { L: [-0.035, 0.01, -2], R: [0.035, -0.02, 4] }, turn: { spine3: [-3, 0, 0], neck: [-5, 0, 0], head: [-5, 0, 0], shoulderL: [0, 0, -3], shoulderR: [0, 0, 3], upperarmL: [0, 0, -8], upperarmR: [0, 0, 8] } },
+    Walk_Loop: { from: 'Walk_Loop', turn: { spine1: [-2, 0, 0], neck: [-3, 0, 0], head: [-3, 0, 0], shoulderL: [0, 0, -2], shoulderR: [0, 0, 2], upperarmL: [0, 0, -6], upperarmR: [0, 0, 6] } },
+  },
+  female: {
+    Idle_Loop: { from: 'Idle_Loop', shift: [0.018, 0.004, 0], step: { L: [-0.055, 0.02, -4], R: [0.05, -0.02, 8] }, turn: { hips: [0, 0, 3], spine1: [-3, 0, -2], spine3: [-4, 0, -1], neck: [-5, 0, 0], head: [-6, 0, 2], shoulderL: [0, 0, -4], shoulderR: [0, 0, 4], upperarmL: [-6, 0, -4], upperarmR: [-6, 0, 4], forearmL: [-8, 0, 0], forearmR: [-8, 0, 0] } },
+    Idle_Talking_Loop: { from: 'Idle_Talking_Loop', step: { L: [-0.05, 0.02, -4], R: [0.05, -0.02, 8] }, turn: { spine3: [-3, 0, 0], neck: [-5, 0, 0], head: [-5, 0, 2], shoulderL: [0, 0, -4], shoulderR: [0, 0, 4], upperarmL: [0, 0, -10], upperarmR: [0, 0, 10] } },
+    Walk_Loop: { from: 'Walk_Loop', width: 0.6, sway: { roll: 2.5, yaw: 2, side: 0.01 }, turn: { spine1: [-2, 0, 0], neck: [-3, 0, 0], head: [-3, 0, 0], shoulderL: [0, 0, -3], shoulderR: [0, 0, 3], upperarmL: [0, 0, -9], upperarmR: [0, 0, 9] } },
+    Walk_Formal_Loop: { from: 'Walk_Formal_Loop', width: 0.55, sway: { roll: 3.5, yaw: 3, side: 0.014 }, turn: { spine1: [-2, 0, 0], shoulderL: [0, 0, -3], shoulderR: [0, 0, 3], upperarmL: [0, 0, -7], upperarmR: [0, 0, 7] } },
+  },
+};

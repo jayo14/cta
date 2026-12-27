@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Humanoid } from '../actors/Humanoid';
-import { skinTone } from '../actors/NPC';
+import { LOOKS } from '../people/Cast';
 import { RAPIER, L, ALL, groups, type Physics } from '../physics/Physics';
 import { CAST } from '../gameplay/Chapters';
 import type { Place } from '../gameplay/Story';
@@ -82,7 +82,7 @@ export class StoryStage {
     const c = CAST[who]; if (!c) return null;
     this.actors.set(who, null);
     const h = new Humanoid(this.physics);
-    if (!(await h.init(c.model.startsWith('/') ? c.model : `/assets/characters/npc/${c.model}.glb`, c.height, c.shirt === null ? undefined : new THREE.Color(c.shirt), skinTone(), true))) { this.actors.delete(who); return null; }
+    if (!(LOOKS[who] ? await h.dress(LOOKS[who]) : await h.init(c.model, c.height))) { this.actors.delete(who); return null; }
     if (!this.actors.has(who)) { h.dispose(); return null; } // sent away while loading
     const a: Actor = { h, ref: '', at: new THREE.Vector3(), yaw: 0 };
     this.actors.set(who, a);
