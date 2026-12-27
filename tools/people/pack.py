@@ -205,6 +205,8 @@ def extra(name):
     else:
         ok = np.isin(big, [BI[f'{b}.{s}'] for b in ('foot', 'toe', 'shin') for s in 'LR']) if slot in ('shoes', 'socks') else np.isin(big, [BI[f'{b}.{s}'] for b in ('hand', 'forearm') for s in 'LR']) if slot == 'wrist' else np.isin(big, [BI[b] for b in (('spine1', 'spine2', 'spine3', 'shoulder.L', 'shoulder.R', 'neck') if slot == 'neck' else ('hips', 'spine1', 'spine2'))]); i = np.where(ok)[0]; w = np.zeros((n, len(BONES)))
         for sx in ((1, -1) if slot in ('shoes', 'wrist', 'socks') else (0,)): m_ = (x[:, 0] * sx > 0) if sx else np.ones(n, bool); q = i[fig[i, 0] * sx > 0] if sx else i; d, j = cKDTree(fig[q]).query(x[m_], k=24); v = 1 / (d + .02) ** 2; w[m_] = (W[q][j] * (v / v.sum(1, keepdims=True))[..., None]).sum(1)
+    if slot == 'neck':  # what hangs round the neck stays on the chest: it does not ride up with the shoulders when the arms are raised
+        for b, k in (('shoulder.L', .7), ('shoulder.R', .7), ('neck', .5)): w[:, BI['spine3']] += w[:, BI[b]] * k; w[:, BI[b]] *= 1 - k
     fixed = G['bone'] >= 0; w[fixed] = 0; w[fixed, G['bone'][fixed]] = 1; j = cKDTree(p).query(x)[1]; J4, W4 = skinning(w[o]); hid = {}
     if slot == 'socks' or slot == 'shoes' and not m.get('bare'): s, t = people(g); c = covered(g, x, tri, slot, m, []); hid = dict(hides=np.packbits(c[s.src], bitorder='little'))
     change = {} if slot in ('hat', 'eyes', 'ears') else {f'd_{k}': i8(v[j][o], 1 / DELTA) for k, v in D.items()}
