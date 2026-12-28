@@ -226,7 +226,7 @@ export function owned(g: Lead, extra: readonly string[]) { const s = START[g], h
 
 const FACE: Record<Lead, { faces: number; skin: number; lips: number; height: number; build: number[]; brow: number }> = { male: { faces: 17, skin: 0x7a4e39, lips: 0x7f4a40, height: 1.78, build: [0.1, 0, 0.2], brow: 1 }, female: { faces: 16, skin: 0x855743, lips: 0x9a5a50, height: 1.68, build: [0, 0.1, 0.45], brow: 2 } };
 
-/** The lead as a description the people system can dress. Their faces are the owner's sculpts (tools/people/leads.py). */
+/** The lead as a description the people system can dress. Dare's face is the owner's sculpt (tools/people/leads.py), Favour's is plotted from the owner's reference pictures (tools/people/plotted). */
 export function leadSpec(g: Lead, worn: Worn = START[g]): Spec {
   const w = { ...START[g], ...worn }, f = FACE[g], top = garment(g, 'top', w.top) ?? CLOSET[g][0], bits = [top, ...(top.whole ? [] : [garment(g, 'bottom', w.bottom)]), garment(g, 'jacket', w.jacket), garment(g, 'shoes', w.shoes), garment(g, 'hat', w.hat), garment(g, 'eyes', w.eyes), garment(g, 'jewellery', w.jewellery)], hat = garment(g, 'hat', w.hat)?.wear?.[0].id, hair = garment(g, 'hair', w.hair)?.hair ?? { id: 'flat', color: DARK };
   let wear = bits.flatMap((b) => b?.wear ?? []); const has = (r: RegExp) => wear.some((x) => r.test(x.id));

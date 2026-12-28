@@ -13,8 +13,9 @@ Everything is made here from numbers; nothing is copied from a photo. What peopl
 | `garments.py` | The wardrobe. One function per garment, for men, women or both |
 | `bake.py` | Three levels of detail and one small texture (folds, seams, shade, second colour) per garment |
 | `skin.py` | Unwraps the body and the head, and paints skin, palms and nails |
-| `faces.py` | The faces: 12 young and 4 or 5 older ones of each sex to mix, blinking and talking, eyes, lashes, brows, beards, make-up |
-| `leads.py` | Dare's and Favour's faces, wrapped onto the owner's sculpts |
+| `faces.py` | The men's faces: 12 young and 5 older ones to mix, blinking and talking, eyes, lashes, brows, beards |
+| `plotted/`, `hers.py` | The women's heads and approved hairstyles, plotted from reference pictures without any base mesh, and how they sit on the game's body |
+| `leads.py` | Dare's face, wrapped onto the owner's sculpt (Favour's comes from `plotted/`) |
 | `scalp.py`, `hair.py`, `styles.py` | Hairlines and partings; plaits, twists, locs, coils and loose hair that hangs; the 40 styles |
 | `extras.py` | Shoes, socks, headwear, glasses, jewellery, lanyards |
 | `prints.py` | Ankara, adire, lace, checks, denim and what is printed on chests (invented words only) |
