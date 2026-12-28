@@ -48,13 +48,14 @@ def tiles(N=512):
         cx, cy, r = rng.random() * N, rng.random() * N, N * rng.uniform(.008, .017); x0, y0 = int(cx - 2 * r), int(cy - 2 * r); s_ = int(4 * r) + 2; X, Y = np.meshgrid(np.arange(x0, x0 + s_), np.arange(y0, y0 + s_)); d = np.hypot(X - cx, Y - cy); q = np.exp(-((d - r * .62) / (r * .42)) ** 2) * (.35 + .65 * rng.random()); i, j = Y % N, X % N; h[i, j] = np.maximum(h[i, j], q)
     fl = nd.gaussian_filter(rng.normal(size=(N, N)), 1.2, mode='wrap'); fl /= fl.std(); reach = np.clip(h * .85 + .12 * fl + .12, 0, 1); out['coil'] = pic(h * .014, .50 + .62 * h, reach)
     w = nd.gaussian_filter(rng.normal(size=(N, N)), (5, 3), mode='wrap'); w /= w.std(); x = (u * 2 + v) % 1; h = np.sqrt(np.clip(1 - ((x - .5) / .5) ** 2, 0, 1)); out['fluff'] = pic(h * .09 + w * .010, .42 + .60 * h ** .7 + .10 * w, np.ones((N, N)), .9)
+    from pathlib import Path; Z = np.load(Path(__file__).resolve().parent / 'plotted' / 'tiles.npz'); out.update({k: Z[k] for k in ('plait', 'twist', 'curls')})  # taken from full plaits, twists and ringlets (plotted/tiles.py)
     return out
 
 
 # ------------------------------------------------------------------ the head as a chart
 @lru_cache(None)
 def _chart(g):
-    p = faces.head(g)[:BODY]; n = mh.normals(p, body.TRI); f = np.zeros(BODY, bool); f[skin.Q[skin.ISL == 0]] = True; i = np.where(f & (np.abs(p[:, 0]) < .0815 if g == 'male' else f & (np.abs(p[:, 0]) < .0795)) & (scalp.inside(g, p) > -.05))[0]; uv = scalp.uv(g, p[i]) * 2 - 1; return LinearNDInterpolator(uv, np.c_[p[i], n[i]])
+    p = faces.head(g)[:BODY]; n = mh.normals(p, body.TRI); f = np.zeros(BODY, bool); f[skin.Q[skin.ISL == 0]] = True; i = np.where(f & (np.abs(p[:, 0]) < .0815 if g == 'male' else f & (np.abs(p[:, 0]) < .0795)) & (scalp.inside(g, p) > (-.05 if g == 'male' else -.08)))[0]; uv = scalp.uv(g, p[i]) * 2 - 1; return LinearNDInterpolator(uv, np.c_[p[i], n[i]])
 
 
 def on(g, c, lift=0.0):
@@ -148,13 +149,13 @@ class Hair:
         p = faces.head(s.g)[:BODY]; sh = ao(x, n, t, [(p, body.TRI)] if cover else [], rays=40, size=260); return dict(x=x, n=n, uv=uv, tip=tip, tile=tile, swing=sw, second=sec, tri=t, shade=.35 + .65 * smooth(.02, .75, sh))
 
 
-def tube(H, P, r, tile, pitch, sides=5, half=None, swing=None, tip0=0.0, twist=0.0, end=.35, second=0.0, squash=1.0):
+def tube(H, P, r, tile, pitch, sides=5, half=None, wrap=.60, swing=None, tip0=0.0, twist=0.0, end=.35, second=0.0, squash=1.0):
     """Round ropes along the lines P (n, m, 3). `r`: radius, one or per line and node; `pitch`: metres per repeat of the picture; `half`: outward normals (n, m, 3) for plaits lying on the scalp, of which only the outside is made."""
     P = np.asarray(P, float); n, m = P.shape[:2]; r = np.broadcast_to(np.asarray(r, float), (n, m)) if np.ndim(r) != 1 else np.broadcast_to(np.asarray(r, float)[:, None], (n, m)); T = np.gradient(P, axis=1); T /= np.linalg.norm(T, axis=2, keepdims=True) + 1e-9
     if half is None:
         c = scalp.CENTRE[H.g]; O = P - np.array([c[0], 0, c[2]]); O[..., 1] = 0; O += [0, .02, 0]
     else: O = half
-    O = O - T * (O * T).sum(2, keepdims=True); O /= np.linalg.norm(O, axis=2, keepdims=True) + 1e-9; W = np.cross(T, O); k = sides + 1; a = (np.linspace(-np.pi, np.pi, k) if half is None else np.linspace(-np.pi * .60, np.pi * .60, k)); s = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), axis=1)], 1); f = s / s[:, -1:]
+    O = O - T * (O * T).sum(2, keepdims=True); O /= np.linalg.norm(O, axis=2, keepdims=True) + 1e-9; W = np.cross(T, O); k = sides + 1; a = (np.linspace(-np.pi, np.pi, k) if half is None else np.linspace(-np.pi * wrap, np.pi * wrap, k)); s = np.concatenate([np.zeros((n, 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), axis=1)], 1); f = s / s[:, -1:]
     rr = r * np.where(f > .97, end, 1.0); ca, sa = np.cos(a), np.sin(a); N_ = ca[None, None, :, None] * O[:, :, None] + sa[None, None, :, None] * W[:, :, None]; X = P[:, :, None] + N_ * rr[:, :, None, None] * (1.0 if squash == 1 else np.stack([np.ones(k), np.ones(k), np.ones(k)], 1)[None, None]); U = np.stack([np.broadcast_to(np.linspace(0, 1, k), (n, m, k)) + twist, np.broadcast_to((s / pitch)[..., None], (n, m, k))], -1)
     q = np.arange(m * k).reshape(m, k); t1 = np.concatenate([np.stack([q[:-1, :-1], q[1:, 1:], q[1:, :-1]], -1).reshape(-1, 3), np.stack([q[:-1, :-1], q[:-1, 1:], q[1:, 1:]], -1).reshape(-1, 3)]); T_ = (t1[None] + (np.arange(n) * m * k)[:, None, None]).reshape(-1, 3)
     sw = 0.0 if swing is None else np.broadcast_to(np.asarray(swing)[..., None], (n, m, k)).ravel(); se = np.broadcast_to(np.asarray(second, float) if np.ndim(second) == 0 else np.broadcast_to(np.asarray(second, float)[..., None], (n, m, k)), (n, m, k)).ravel(); H.add(X.reshape(-1, 3), N_.reshape(-1, 3), U.reshape(-1, 2), np.broadcast_to(f[..., None], (n, m, k)).ravel(), tile, T_, sw, se); return H

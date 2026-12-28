@@ -33,32 +33,6 @@ def back_rows(g, n=9, spread=82, tail=.40, bend=.05, m=30):
     t = np.linspace(-spread, spread, n); s = rim(g, t, .003); e = np.stack([np.sin(np.radians(t)) * .43, -np.full(n, tail + .36) - .15 * np.cos(np.radians(t))], 1); return rows(g, s, e, bend * np.sign(t) * np.abs(t) / spread, m)
 
 
-@make(F, M)
-def all_back(g):
-    """Straight back, short ends at the nape."""
-    H = Hair(g); c, P, N = back_rows(g, 9 if g == F else 10); plaits(H, P, N, .0060); tails(H, P, .06 if g == F else .035, .0042, nodes=8, comb=(0, -2, 0)); return H, scalp.partings(g, 0, across(g, [dense(p) for p in P]))
-
-
-@make(F)
-def all_back_long(g):
-    """The all back ending in long thin braids that hang in front of and behind the shoulders."""
-    H = Hair(g); c, P, N = back_rows(g, 10); plaits(H, P, N, .0056); a, b = P[:, -2], P[:, -1]; k = 4; S = np.repeat(b, k, 0) + np.random.default_rng(4).normal(size=(len(b) * k, 3)) * .003; sx = np.sign(np.repeat(P[:, 0, 0], k)); W = np.repeat(b - a, k, 0) + np.stack([sx * .01, 0 * sx - .004, 0 * sx], 1); front = (np.arange(len(S)) % k < 2) & (np.abs(S[:, 0]) > .012)
-    comb = np.stack([sx * 2.2, 0 * sx, np.where(front, 4.5, -1.5)], 1); X = hang(g, S, W, .52, .0036, 24, comb, seed=3, ahead=front); tube(H, X, .0036, 'plait', .0105, 4, swing=SWING(24)); return H, scalp.partings(g, 0, across(g, [dense(p) for p in P]))
-
-
-@make(F)
-def feed_in(g):
-    """Six thick stitched rows running into long, thick braids."""
-    H = Hair(g); c, P, N = back_rows(g, 6, 70, bend=.09); plaits(H, P, N, .0095, pitch=.020); X = tails(H, P, .56, .0085, pitch=.021, nodes=24, sides=6, comb=(0, 0, -1.5)); return H, scalp.partings(g, 0, across(g, [dense(p) for p in P]), width=.20)
-
-
-@make(F)
-def shuku(g):
-    """Rows from all round the head up to the crown, and a fall of thick braids from there."""
-    H = Hair(g); t = np.linspace(-180, 180, 17)[:-1] + 11; s = rim(g, t, .003); top = np.array([0, -.10]); e = top + np.stack([np.sin(np.radians(t)), np.cos(np.radians(t))], 1) * .115; c, P, N = rows(g, s, e, .06, 24); plaits(H, P, N, .0058); b, nb = on(g, top[None] + np.random.default_rng(2).normal(size=(12, 2)) * .045, .010); d = b - b.mean(0) + nb * .03; X = hang(g, b, d + [0, .02, -.01], .46, .0066, 22, np.stack([np.sign(b[:, 0]) * 1.5, 0 * b[:, 0], np.full(12, -3.0)], 1), seed=5); tube(H, X, .0066, 'plait', .017, 5, swing=SWING(22)); pc, nc = on(g, top[None], .010); ball(H, pc[0], (.030, .014, .030), 'plait', solid=True, res=8)
-    return H, scalp.partings(g, 0, across(g, [dense(p) for p in P]))
-
-
 @make(F)
 def fulani(g):
     """One row down the middle, rows back beside it, and beaded braids falling in front of the ears."""
@@ -97,25 +71,99 @@ def boxes(g, c):
 
 
 @make(F)
-def knotless(g): H, X, c = loose(g, .50, .0046); tube(H, X, .0046, 'plait', .0126, 4, swing=SWING(20)); return H, boxes(g, c)
-
-
-@make(F)
-def knotless_bob(g): H, X, c = loose(g, .235, .0048, front=.35, nodes=14); tube(H, X, .0048, 'plait', .0128, 4, swing=SWING(14) * .4); return H, boxes(g, c)
-
-
-@make(F)
-def twists_long(g): H, X, c = loose(g, .47, .0060, .145, seed=4); tube(H, X, .0060, 'fluff', .024, 5, swing=SWING(20)); return H, boxes(g, c)
-
-
-@make(F)
-def twists_mini(g): H, X, c = loose(g, .22, .0052, .135, front=.3, nodes=14, seed=5); tube(H, X, .0052, 'fluff', .018, 5, swing=SWING(14) * .4); return H, boxes(g, c)
-
-
-@make(F)
 def boho(g):
     """Long thin braids with loose curls let out along them."""
     H, X, c = loose(g, .50, .0043, .135, nodes=22, seed=8); tube(H, X, .0043, 'plait', .0120, 4, swing=SWING(22)); rng = np.random.default_rng(3); k = rng.choice(len(X), 26, replace=False); Q = X[k][:, 8:21] + rng.normal(size=(26, 1, 3)) * .006; o = Q - scalp.CENTRE[g]; o[..., 1] = 0; o /= np.linalg.norm(o, axis=2, keepdims=True); cards(H, Q + o * .006, .026, 'curls', np.broadcast_to(SWING(22)[8:21], (26, 13)), reps=1.0); return H, boxes(g, c)
+
+
+# ------------------------------------------------------------------ the approved styles (plotted/hair.py), light enough for the game
+def _guides(name): from pathlib import Path; return np.load(Path(__file__).resolve().parent / 'plotted' / 'guides' / f'{name}.npz')
+
+
+def _parted(name, dark=1.0):
+    """The scalp of a plotted style on the round chart: combed hair, partings, and at the rim the place where the painted baby hairs hand over."""
+    import hers; from scipy.ndimage import map_coordinates
+    G = _guides(name)['scalp'].astype(float) / 255; s = scalp.scalp(F); p = hers.refit(s.q) - hers.shift(); w = np.radians(-float(hers.Z()['pitch'])); y, z = p[:, 1] * 1000 + 70, p[:, 2] * 1000 + 95; x = p[:, 0] * 1000; y, z = y * np.cos(w) - z * np.sin(w) - 70, y * np.sin(w) + z * np.cos(w) - 95; ax = -76.0 - 28 * smooth(-72, -116, y); u = np.arctan2(x, z - ax) * 78.0; v = y; H_, W_ = G.shape[:2]; at = [(99 - v) / 174 * H_ - .5, (u / (np.pi * 78) * .5 + .5) * W_ - .5]
+    comb, part = (map_coordinates(G[..., c], at, order=1, mode='nearest') for c in (0, 1)); line = np.interp(np.abs(u), [0, 25, 48, 66, 82, 92, 100, 112, 126, 146, 170, 250], [76, 74, 66, 52, 32, 16, 6, 0, -20, -40, -52, -56]); den = smooth(2, 11, v - line + 2.5 * noise(s.q, 700, 5)) * (1 - .92 * smooth(.25, .75, part)); return s.layer(den, (comb - .5) * .00035, (.94 + (comb - .5) * .9) * dark)
+
+
+def _ropes(name, tile='plait', pitch=1.03, thick=1.0, sides=(5, 4), step=(.0075, .023), long=.42, skip=None):
+    """Every braid of a plotted style as a slim rope with the picture of a real plait: finer on the scalp and where it bends, coarser where it hangs."""
+    import hers
+    G = _guides(name); H = Hair(F); H.fitted = True; k = np.r_[0, np.cumsum(G['n'])]; C, U, R = G['c'].astype(float), G['up'].astype(float), G['r'].astype(float)
+    for i in range(len(k) - 1):
+        c = hers.posed(C[k[i]:k[i + 1]]); up, r = U[k[i]:k[i + 1]], R[k[i]:k[i + 1]] / 1000 * thick; fl = int(G['flat'][i]); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]
+        if fl == 0 and s[-1] < .25 and np.linalg.norm(c[0] - c[-1]) < .02: parts = [(0, len(c), .0095, True)]  # wound round the base of a ponytail
+        else: parts = ([(0, fl, step[0], False)] if fl else []) + ([(max(0, fl - 2), len(c), step[1], True)] if fl < len(c) - 1 else [])
+        for a, b, st, hang_ in parts:
+            t = [s[a]]
+            while t[-1] < s[b - 1] - st * .5: d = t[-1] - s[max(0, fl - 1)]; t.append(min(s[b - 1], t[-1] + (st if not hang_ or st < .012 else st * (.45 + .55 * smooth(.02, .09, d)))))
+            t = np.array(t); g = lambda A: np.stack([np.interp(t, s, A[:, j]) for j in range(3)], 1); q, n = g(c), g(up); rr = np.interp(t, s, r); sw = smooth(.03, long, t - s[max(0, fl - 1)]) * hang_; tube(H, q[None], (rr * (1.0 if hang_ else 1.05))[None], tile, float(np.mean(rr)) * pitch, sides[1] if hang_ else sides[0], half=None if hang_ else n[None], wrap=.80, swing=sw[None], end=.45 if hang_ else .8)
+    return H, _parted(name)
+
+
+@make(F)
+def knotless(g):
+    """Knotless box braids to the waist: laid like bricks, so the back stays closed; some fall in front of one shoulder."""
+    return _ropes('box_braids')
+
+
+@make(F)
+def knotless_bob(g): return _ropes('box_bob', step=(.0075, .015), long=.30)
+
+
+@make(F)
+def twists_long(g): return _ropes('twists_long', 'twist', 2.3)
+
+
+@make(F)
+def twists_mini(g): return _ropes('twists_mini', 'twist', 2.3, step=(.0075, .015), long=.30)
+
+
+@make(F)
+def feed_in(g):
+    """Thick feed-in cornrows straight back over the head, ending in long braids."""
+    return _ropes('cornrows')
+
+
+@make(F)
+def all_back(g):
+    """Straight back, short ends at the nape."""
+    return _ropes('all_back')
+
+
+@make(F)
+def all_back_long(g): return _ropes('all_back_long')
+
+
+@make(F)
+def bald_braids(g):
+    """Three big rows a side with wide clean partings."""
+    return _ropes('bald_braids')
+
+
+@make(F)
+def shuku(g):
+    """Rows from all round the head up to the crown, and a fall of braids from there."""
+    return _ropes('shuku')
+
+
+@make(F)
+def braided_pony(g):
+    """The high ponytail: rows up from the whole hairline, a braid wound round the base, a thick fall behind."""
+    return _ropes('ponytail')
+
+
+@make(F)
+def afro(g):
+    """A rounded afro of real ringlets over a dark core."""
+    import hers
+    H = Hair(g); H.fitted = True; G = _guides('afro'); L = hers.posed(G['lines'].astype(float)); reach = G['reach'] / 1000; rng = np.random.default_rng(2); tips = L[:, -1]; k = rng.permutation(np.where(np.linalg.norm(tips - L[:, 0], axis=1) > .018)[0]); pick, used = [], np.zeros((0, 3))
+    for i in k:  # an even cover of locks
+        if len(pick) < 700 and (not len(used) or np.min(np.linalg.norm(used - tips[i], axis=1)) > .0148): pick.append(i); used = np.r_[used, tips[i][None]]
+    pick = np.array(pick); X = L[pick][:, [0, 2, 4, 6, 9]]; cards(H, X, rng.uniform(.027, .036, len(X)), 'curls', np.linspace(0, .25, 5), bow=.55, round_=.7, taper=.92); S = Hair(g); shells(S, lambda c, p, d: .040 * smooth(-.01, .05, d) * (1 + .12 * noise(p, 38, 4)), 2, 22, base=.004)
+    for x, n, uv, tip, tile, sw, sec, t in zip(S.x, S.n, S.uv, S.tip, S.tile, S.swing, S.second, S.t): H.x.append(hers.refit(x)); H.n.append(n); H.uv.append(uv); H.tip.append(tip * .55); H.tile.append(tile); H.swing.append(sw); H.second.append(sec); H.t.append(t - t.min() + H.k); H.k += len(x)
+    return H, scalp.cropped(g, low=1.0)
 
 
 # ------------------------------------------------------------------ wigs
@@ -228,12 +276,6 @@ def flat_twists(g):
     return H, scalp.partings(g, 0, across(g, [dense(p) for p in P]))
 
 
-@make(F)
-def bald_braids(g):
-    """Three or four big straight-back rows with wide clean partings, ending in long jumbo braids."""
-    H = Hair(g); c, P, N = back_rows(g, 4, 56, bend=.10); plaits(H, P, N, .0115, pitch=.024); tails(H, P, .52, .0095, pitch=.024, nodes=22, sides=6, comb=(0, 0, -1.5)); return H, scalp.partings(g, 0, across(g, [dense(p) for p in P]), width=.26)
-
-
 @make(F, M)
 def locs_long(g):
     H, X, c = loose(g, .36 if g == F else .22, .0060, .145, seed=11, nodes=18); r = .0060 * (1 + .22 * np.sin(np.linspace(0, 40, 18))[None] * np.random.default_rng(1).uniform(.4, 1, (len(X), 1))); tube(H, X, r, 'loc', .05, 5, swing=SWING(18)); return H, boxes(g, c)
@@ -244,13 +286,11 @@ def waves_bob(g): H, X, c = wig(g, .25, .28, nodes=14, front=.55, r=.0080); card
 
 
 # ------------------------------------------------------------------ natural hair
-@make(F)
-def afro(g):
-    H = Hair(g); shells(H, lambda c, p, d: .058 * smooth(-.03, .05, d) * (1 + .10 * noise(p, 38, 4)), 7, 30); return H, scalp.cropped(g, low=1.0)
-
-
 @make(F, M)
-def low_cut(g): H = Hair(g); shells(H, lambda c, p, d: np.full(len(p), .0035), 3, 34, scale=.05); return H, scalp.cropped(g, low=.95)
+def low_cut(g):
+    H = Hair(g)
+    if g == M: shells(H, lambda c, p, d: np.full(len(p), .0035), 3, 34, scale=.05); return H, scalp.cropped(g, low=.95)
+    shells(H, lambda c, p, d: .0105 * smooth(-.004, .036, d) * (1 + .22 * noise(p, 120, 9)) + .0008, 5, 30, scale=.052, edge=.020); return H, scalp.cropped(g, low=1.0)
 
 
 # ------------------------------------------------------------------ the barber's work

@@ -10,7 +10,7 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.spatial import cKDTree
 from PIL import Image
-import body, faces, leads, mh, scalp, skin
+import body, faces, hers, leads, mh, scalp, skin
 from bake import compact, simplify
 from mh import BI, BODY, BONES, W22, smooth
 
@@ -133,7 +133,7 @@ def covered(g, x, tri, slot, meta, names):
 # ------------------------------------------------------------------ the files
 def garment(name):
     K = pickle.loads((body.CACHE / 'garments' / f'{name}.pkl').read_bytes()); m = K['meta']; g, slot = m['sex'], m['slot']; x, tri, names = K['x'], K['tri'], K['names']; J = body.pose(g).J; hip = J[BI['thigh.L'], 1]; low = float(x[np.unique(tri), 1].min()); high = float(x[np.unique(tri), 1].max())
-    x = cuffs(g, x, K, m)
+    x = cuffs(g, x, K, m); x = hers.refit(x, 'veil') if g == 'female' and slot == 'veil' else x
     W, D = follow(g, x, tri, K['weld'], K['piece'], names, slot, 40 if m.get('robe') or slot in ('dress', 'rain') else 24); W = loosen(g, x, W, slot, names, m, low, hip); o, count, T = order(K['low'], len(x)); sdf, _ = body.collider(g)
     import drape; d, nn = drape.fields(sdf.d.astype(np.float64), sdf.o, sdf.h, x.astype(float)); tight = np.where((d < .30)[:, None], -nn * np.clip(d - .0055, 0, .05)[:, None], 0); w = np.bincount(K['weld']); v = np.zeros((len(w), 3)); np.add.at(v, K['weld'], tight); v /= w[:, None]; A = graph(tri, K['weld'])
     for _ in range(6): v = v * .5 + (A @ v) * .5
@@ -166,6 +166,7 @@ def headskin(g):
 
 def hold(g, x, reach=.05, keep=.16):
     """Which head vertex each point goes along with, and how much."""
+    if g == 'female': return hers.hold(x, her()[2], reach, keep)
     i, tree = headskin(g); d, j = tree.query(x); return i[j].astype('<u2'), u8(1 - smooth(reach, keep, d))
 
 
@@ -173,11 +174,14 @@ def hairdo(name):
     import styles, hair
     f, g = styles.ALL[name]; H, layer = f(g); layer = np.asarray(layer); size = grey(OUT / f'{name}.webp', layer, 78); meta = dict(slot='hair', sex=g)
     if not H.x: return dict(meta, empty=True), size
-    G = H.done(); x, tri = G['x'], G['tri']; n = len(x); J = body.pose(g).J
+    G = H.done(); x, tri = G['x'], G['tri']; x = hers.refit(x) if g == 'female' and not getattr(H, 'fitted', False) else x; n = len(x); J = body.pose(g).J
     # three levels: everything; every second lock, wider; a rough hull
     t1 = simplify(tri, x, np.c_[G['n'], G['uv'] * .1], [.01] * 3 + [.02] * 2, min(len(tri) // 3, 3200), .03); t2 = simplify(tri, x, G['n'], [.004] * 3, 260, .25)
     if len(t2) > 420: import meshoptimizer as mo; t2 = sloppy(tri, x, 300)
-    o, count, T = order([tri, t1, t2], n); neck = J[BI['neck'], 1]; y = x[:, 1]; W = np.zeros((n, NB)); below = smooth(neck + .02, neck - .16, y); sw = np.clip(G['swing'], 0, 1); behind = smooth(.02, -.03, x[:, 2]); W[:, XB['braids']] = .55 * sw * behind; W[:, BI['spine3']] = below * (1 - W[:, XB['braids']]) * .8; W[:, BI['head']] = 1 - W.sum(1); J4, W4 = skinning(W[o]); hi, hk = hold(g, x)
+    o, count, T = order([tri, t1, t2], n); neck = J[BI['neck'], 1]; y = x[:, 1]; W = np.zeros((n, NB)); below = smooth(neck + .02, neck - .16, y); sw = np.clip(G['swing'], 0, 1); behind = smooth(.02, -.03, x[:, 2]); W[:, XB['braids']] = (.55 if g == 'male' else .16) * sw * behind; W[:, BI['spine3']] = below * (1 - W[:, XB['braids']]) * .8; W[:, BI['head']] = 1 - W.sum(1)
+    if g == 'female' and below.max() > .5:  # what lies on back and chest goes with the skin under it, or it would sink in as she shifts her weight
+        p, Wb, _ = form(g); ok = np.where(Wb[:, [BI[b] for b in ('spine1', 'spine2', 'spine3', 'hips', 'neck')]].sum(1) > .75)[0]; d, j = cKDTree(p[ok]).query(x, k=12); v = 1 / (d + .02)**2; Wt = np.hstack([(Wb[ok][j] * (v / v.sum(1, keepdims=True))[..., None]).sum(1), np.zeros((n, len(EXTRA)))]); k = smooth(neck + .015, neck - .11, y)[:, None]; s_ = W[:, [XB['braids']]] * k; H1 = np.zeros((n, NB)); H1[:, BI['head']] = 1; W = H1 * (1 - k) + Wt * (k - s_); W[:, XB['braids']] = s_[:, 0]
+    J4, W4 = skinning(W[o]); hi, hk = hold(g, x)
     # tips are drawn paler, so tell cards from solid ropes: the picture number carries it
     a = dict(p=i16(x[o], 1 / MM), n=i8(G['n'][o]), uv=i16(G['uv'][o], 512), tip=u8(np.clip(G['tip'][o], 0, 1)), shade=u8(G['shade'][o]), second=u8(G['second'][o]), tile=G['tile'][o].astype('u1'), j=J4, w=W4, at=hi[o], hold=hk[o], **index(T)); size += box(OUT / f'{name}.bin', dict(count=count, tris=[len(q) for q in T]), a); return dict(meta, long=bool(y.min() < neck - .02)), size
 
@@ -195,7 +199,7 @@ def VERSION():
 
 def extra(name):
     import extras
-    f, m = extras.ALL[name]; g = m['sex']; G = f(g).done(); x, tri = G['x'], G['tri']; n = len(x); slot = m['slot']; J = body.pose(g).J; p, W, D = form(g)
+    f, m = extras.ALL[name]; g = m['sex']; G = f(g).done(); x, tri = G['x'], G['tri']; n = len(x); slot = m['slot']; x = hers.refit(x, slot) if g == 'female' and slot in ('hat', 'eyes', 'ears') else x; J = body.pose(g).J; p, W, D = form(g)
     if slot in ('shoes', 'socks'):
         tri = simplify(tri, x, G['n'], [.004] * 3, 1300, .02) if slot == 'socks' else tri; t1 = simplify(tri, x, np.c_[G['n'], G['slot']], [.004] * 3 + [.02], max(260, len(tri) // 4), .02); t2 = sloppy(tri, x, 72)
     else: t1 = simplify(tri, x, np.c_[G['n'], G['slot']], [.004] * 3 + [.02], max(80, len(tri) // 4), .02); t2 = sloppy(tri, x, 60 if slot == 'hat' else 12)
@@ -213,8 +217,18 @@ def extra(name):
     size = box(OUT / f'{name}.bin', dict(count=count, tris=[len(q) for q in T], axes=list(D) if change else []), dict(p=i16(x[o], 1 / MM), n=i8(G['n'][o]), shade=u8(G['shade'][o]), slot=G['slot'][o].astype('u1'), j=J4, w=W4, **fit, **change, **hid, **index(T))); return dict({k: v for k, v in m.items() if v is not None}, slots=int(G['slot'].max()) + 1), size
 
 
+@lru_cache(None)
+def her():
+    """The woman's body with the plotted heads, made once."""
+    f = body.CACHE / 'hers.pkl'; t = max(p.stat().st_mtime for p in (hers.HERE / 'light.npz', Path(hers.__file__)))
+    if f.exists() and f.stat().st_mtime > t: return pickle.loads(f.read_bytes())
+    r = hers.person(); f.write_bytes(pickle.dumps(r)); return r
+
+
 def person(g):
     """A body: the skin that can be seen, eyes, lashes and mouth, all faces, three moves of the face and the builds."""
+    if g == 'female':
+        meta, a, _, _ = her(); size = box(OUT / 'body_female.bin', meta, a) + hers.pictures(OUT) + grey(OUT / 'limbs_female.webp', skin.paint_limbs(g), 76); rig(g); return meta, size
     s, tri = people(g); fig = body.figure(g); n0 = len(s.src); N = mh.normals(fig[:BODY], body.TRI); base = faces.head(g); own = leads.shape(g); F = [faces.head(g, k) - base for k in range(faces.count(g))] + [own - base]; moves = {k: faces.head(g, 0, k) - faces.head(g, 0) for k in faces.MOVES}; D = {a: (body.figure(g, a) - fig)[:BODY] for a in body.AXES[g]}
     x = fig[:BODY][s.src]; n = N[s.src]; W = np.hstack([W22[:BODY][s.src], np.zeros((n0, len(EXTRA)))]); suv = np.where((s.chart == 0)[:, None], scalp.uv(g, faces.head(g)[:BODY][s.src]), 0)
     # the small parts of the face, each with its own changes
@@ -259,12 +273,12 @@ def one(job):
 if __name__ == '__main__':
     import extras, garments, styles
     OUT.mkdir(parents=True, exist_ok=True); want = sys.argv[1:]; jobs = [('body', 'male'), ('body', 'female'), ('pictures', 'pictures')] + [('garment', n) for n in garments.ALL] + [('hair', n) for n in styles.ALL] + [('extra', n) for n in extras.ALL]; jobs = [j for j in jobs if not want or any(w in f'{j[0]}:{j[1]}' for w in want)]; f = OUT / 'people.json'; M = json.loads(f.read_text()) if f.exists() else dict(items={}, body={}); total = 0; bad = 0
-    for g in ('male', 'female'): form(g); headskin(g)
+    form('male'); headskin('male'); form('female'); her()
     with get_context('fork').Pool(int(os.environ.get('JOBS', 4))) as pool:
         for kind, name, meta, size, dt, err in pool.imap_unordered(one, jobs, chunksize=1):
             if err: bad += 1; print(name, 'FAILED\n' + err, flush=True); continue
             total += size; print(f'{name:24s} {size / 1024:6.0f} kB {dt:5.1f}s', flush=True)
-            if kind == 'body': M['body'][name] = {k: meta[k] for k in ('faces', 'lead', 'young', 'moves', 'axes', 'tall', 'brows')}
+            if kind == 'body': M['body'][name] = {k: meta[k] for k in ('faces', 'lead', 'young', 'moves', 'axes', 'tall', 'brows', 'mixes') if k in meta}
             elif kind == 'pictures': M['prints'] = meta
             else: M['items'][name] = meta
     M['items'] = dict(sorted(M['items'].items())); f.write_text(json.dumps(M, separators=(',', ':'))); print(f'{len(jobs)} made, {bad} failed, {total / 1e6:.1f} MB')

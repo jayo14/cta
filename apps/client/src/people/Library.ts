@@ -16,12 +16,13 @@ export interface Item {
 }
 export interface Manifest {
   items: Record<string, Item>;
-  body: Record<Sex, { faces: number; young: number; moves: string[]; axes: string[]; tall: number; brows: number }>;
+  body: Record<Sex, { faces: number; young: number; moves: string[]; axes: string[]; tall: number; brows: number; /** the women's faces: two of the pictures her_0 … her_4 and how much of the second */ mixes?: [number, number, number][] }>;
   prints: { names: string[]; size: number[]; tiles: string[] };
 }
 type Arr = Int16Array | Int8Array | Uint8Array | Uint16Array | Uint32Array;
 export interface Box { head: any; a: Record<string, Arr> }
-export const MM = 1e-4, DELTA = 1 / 2500, UV = 1 / 8192, HAIR_UV = 1 / 512;
+/** metres: places, shape changes, and on the women's heads the same but finer: shape changes and movements, and the small parts of the face */
+export const MM = 1e-4, DELTA = 1 / 2500, FINE = 1 / 50000, TINY = 1e-5, UV = 1 / 8192, HAIR_UV = 1 / 512;
 const DIR = '/assets/people/';
 const TYPES: Record<string, any> = { i2: Int16Array, i1: Int8Array, u1: Uint8Array, u2: Uint16Array, u4: Uint32Array };
 
