@@ -1,0 +1,31 @@
+import os
+import bpy,sys,math,numpy as np; from mathutils import Vector
+S=os.environ.get('PLOT','.')+'/'; out,view,mode=sys.argv[1:4]; T=int(sys.argv[4]); n=int(sys.argv[5]); look=float(sys.argv[6]) if len(sys.argv)>6 else -30; lens=float(sys.argv[7]) if len(sys.argv)>7 else 120
+bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; M=np.load(S+'mesh.npz'); V,F,U=M['V']/100,M['T'],M['U']; B=np.load(S+'surf.npz')
+def mat(name,c=(.5,.5,.5),r=.55,img=None,bump=None,sss=0,spec=.4,coat=0,alpha=1):
+    m=bpy.data.materials.new(name); m.use_nodes=True; k,l=m.node_tree.nodes,m.node_tree.links; b=k['Principled BSDF']; b.inputs['Base Color'].default_value=(*c,1); b.inputs['Roughness'].default_value=r; b.inputs['Specular IOR Level'].default_value=spec; b.inputs['Coat Weight'].default_value=coat; b.inputs['Coat Roughness'].default_value=.04
+    if sss: b.inputs['Subsurface Weight'].default_value=sss; b.inputs['Subsurface Radius'].default_value=(1,.32,.16); b.inputs['Subsurface Scale'].default_value=.03
+    if img: t=k.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(S+img); t.interpolation='Cubic'; l.new(t.outputs[0],b.inputs['Base Color'])
+    if bump: t=k.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(S+bump); t.image.colorspace_settings.name='Non-Color'; p=k.new('ShaderNodeBump'); p.inputs['Strength'].default_value=.35; p.inputs['Distance'].default_value=.004; l.new(t.outputs[0],p.inputs['Height']); l.new(p.outputs[0],b.inputs['Normal'])
+    return m
+PITCH=math.radians(-4.5)
+def pose(V,n):
+    V=np.asarray(V,float)*100
+    if n in('chest','tee','collar'): return V/100
+    s_=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1)); w=s_(-138,-100,V[:,1]+.55*(V[:,2]+104))*PITCH; w=np.where(n=='braids',PITCH*s_(-150,-20,V[:,1]),w); y,z=V[:,1]+70,V[:,2]+95; return np.stack([V[:,0],y*np.cos(w)-z*np.sin(w)-70,y*np.sin(w)+z*np.cos(w)-95],1)/100
+def mesh(name,V,F,m,uv=None):
+    V=pose(V,name)
+    me=bpy.data.meshes.new(name); me.from_pydata([(a[0],-a[2],a[1]) for a in V],[],[list(map(int,f)) for f in F]); me.materials.append(m); o=bpy.data.objects.new(name,me); bpy.context.collection.objects.link(o); me.polygons.foreach_set('use_smooth',[True]*len(F))
+    if uv is not None: me.uv_layers.new(name='u').data.foreach_set('uv',uv[np.asarray(F).ravel()].ravel())
+    return o
+uv=np.stack([(U[:,0]+np.pi*78)/(2*np.pi*78),(U[:,1]+172)/271],1); O=[mesh('head',V,F,mat('skin',(.42,.42,.43),.55,None,None,0) if mode=='clay' else mat('skin',r=.55,img='skin.png',bump='bump.png',sss=.12),uv)]
+import eyes,parts; O+=eyes.build(mesh,mat,M,B,mode); O+=parts.build(mesh,mat,M,B,mode)
+turn={'front':0,'quarter':math.radians(-27.6),'side':math.radians(-90),'back':math.pi,'half':math.radians(-55)}[view]
+e=bpy.data.objects.new('e',None); bpy.context.collection.objects.link(e); e.location=(0,.76,0)
+for o in O: o.parent=e; o.location=(0,-.76,0)
+e.rotation_euler=(0,0,turn)
+w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; g=w.node_tree.nodes['Background']; g.inputs[0].default_value=(.62,.64,.66,1); g.inputs[1].default_value=.55
+def light(at,size,p,c=(1,1,1),gloss=False): bpy.ops.object.light_add(type='AREA',location=at); o=bpy.context.object; o.data.size=size; o.data.energy=p; o.data.color=c; o.visible_glossy=gloss; o.rotation_euler=(Vector((0,0,-.2))-Vector(at)).to_track_quat('-Z','Y').to_euler()
+light((3.5,-10,8),3.2,900,(1,.98,.95),True); light((-9,-8,2),8,330); light((8,7,5),5,420); light((-8,7,5),5,420)
+bpy.ops.object.camera_add(location=(0,-14,look/100+.05),rotation=(math.pi/2,0,0)); c=bpy.context.object; sc.camera=c; c.data.lens=lens; c.data.clip_end=200
+sc.render.engine='CYCLES'; sc.cycles.device='CPU'; sc.cycles.samples=n; sc.cycles.use_denoising=True; sc.cycles.max_bounces=5; sc.render.threads_mode='FIXED'; sc.render.threads=2; sc.render.resolution_x=T; sc.render.resolution_y=int(T*1.12); sc.render.filepath=S+out; sc.view_settings.view_transform='Standard'; bpy.ops.render.render(write_still=True)
