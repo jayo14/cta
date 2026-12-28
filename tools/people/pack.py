@@ -145,6 +145,7 @@ def garment(name):
     for i, key in enumerate(('print', 'back_print')):
         if key in m: pc, px, py, size = m[key]; ids = [k for k, n_ in enumerate(names) if n_ == pc or n_[:-1] == pc]; part[np.isin(K['piece'], ids)] = i + 1; at[key] = [px, py, size]
     sleeves = np.isin(K['piece'], [k for k, n_ in enumerate(names) if n_.startswith('sleeve')]); part = part + 4 * sleeves
+    if g == 'female' and x[:, 1].max() > 1.5: x = hers.lower(x)
     a = dict(p=i16(x[o], 1 / MM), n=i8(K['n'][o]), uv=i16(K['atlas'][o], 8192), cloth=i16(K['uv'][o], 1000), j=J4, w=W4, tight=i8(tight[o], 1 / DELTA), part=part[o].astype('u1'), hides=np.packbits(hid, bitorder='little'), **{f'd_{k}': i8(v_[o], 1 / DELTA) for k, v_ in D.items()}, **index(T))
     size = box(OUT / f'{name}.bin', dict(count=count, tris=[len(q) for q in T], axes=list(D)), a); size += grey(OUT / f'{name}.webp', K['tex'], 80)
     keep = {k: v_ for k, v_ in m.items() if k in ('slot', 'sex', 'tuck', 'waist', 'belt', 'whole', 'robe', 'tie', 'hood', 'shine', 'thin', 'hair', 'tail')}; return dict(keep, low=round(low, 3), high=round(high, 3), sleeve=bool(sleeves.any()), **({'print': at} if at else {})), size
@@ -185,6 +186,7 @@ def hairdo(name):
         p, Wb, _ = form(g); ok = np.where((Wb[:, [BI[b] for b in ('spine1', 'spine2', 'spine3', 'hips', 'neck', 'shoulder.L', 'shoulder.R')]].sum(1) > .70))[0]; d, j = cKDTree(p[ok]).query(x, k=12); v = 1 / (d + .02)**2; Wt = np.hstack([(Wb[ok][j] * (v / v.sum(1, keepdims=True))[..., None]).sum(1), np.zeros((n, len(EXTRA)))]); k = smooth(neck + .015, neck - .11, y)[:, None]; s_ = W[:, [XB['braids']]] * k; H1 = np.zeros((n, NB)); H1[:, BI['head']] = 1; W = H1 * (1 - k) + Wt * (k - s_); W[:, XB['braids']] = s_[:, 0]
     J4, W4 = skinning(W[o]); hi, hk = hold(g, x)
     # tips are drawn paler, so tell cards from solid ropes: the picture number carries it
+    if g == 'female': x = hers.lower(x)
     a = dict(p=i16(x[o], 1 / MM), n=i8(G['n'][o]), uv=i16(G['uv'][o], 512), tip=u8(np.clip(G['tip'][o], 0, 1)), shade=u8(G['shade'][o]), second=u8(G['second'][o]), tile=G['tile'][o].astype('u1'), j=J4, w=W4, at=hi[o], hold=hk[o], **index(T)); size += box(OUT / f'{name}.bin', dict(count=count, tris=[len(q) for q in T]), a); return dict(meta, long=bool(y.min() < neck - .02)), size
 
 
@@ -216,6 +218,7 @@ def extra(name):
     fixed = G['bone'] >= 0; w[fixed] = 0; w[fixed, G['bone'][fixed]] = 1; j = cKDTree(p).query(x)[1]; J4, W4 = skinning(w[o]); hid = {}
     if slot == 'socks' or slot == 'shoes' and not m.get('bare'): s, t = people(g); c = covered(g, x, tri, slot, m, []); hid = dict(hides=np.packbits(c[s.src], bitorder='little'))
     change = {} if slot in ('hat', 'eyes', 'ears') else {f'd_{k}': i8(v[j][o], 1 / DELTA) for k, v in D.items()}
+    if g == 'female' and slot in ('hat', 'eyes', 'ears'): x = hers.lower(x)
     size = box(OUT / f'{name}.bin', dict(count=count, tris=[len(q) for q in T], axes=list(D) if change else []), dict(p=i16(x[o], 1 / MM), n=i8(G['n'][o]), shade=u8(G['shade'][o]), slot=G['slot'][o].astype('u1'), j=J4, w=W4, **fit, **change, **hid, **index(T))); return dict({k: v for k, v in m.items() if v is not None}, slots=int(G['slot'].max()) + 1), size
 
 
