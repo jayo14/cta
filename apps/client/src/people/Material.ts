@@ -61,23 +61,30 @@ const COLOUR = /* glsl */`
     vec4 t = pTex(pCloth, vPuv, f1.w, dx, dy); float s = t.z * 1.25, pale = clamp(t.w * 2.0, 0.0, 1.0) * step(t.w, 0.8), nail = smoothstep(0.8, 0.95, t.w); pBump = t.xy * 2.0 - 1.0; pRough = mix(0.5, 0.22, nail); pGlow = 0.07;
     c = f0.rgb * pow(vec3(s), vec3(0.85, 1.05, 1.15)); c = mix(c, (f0.rgb * 1.25 + vec3(0.13, 0.065, 0.04)) * s, pale * 0.75); c = mix(c, f1.rgb * s, nail);
   } else if (kind == 3) { // eyeball: r runs outwards from the pupil, 1 = 60 degrees
-    float r = length(vPuv - 0.5) * 2.0, w = max(fwidth(r), 0.012), lid = smoothstep(-0.10, 0.28, vPuv.y - 0.5); vec2 e = vPuv - 0.5; float t = atan(e.y, e.x); bool hers = vPaux.x > 0.5;
-    vec3 iris = f1.rgb * (0.55 + 1.15 * exp(-pow((r - 0.30) / 0.10, 2.0))) * (1.0 + 0.22 * sin(t * 47.0 + 2.0 * sin(t * 13.0)) * sin(t * 19.0)) * (1.0 - 0.8 * smoothstep(0.36, 0.49, r)) * (1.0 + 0.7 * smoothstep(0.05, -0.20, e.y)), ball = vec3(0.60, 0.55, 0.51) * (1.0 - 0.45 * smoothstep(0.5, 1.0, r)); ball = mix(ball, vec3(0.36, 0.17, 0.14), 0.35 * smoothstep(0.75, 1.1, r));
+    float r = length(vPuv - 0.5) * 2.0, w = max(fwidth(r), 0.012), lid = smoothstep(-0.10, 0.28, vPuv.y - 0.5); vec2 e = vPuv - 0.5; float t = r > 0.01 ? atan(e.y, e.x) : 0.0; bool hers = vPaux.x > 0.5;
+    vec3 iris = f1.rgb * (0.55 + 1.15 * exp(-(r - 0.30) * (r - 0.30) * 100.0)) * (1.0 + 0.22 * sin(t * 47.0 + 2.0 * sin(t * 13.0)) * sin(t * 19.0)) * (1.0 - 0.8 * smoothstep(0.36, 0.49, r)) * (1.0 + 0.7 * smoothstep(0.05, -0.20, e.y)), ball = vec3(0.60, 0.55, 0.51) * (1.0 - 0.45 * smoothstep(0.5, 1.0, r)); ball = mix(ball, vec3(0.36, 0.17, 0.14), 0.35 * smoothstep(0.75, 1.1, r));
     c = mix(iris, ball, smoothstep(0.49 - w, 0.49 + w, r)); c = mix(vec3(0.003), c, smoothstep(0.18 - w, 0.18 + w, r)); c *= hers ? 1.0 - 0.72 * exp(-max(0.150 - 0.75 * e.x * e.x - e.y, 0.0) / 0.055) : 1.0 - 0.55 * lid; // the shade of the upper lid
     pRough = 0.08; pGlow = 0.16;
   } else if (kind == 4) { // lashes, drawn as hairs that thin out
     float f = abs(fract(vPuv.x + vPuv.y * 0.55) - 0.5), w = fwidth(vPuv.x); if (w < 0.6 && f > 0.36 * (1.0 - vPuv.y * 0.85)) discard; if (w >= 0.6 && vPuv.y > 0.6) discard; c = vec3(0.006, 0.004, 0.004); pRough = 0.6;
   } else if (kind == 5) { // hair
     vec4 t = pTex(pCloth, vPuv, pHair + float(fKind.y), dx, dy); float far = clamp(max(length(dx), length(dy)) * 40.0 - 0.4, 0.0, 1.0); bool fuzz = fKind.y == 6; if (t.w < (fuzz ? 0.06 + vPaux.x * mix(0.95, 0.62, far) : mix(0.45, 0.30, far))) discard;
-    pBump = (t.xy * 2.0 - 1.0) * (1.0 - 0.6 * far); c = mix(f0.rgb, f1.rgb, smoothstep(0.30, 0.8, vPaux.x) * f1.w * float(!fuzz)); c = mix(c, f2.rgb, vPaux.z) * vPaux.y * t.z * 1.25; pRough = fuzz ? 0.85 : fKind.y == 2 ? 0.78 : 0.42; if (fKind.y == 2) pBump *= 0.55; // ringlets are dull next to a plait
+    pBump = (t.xy * 2.0 - 1.0) * (1.0 - 0.6 * far); c = mix(f0.rgb, f1.rgb, smoothstep(0.30, 0.8, vPaux.x) * f1.w * float(!fuzz)); c = mix(c, f2.rgb, vPaux.z) * vPaux.y * t.z * 1.25; if (fuzz) c *= 1.5; pRough = fuzz ? 0.85 : fKind.y == 2 ? 0.78 : 0.42; if (fKind.y == 2) pBump *= 0.55; // ringlets are dull next to a plait
   } else if (kind == 6) { c = f0.rgb * vPaux.y; pMetal = step(1.5, f0.w); pRough = f0.w - 2.0 * pMetal; }
-  else { c = vec3(0.020, 0.006, 0.005) * smoothstep(1.2, 0.2, length(vPuv)); pRough = 0.5; }
+  else if (vPaux.x > 0.5 && vPuv.y > 0.5) { // her teeth: x counts them from the middle, y runs from 1 at the gum to 2 at the edge
+    float g = fract(vPuv.x), d = min(g, 1.0 - g), y = vPuv.y - 1.0, w = max(fwidth(vPuv.x), 0.02), n = abs(vPuv.x); c = vec3(0.60, 0.555, 0.47) * (1.0 - 0.62 * (1.0 - smoothstep(0.0, 0.05 + w, d))) * (1.0 - 0.8 * (1.0 - smoothstep(0.02, 0.16, d)) * smoothstep(0.80, 1.0, y));
+    c *= mix(1.0, 0.22, smoothstep(0.7, 2.6, n)) * mix(0.45, 1.0, smoothstep(0.0, 0.75, y)); pRough = 0.28;
+  } else { c = vec3(0.020, 0.006, 0.005) * (vPaux.x > 0.5 ? 1.0 : smoothstep(1.2, 0.2, length(vPuv))); pRough = 0.5; }
   diffuseColor.rgb = c;`;
+
+// dark hair would show more of the blue sky than of its own colour: its shine is weaker and warmer than that of skin and cloth
+const LIGHTS = /* glsl */`#include <lights_physical_fragment>
+  if (kind == 5) { vec3 warm = vec3(0.50, 0.42, 0.36) * (fKind.y == 2 || fKind.y == 6 ? 0.45 : 1.0); material.specularColor *= warm; material.specularColorBlended *= warm; material.specularF90 *= warm.y; }`;
 
 const NORMAL = /* glsl */`
   if (dot(pBump, pBump) > 1e-5) {
     vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), a = cross(q1, normal), b = cross(normal, q0), T = a * pS0.x + b * pS1.x, B = a * pS0.y + b * pS1.y; float d = max(dot(T, T), dot(B, B));
-    if (d > 0.0) { float k = inversesqrt(d) * faceDirection; normal = normalize(T * k * pBump.x + B * k * pBump.y + normal * sqrt(max(0.05, 1.0 - dot(pBump, pBump)))); }
+    if (d > 0.0) { float k = inversesqrt(d) * faceDirection; vec3 v = T * k * pBump.x + B * k * pBump.y + normal * sqrt(max(0.05, 1.0 - dot(pBump, pBump))); float m = dot(v, v); if (m > 1e-6 && m < 1e6) normal = v * inversesqrt(m); } // anything else is no direction at all, and one such pixel would black out the picture
   }`;
 
 /**
@@ -105,7 +112,8 @@ export function personMaterial(sheet?: THREE.Texture, more?: (s: Parameters<THRE
         ${sheet ? '' : 'transformed += (pBlink.xyz * shut + pTalk.xyz * life.y) * 0.00002;'}
       }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAGMENT}`).replace('#include <map_fragment>', COLOUR)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pMetal;').replace('#include <normal_fragment_maps>', NORMAL)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pMetal;')
+      .replace('#include <lights_physical_fragment>', LIGHTS).replace('#include <normal_fragment_maps>', NORMAL)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * pGlow * pDay;'); more?.(s);
   };
   m.customProgramCacheKey = () => (sheet ? 'people-frozen' : 'people'); return m;

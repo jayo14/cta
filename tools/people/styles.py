@@ -87,7 +87,7 @@ def _parted(name, dark=1.0):
     comb, part = (map_coordinates(G[..., c], at, order=1, mode='nearest') for c in (0, 1)); line = np.interp(np.abs(u), [0, 25, 48, 66, 82, 92, 100, 112, 126, 146, 170, 250], [76, 74, 66, 52, 32, 16, 6, 0, -20, -40, -52, -56]); den = smooth(2, 11, v - line + 2.5 * noise(s.q, 700, 5)) * (1 - .92 * smooth(.25, .75, part)); return s.layer(den, (comb - .5) * .00035, (.94 + (comb - .5) * .9) * dark)
 
 
-def _ropes(name, tile='plait', pitch=1.03, thick=1.0, sides=(5, 4), step=(.0075, .023), long=.42, skip=None):
+def _ropes(name, tile='plait', pitch=2.3, thick=1.0, sides=(5, 4), step=(.0075, .023), long=.42, skip=None):
     """Every braid of a plotted style as a slim rope with the picture of a real plait: finer on the scalp and where it bends, coarser where it hangs."""
     import hers
     G = _guides(name); H = Hair(F); H.fitted = True; k = np.r_[0, np.cumsum(G['n'])]; C, U, R = G['c'].astype(float), G['up'].astype(float), G['r'].astype(float)
@@ -113,11 +113,11 @@ def knotless_bob(g): return _ropes('box_bob', step=(.0075, .015), long=.30)
 
 
 @make(F)
-def twists_long(g): return _ropes('twists_long', 'twist', 2.3)
+def twists_long(g): return _ropes('twists_long', 'twist', 3.6)
 
 
 @make(F)
-def twists_mini(g): return _ropes('twists_mini', 'twist', 2.3, step=(.0075, .015), long=.30)
+def twists_mini(g): return _ropes('twists_mini', 'twist', 3.6, step=(.0075, .015), long=.30)
 
 
 @make(F)
@@ -161,7 +161,7 @@ def afro(g):
     H = Hair(g); H.fitted = True; G = _guides('afro'); L = hers.posed(G['lines'].astype(float)); reach = G['reach'] / 1000; rng = np.random.default_rng(2); tips = L[:, -1]; k = rng.permutation(np.where(np.linalg.norm(tips - L[:, 0], axis=1) > .018)[0]); pick, used = [], np.zeros((0, 3))
     for i in k:  # an even cover of locks
         if len(pick) < 700 and (not len(used) or np.min(np.linalg.norm(used - tips[i], axis=1)) > .0148): pick.append(i); used = np.r_[used, tips[i][None]]
-    pick = np.array(pick); X = L[pick][:, [0, 2, 4, 6, 9]]; cards(H, X, rng.uniform(.027, .036, len(X)), 'curls', np.linspace(0, .25, 5), bow=.55, round_=.7, taper=.92); S = Hair(g); shells(S, lambda c, p, d: .040 * smooth(-.01, .05, d) * (1 + .12 * noise(p, 38, 4)), 2, 22, base=.004)
+    pick = np.array(pick); X = L[pick][:, [0, 2, 4, 6, 9]]; up = X[:, -1] - hers.CORE; up /= np.linalg.norm(up, axis=1, keepdims=True); any_ = rng.normal(size=up.shape); any_ -= up * (any_ * up).sum(1, keepdims=True); any_ /= np.linalg.norm(any_, axis=1, keepdims=True); face = up * .75 + any_ * smooth(.1, .8, up[:, 1])[:, None] * 1.4 + any_ * .35; cards(H, X, rng.uniform(.030, .040, len(X)), 'curls', np.linspace(0, .25, 5), bow=.55, round_=.45, taper=.92, face=face[:, None]); S = Hair(g); shells(S, lambda c, p, d: .040 * smooth(-.01, .05, d) * (1 + .12 * noise(p, 38, 4)), 2, 22, base=.004)
     for x, n, uv, tip, tile, sw, sec, t in zip(S.x, S.n, S.uv, S.tip, S.tile, S.swing, S.second, S.t): H.x.append(hers.refit(x)); H.n.append(n); H.uv.append(uv); H.tip.append(tip * .55); H.tile.append(tile); H.swing.append(sw); H.second.append(sec); H.t.append(t - t.min() + H.k); H.k += len(x)
     return H, scalp.cropped(g, low=1.0)
 

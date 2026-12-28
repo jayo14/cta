@@ -166,6 +166,7 @@ const WOMEN: Garment[] = [
   { id: 'all-back-long', tab: 'hair', name: 'All Back, Long Braids', desc: 'Rows in front, thin braids over both shoulders.', price: 9000, style: 4, hair: { id: 'all_back_long', color: DARK } },
   { id: 'feed-in', tab: 'hair', name: 'Six Stitch Braids', desc: 'Big rows, long tails.', price: 10000, style: 4, hair: { id: 'feed_in', color: DARK } },
   { id: 'shuku', tab: 'hair', name: 'Shuku', desc: 'Everything up to the crown, and down again.', price: 7000, style: 4, hair: { id: 'shuku', color: DARK } },
+  { id: 'braided-pony', tab: 'hair', name: 'High Braided Ponytail', desc: 'Neat rows up to one point. It swings when you leave.', price: 11000, style: 4, hair: { id: 'braided_pony', color: DARK } },
   { id: 'fulani', tab: 'hair', name: 'Fulani Braids', desc: 'Beads by the ears.', price: 12000, style: 5, hair: { id: 'fulani', color: DARK, second: 0xc9a25a } },
   { id: 'knotless', tab: 'hair', name: 'Knotless Braids', desc: 'Six hours. Take a book.', price: 18000, style: 4, hair: { id: 'knotless', color: DARK } },
   { id: 'knotless-wine', tab: 'hair', name: 'Knotless Braids, Wine', desc: 'The rules call it "tinted". You call it Thursday.', price: 20000, style: 5, hair: { id: 'knotless', color: 0x4a1622 } },
