@@ -67,6 +67,7 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
   points(B, nb, body.head.axes, v); m.uv.set(B.uv.subarray(0, nb * 2) as Int16Array, v * 2); m.cloth.set(B.scalp.subarray(0, nb * 2) as Int16Array, v * 2);
   const src = B.src, chart = B.chart, nrm = B.n, skin = new Uint8Array(nb); for (let i = 0; i < nb; i++) { m.info[i * 4] = PERSON; m.info[i * 4 + 1] = chart[i] === 2 ? KIND.her : chart[i] ? KIND.limb : KIND.face; }
   for (const p of pieces) { const h = p.box.a.hides; if (!h) continue; for (let i = 0; i < nb; i++) if (h[src[i] >> 3] & (1 << (src[i] & 7))) skin[i] = 1; }
+  if (fine && pieces.some((p) => p.item.slot === 'veil')) for (let i = 0; i < nb; i++) if (B.scalp[i * 2] > 16000) skin[i] = 1; // ears are under the scarf
   // the rim of skin that goes on under an edge dips away from the cloth
   { const T = B[`t${lod}`], sink = new Uint8Array(nb); for (let i = 0; i < T.length; i += 3) { const k = skin[T[i]] + skin[T[i + 1]] + skin[T[i + 2]]; if (k && k < 3) for (let c = 0; c < 3; c++) { const j = T[i + c]; sink[j] = skin[j] ? 6 : 3; } } for (let i = 0; i < nb; i++) if (sink[i]) for (let c = 0; c < 3; c++) m.position[i * 3 + c] -= (nrm[i * 3 + c] / 127) * 0.001 * sink[i]; }
   for (let i = 0; i < nh; i++) { const k = headed[i]; if (k >= nb) continue; for (let c = 0; c < 3; c++) { m.position[k * 3 + c] += face[i * 3 + c]; if (fine) { const q = i * 3 + c; m.normal[k * 4 + c] = B.normals[fa * nh * 3 + q] * (1 - fm) + B.normals[fb * nh * 3 + q] * fm; m.talk[k * 4 + c] = B.talk[q]; } else { m.blink[k * 4 + c] = B.moves[blinkAt + i * 3 + c] * MOVE; m.talk[k * 4 + c] = B.moves[talkAt + i * 3 + c] * MOVE; } } }
@@ -89,6 +90,16 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
     triangles(a[`t${lod}`], v); locks = [v, n]; v += n;
   }
 
+  /** Where a scarf lies, in 1.5 cm cubes: the shirt and jacket close under or over it are not drawn, so nothing comes through its folds. */
+  const scarf = pieces.find((p) => p.item.slot === 'veil'), veiled = new Set<number>(), cube = (x: number, y: number, z: number) => (Math.floor(x / 0.015) + 64) * 65536 + (Math.floor(y / 0.015) & 255) * 256 + Math.floor(z / 0.015) + 128;
+  if (scarf) {
+    const q = scarf.box.a.p, T = scarf.box.a[`t${lod}`], at = (i: number, u: number, w: number, c: number) => ((q[T[i] * 3 + c] * u + q[T[i + 1] * 3 + c] * w + q[T[i + 2] * 3 + c] * (5 - u - w)) / 5) * MM;
+    const same = new Map<string, number>(), id = (i: number) => { const k = `${q[i * 3]},${q[i * 3 + 1]},${q[i * 3 + 2]}`, o = same.get(k); if (o !== undefined) return o; same.set(k, i); return i; }, W = Array.from(T as ArrayLike<number>, id), sides = new Map<number, number>(), rim = new Set<number>(), key = (a: number, b: number) => Math.min(a, b) * 65536 + Math.max(a, b);
+    for (let i = 0; i < W.length; i += 3) for (let c = 0; c < 3; c++) { const k = key(W[i + c], W[i + ((c + 1) % 3)]); sides.set(k, (sides.get(k) ?? 0) + 1); }
+    for (const [k, n] of sides) if (n === 1) { rim.add(Math.floor(k / 65536)); rim.add(k % 65536); }
+    // its own edge covers nothing for certain
+    for (let i = 0; i < T.length; i += 3) if (!rim.has(W[i]) && !rim.has(W[i + 1]) && !rim.has(W[i + 2])) for (let u = 0; u <= 5; u++) for (let w = 0; w <= 5 - u; w++) veiled.add(cube(at(i, u, w, 0), at(i, u, w, 1), at(i, u, w, 2)));
+  }
   const last = (p: Piece) => (p.item.slot === 'neck' ? 3 : p.item.slot === 'over' ? 2 : OUTER.has(p.item.slot) ? 1 : 0); for (const p of [...pieces].sort((x, y) => last(x) - last(y))) {
     const { item, box } = p, a = box.a as Record<string, any>, n = box.head.count[lod] as number, at = v; points(a, n, box.head.axes, v); along(a, n, v);
     if (item.slots) { // shoes and accessories
@@ -112,6 +123,7 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
       const area = a.part[i], y = a.p[i * 3 + 1] * MM; m.info[(v + i) * 4 + 2] = area & 3;
       if (item.slot === 'bottom') { if (y > tops + 0.16) drop[i] = 1; } else if (item.slot === 'top' && coat && !rain) { if ((area & 4 && coat.item.sleeve) || (a.n[i * 3 + 2] < -20 && y < (item.high ?? 9) - 0.10) || (Math.abs(a.p[i * 3] * MM) > 0.125 && y > (coat.item.low ?? 9) + 0.04)) drop[i] = 1; }
       if (rain && !rain.item.thin && inner && item.slot !== 'neck' && y > (rain.item.low ?? 9) + 0.05) drop[i] = 1;
+      if (scarf && y > 1.2 && item.slot !== 'veil' && item.slot !== 'bottom') { const X = m.position, N = m.normal, o = (v + i) * 3, e = (v + i) * 4; for (let d = -0.024; d < 0.045 && !drop[i]; d += 0.008) if (veiled.has(cube(X[o] + (N[e] / 127) * d, X[o + 1] + (N[e + 1] / 127) * d, X[o + 2] + (N[e + 2] / 127) * d))) drop[i] = 1; }
       any ||= !!drop[i];
     }
     triangles(a[`t${lod}`], at, any ? (x, y, z) => !(drop[x] && drop[y] && drop[z]) : undefined); v += n;

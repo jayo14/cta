@@ -263,7 +263,7 @@ def pictures(_=None):
     import hair, prints
     size = 0; T = hair.tiles()
     for k in hair.TILES: size += grey(OUT / f'hair_{k}.webp', T[k], 82)
-    size += grey(OUT / 'makeup.webp', faces.paint_makeup(), 74); a, b = faces.paint_beards(); size += grey(OUT / 'beards_0.webp', a, 70) + grey(OUT / 'beards_1.webp', b, 70); names, ims = prints.everything(); ims += [ims[0] * 0] * (-len(ims) % 8); Image.fromarray(np.block([[*ims[k:k + 8]] for k in range(0, len(ims), 8)])).save(OUT / 'prints.webp', 'WEBP', quality=86, method=6); return dict(names=names, size=[prints.SIZE.get(n, 0) for n in names], tiles=list(hair.TILES)), size + (OUT / 'prints.webp').stat().st_size
+    a, b = faces.paint_beards(); size += grey(OUT / 'beards_0.webp', a, 70) + grey(OUT / 'beards_1.webp', b, 70); names, ims = prints.everything(); ims += [ims[0] * 0] * (-len(ims) % 8); Image.fromarray(np.block([[*ims[k:k + 8]] for k in range(0, len(ims), 8)])).save(OUT / 'prints.webp', 'WEBP', quality=86, method=6); return dict(names=names, size=[prints.SIZE.get(n, 0) for n in names], tiles=list(hair.TILES)), size + (OUT / 'prints.webp').stat().st_size
 
 
 def one(job):
