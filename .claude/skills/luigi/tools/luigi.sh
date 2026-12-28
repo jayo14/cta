@@ -9,7 +9,10 @@
 #   game NAME [LIFT] [RATIO]  game files, full and parked                          -> out/NAME.glb, out/NAME_parked.glb
 set -o pipefail
 T=$(cd "$(dirname "$0")" && pwd); V=${LUIGI_VENV:-$HOME/.cache/luigi/venv}; P=$V/bin/python
-export PYTHONPATH=$PWD:$T PYTHONDONTWRITEBYTECODE=1; c=$1; shift
+export PYTHONPATH=$PWD:$T PYTHONDONTWRITEBYTECODE=1; # a car with a shape.py is an SUV built with the shared kit
+[ -f shape.py ] && export PYTHONPATH=$PWD:$T/suv:$T
+of() { [ -f "$1" ] && echo "$1" || echo "$T/suv/$1"; }                # the car's own script, or the kit's
+c=$1; shift
 if [ "$c" = setup ]; then
   [ -x "$P" ] && "$P" -c 'import bpy,shapely,scipy,PIL' 2>/dev/null && { echo "ready: $V"; exit 0; }
   command -v uv >/dev/null || pip install -q uv; mkdir -p "$(dirname "$V")"
@@ -20,8 +23,10 @@ mkdir -p out; size() { "$P" -c 'from PIL import Image; print("%dx%d"%Image.open(
 quiet() { grep -vE '^[0-9:.]+ +\S+ +\||^Info|^$|glTF|^Fra:|^Saved|^ ?Time:|INFO: |library could not be found|No mesh data to join'; }
 case "$c" in
   grid)  "$P" "$T/grid.py" photo.jpg out/grid.png "$@";;
-  fit)   "$P" fit.py "${1:-18}";;
-  build) "$P" build.py out 2>&1 | quiet;;
+  cams)  "$P" "$(of cam.py)";;                                    # where the photos were taken from
+  ortho) "$P" "$(of ortho.py)" "$@";;
+  fit)   "$P" "$(of fit.py)" "${1:-18}";;
+  build) "$P" "$(of build.py)" out 2>&1 | quiet;;
   check) "$P" "$T/acc.py" out/car.blend cam_fit.json photo.jpg out/check.jpg 2>&1 | quiet;;
   game)  "$P" "$T/game.py" out/car.blend out "$1" "${2:-.66}" "${3:-.24}" 2>&1 | grep -E '^GAME|Error';;
   look)  n=0; for v in "$@"; do a=$v; [ "$v" = photo ] && a=photo:cam_fit.json:$(size)
