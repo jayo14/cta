@@ -8,13 +8,15 @@ Heads built from nothing but reference pictures; no base mesh is used. The way o
 | `solve.py` | Where those points are in 3D |
 | `head.py` | The skin as one surface through the points, with skull and neck |
 | `skin.py` | The skin picture; what no picture shows is worked out from the front of the face |
-| `parts.py` | Eyes, lashes, ears, braids, head wrap, tee |
+| `parts.py` | Eyes, lashes, ears, head wrap; puts hair and tee on |
+| `hair.py` | One hairstyle for one face: `box_braids`, `cornrows`, `ponytail`, `afro`, `low_cut`. The scalp is painted first (parting, combed hair, her own hairline), then the hair grows from it; hanging braids fall by gravity and lie on shoulders and back |
+| `strands.py`, `body.py` | Tubes, plaits, curls; the tee, and how far a point is from head, ears and body |
 | `shot.py` | A studio picture with Blender |
 | `match.py` | Compares the render with the picture and corrects the skin; run twice |
 | `check.py` | Plots the points again on the render and gives the difference in millimetres |
 
-`PLOT=folder ./run.sh shape FACE…`, then `skin FACE…`, then `shots WIDTH SAMPLES FACE:VIEW:tex…`. Do `reference` first: the others take their depth and ears from it.
+`PLOT=folder ./run.sh shape FACE…`, then `skin FACE…`, `hair FACE:STYLE…`, then `shots WIDTH SAMPLES FACE:VIEW:tex:LOOK:LENS:STYLE…`. Do `reference` first: the others take their depth and ears from it.
 
 - The pictures stay out of the repository.
 - No picture shows a true side view. The profiles, and the depth of the four line-up faces, are worked out from the one woman seen from two sides.
-- Still to do for the game: far fewer triangles (the braids alone are hundreds of thousands), one shared set of face shapes, blinking and talking.
+- Still to do for the game: far fewer triangles (a head of box braids is 1.1 million, the afro 4 million), one shared set of face shapes, blinking and talking.

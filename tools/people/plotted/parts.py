@@ -1,5 +1,6 @@
 """Everything on the head that is not skin: eyes, lashes, ears, hair and a plain tee. All of it plotted or drawn by rule."""
-import bpy, scipy.ndimage as nd; from common import *; from scipy.interpolate import PchipInterpolator as PC, RegularGridInterpolator as RG; from matplotlib.path import Path
+import bpy, scipy.ndimage as nd; from common import *; import body; from strands import tube as tube3; from scipy.interpolate import PchipInterpolator as PC, RegularGridInterpolator as RG; from matplotlib.path import Path
+tube = lambda C, r, sides=8: tube3(C, r, sides)[:2]
 spl = lambda q, n=8, closed=False: spline(q, n, closed)
 
 
@@ -53,39 +54,6 @@ def eyes(mesh, mat, M, B, clay, tone):
     return out
 
 
-def tube(C,r,sides=8,uv=False):
-    C=np.asarray(C,float); n=len(C); t=np.gradient(C,axis=0); t/=np.linalg.norm(t,axis=1,keepdims=True)+1e-9; u=np.cross(t,[.3,.2,1.]); u/=np.linalg.norm(u,axis=1,keepdims=True); w=np.cross(t,u); a=np.arange(sides+1)/sides*2*np.pi; r=np.broadcast_to(r,n); V=C[:,None]+(np.cos(a)[None,:,None]*u[:,None]+np.sin(a)[None,:,None]*w[:,None])*r[:,None,None]; m=sides+1; F=[x for i in range(n-1) for j in range(sides) for x in([i*m+j,i*m+j+1,i*m+m+j+1],[i*m+j,i*m+m+j+1,i*m+m+j])]
-    L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(C,axis=0),axis=1))]; T=np.stack(np.broadcast_arrays(a[None]/(2*np.pi),L[:,None]/60),-1).reshape(-1,2); return (V.reshape(-1,3),F,T) if uv else (V.reshape(-1,3),F)
-def plait(C,up,R,pitch):
-    """A real three-strand plait along C. `up`: away from the head; R: half its width."""
-    C=np.asarray(C,float); L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(C,axis=0),axis=1))]; n=int(L[-1]/(pitch/9)); s=np.linspace(0,L[-1],n); I=lambda A:np.stack([np.interp(s,L,A[:,k]) for k in range(3)],1); c,u=I(C),I(np.asarray(up,float)); t=np.gradient(c,axis=0); t/=np.linalg.norm(t,axis=1,keepdims=True)+1e-9; u-=t*(u*t).sum(1,keepdims=True); u/=np.linalg.norm(u,axis=1,keepdims=True)+1e-9; w=np.cross(t,u); k=np.interp(s,[0,12,max(13,L[-1]-60),L[-1]],[.45,1,1,.55])*R; V=[];F=[];Q=[];b=0
-    for j in range(3): p=2*np.pi*(s/pitch+j/3); v,f,q_=tube(c+w*(np.sin(p)*k*.58)[:,None]+u*(np.sin(2*p)*k*.34)[:,None],k*.50,8,True); V.append(v); Q.append(q_+[j*.31+R%.7,j*.4]); F+= [[q+b for q in x] for x in f]; b+=len(v)
-    return np.concatenate(V),F,np.concatenate(Q)
-MID=np.array([0,18.,-80.])
-def shoot(f,d): # from the middle of the head out to its surface, along each direction
-    d=d/np.linalg.norm(d,axis=1,keepdims=True); t=np.linspace(20,130,441); X=MID+d[:,None]*t[None,:,None]; g=np.hypot(X[...,0],X[...,2]-AXV(X[...,1]))-f(np.stack([np.arctan2(X[...,0],X[...,2]-AXV(X[...,1]))*K,np.clip(X[...,1],-170,98)],-1)); out=(g>0)|(X[...,1]>98); k=np.argmax(out,1); k[~out.any(1)]=440; k=np.maximum(k,1); a=np.take_along_axis(g,k[:,None]-1,1)[:,0]; b=np.take_along_axis(g,k[:,None],1)[:,0]; w=np.clip(-a/np.where(b-a>1e-6,b-a,1),0,1); return MID+d*(t[k-1]+w*(t[1]-t[0]))[:,None],d
-def teeback(x,y): # how far back the shirt reaches at this place
-    yy=np.array([-114,-119,-124,-132,-143,-151,-160,-175,-200,-262.])[::-1]; w=PC(yy,np.array([47,53,62,80,113,141,162,176,181,180.])[::-1])(np.clip(y,-262,-114)); b=PC(yy,np.array([46,50,55,63,74,80,84,88,90,90.])[::-1])(np.clip(y,-262,-114)); q=np.clip(np.abs(x)/w,0,.98); return -102-b*(1-q**2.3)**(1/2.3)
-def braids(B):
-    gu,gv,r=B['gu'],B['gv'],B['r']; f=RG((gu,gv),r,bounds_error=False,fill_value=None); pos=lambda u,v:(lambda a,R:np.array([R*np.sin(a),v,float(AXV(v))+R*np.cos(a)]))(float(u)/K,float(f([[float(u),float(v)]])[0]))
-    V=[];F=[];T_=[];b=0; rng=np.random.default_rng(1); R=5.0
-    def add(c,u,R=R,p=17.5):
-        nonlocal b; v,x,q_=plait(c,u,R,p); V.append(v); T_.append(q_+rng.uniform(0,1,2)); F.extend([[q+b for q in t] for t in x]); b+=len(v)
-    rows=[]; n=12
-    # nine a side from the parting down behind the ear, then three short ones from the temple
-    for j in range(n):
-        t=j/(n-1); th=np.radians(46+t*115); top=np.array([2.2/90,np.sin(th),np.cos(th)]); m=pos(np.interp(t,[0,1],[97,236]),np.interp(t,[0,.3,1],[48,55,34])); e=pos(np.interp(t,[0,1],[163,239]),np.interp(t,[0,1],[-24,-54])); W=[MID+top*90]
-        if j==0: W+=[pos(28,87),pos(54,79),pos(80,64)]
-        W+=[m,(pos(np.interp(t,[0,1],[138,238]),np.interp(t,[0,1],[22,-8]))),e]; rows.append(np.array(W))
-    for q in(((82,46),(106,36),(130,27),(150,4),(158,-22)),((93,27),(110,21),(130,15.5),(146,-6),(152,-26))): rows.append(np.array([pos(*k) for k in q]))
-    for W in rows:
-        d=spl(W-MID,14); d=d/np.linalg.norm(d,axis=1,keepdims=True); d=np.stack([np.convolve(np.pad(d[:,k],4,mode='reflect',reflect_type='odd'),np.ones(9)/9,'valid') for k in range(3)],1); p,d=shoot(f,d); g_=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]; p=p+d*(-1.2+4.4*sm(0,8,g_))[:,None]; h=p[-1]; m=40; y=np.linspace(0,1,m)[1:]; ln=250+rng.uniform(-14,14); yy=h[1]-ln*y; x=h[0]*(1+.10*sm(0,.8,y))+rng.normal(0,1.2)*y; z0=h[2]-6*sm(0,.12,y)-rng.uniform(0,3); z=np.minimum(z0,np.where(yy<-100,teeback(x,yy)-8-rng.uniform(0,3),0)); z=np.r_[z[:1],z]; z=np.convolve(np.pad(z,5,mode='edge'),np.ones(11)/11,'valid')[1:]; z[:3]=np.minimum(z[:3],h[2]-1); hang=np.stack([x,yy,z],1); c=np.r_[p,hang]; c=np.r_[c[:1],np.stack([np.convolve(c[:,k],[.25,.5,.25],'valid') for k in range(3)],1),c[-1:]]; o=np.r_[d,np.tile([h[0]*.012,0,-1.],(m-1,1))]
-        for s in(1,-1): add(c*[s,1,1],o*[s,1,1])
-    for x,z in((44,-128),(30,-136),(16,-140),(0,-141),(37,-120),(23,-128),(8,-131)): # a second layer from the nape, so no light shows through
-        for s in((1,-1) if x else(1,)):
-            y=np.linspace(0,1,40); yy=-46-225*y; X=np.full(40,x*1.0)*(1+.15*y); zz=np.minimum(z-10*sm(0,.15,y),np.where(yy<-100,teeback(X,yy)-6,0)); zz=np.convolve(np.pad(zz,5,mode='edge'),np.ones(11)/11,'valid'); add(np.stack([s*X,yy,zz],1),np.tile([0,0,-1.],(40,1)))
-    return np.concatenate(V),F,np.concatenate(T_)
-
 def wrap(B):
     """The black head wrap of the line-up picture: its edge is traced there, and it stands a little off the head where the hair is pinned under it."""
     gu, gv, r = B['gu'], B['gv'], B['r']; f = RG((gu, gv), r, bounds_error=False, fill_value=None); E = np.array([(0, 83), (10, 82.6), (19, 81), (36, 73), (50, 61), (60, 45), (65, 28), (67.5, 13)], float); u = []
@@ -98,19 +66,17 @@ def wrap(B):
     V = np.array(V); n = len(a); F = [w for i in range(len(t) - 1) for j in range(n - 1) for q in [i * n + j] for w in ([q, q + 1, q + n + 1], [q, q + n + 1, q + n])]; top = V[-1].mean(0) + [0, 1.6, 0]; k = V.shape[0] * n; F += [[(len(t) - 1) * n + j, (len(t) - 1) * n + j + 1, k] for j in range(n - 1)]; hem = V[2]; return np.r_[V.reshape(-1, 3), top[None]], F, V[1] + (V[1] - V[1].mean(0)) / np.linalg.norm(V[1] - V[1].mean(0), axis=1, keepdims=True) * .35
 
 
-def tee():
-    yk=np.array([-112,-117,-124,-132,-143,-151,-160,-175,-200,-262.]); W_=PC(yk[::-1],np.array([44,51,63,81,113,141,162,176,181,180.])[::-1]); FZ=PC(yk[::-1],np.array([30,42,54,64,76,84,91,101,112,123.])[::-1]); BZ=PC(yk[::-1],np.array([43,48,55,63,74,80,84,88,90,90.])[::-1]); a=np.linspace(0,2*np.pi,241)
-    def at(a,v,o=0.): # lower in front, where the throat is, than on the shoulders
-        c,s_=np.cos(a),np.sin(a); f=sm(-.1,1,c); n=2.3; r_=1/((np.abs(s_)/W_(v))**n+(np.abs(c)/np.where(c>0,FZ(v),BZ(v)))**n)**(1/n)+o; return np.stack([r_*s_,v-20*f*sm(-215,-125,v),-102+r_*c],-1)
-    vs=np.r_[np.linspace(-112,-168,64),np.linspace(-170,-262,26)]; A,Y_=np.meshgrid(a,vs); m=len(a); F=lambda ok:[t for i in range(len(vs)-1) for j in range(m-1) if ok[i,j] and ok[i+1,j] and ok[i,j+1] and ok[i+1,j+1] for q in[i*m+j] for t in([q,q+m,q+m+1],[q,q+m+1,q+1])]
-    neck=-121-3*np.clip(np.cos(a),0,1)**1.4; cut=np.maximum(np.minimum(Y_,neck[None]),-262); cut=np.where(Y_>neck[None],neck[None],Y_); return at(A,Y_,-1.3).reshape(-1,3),F(np.ones(A.shape,bool)),at(A,cut,.9).reshape(-1,3),F(np.ones(A.shape,bool)),at(a,neck,.9)
-
 def build(mesh, mat, M, B, mode, hair):
     clay = mode == 'clay'; g = (.42, .42, .43); T = np.load(DIR + 'tone.npz'); O = eyes(mesh, mat, M, B, clay, T['chest']); W, F, uv = ear(); m = mat('ear', g, .5) if clay else mat('ear', r=.55, img=DIR + 'ear.png', sss=.12)
     for s in (1, -1): O.append(mesh('ear', W * [s, 1, 1], F if s > 0 else [f[::-1] for f in F], m, uv))
     V, F = lashes(M); O.append(mesh('lash', V, F, mat('lash', (.004, .003, .003), .5)))
-    if hair == 'braids':
-        dark = mat('hair', (.25, .25, .26), .5) if clay else mat('hair', r=.52, img=ROOT + 'strand.png', bump=ROOT + 'strand.png', spec=.24); V, F, t = braids(B); O.append(mesh('braids', V, F, dark, t, kind='braids')); print('braids', len(F), 'triangles')
-    else:
+    if hair == 'wrap':
         cloth = mat('wrap', (.013, .013, .014) if not clay else (.3, .3, .31), .85, spec=.3); V, F, hem = wrap(B); O.append(mesh('wrap', V, F, cloth)); v, F = tube(hem, .95, 8); O.append(mesh('hem', v, F, cloth))
-    Vs, Fs, Vc, Fc, C = tee(); O.append(mesh('chest', Vs, Fs, mat('chest', tuple(T['chest']) if not clay else g, .5, sss=.12), kind='body')); cl = mat('tee', ((.62, .57, .49) if hair == 'braids' else (.20, .20, .21)) if not clay else (.5, .5, .5), .9, spec=.15); O.append(mesh('tee', Vc, Fc, cl, kind='body')); v, F = tube(C, 2.6, 10); O.append(mesh('collar', v, F, cl, kind='body')); return O
+    else:
+        h = np.load(DIR + f'hair_{hair}.npz'); pic = ROOT + ('curl.png' if hair == 'afro' else 'strand.png'); dark = mat('hair', (.25, .25, .26), .5) if clay else mat('hair', r=.40, img=pic, bump=pic, spec=.42); fine = mat('fine', (.25, .25, .26), .5) if clay else mat('fine', (.012, .008, .006), .5, spec=.2)
+        for k in [k[:-2] for k in h.files if k.endswith('_V')]: V = h[k + '_V']; O.append(mesh(k, V, h[k + '_F'], fine if k in ('fuzz', 'shell') else dark, h[k + '_T'], kind='braids' if V[:, 1].min() < -90 else 'head'))
+    (Vs, Fs), (Vc, Fc), C = body.tee(); flesh = mat('chest', tuple(T['chest']) if not clay else g, .5, sss=.12); cl = mat('tee', (.62, .57, .49) if not clay else (.5, .5, .5), .9, spec=.15); O.append(mesh('chest', Vs, Fs, flesh, kind='body')); O.append(mesh('tee', Vc, Fc, cl, kind='body')); v, F = tube(C, 2.4, 10); O.append(mesh('collar', v, F, cl, kind='body'))
+    A = spline(body.ARM, 14, False); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(A, axis=0), axis=1))]; r = np.interp(A[:, 1], body.ARM[::-1, 1], body.ARMR[::-1]); cap = np.array([[-20, 20, 0], [-13, 13, 0], [-6, 6, 0.]]); cut = A[:, 1] > -286
+    for s in (1, -1):
+        v, F = tube(np.r_[A[:1] + cap, A], np.r_[r[0] * np.array([.42, .74, .92]), r], 40); O.append(mesh('arm', v * [s, 1, 1], F if s > 0 else F[:, ::-1], flesh, kind='body')); q = A[cut]; rr = r[cut] + 1.6 + 4.2 * sm(-190, -286, q[:, 1]); v, F = tube(np.r_[A[:1] + cap, q, q[-1:]], np.r_[(rr[0]) * np.array([.42, .74, .92]), rr, rr[-1] - 2.5], 48); O.append(mesh('sleeve', v * [s, 1, 1], F if s > 0 else F[:, ::-1], cl, kind='body'))
+    return O
