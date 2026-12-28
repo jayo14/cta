@@ -1,9 +1,20 @@
 # Women's heads plotted from pictures
 
-A head built from nothing but reference pictures: no base mesh is used. This is a trial of one head, waiting for approval; the game does not use it yet.
+Heads built from nothing but reference pictures; no base mesh is used. The way of working was approved on 28 December 2026. The game does not use these heads yet.
 
-Order: `lm.py` (plots 478 points on the front and three-quarter pictures) → `solve.py` (their places in 3D, from both pictures together) → `head.py` (the skin surface through those points, skull and neck) → `tex.py` (skin from the pictures) → `shot.py` (Blender render; `eyes.py` and `parts.py` make eyes, lashes, ears, braids and shirt) → `cal.py` (compares the render with the picture, in millimetres and in colour).
+| Step | What it does |
+|---|---|
+| `lm.py`, `lm4.py` | Plot 478 points on each picture: the first woman from the front and three-quarter, the four of the line-up (Oval Classic, Heart-Shaped, Sleek Almond, Soft Round) from the front |
+| `solve.py` | Where those points are in 3D |
+| `head.py` | The skin as one surface through the points, with skull and neck |
+| `skin.py` | The skin picture; what no picture shows is worked out from the front of the face |
+| `parts.py` | Eyes, lashes, ears, braids, head wrap, tee |
+| `shot.py` | A studio picture with Blender |
+| `match.py` | Compares the render with the picture and corrects the skin; run twice |
+| `check.py` | Plots the points again on the render and gives the difference in millimetres |
 
-- The pictures stay out of the repository. `PLOT` names the working folder and `PICTURES` the folder with the pictures.
-- No picture shows a true side view, so the profile and the back of the head are worked out, not measured.
-- Still to do before the game can use it: fewer triangles (the braids alone are 370,000), and a rig for blinking and talking.
+`PLOT=folder ./run.sh shape FACE…`, then `skin FACE…`, then `shots WIDTH SAMPLES FACE:VIEW:tex…`. Do `reference` first: the others take their depth and ears from it.
+
+- The pictures stay out of the repository.
+- No picture shows a true side view. The profiles, and the depth of the four line-up faces, are worked out from the one woman seen from two sides.
+- Still to do for the game: far fewer triangles (the braids alone are hundreds of thousands), one shared set of face shapes, blinking and talking.
