@@ -52,12 +52,12 @@ const COLOUR = /* glsl */`
     }
   } else if (kind == 8) { // the women's faces: pictures that say how much lighter or darker than her skin each place is (f0.w and f2.x, mixed by f2.y); what all share is in f2.w: relief, lips, baby hairs
     vec3 r = pTex(pFace, vPuv, f0.w, dx, dy).rgb; if (f2.y > 0.02) r = mix(r, pTex(pFace, vPuv, f2.x, dx, dy).rgb, f2.y); r *= r * 2.4; vec4 q = pTex(pFace, vPuv, f2.w, dx, dy); float l = dot(r, vec3(0.3, 0.59, 0.11));
-    pBump = (q.xy * 2.0 - 1.0) * 0.8; c = f0.rgb * r; pRough = 0.50; pGlow = 0.07;
+    pBump = (q.xy * 2.0 - 1.0) * 0.8; c = f0.rgb * r; pRough = mix(0.50, 0.68, smoothstep(0.86, 0.91, vPuv.y)); pGlow = 0.07; // the face has a soft shine, the neck hardly any
     if (f2.z > -0.5) { vec4 g = pTex(pFace, vPuv, f2.z, dx, dy); pBump += (g.xy * 2.0 - 1.0) * 0.9; c *= g.z; pRough += 0.08; } // folds and lines that came with the years
     if (f5.w > 0.001) { vec4 k = pTex(pFace, vPuv, f6.x, dx, dy); c = mix(c, f5.rgb * l, k.b * f5.w * 0.7); c *= 1.0 + 0.35 * k.a * f6.y; c = mix(c, f4.rgb * l, k.g * f4.w); c = mix(c, vec3(0.004, 0.003, 0.003), k.r * f6.z); pRough -= 0.10 * k.a * f6.y; }
     if (q.z > 0.01) { c = mix(c, f1.rgb * min(1.9, l / 0.50), q.z * 0.6); pRough = mix(pRough, mix(0.46, 0.24, f1.w), q.z); }
     float a = q.w * f3.w; vec4 h = vec4(0.0); if (fKind.y >= 0 && all(greaterThan(vPm, vec2(0.0))) && all(lessThan(vPm, vec2(1.0)))) h = pTex(pCloth, vPm, float(fKind.y), mx, my);
-    c = mix(c, vec3(vPaux) * 0.8, a * (1.0 - h.w)); c = mix(c, vec3(vPaux) * h.z * 1.25, h.w); pHairy = max(a, h.w); pRough = mix(pRough, 0.55, pHairy); if (h.w > 0.5) { pBump = h.xy * 2.0 - 1.0; pS0 = mx; pS1 = my; }
+    c = mix(c, vec3(vPaux) * 0.8, a); c = mix(c, vec3(vPaux) * h.z * 1.25, h.w); pHairy = max(a, h.w); pRough = mix(pRough, 0.55, pHairy); if (h.w > 0.5) { pBump = h.xy * 2.0 - 1.0; pS0 = mx; pS1 = my; }
   } else if (kind == 2) { // arms and legs: paler palms and soles, nails
     vec4 t = pTex(pCloth, vPuv, f1.w, dx, dy); float s = t.z * 1.25, pale = clamp(t.w * 2.0, 0.0, 1.0) * step(t.w, 0.8), nail = smoothstep(0.8, 0.95, t.w); pBump = t.xy * 2.0 - 1.0; pRough = mix(0.5, 0.22, nail); pGlow = 0.07;
     c = f0.rgb * pow(vec3(s), vec3(0.85, 1.05, 1.15)); c = mix(c, (f0.rgb * 1.25 + vec3(0.13, 0.065, 0.04)) * s, pale * 0.75); c = mix(c, f1.rgb * s, nail);
