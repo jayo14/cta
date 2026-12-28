@@ -132,7 +132,8 @@ def person():
     # three meshes
     f = pickle_levels(limb, x0, N0[s.src]); at = np.c_[nb, L['A'] * .5]; t1 = simplify(T, B, at, [.004] * 3 + [.05] * 2, 1500, .03, True); lv = [np.concatenate([T, strip, lowneck, f[0] + nt]), np.concatenate([t1, strip, lowneck, f[1] + nt]), np.concatenate([far_head(B, T, nb), strip[::1], simplify(lowneck, X, NN, [.002] * 3, 60, .3), f[2] + nt])]
     o, count, TT = order(lv, len(X)); is_new = o < nt; hv = np.where(is_new)[0]; t_ = o[hv]; import scalp; import pickle
-    flat = limb_flat(s, x0); uv = np.r_[np.where(L['ear'][:, None], L['A'], L['A']), np.where((s.chart == 0)[:, None], flat, s.uv)]; suv = np.r_[scalp.uv(g, back), np.zeros((len(x0), 2))]; chart = np.r_[np.full(nt, 2), np.ones(len(x0), int)]; J4, W4 = skinning(W1[o]); org = body.pose(g).J[BI['head']]
+    flat = limb_flat(s, x0); uv = np.r_[np.where(L['ear'][:, None], L['A'], L['A']), np.where((s.chart == 0)[:, None], flat, s.uv)]; suv = np.r_[np.where(L['ear'][:, None], 2.0, scalp.uv(g, back)), np.zeros((len(x0), 2))];  # no hair is painted on ears
+    chart = np.r_[np.full(nt, 2), np.ones(len(x0), int)]; J4, W4 = skinning(W1[o]); org = body.pose(g).J[BI['head']]
     BLK = np.stack([np.r_[turned(mix(L['blink'], i)), more] for i in range(len(FACES))]); eyelid = np.where(np.abs(BLK).max((0, 2)) > 2e-5)[0]; pos = np.full(nt, -1); pos[t_] = np.arange(len(t_)); eyelid = eyelid[pos[eyelid] >= 0]; parts = {}; TALK = np.r_[turned(L['talk'].mean(0)), more]
     for name in ('eyes', 'eye', 'lash', 'mouth', 'teeth'):
         P = np.stack([posed(tweak(mix(L[f'{name}_P'], i), **FACES[i][3]) if name in ('mouth', 'teeth') else mix(L[f'{name}_P'], i)) for i in range(len(FACES))]); t = L[f'{name}_T']; m = P[:4].mean(0); n = mh.normals(m, t); n = nudge(name, n); parts[name] = dict(p=m, f=P - m, uv=L[f'{name}_uv'], n=n, t=t, m=np.stack([turned(L[f'{name}_blink']), turned(L[f'{name}_talk']), 0 * m]))
@@ -145,7 +146,7 @@ def person():
 FINE, TINY, MOVE = 1 / 50000, 1 / 100000, 1 / 50000  # metres: shape changes, the small parts of the face, movements
 
 
-def nudge(name, n): return n if name == 'mouth' or n[:, 2].mean() > 0 else -n
+def nudge(name, n): return np.broadcast_to([0, 0, 1.], n.shape) if name == 'mouth' else n if n[:, 2].mean() > 0 else -n  # the inside of a mouth is dark whichever way it faces
 
 
 def limb_flat(s, x0):

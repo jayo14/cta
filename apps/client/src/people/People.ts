@@ -85,7 +85,7 @@ export function palette(spec: Spec, pieces: Piece[], hairName: string) {
   } else {
     set(PERSON, skin, Math.max(0, at(face, `skin_${s}${spec.old ? '_old' : ''}`))); set(PERSON + 1, rgb(spec.lips), spec.shine ?? 0.3), set(PERSON + 2, rgb(spec.liner ?? spec.lips).map((c) => (spec.liner === undefined ? c * 0.72 : c)), spec.beard ? at(face, `beards_${spec.beard[0] >> 2}`) * 4 + (spec.beard[0] & 3) : -1);
   }
-  const lift = (hex: number) => (her ? rgb(hex).map((c, i) => c + [0.016, 0.0095, 0.006][i]) : rgb(hex)); // black hair is a very dark brown: without it no plait would show
+  const lift = (hex: number) => (her ? rgb(hex).map((c, i) => c + [0.030, 0.0175, 0.011][i]) : rgb(hex)); // black hair is a very dark brown: without it no plait would show
   set(PERSON + 3, lift(spec.hair.color), hairName ? at(cloth, hairName) : -1); set(PERSON + 4, lift(spec.hair.tip ?? spec.hair.color), spec.hair.tip === undefined ? 0 : 1); set(PERSON + 5, rgb(spec.hair.second ?? 0xc9a25a));
   set(PERSON + 6, spec.nails === undefined ? skin.map((c, i) => c * 1.15 + [0.10, 0.05, 0.04][i]) : rgb(spec.nails), Math.max(0, at(cloth, `limbs_${s}`))); set(PERSON + 7, rgb(brow), her ? (hairName ? 1 : 0) : Math.max(0, at(face, `brows_${s}`)) * 4 + spec.brow);
   set(PERSON + 8, rgb(mk?.shadow?.[0] ?? 0), mk?.shadow?.[1] ?? 0); set(PERSON + 9, rgb(mk?.blush?.[0] ?? 0), mk ? (her ? Math.max(0.01, mk.blush?.[1] ?? 0) : Math.max(0.5, (mk.blush?.[1] ?? 0) * 100)) : 0); set(PERSON + 10, [at(face, 'her_makeup'), mk?.light ?? 0, mk?.liner ?? 0], spec.beard?.[1] ?? 0);

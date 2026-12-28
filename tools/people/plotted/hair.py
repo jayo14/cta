@@ -27,7 +27,8 @@ def fall(X, R, steps=260, side=None, stiff=0, face=True):
             for F, k in ((body.torso, 1.5), (body.arms, 2.), (body.ears, .6)):
                 d = F(X); m = d < r * 1.05 + k + 4
                 if m.any(): dd, n = body.implicit(F, X[m]); X[m] += n * np.clip(r[m] * 1.05 + k - dd, 0, 5)[:, None]
-            if face: u = np.arctan2(X[..., 0], X[..., 2] - AXV(X[..., 1])); lim = np.interp(X[..., 1], [-110, -80, -40, 0, 30, 50, 70], [54, 66, 78, 82, 78, 62, 30]) / K; m = (np.abs(u) < lim) & (X[..., 2] > -60) & (X[..., 1] > -112); X[..., 0] += np.where(m, np.sign(X[:, :1, 0]) * np.clip((lim - np.abs(u)) * K, 0, 2.5), 0)
+            if face and LIGHT: lim = np.interp(X[..., 1], [-112, -80, -40, 0, 30, 50, 66], [50, 57, 67, 73, 70, 58, 0]); m = (np.abs(X[..., 0]) < lim) & (X[..., 2] > -58) & (X[..., 1] > -112); X[..., 0] += np.where(m, np.sign(X[:, :1, 0]) * np.clip(lim - np.abs(X[..., 0]), 0, 2.5), 0)
+            elif face: u = np.arctan2(X[..., 0], X[..., 2] - AXV(X[..., 1])); lim = np.interp(X[..., 1], [-110, -80, -40, 0, 30, 50, 70], [54, 66, 78, 82, 78, 62, 30]) / K; m = (np.abs(u) < lim) & (X[..., 2] > -60) & (X[..., 1] > -112); X[..., 0] += np.where(m, np.sign(X[:, :1, 0]) * np.clip((lim - np.abs(u)) * K, 0, 2.5), 0)
             if it % 2 == 0 or it > steps - 30:
                 Q = X.reshape(-1, 3); q = cKDTree(Q).query_pairs(2 * r.max() * .98, output_type='ndarray'); q = q[idx[q[:, 0]] != idx[q[:, 1]]]
                 if len(q): d = Q[q[:, 0]] - Q[q[:, 1]]; l = np.linalg.norm(d, axis=1) + 1e-6; w = np.clip((r.reshape(-1)[q[:, 0]] + r.reshape(-1)[q[:, 1]]) * .94 - l, 0, 3)[:, None] * d / l[:, None] * .42; T = np.zeros_like(Q); C = np.zeros(len(Q)); np.add.at(T, q[:, 0], w); np.add.at(T, q[:, 1], -w); np.add.at(C, q.ravel(), 1); X = (Q + T / np.maximum(C, 1)[:, None] * 1.6).reshape(X.shape)

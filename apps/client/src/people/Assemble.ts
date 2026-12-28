@@ -72,7 +72,7 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
   triangles(B[`t${lod}`], v, (a, b, c) => !(skin[a] && skin[b] && skin[c])); v += nb;
 
   for (const k of small) {
-    const [n] = P[k], q = B[`${k}_p`], uv = B[`${k}_uv`], nn = B[`${k}_n`], f = B[`${k}_faces`], mv = B[`${k}_moves`], kind = k.startsWith('eye') ? KIND.eye : k === 'lash' ? KIND.lash : k === 'teeth' ? KIND.plain : KIND.mouth, head = body.head.head as number;
+    const [n] = P[k], q = B[`${k}_p`], uv = B[`${k}_uv`], nn = B[`${k}_n`], f = B[`${k}_faces`], mv = B[`${k}_moves`], kind = k.startsWith('eye') ? KIND.eye : k === 'lash' ? KIND.lash : k === 'teeth' && !fine ? KIND.plain : KIND.mouth, head = body.head.head as number;
     for (let i = 0; i < n; i++) {
       for (let c = 0; c < 3; c++) { const j = i * 3 + c; m.position[(v + i) * 3 + c] = (fine ? org[c] + q[j] * TINY : q[j] * MM) + (f[fa * n * 3 + j] * (1 - fm) + f[fb * n * 3 + j] * fm) * FACE; m.normal[(v + i) * 4 + c] = nn[j]; if (kind !== KIND.eye) { m.blink[(v + i) * 4 + c] = mv[moves.indexOf('blink') * n * 3 + j] * (fine ? 1 : MOVE); m.talk[(v + i) * 4 + c] = mv[moves.indexOf('talk') * n * 3 + j] * (fine ? 1 : MOVE); } }
       m.uv[(v + i) * 2] = uv[i * 2]; m.uv[(v + i) * 2 + 1] = uv[i * 2 + 1]; m.joints[(v + i) * 4] = head; m.weights[(v + i) * 4] = 255; m.aux[(v + i) * 4] = fine ? 255 : 0; m.aux[(v + i) * 4 + 1] = 200;
@@ -114,6 +114,6 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
     }
     triangles(a[`t${lod}`], at, any ? (x, y, z) => !(drop[x] && drop[y] && drop[z]) : undefined); v += n;
   }
-  if (locks) over({}, ...locks, fine ? 0.007 : 0.003, spec.sex === 'male' ? 1.49 : 1.39); // long hair falls outside the clothes
+  if (locks) over({}, ...locks, fine ? 0.007 : 0.003, spec.sex === 'male' ? 1.49 : 1.45, fine ? 1 : 0); // long hair falls outside the clothes
   m.count = v; m.index = m.index.subarray(0, t); return m;
 }

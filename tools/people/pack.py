@@ -24,7 +24,9 @@ def box(path, meta, arrays):
     """Header length, JSON header with name, type, shape and place of each array, then the arrays."""
     h, blob = dict(meta, arrays={}), bytearray()
     for k, a in arrays.items():
-        a = np.ascontiguousarray(a); blob += b'\0' * (-len(blob) % 4); h['arrays'][k] = [a.dtype.str.lstrip('<|='), list(a.shape), len(blob)]; blob += a.tobytes()
+        a = np.ascontiguousarray(a)
+        if (k == 'n' or k.endswith('_n') or k == 'normals') and (a.reshape(-1, 3) == 0).all(1).any(): a = a.copy(); a.reshape(-1, 3)[(a.reshape(-1, 3) == 0).all(1)] = [0, 0, 127]  # a point that faces nowhere turns the whole picture black
+        blob += b'\0' * (-len(blob) % 4); h['arrays'][k] = [a.dtype.str.lstrip('<|='), list(a.shape), len(blob)]; blob += a.tobytes()
     j = json.dumps(h, separators=(',', ':')).encode(); j += b' ' * (-(len(j) + 4) % 4); d = gzip.compress(len(j).to_bytes(4, 'little') + j + bytes(blob), 9, mtime=0); path.write_bytes(d); return len(d)
 
 
@@ -180,7 +182,7 @@ def hairdo(name):
     if len(t2) > 420: import meshoptimizer as mo; t2 = sloppy(tri, x, 300)
     o, count, T = order([tri, t1, t2], n); neck = J[BI['neck'], 1]; y = x[:, 1]; W = np.zeros((n, NB)); below = smooth(neck + .02, neck - .16, y); sw = np.clip(G['swing'], 0, 1); behind = smooth(.02, -.03, x[:, 2]); W[:, XB['braids']] = (.55 if g == 'male' else .16) * sw * behind; W[:, BI['spine3']] = below * (1 - W[:, XB['braids']]) * .8; W[:, BI['head']] = 1 - W.sum(1)
     if g == 'female' and below.max() > .5:  # what lies on back and chest goes with the skin under it, or it would sink in as she shifts her weight
-        p, Wb, _ = form(g); ok = np.where(Wb[:, [BI[b] for b in ('spine1', 'spine2', 'spine3', 'hips', 'neck')]].sum(1) > .75)[0]; d, j = cKDTree(p[ok]).query(x, k=12); v = 1 / (d + .02)**2; Wt = np.hstack([(Wb[ok][j] * (v / v.sum(1, keepdims=True))[..., None]).sum(1), np.zeros((n, len(EXTRA)))]); k = smooth(neck + .015, neck - .11, y)[:, None]; s_ = W[:, [XB['braids']]] * k; H1 = np.zeros((n, NB)); H1[:, BI['head']] = 1; W = H1 * (1 - k) + Wt * (k - s_); W[:, XB['braids']] = s_[:, 0]
+        p, Wb, _ = form(g); ok = np.where((Wb[:, [BI[b] for b in ('spine1', 'spine2', 'spine3', 'hips', 'neck', 'shoulder.L', 'shoulder.R')]].sum(1) > .70))[0]; d, j = cKDTree(p[ok]).query(x, k=12); v = 1 / (d + .02)**2; Wt = np.hstack([(Wb[ok][j] * (v / v.sum(1, keepdims=True))[..., None]).sum(1), np.zeros((n, len(EXTRA)))]); k = smooth(neck + .015, neck - .11, y)[:, None]; s_ = W[:, [XB['braids']]] * k; H1 = np.zeros((n, NB)); H1[:, BI['head']] = 1; W = H1 * (1 - k) + Wt * (k - s_); W[:, XB['braids']] = s_[:, 0]
     J4, W4 = skinning(W[o]); hi, hk = hold(g, x)
     # tips are drawn paler, so tell cards from solid ropes: the picture number carries it
     a = dict(p=i16(x[o], 1 / MM), n=i8(G['n'][o]), uv=i16(G['uv'][o], 512), tip=u8(np.clip(G['tip'][o], 0, 1)), shade=u8(G['shade'][o]), second=u8(G['second'][o]), tile=G['tile'][o].astype('u1'), j=J4, w=W4, at=hi[o], hold=hk[o], **index(T)); size += box(OUT / f'{name}.bin', dict(count=count, tris=[len(q) for q in T]), a); return dict(meta, long=bool(y.min() < neck - .02)), size
