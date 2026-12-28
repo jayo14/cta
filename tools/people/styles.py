@@ -298,7 +298,9 @@ def waves_bob(g): H, X, c = wig(g, .25, .28, nodes=14, front=.55, r=.0080); card
 def low_cut(g):
     H = Hair(g)
     if g == M: shells(H, lambda c, p, d: np.full(len(p), .0035), 3, 34, scale=.05); return H, scalp.cropped(g, low=.95)
-    shells(H, lambda c, p, d: .0105 * smooth(-.004, .036, d) * (1 + .22 * noise(p, 120, 9)) + .0008, 5, 30, scale=.052, edge=.020); return H, scalp.cropped(g, low=1.0)
+    import hers
+    ears = hers.posed(np.array([[72., -8, -78], [-72., -8, -78]])); clear = lambda p: smooth(.024, .046, np.min([np.linalg.norm(hers.refit(p) - e, axis=1) for e in ears], axis=0))  # short behind the ears, and never over them
+    shells(H, lambda c, p, d: (.0105 * smooth(-.004, .036, d) * (1 + .22 * noise(p, 120, 9)) + .0008) * clear(p), 5, 30, scale=.052, edge=.020); return H, scalp.cropped(g, low=1.0)
 
 
 # ------------------------------------------------------------------ the barber's work
