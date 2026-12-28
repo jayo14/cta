@@ -37,3 +37,12 @@ def arms(X):
 
 
 ears = lambda X: (np.sqrt((((np.stack([np.abs(X[..., 0]), X[..., 1], X[..., 2]], -1) - [73, -18, -76]) / [11, 28, 17])**2).sum(-1)) - 1) * 13
+
+
+if os.environ.get('LIGHT'):  # in the game braids lie on her body there, a little clear of whatever she wears
+    import sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import importlib.util as _u; _here = sys.modules.pop('body'); _s = _u.spec_from_file_location('body', os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/body.py'); _g = _u.module_from_spec(_s); sys.modules['body'] = _g; _s.loader.exec_module(_g); import drape as _d, hers as _h; _sdf, _ = _g.collider('female'); _D, _o, _hh = _sdf.d.astype(np.float64), np.asarray(_sdf.o, float), _sdf.h; _shift = _h.shift(); sys.modules['body'] = _here
+    def torso(X): return np.where(X[..., 1] < -88, _d.fields(_D, _o, _hh, (np.asarray(X, float).reshape(-1, 3) / 1000 + _shift))[0].reshape(X.shape[:-1]) * 1000 - 13, 99.)
+    arms = lambda X: np.full(X.shape[:-1], 99.)
+    def implicit(F, X, e=1.):
+        if F is not torso: g = np.stack([F(X + np.eye(3)[i] * e) - F(X - np.eye(3)[i] * e) for i in range(3)], -1) / (2 * e); m = np.linalg.norm(g, axis=-1) + 1e-6; return F(X) / m, g / m[..., None]
+        d, n = _d.fields(_D, _o, _hh, np.asarray(X, float) / 1000 + _shift); return d * 1000 - 13, n

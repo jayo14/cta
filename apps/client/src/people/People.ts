@@ -8,7 +8,7 @@ import type { Spec } from './Spec';
 type Quality = 'low' | 'medium' | 'high';
 /** cloth pictures: size and how many different ones at once; faces: size; and how close somebody is drawn in full, and in the middle version (metres, at a 60 degree lens) */
 const TIERS: Record<Quality, { cloth: number; count: number; face: number; near: number; middle: number }> = { high: { cloth: 512, count: 116, face: 1024, near: 13, middle: 44 }, medium: { cloth: 512, count: 84, face: 512, near: 9, middle: 34 }, low: { cloth: 256, count: 84, face: 512, near: 5.5, middle: 22 } };
-const FACES = ['skin_male', 'skin_male_old', 'skin_female', 'skin_female_old', 'brows_male', 'brows_female', 'makeup', 'beards_0', 'beards_1'];
+const FACES = ['skin_male', 'skin_male_old', 'brows_male', 'beards_0', 'beards_1', 'her_0', 'her_1', 'her_2', 'her_3', 'her_4', 'her_form', 'her_age', 'her_makeup'];
 const lin = new THREE.Color(), rgb = (hex: number) => { lin.setHex(hex); return [lin.r, lin.g, lin.b] as const; };
 
 /** What one person needs, loaded and in place. */
@@ -69,15 +69,27 @@ export async function dress(spec: Spec): Promise<Dressed | null> {
 /** Hands back what `dress` took, for somebody who will not be shown after all. */
 export function undress(d: Dressed) { for (const n of d.layers) cloth.release(n); }
 
+/** Every woman's face is a mix of the plotted ones: the two pictures there is most of, and how much of the second. */
+export function herFaces([one, two, k]: Spec['face']): [number, number, number] {
+  const M = wardrobe()?.body.female.mixes, w = [0, 0, 0, 0, 0]; if (!M) return [0, 0, 0];
+  for (const [i, s] of [[one, 1 - k], [two, k]] as const) { const m = M[i] ?? M[0]; w[m[0]] += s * (1 - m[2]); w[m[1]] += s * m[2]; }
+  const o = [0, 1, 2, 3, 4].sort((a, b) => w[b] - w[a]); return [o[0], o[1], w[o[1]] / (w[o[0]] + w[o[1]] || 1)];
+}
+
 /** The numbers the shader reads (see Assemble: PERSON and RECORDS). */
 export function palette(spec: Spec, pieces: Piece[], hairName: string) {
   const P = new Float32Array((TEXELS - PERSON) * 4), set = (k: number, c: readonly [number, number, number] | readonly number[], w = 0) => { const i = (k - PERSON) * 4; P[i] = c[0]; P[i + 1] = c[1]; P[i + 2] = c[2]; P[i + 3] = w; };
-  const s = spec.sex, mk = spec.makeup, brow = spec.browColor ?? 0x120d0a, skin = rgb(spec.skin), at = (l: Layers | undefined, n: string) => l?.index(n) ?? -1;
-  set(PERSON, skin, Math.max(0, at(face, `skin_${s}${spec.old ? '_old' : ''}`))); set(PERSON + 1, rgb(spec.lips), spec.shine ?? 0.3); set(PERSON + 2, rgb(spec.liner ?? spec.lips).map((c) => (spec.liner === undefined ? c * 0.72 : c)), spec.beard ? at(face, `beards_${spec.beard[0] >> 2}`) * 4 + (spec.beard[0] & 3) : -1);
-  set(PERSON + 3, rgb(spec.hair.color), hairName ? at(cloth, hairName) : -1); set(PERSON + 4, rgb(spec.hair.tip ?? spec.hair.color), spec.hair.tip === undefined ? 0 : 1); set(PERSON + 5, rgb(spec.hair.second ?? 0xc9a25a));
-  set(PERSON + 6, spec.nails === undefined ? skin.map((c, i) => c * 1.15 + [0.10, 0.05, 0.04][i]) : rgb(spec.nails), Math.max(0, at(cloth, `limbs_${s}`))); set(PERSON + 7, rgb(brow), Math.max(0, at(face, `brows_${s}`)) * 4 + spec.brow);
-  set(PERSON + 8, rgb(mk?.shadow?.[0] ?? 0), mk?.shadow?.[1] ?? 0); set(PERSON + 9, rgb(mk?.blush?.[0] ?? 0), mk ? Math.max(0.5, (mk.blush?.[1] ?? 0) * 100) : 0); set(PERSON + 10, [at(face, 'makeup'), mk?.light ?? 0, mk?.liner ?? 0], spec.beard?.[1] ?? 0);
-  set(PERSON + 11, rgb(0x3a2013)); set(PERSON + 12, [spec.sex === 'female' ? 0.13 : 0.06, 0, 0], ((spec.skin * 7919 + spec.face[0] * 104729 + spec.wear.length * 31 + spec.hair.color) % 997) / 997); set(PERSON + 15, [0.62, 0.58, 0.50], 0.3);
+  const s = spec.sex, her = s === 'female', mk = spec.makeup, brow = spec.browColor ?? 0x120d0a, skin = rgb(spec.skin), at = (l: Layers | undefined, n: string) => l?.index(n) ?? -1;
+  if (her) {
+    const [a, b, k] = herFaces(spec.face); set(PERSON, skin, at(face, `her_${a}`)); set(PERSON + 1, rgb(spec.lips), spec.shine ?? 0.3); set(PERSON + 2, [at(face, `her_${b}`), k, spec.old ? at(face, 'her_age') : -1], at(face, 'her_form'));
+  } else {
+    set(PERSON, skin, Math.max(0, at(face, `skin_${s}${spec.old ? '_old' : ''}`))); set(PERSON + 1, rgb(spec.lips), spec.shine ?? 0.3), set(PERSON + 2, rgb(spec.liner ?? spec.lips).map((c) => (spec.liner === undefined ? c * 0.72 : c)), spec.beard ? at(face, `beards_${spec.beard[0] >> 2}`) * 4 + (spec.beard[0] & 3) : -1);
+  }
+  const lift = (hex: number) => (her ? rgb(hex).map((c, i) => c + [0.016, 0.0095, 0.006][i]) : rgb(hex)); // black hair is a very dark brown: without it no plait would show
+  set(PERSON + 3, lift(spec.hair.color), hairName ? at(cloth, hairName) : -1); set(PERSON + 4, lift(spec.hair.tip ?? spec.hair.color), spec.hair.tip === undefined ? 0 : 1); set(PERSON + 5, rgb(spec.hair.second ?? 0xc9a25a));
+  set(PERSON + 6, spec.nails === undefined ? skin.map((c, i) => c * 1.15 + [0.10, 0.05, 0.04][i]) : rgb(spec.nails), Math.max(0, at(cloth, `limbs_${s}`))); set(PERSON + 7, rgb(brow), her ? (hairName ? 1 : 0) : Math.max(0, at(face, `brows_${s}`)) * 4 + spec.brow);
+  set(PERSON + 8, rgb(mk?.shadow?.[0] ?? 0), mk?.shadow?.[1] ?? 0); set(PERSON + 9, rgb(mk?.blush?.[0] ?? 0), mk ? (her ? Math.max(0.01, mk.blush?.[1] ?? 0) : Math.max(0.5, (mk.blush?.[1] ?? 0) * 100)) : 0); set(PERSON + 10, [at(face, 'her_makeup'), mk?.light ?? 0, mk?.liner ?? 0], spec.beard?.[1] ?? 0);
+  set(PERSON + 11, rgb(0x3a2013)); set(PERSON + 12, [her ? 0.02 : 0.06, 0, 0], ((spec.skin * 7919 + spec.face[0] * 104729 + spec.wear.length * 31 + spec.hair.color) % 997) / 997); set(PERSON + 15, [0.62, 0.58, 0.50], 0.3);
   const m = wardrobe();
   for (const { wear: w, item: it, at: k } of pieces) {
     if (it.slots) { const c = [w.a, w.b ?? w.a, w.c ?? 0xc9ccd2, w.t ?? w.b ?? w.a]; for (let i = 0; i < it.slots; i++) { const metal = i === 2 && (w.metal ?? (it.slot !== 'shoes' && it.slot !== 'hat')); set(k + i, rgb(c[i]), (metal ? 2.28 : 1 - (w.gloss ?? 0.25) * 0.8)); } continue; }

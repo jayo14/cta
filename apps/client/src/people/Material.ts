@@ -49,17 +49,27 @@ const COLOUR = /* glsl */`
     if (fKind.y >= 0 && all(greaterThan(vPm, vec2(0.0))) && all(lessThan(vPm, vec2(1.0)))) {
       vec4 h = pTex(pCloth, vPm, float(fKind.y), mx, my); c = mix(c, vec3(vPaux) * h.z * 1.25, h.w); pRough = mix(pRough, 0.55, h.w); if (h.w > 0.5) { pBump = h.xy * 2.0 - 1.0; pS0 = mx; pS1 = my; }
     }
+  } else if (kind == 8) { // the women's faces: pictures that say how much lighter or darker than her skin each place is (f0.w and f2.x, mixed by f2.y); what all share is in f2.w: relief, lips, baby hairs
+    vec3 r = pTex(pFace, vPuv, f0.w, dx, dy).rgb; if (f2.y > 0.02) r = mix(r, pTex(pFace, vPuv, f2.x, dx, dy).rgb, f2.y); r *= r * 2.4; vec4 q = pTex(pFace, vPuv, f2.w, dx, dy); float l = dot(r, vec3(0.3, 0.59, 0.11));
+    pBump = (q.xy * 2.0 - 1.0) * 0.8; c = f0.rgb * r; pRough = 0.50; pGlow = 0.07;
+    if (f2.z > -0.5) { vec4 g = pTex(pFace, vPuv, f2.z, dx, dy); pBump += (g.xy * 2.0 - 1.0) * 0.9; c *= g.z; pRough += 0.08; } // folds and lines that came with the years
+    if (f5.w > 0.001) { vec4 k = pTex(pFace, vPuv, f6.x, dx, dy); c = mix(c, f5.rgb * l, k.b * f5.w * 0.7); c *= 1.0 + 0.35 * k.a * f6.y; c = mix(c, f4.rgb * l, k.g * f4.w); c = mix(c, vec3(0.004, 0.003, 0.003), k.r * f6.z); pRough -= 0.10 * k.a * f6.y; }
+    if (q.z > 0.01) { c = mix(c, f1.rgb * min(1.9, l / 0.50), q.z * 0.6); pRough = mix(pRough, mix(0.46, 0.24, f1.w), q.z); }
+    float a = q.w * f3.w; vec4 h = vec4(0.0); if (fKind.y >= 0 && all(greaterThan(vPm, vec2(0.0))) && all(lessThan(vPm, vec2(1.0)))) h = pTex(pCloth, vPm, float(fKind.y), mx, my);
+    c = mix(c, vec3(vPaux) * 0.8, a * (1.0 - h.w)); c = mix(c, vec3(vPaux) * h.z * 1.25, h.w); pRough = mix(pRough, 0.55, max(a, h.w)); if (h.w > 0.5) { pBump = h.xy * 2.0 - 1.0; pS0 = mx; pS1 = my; }
   } else if (kind == 2) { // arms and legs: paler palms and soles, nails
     vec4 t = pTex(pCloth, vPuv, f1.w, dx, dy); float s = t.z * 1.25, pale = clamp(t.w * 2.0, 0.0, 1.0) * step(t.w, 0.8), nail = smoothstep(0.8, 0.95, t.w); pBump = t.xy * 2.0 - 1.0; pRough = mix(0.5, 0.22, nail); pGlow = 0.07;
     c = f0.rgb * pow(vec3(s), vec3(0.85, 1.05, 1.15)); c = mix(c, (f0.rgb * 1.25 + vec3(0.13, 0.065, 0.04)) * s, pale * 0.75); c = mix(c, f1.rgb * s, nail);
   } else if (kind == 3) { // eyeball: r runs outwards from the pupil, 1 = 60 degrees
-    float r = length(vPuv - 0.5) * 2.0, w = max(fwidth(r), 0.012), lid = smoothstep(-0.10, 0.28, vPuv.y - 0.5); vec3 iris = f1.rgb * (1.5 - 1.15 * smoothstep(0.24, 0.50, r)), ball = vec3(0.66, 0.60, 0.55) * (1.0 - 0.5 * smoothstep(0.5, 1.0, r));
-    c = mix(iris, ball, smoothstep(0.50 - w, 0.50 + w, r)); c = mix(vec3(0.004), c, smoothstep(0.215 - w, 0.215 + w, r)); c *= 1.0 - 0.55 * lid; pRough = 0.08; pGlow = 0.16;
+    float r = length(vPuv - 0.5) * 2.0, w = max(fwidth(r), 0.012), lid = smoothstep(-0.10, 0.28, vPuv.y - 0.5); vec2 e = vPuv - 0.5; float t = atan(e.y, e.x); bool hers = vPaux.x > 0.5;
+    vec3 iris = f1.rgb * (0.55 + 1.15 * exp(-pow((r - 0.30) / 0.10, 2.0))) * (1.0 + 0.22 * sin(t * 47.0 + 2.0 * sin(t * 13.0)) * sin(t * 19.0)) * (1.0 - 0.8 * smoothstep(0.36, 0.49, r)) * (1.0 + 0.7 * smoothstep(0.05, -0.20, e.y)), ball = vec3(0.60, 0.55, 0.51) * (1.0 - 0.45 * smoothstep(0.5, 1.0, r)); ball = mix(ball, vec3(0.36, 0.17, 0.14), 0.35 * smoothstep(0.75, 1.1, r));
+    c = mix(iris, ball, smoothstep(0.49 - w, 0.49 + w, r)); c = mix(vec3(0.003), c, smoothstep(0.18 - w, 0.18 + w, r)); c *= hers ? 1.0 - 0.72 * exp(-max(0.150 - 0.75 * e.x * e.x - e.y, 0.0) / 0.055) : 1.0 - 0.55 * lid; // the shade of the upper lid
+    pRough = 0.08; pGlow = 0.16;
   } else if (kind == 4) { // lashes, drawn as hairs that thin out
     float f = abs(fract(vPuv.x + vPuv.y * 0.55) - 0.5), w = fwidth(vPuv.x); if (w < 0.6 && f > 0.36 * (1.0 - vPuv.y * 0.85)) discard; if (w >= 0.6 && vPuv.y > 0.6) discard; c = vec3(0.006, 0.004, 0.004); pRough = 0.6;
   } else if (kind == 5) { // hair
     vec4 t = pTex(pCloth, vPuv, pHair + float(fKind.y), dx, dy); float far = clamp(max(length(dx), length(dy)) * 40.0 - 0.4, 0.0, 1.0); bool fuzz = fKind.y == 6; if (t.w < (fuzz ? 0.06 + vPaux.x * mix(0.95, 0.62, far) : mix(0.45, 0.30, far))) discard;
-    pBump = (t.xy * 2.0 - 1.0) * (1.0 - 0.6 * far); c = mix(f0.rgb, f1.rgb, smoothstep(0.30, 0.8, vPaux.x) * f1.w * float(!fuzz)); c = mix(c, f2.rgb, vPaux.z) * vPaux.y * t.z * 1.25; pRough = fuzz ? 0.85 : 0.42;
+    pBump = (t.xy * 2.0 - 1.0) * (1.0 - 0.6 * far); c = mix(f0.rgb, f1.rgb, smoothstep(0.30, 0.8, vPaux.x) * f1.w * float(!fuzz)); c = mix(c, f2.rgb, vPaux.z) * vPaux.y * t.z * 1.25; pRough = fuzz ? 0.85 : fKind.y == 2 ? 0.78 : 0.42; if (fKind.y == 2) pBump *= 0.55; // ringlets are dull next to a plait
   } else if (kind == 6) { c = f0.rgb * vPaux.y; pMetal = step(1.5, f0.w); pRough = f0.w - 2.0 * pMetal; }
   else { c = vec3(0.020, 0.006, 0.005) * smoothstep(1.2, 0.2, length(vPuv)); pRough = 0.5; }
   diffuseColor.rgb = c;`;
@@ -86,12 +96,13 @@ export function personMaterial(sheet?: THREE.Texture, more?: (s: Parameters<THRE
         vec4 life = pAt(${PERSON} + 12);
         if (kind == 0) { f1 = pAt(at + 1); f2 = pAt(at + 2); f3 = pAt(at + 3); f4 = pAt(at + 4); vec4 e = pAt(at + 5); f6 = e; f5 = pInfo.z == 1.0 ? pAt(at + 6) : pInfo.z == 2.0 ? pAt(at + 7) : vec4(0.0, 0.0, 1.0, -1.0); vPm *= 0.001; }
         else if (kind == 1) { vPm *= ${UV.toFixed(9)}; f1 = pAt(at + 1); f2 = pAt(at + 2); f3 = pAt(at + 7); f4 = pAt(at + 8); f5 = pAt(at + 9); f6 = pAt(at + 10); vec4 h = pAt(at + 3); vPaux = h.rgb; fKind.y = int(h.w); }
+        else if (kind == 8) { vPm *= ${UV.toFixed(9)}; f1 = pAt(at + 1); f2 = pAt(at + 2); f3 = pAt(at + 7); f4 = pAt(at + 8); f5 = pAt(at + 9); f6 = pAt(at + 10); vec4 h = pAt(at + 3); vPaux = h.rgb; fKind.y = int(h.w); }
         else if (kind == 2) f1 = pAt(at + 6);
         else if (kind == 3) { f1 = pAt(at + 11); vec4 e = pAt(${PERSON} + 13); vPuv -= vec2(e.x, -e.y) * 0.4775; }
         else if (kind == 5) { f0 = pAt(at + 3); f1 = pAt(at + 4); f2 = pAt(at + 5); fKind.y = int(pInfo.w); }
         // a blink every few seconds, each person at their own time
         float beat = fract(pTime / (3.1 + life.w * 2.3) + life.w * 7.0) * (3.1 + life.w * 2.3), shut = max(life.x, smoothstep(0.0, 0.07, beat) * (1.0 - smoothstep(0.10, 0.24, beat)));
-        ${sheet ? '' : 'transformed += (pBlink.xyz * shut + pTalk.xyz * life.y) * 0.0004;'}
+        ${sheet ? '' : 'transformed += (pBlink.xyz * shut + pTalk.xyz * life.y) * 0.00002;'}
       }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAGMENT}`).replace('#include <map_fragment>', COLOUR)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pMetal;').replace('#include <normal_fragment_maps>', NORMAL)

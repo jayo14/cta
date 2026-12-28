@@ -1,14 +1,14 @@
-import { DELTA, MM, type Box, type Item } from './Library';
+import { DELTA, FINE, MM, TINY, type Box, type Item } from './Library';
 import type { Spec, Wear } from './Spec';
 
 /** What kind of surface a vertex belongs to (the shader's branches). */
-export const KIND = { cloth: 0, face: 1, limb: 2, eye: 3, lash: 4, hair: 5, plain: 6, mouth: 7 } as const;
+export const KIND = { cloth: 0, face: 1, limb: 2, eye: 3, lash: 4, hair: 5, plain: 6, mouth: 7, her: 8 } as const;
 /** Colours and picture numbers ride in the unused end of the skeleton's texture: the person first, then a record per thing worn. */
 export const PERSON = 112, RECORDS = 128, CLOTH_TEXELS = 8, TEXELS = 256;
 
 export interface Piece { wear: Wear; item: Item; box: Box; /** where its record starts */ at: number }
 export interface Parts { body: Box; hair: Box | null; pieces: Piece[] }
-export interface Mesh { position: Float32Array; normal: Int8Array; uv: Int16Array; cloth: Int16Array; info: Uint8Array; aux: Uint8Array; joints: Uint8Array; weights: Uint8Array; blink: Int8Array; talk: Int8Array; index: Uint32Array; count: number }
+export interface Mesh { position: Float32Array; normal: Int8Array; uv: Int16Array; cloth: Int16Array; info: Uint8Array; aux: Uint8Array; joints: Uint8Array; weights: Uint8Array; blink: Int16Array; talk: Int16Array; index: Uint32Array; count: number }
 
 /** Gives every worn thing its place in the texture. Returns null for things that would not fit. */
 export function records(list: { wear: Wear; item: Item; box: Box }[]): Piece[] {
@@ -26,12 +26,13 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
   for (const k of small) { nv += P[k][0]; ni += P[k][1] * 3; }
   if (hair) { nv += hair.head.count[lod]; ni += hair.a[`t${lod}`].length; }
   for (const p of pieces) { nv += p.box.head.count[lod]; ni += p.box.a[`t${lod}`].length; }
-  const m: Mesh = { position: new Float32Array(nv * 3), normal: new Int8Array(nv * 4), uv: new Int16Array(nv * 2), cloth: new Int16Array(nv * 2), info: new Uint8Array(nv * 4), aux: new Uint8Array(nv * 4), joints: new Uint8Array(nv * 4), weights: new Uint8Array(nv * 4), blink: new Int8Array(nv * 4), talk: new Int8Array(nv * 4), index: new Uint32Array(ni), count: 0 };
+  const m: Mesh = { position: new Float32Array(nv * 3), normal: new Int8Array(nv * 4), uv: new Int16Array(nv * 2), cloth: new Int16Array(nv * 2), info: new Uint8Array(nv * 4), aux: new Uint8Array(nv * 4), joints: new Uint8Array(nv * 4), weights: new Uint8Array(nv * 4), blink: new Int16Array(nv * 4), talk: new Int16Array(nv * 4), index: new Uint32Array(ni), count: 0 };
   let v = 0, t = 0;
 
   // the face: what the head's vertices add to the plain one
+  const fine = !!body.head.fine, FACE = fine ? FINE : DELTA, MOVE = 20, org = body.head.joints.head as number[]; // movements go to the shader in 50000ths of a metre; the men's are kept in 2500ths
   const headed = B.headed, nh = headed.length, F = B.faces, [fa, fb, fm] = spec.face, face = new Float32Array(nh * 3);
-  for (let i = 0; i < nh * 3; i++) face[i] = (F[fa * nh * 3 + i] * (1 - fm) + F[fb * nh * 3 + i] * fm) * DELTA;
+  for (let i = 0; i < nh * 3; i++) face[i] = (F[fa * nh * 3 + i] * (1 - fm) + F[fb * nh * 3 + i] * fm) * FACE;
   const moves = body.head.moves as string[], blinkAt = moves.indexOf('blink') * nh * 3, talkAt = moves.indexOf('talk') * nh * 3;
 
   const lower = (list: Piece[], f: (p: Piece) => boolean) => list.filter(f).reduce((lo, p) => Math.min(lo, p.item.low ?? 9), 9);
@@ -62,18 +63,19 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
 
   // skin, but only where it can be seen
   points(B, nb, body.head.axes, v); m.uv.set(B.uv.subarray(0, nb * 2) as Int16Array, v * 2); m.cloth.set(B.scalp.subarray(0, nb * 2) as Int16Array, v * 2);
-  const src = B.src, chart = B.chart, nrm = B.n, skin = new Uint8Array(nb); for (let i = 0; i < nb; i++) { m.info[i * 4] = PERSON; m.info[i * 4 + 1] = chart[i] ? KIND.limb : KIND.face; }
+  const src = B.src, chart = B.chart, nrm = B.n, skin = new Uint8Array(nb); for (let i = 0; i < nb; i++) { m.info[i * 4] = PERSON; m.info[i * 4 + 1] = chart[i] === 2 ? KIND.her : chart[i] ? KIND.limb : KIND.face; }
   for (const p of pieces) { const h = p.box.a.hides; if (!h) continue; for (let i = 0; i < nb; i++) if (h[src[i] >> 3] & (1 << (src[i] & 7))) skin[i] = 1; }
   // the rim of skin that goes on under an edge dips away from the cloth
   { const T = B[`t${lod}`], sink = new Uint8Array(nb); for (let i = 0; i < T.length; i += 3) { const k = skin[T[i]] + skin[T[i + 1]] + skin[T[i + 2]]; if (k && k < 3) for (let c = 0; c < 3; c++) { const j = T[i + c]; sink[j] = skin[j] ? 6 : 3; } } for (let i = 0; i < nb; i++) if (sink[i]) for (let c = 0; c < 3; c++) m.position[i * 3 + c] -= (nrm[i * 3 + c] / 127) * 0.001 * sink[i]; }
-  for (let i = 0; i < nh; i++) { const k = headed[i]; if (k >= nb) continue; for (let c = 0; c < 3; c++) { m.position[k * 3 + c] += face[i * 3 + c]; m.blink[k * 4 + c] = B.moves[blinkAt + i * 3 + c]; m.talk[k * 4 + c] = B.moves[talkAt + i * 3 + c]; } }
+  for (let i = 0; i < nh; i++) { const k = headed[i]; if (k >= nb) continue; for (let c = 0; c < 3; c++) { m.position[k * 3 + c] += face[i * 3 + c]; if (fine) { const q = i * 3 + c; m.normal[k * 4 + c] = B.normals[fa * nh * 3 + q] * (1 - fm) + B.normals[fb * nh * 3 + q] * fm; m.talk[k * 4 + c] = B.talk[q]; } else { m.blink[k * 4 + c] = B.moves[blinkAt + i * 3 + c] * MOVE; m.talk[k * 4 + c] = B.moves[talkAt + i * 3 + c] * MOVE; } } }
+  if (fine) { const L = B.lids, D = B.blinks, nl = L.length; for (let i = 0; i < nl; i++) { const k = headed[L[i]]; if (k < nb) for (let c = 0; c < 3; c++) m.blink[k * 4 + c] = D[(fa * nl + i) * 3 + c] * (1 - fm) + D[(fb * nl + i) * 3 + c] * fm; } } // every face shuts its own eyes
   triangles(B[`t${lod}`], v, (a, b, c) => !(skin[a] && skin[b] && skin[c])); v += nb;
 
   for (const k of small) {
     const [n] = P[k], q = B[`${k}_p`], uv = B[`${k}_uv`], nn = B[`${k}_n`], f = B[`${k}_faces`], mv = B[`${k}_moves`], kind = k.startsWith('eye') ? KIND.eye : k === 'lash' ? KIND.lash : k === 'teeth' ? KIND.plain : KIND.mouth, head = body.head.head as number;
     for (let i = 0; i < n; i++) {
-      for (let c = 0; c < 3; c++) { const j = i * 3 + c; m.position[(v + i) * 3 + c] = q[j] * MM + (f[fa * n * 3 + j] * (1 - fm) + f[fb * n * 3 + j] * fm) * DELTA; m.normal[(v + i) * 4 + c] = nn[j]; if (kind !== KIND.eye) { m.blink[(v + i) * 4 + c] = mv[moves.indexOf('blink') * n * 3 + j]; m.talk[(v + i) * 4 + c] = mv[moves.indexOf('talk') * n * 3 + j]; } }
-      m.uv[(v + i) * 2] = uv[i * 2]; m.uv[(v + i) * 2 + 1] = uv[i * 2 + 1]; m.joints[(v + i) * 4] = head; m.weights[(v + i) * 4] = 255; m.aux[(v + i) * 4 + 1] = 200;
+      for (let c = 0; c < 3; c++) { const j = i * 3 + c; m.position[(v + i) * 3 + c] = (fine ? org[c] + q[j] * TINY : q[j] * MM) + (f[fa * n * 3 + j] * (1 - fm) + f[fb * n * 3 + j] * fm) * FACE; m.normal[(v + i) * 4 + c] = nn[j]; if (kind !== KIND.eye) { m.blink[(v + i) * 4 + c] = mv[moves.indexOf('blink') * n * 3 + j] * (fine ? 1 : MOVE); m.talk[(v + i) * 4 + c] = mv[moves.indexOf('talk') * n * 3 + j] * (fine ? 1 : MOVE); } }
+      m.uv[(v + i) * 2] = uv[i * 2]; m.uv[(v + i) * 2 + 1] = uv[i * 2 + 1]; m.joints[(v + i) * 4] = head; m.weights[(v + i) * 4] = 255; m.aux[(v + i) * 4] = fine ? 255 : 0; m.aux[(v + i) * 4 + 1] = 200;
     }
     info(v, n, k === 'teeth' ? PERSON + 15 : PERSON, kind); triangles(B[`${k}_t`], v); v += n;
   }
@@ -112,6 +114,6 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
     }
     triangles(a[`t${lod}`], at, any ? (x, y, z) => !(drop[x] && drop[y] && drop[z]) : undefined); v += n;
   }
-  if (locks) over({}, ...locks, 0.003, spec.sex === 'male' ? 1.49 : 1.39); // long hair falls outside the clothes
+  if (locks) over({}, ...locks, fine ? 0.007 : 0.003, spec.sex === 'male' ? 1.49 : 1.39); // long hair falls outside the clothes
   m.count = v; m.index = m.index.subarray(0, t); return m;
 }

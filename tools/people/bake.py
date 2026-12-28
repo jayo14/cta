@@ -43,10 +43,10 @@ class Shell:
 
 
 # ------------------------------------------------------------------ simplification
-def simplify(tri, x, attr, weight, target, error=.05):
+def simplify(tri, x, attr, weight, target, error=.05, border=False):
     """meshoptimizer's edge collapse, keeping seams between charts."""
     idx = np.ascontiguousarray(tri.astype(np.uint32).ravel()); out = np.zeros(len(idx), np.uint32); p = np.ascontiguousarray(x.astype(np.float32)); a = np.ascontiguousarray(attr.astype(np.float32)); w = np.ascontiguousarray(np.asarray(weight, np.float32)); ptr = lambda v: v.ctypes.data_as(ctypes.c_void_p)
-    n = _simplify(ptr(out), ptr(idx), len(idx), ptr(p), len(p), 12, ptr(a), a.shape[1] * 4, ptr(w), a.shape[1], None, int(target) * 3, error, 0, None); return out[:n].reshape(-1, 3).astype(int)
+    n = _simplify(ptr(out), ptr(idx), len(idx), ptr(p), len(p), 12, ptr(a), a.shape[1] * 4, ptr(w), a.shape[1], None, int(target) * 3, error, int(border), None); return out[:n].reshape(-1, 3).astype(int)
 
 
 def compact(tri):

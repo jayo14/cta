@@ -30,6 +30,15 @@ def inside(g, p):
     t, f, h = polar(g, p); a = np.degrees(np.abs(t)); return h - np.interp(a, *LINE[g])
 
 
+def _hers():
+    """The women's hairline as on the plotted heads, 7 mm inside it, where the painted baby hairs hand over."""
+    import hers
+    u = np.linspace(0, 240, 61); v = np.interp(u, [0, 25, 48, 66, 82, 92, 100, 112, 126, 146, 170, 250], [76, 74, 66, 52, 32, 16, 6, 0, -20, -40, -52, -56]) + 7; B = hers.heads()[1]; U = hers.Z()['U']; ok = np.isfinite(U[:, 0]) & (np.arange(len(U)) < int(hers.Z()['nh'])); from scipy.interpolate import LinearNDInterpolator as N; p = N(U[ok], B[ok])(np.stack([u, v], 1)); t, f, h = polar('female', hers.unfit(p)); ok = np.isfinite(h); a, h = np.degrees(np.abs(t[ok])), h[ok]; a[0] = 0; a = np.maximum.accumulate(a); return np.r_[a, 180], np.r_[h, h[-1]]
+
+
+LINE['female'] = _hers()
+
+
 class Scalp:
     """The chart as pixels: the point of the head under each one."""
     def __init__(s, g):
