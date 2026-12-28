@@ -11,10 +11,10 @@ def rope(strands, turn, off, rad, flat, seed=3, k=26):
     h = nd.gaussian_filter(g(H), 1.4, mode='wrap'); round_ = np.sqrt(np.clip(1 - x * x, 0, 1)) * .30; h = h - round_[None]; h = (h - h.min()) / np.ptp(h); return finish(h, nd.gaussian_filter(g(Fb), .8, mode='wrap'), np.ones((N, N)), k)
 def ringlets(seed=5):
     rng = np.random.default_rng(seed); H, A, Fb = np.full((N, N), -9.), np.zeros((N, N)), np.zeros((N, N)); wide, long_ = 30., 66.
-    for cx, L in ((5.2, .90), (13.0, .99), (20.2, .93), (25.6, .80)):
-        turns, coil, z0, p0 = L * long_ / rng.uniform(9, 11.5), rng.uniform(3.2, 4.2), rng.uniform(-1.5, 1.5), rng.uniform(0, 6.28)
-        for _ in range(26):
-            s = np.linspace(0, 1, 2600); a = p0 + rng.normal(0, .34) + 2 * np.pi * turns * s; k = coil * rng.uniform(.78, 1.12) * (.45 + .55 * sm(0, .25, s)); d = rng.normal(0, .6, 3); x = cx + np.cos(a) * k + d[0] * (.4 + s) + 1.2 * np.sin(s * 5 + cx); z = z0 + np.sin(a) * k + d[2]; y = s * L * long_ * rng.uniform(.95, 1.0) + d[1]; tone = rng.normal(0, 1); w = .50 * (1 - .6 * s**3)
-            for o in np.linspace(-1, 1, 9): ix = ((x + o * w) / wide * N).astype(int); iy = (y / long_ * N).astype(int); ok = (ix >= 0) & (ix < N) & (iy >= 0) & (iy < N); zz = z + np.sqrt(1 - o * o * .99) * w; q = ok & (zz > H[np.clip(iy, 0, N - 1), np.clip(ix, 0, N - 1)]); H[iy[q], ix[q]] = zz[q]; A[iy[q], ix[q]] = 1; Fb[iy[q], ix[q]] = tone + .6 * o
+    for cx, L in zip(np.linspace(2.6, 27.4, 8), (.70, .93, .82, .99, .88, .97, .78, .90)):  # eight thin ringlets of uneven length, so that no lock ends like a leaf
+        turns, coil, z0, p0 = L * long_ / rng.uniform(5.6, 7.4), rng.uniform(1.7, 2.3), rng.uniform(-1.5, 1.5), rng.uniform(0, 6.28); bend, at = rng.uniform(.6, 1.6), rng.uniform(0, 6)
+        for _ in range(16):
+            s = np.linspace(0, 1, 2600); a = p0 + rng.normal(0, .42) + 2 * np.pi * turns * s; k = coil * rng.uniform(.75, 1.15) * (.45 + .55 * sm(0, .25, s)); d = rng.normal(0, .4, 3); x = cx + np.cos(a) * k + d[0] * (.4 + s) + bend * np.sin(s * 6 + at); z = z0 + np.sin(a) * k + d[2]; y = s * L * long_ * rng.uniform(.88, 1.0) + d[1] + .8; tone = rng.normal(0, 1); w = .30 * (1 - .5 * s**3)
+            for o in np.linspace(-1, 1, 7): ix = ((x + o * w) / wide * N).astype(int); iy = (y / long_ * N).astype(int); ok = (ix >= 0) & (ix < N) & (iy >= 0) & (iy < N); zz = z + np.sqrt(1 - o * o * .99) * w; q = ok & (zz > H[np.clip(iy, 0, N - 1), np.clip(ix, 0, N - 1)]); H[iy[q], ix[q]] = zz[q]; A[iy[q], ix[q]] = 1; Fb[iy[q], ix[q]] = tone + .6 * o
     A = nd.binary_closing(A > 0, iterations=1); H = np.where(H < -8, H[H > -8].min(), H); h = nd.gaussian_filter(H, .9); h = (h - h.min()) / np.ptp(h); return finish(h, nd.gaussian_filter(Fb, .7) * .6, nd.gaussian_filter(A.astype(float), .7), 9)
 np.savez_compressed(os.path.dirname(os.path.abspath(__file__)) + '/tiles.npz', plait=rope(3, 6.9, (.58, .40), .47, True), twist=rope(2, 7.2, (.48, .48), .56, False), curls=ringlets())

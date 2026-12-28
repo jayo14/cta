@@ -24,7 +24,7 @@ const FRAGMENT = /* glsl */`
   varying vec2 vPuv, vPm; varying vec3 vPaux;
   flat varying vec4 f0, f1, f2, f3, f4, f5, f6; flat varying ivec2 fKind;
   uniform highp sampler2DArray pCloth, pFace, pPrint; uniform float pDay, pHair;
-  float pRough = 0.8, pMetal = 0.0, pGlow = 0.0; vec2 pBump = vec2(0.0), pS0, pS1;
+  float pRough = 0.8, pMetal = 0.0, pGlow = 0.0, pHairy = 0.0; vec2 pBump = vec2(0.0), pS0, pS1;
   /** how the cloth, the skin or a lock lies: its picture's gradients along the screen */
   float pPick(vec4 t, float code) { int c = int(mod(code, 4.0)); return c == 0 ? t.r : c == 1 ? t.g : c == 2 ? t.b : t.a; }
   vec4 pTex(sampler2DArray s, vec2 uv, float layer, vec2 dx, vec2 dy) { return textureGrad(s, vec3(uv, layer), dx, dy); }`;
@@ -39,6 +39,7 @@ const COLOUR = /* glsl */`
     if (f4.w > 0.5) { // market nylon: one sees half through it, and it shines
       ivec2 g = ivec2(gl_FragCoord.xy); if (((g.x + g.y) & 1) == 0 && t.w < 0.4) discard; pRough = 0.22;
     }
+    if (!gl_FrontFacing) pGlow = 0.22; // some light comes through cloth: the inside of a collar is never black
     c *= pow(t.z * 1.25, 1.0 + 1.6 * dot(c, vec3(0.33))); // folds, collars and seams have to show on white cloth too
   } else if (kind == 1) { // face: skin, make-up, lips, brows, beard, and the scalp with its hairline
     vec4 t = pTex(pFace, vPuv, f0.w, dx, dy); float s = t.z * 1.25; pBump = t.xy * 2.0 - 1.0; pRough = 0.47; c = f0.rgb * pow(vec3(s), vec3(0.85, 1.05, 1.15)); pGlow = 0.15;
@@ -56,7 +57,7 @@ const COLOUR = /* glsl */`
     if (f5.w > 0.001) { vec4 k = pTex(pFace, vPuv, f6.x, dx, dy); c = mix(c, f5.rgb * l, k.b * f5.w * 0.7); c *= 1.0 + 0.35 * k.a * f6.y; c = mix(c, f4.rgb * l, k.g * f4.w); c = mix(c, vec3(0.004, 0.003, 0.003), k.r * f6.z); pRough -= 0.10 * k.a * f6.y; }
     if (q.z > 0.01) { c = mix(c, f1.rgb * min(1.9, l / 0.50), q.z * 0.6); pRough = mix(pRough, mix(0.46, 0.24, f1.w), q.z); }
     float a = q.w * f3.w; vec4 h = vec4(0.0); if (fKind.y >= 0 && all(greaterThan(vPm, vec2(0.0))) && all(lessThan(vPm, vec2(1.0)))) h = pTex(pCloth, vPm, float(fKind.y), mx, my);
-    c = mix(c, vec3(vPaux) * 0.8, a * (1.0 - h.w)); c = mix(c, vec3(vPaux) * h.z * 1.25, h.w); pRough = mix(pRough, 0.55, max(a, h.w)); if (h.w > 0.5) { pBump = h.xy * 2.0 - 1.0; pS0 = mx; pS1 = my; }
+    c = mix(c, vec3(vPaux) * 0.8, a * (1.0 - h.w)); c = mix(c, vec3(vPaux) * h.z * 1.25, h.w); pHairy = max(a, h.w); pRough = mix(pRough, 0.55, pHairy); if (h.w > 0.5) { pBump = h.xy * 2.0 - 1.0; pS0 = mx; pS1 = my; }
   } else if (kind == 2) { // arms and legs: paler palms and soles, nails
     vec4 t = pTex(pCloth, vPuv, f1.w, dx, dy); float s = t.z * 1.25, pale = clamp(t.w * 2.0, 0.0, 1.0) * step(t.w, 0.8), nail = smoothstep(0.8, 0.95, t.w); pBump = t.xy * 2.0 - 1.0; pRough = mix(0.5, 0.22, nail); pGlow = 0.07;
     c = f0.rgb * pow(vec3(s), vec3(0.85, 1.05, 1.15)); c = mix(c, (f0.rgb * 1.25 + vec3(0.13, 0.065, 0.04)) * s, pale * 0.75); c = mix(c, f1.rgb * s, nail);
@@ -69,7 +70,7 @@ const COLOUR = /* glsl */`
     float f = abs(fract(vPuv.x + vPuv.y * 0.55) - 0.5), w = fwidth(vPuv.x); if (w < 0.6 && f > 0.36 * (1.0 - vPuv.y * 0.85)) discard; if (w >= 0.6 && vPuv.y > 0.6) discard; c = vec3(0.006, 0.004, 0.004); pRough = 0.6;
   } else if (kind == 5) { // hair
     vec4 t = pTex(pCloth, vPuv, pHair + float(fKind.y), dx, dy); float far = clamp(max(length(dx), length(dy)) * 40.0 - 0.4, 0.0, 1.0); bool fuzz = fKind.y == 6; if (t.w < (fuzz ? 0.06 + vPaux.x * mix(0.95, 0.62, far) : mix(0.45, 0.30, far))) discard;
-    pBump = (t.xy * 2.0 - 1.0) * (1.0 - 0.6 * far); c = mix(f0.rgb, f1.rgb, smoothstep(0.30, 0.8, vPaux.x) * f1.w * float(!fuzz)); c = mix(c, f2.rgb, vPaux.z) * vPaux.y * t.z * 1.25; if (fuzz) c *= 1.5; pRough = fuzz ? 0.85 : fKind.y == 2 ? 0.78 : 0.42; if (fKind.y == 2) pBump *= 0.55; // ringlets are dull next to a plait
+    pBump = (t.xy * 2.0 - 1.0) * (1.0 - 0.6 * far); c = mix(f0.rgb, f1.rgb, smoothstep(0.30, 0.8, vPaux.x) * f1.w * float(!fuzz)); c = mix(c, f2.rgb, vPaux.z) * vPaux.y * t.z * 1.25; if (fuzz || fKind.y == 2) c *= 1.5; pRough = fuzz ? 0.85 : fKind.y == 2 ? 0.78 : 0.42; if (fKind.y == 2) pBump *= 0.55; // ringlets are dull next to a plait
   } else if (kind == 6) { c = f0.rgb * vPaux.y; pMetal = step(1.5, f0.w); pRough = f0.w - 2.0 * pMetal; }
   else if (vPaux.x > 0.5 && vPuv.y > 0.5) { // her teeth: x counts them from the middle, y runs from 1 at the gum to 2 at the edge
     float g = fract(vPuv.x), d = min(g, 1.0 - g), y = vPuv.y - 1.0, w = max(fwidth(vPuv.x), 0.02), n = abs(vPuv.x); c = vec3(0.60, 0.555, 0.47) * (1.0 - 0.62 * (1.0 - smoothstep(0.0, 0.05 + w, d))) * (1.0 - 0.8 * (1.0 - smoothstep(0.02, 0.16, d)) * smoothstep(0.80, 1.0, y));
@@ -79,7 +80,8 @@ const COLOUR = /* glsl */`
 
 // dark hair would show more of the blue sky than of its own colour: its shine is weaker and warmer than that of skin and cloth
 const LIGHTS = /* glsl */`#include <lights_physical_fragment>
-  if (kind == 5) { vec3 warm = vec3(0.50, 0.42, 0.36) * (fKind.y == 2 || fKind.y == 6 ? 0.45 : 1.0); material.specularColor *= warm; material.specularColorBlended *= warm; material.specularF90 *= warm.y; }`;
+  if (kind == 5) pHairy = fKind.y == 2 || fKind.y == 6 ? 1.25 : 1.0;
+  if (pHairy > 0.0) { vec3 warm = mix(vec3(1.0), vec3(0.50, 0.42, 0.36), min(pHairy, 1.0)) * (pHairy > 1.0 ? 0.45 : 1.0); material.specularColor *= warm; material.specularColorBlended *= warm; material.specularF90 *= warm.y; }`;
 
 const NORMAL = /* glsl */`
   if (dot(pBump, pBump) > 1e-5) {
