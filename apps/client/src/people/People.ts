@@ -8,7 +8,8 @@ import type { Spec } from './Spec';
 type Quality = 'low' | 'medium' | 'high';
 /** cloth pictures: size and how many different ones at once; faces: size; and how close somebody is drawn in full, and in the middle version (metres, at a 60 degree lens) */
 const TIERS: Record<Quality, { cloth: number; count: number; face: number; near: number; middle: number }> = { high: { cloth: 512, count: 116, face: 1024, near: 13, middle: 44 }, medium: { cloth: 512, count: 84, face: 512, near: 9, middle: 34 }, low: { cloth: 256, count: 84, face: 512, near: 5.5, middle: 22 } };
-const FACES = ['skin_male', 'skin_male_old', 'brows_male', 'beards_0', 'beards_1', 'her_0', 'her_1', 'her_2', 'her_3', 'her_4', 'her_form', 'her_age', 'her_makeup'];
+/** the pictures all faces are made from */
+export const FACES = ['skin_male', 'skin_male_old', 'brows_male', 'beards_0', 'beards_1', 'her_0', 'her_1', 'her_2', 'her_3', 'her_4', 'her_form', 'her_age', 'her_makeup'];
 const lin = new THREE.Color(), rgb = (hex: number) => { lin.setHex(hex); return [lin.r, lin.g, lin.b] as const; };
 
 /** What one person needs, loaded and in place. */

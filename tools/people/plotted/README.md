@@ -1,6 +1,6 @@
 # Women's heads plotted from pictures
 
-Heads built from nothing but reference pictures; no base mesh is used. The way of working was approved on 28 December 2026. The game does not use these heads yet.
+Heads built from nothing but reference pictures; no base mesh is used. The way of working was approved on 28 December 2026. The game's women wear light versions of them (see below).
 
 | Step | What it does |
 |---|---|
@@ -19,4 +19,18 @@ Heads built from nothing but reference pictures; no base mesh is used. The way o
 
 - The pictures stay out of the repository.
 - No picture shows a true side view. The profiles, and the depth of the four line-up faces, are worked out from the one woman seen from two sides.
-- Still to do for the game: far fewer triangles (a head of box braids is 1.1 million, the afro 4 million), one shared set of face shapes, blinking and talking.
+
+## The light version for the game
+
+| Step | What it does |
+|---|---|
+| `light.py` | One shared head of 5,804 triangles for all five faces, with real lid rims, split lips, teeth and ears; every face blinks its own way and they share one jaw. Writes `light.npz` and the shared pictures (`her_0…4`: how much lighter or darker than her own skin each place is; `her_form`: relief, lips, baby hairs; `her_age`; `her_makeup`) |
+| `tiles.py` | Pictures of a plait, a twist and ringlets, taken from full models of them |
+| `hair.py` with `LIGHT=1` | The lines each braid follows, for the hairstyles in `guides/` |
+| `try.py` | A studio picture of the light heads |
+| `mean.py` | The average face, for what lies between the five |
+
+`../hers.py` sets the heads on the game's body and mixes them into 12 young faces, four older ones and Favour's; `../styles.py` turns the lines into light hair; `../pack.py body:female pictures hair:f_` writes the files. Hats, glasses, earrings and scarves are fitted to the new heads by `hers.refit`.
+
+- The skin tone is separate from the face: any face can have any tone.
+- The bodies below the neck are still the older ones.
