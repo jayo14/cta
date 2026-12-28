@@ -47,13 +47,15 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
   };
   /** How far out the clothes on the chest and back reach, in 2 cm squares, for what hangs over them. */
   const NX = 40, NY = 40, front = new Float32Array(NX * NY).fill(-9), back = new Float32Array(NX * NY).fill(9), cell = (x: number, y: number) => { const i = Math.floor(x / 0.02) + NX / 2, j = Math.floor((y - 0.9) / 0.02); return i < 0 || j < 0 || i >= NX || j >= NY ? -1 : j * NX + i; };
-  const reach = (at: number, n: number) => { const X = m.position; for (let i = at; i < at + n; i++) { const z = X[i * 3 + 2]; for (const dx of [-0.02, 0, 0.02]) for (const dy of [-0.02, 0, 0.02]) { const k = cell(X[i * 3] + dx, X[i * 3 + 1] + dy); if (k < 0) continue; if (z > front[k]) front[k] = z; if (z < back[k]) back[k] = z; } } };
+  /** and how high the shoulders of the clothes are, in squares of 1.5 cm seen from above */
+  const CX = 40, CZ = 16, crest = new Float32Array(CX * CZ).fill(-9), spot = (x: number, z: number) => { const i = Math.floor(x / 0.015) + CX / 2, j = Math.floor(z / 0.015) + CZ / 2; return i < 0 || j < 0 || i >= CX || j >= CZ ? -1 : j * CX + i; };
+  const reach = (at: number, n: number) => { const X = m.position; for (let i = at; i < at + n; i++) { const z = X[i * 3 + 2]; if (X[i * 3 + 1] > 1.32) for (const dx of [-0.01, 0, 0.01]) for (const dz of [-0.01, 0, 0.01]) { const k = spot(X[i * 3] + dx, z + dz); if (k >= 0 && X[i * 3 + 1] > crest[k]) crest[k] = X[i * 3 + 1]; } for (const dx of [-0.02, 0, 0.02]) for (const dy of [-0.02, 0, 0.02]) { const k = cell(X[i * 3] + dx, X[i * 3 + 1] + dy); if (k < 0) continue; if (z > front[k]) front[k] = z; if (z < back[k]) back[k] = z; } } };
   /** the same with every square as far out as its neighbours, for cloth with few points */
   const spread = (a: Float32Array, w: number, f: (a: number, b: number) => number) => { const o = a.slice(); for (let j = w; j < NY - w; j++) for (let i = w; i < NX - w; i++) for (let y = -w; y <= w; y++) for (let x = -w; x <= w; x++) o[j * NX + i] = f(o[j * NX + i], a[(j + y) * NX + i + x]); return o; };
   /** Chains, lanyards and towels lie on what is worn; a card moves as one piece. */
-  const over = (a: Record<string, any>, at: number, n: number, gap = 0.008, top = 9, wide = 0) => {
+  const over = (a: Record<string, any>, at: number, n: number, gap = 0.008, top = 9, wide = 0, ease = 0) => {
     const X = m.position; let card = 0; const F = wide ? spread(front, wide, Math.max) : front, K = wide ? spread(back, wide, Math.min) : back;
-    for (let i = 0; i < n; i++) { const x = (at + i) * 3, k = X[x + 1] > top ? -1 : cell(X[x], X[x + 1]); if (k < 0) continue; const z = X[x + 2]; if (z > 0.03 && F[k] > -9) { const d = F[k] + (a.lanyard && a.slot[i] ? 0.016 : gap) - z; if (d > 0) { if (a.lanyard && a.slot[i]) card = Math.max(card, d); else X[x + 2] += d; } } else if (z < -0.03 && K[k] < 9) { const d = z - K[k] + gap * 0.75; if (d > 0) X[x + 2] -= d; } }
+    for (let i = 0; i < n; i++) { const x = (at + i) * 3, k = X[x + 1] > top ? -1 : cell(X[x], X[x + 1]); if (k < 0) continue; const z = X[x + 2], t = ease ? Math.min(1, (top - X[x + 1]) / ease) : 1; if (z > 0.03 && F[k] > -9) { const d = F[k] + (a.lanyard && a.slot[i] ? 0.016 : gap) - z; if (d > 0) { if (a.lanyard && a.slot[i]) card = Math.max(card, d); else X[x + 2] += d * t; } } else if (z < -0.03 && K[k] < 9) { const d = z - K[k] + gap * 0.75; if (d > 0) X[x + 2] -= d * t; } }
     if (card) for (let i = 0; i < n; i++) if (a.slot[i]) X[(at + i) * 3 + 2] += card;
   };
   /** Things on the head go along with its shape. */
@@ -114,6 +116,7 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
     }
     triangles(a[`t${lod}`], at, any ? (x, y, z) => !(drop[x] && drop[y] && drop[z]) : undefined); v += n;
   }
-  if (locks) over({}, ...locks, fine ? 0.007 : 0.003, spec.sex === 'male' ? 1.49 : 1.45, fine ? 1 : 0); // long hair falls outside the clothes
+  if (locks && fine) { const X = m.position; for (let i = locks[0]; i < locks[0] + locks[1]; i++) { const z = X[i * 3 + 2], k = Math.abs(z) < 0.075 && Math.abs(X[i * 3]) > 0.05 ? spot(X[i * 3], z) : -1; if (k >= 0) { const d = crest[k] + 0.006 - X[i * 3 + 1]; if (d > 0 && d < 0.05) X[i * 3 + 1] += d; } } } // over the shoulder, not through it
+  if (locks) over({}, ...locks, fine ? 0.018 : 0.003, spec.sex === 'male' ? 1.49 : 1.47, fine ? 1 : 0, fine ? 0.09 : 0); // long hair falls outside the clothes
   m.count = v; m.index = m.index.subarray(0, t); return m;
 }
