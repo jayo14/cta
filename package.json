@@ -10,5 +10,8 @@
     "test": "pnpm --filter client test",
     "fetch:osm": "node tools/fetch-osm.mjs",
     "verify:build": "node tools/verify-build.mjs"
+  },
+  "engines": {
+    "node": ">=22.12"
   }
 }
