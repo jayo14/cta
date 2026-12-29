@@ -19,7 +19,9 @@ export default defineConfig({
         },
       },
     },
-    chunkSizeWarningLimit: 4000,
+    // Rapier's compat build embeds its WASM as base64, so its chunk is a
+    // known ~4.3 MB. Warn only if a chunk grows past that.
+    chunkSizeWarningLimit: 4500,
   },
   test: { testTimeout: 20000 }, // some tests drive real physics for many seconds; a busy machine should not fail them
 });
