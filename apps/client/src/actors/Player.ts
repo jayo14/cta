@@ -232,7 +232,7 @@ export class Player {
       } else if (this.spaceT > 0.3) this.spaceT = -1;
     }
 
-    if (input.usePressed()) this.onUse?.();
+    if (input.usePressed()) { input.consume('Enter'); input.consume('NumpadEnter'); this.onUse?.(); }
     if (!this.onFoot) return; // sitting in a vehicle now: leave the seat and the pose alone
     if (this.act) { this.perform(dt, cam); return; }
 
