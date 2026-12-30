@@ -33,6 +33,9 @@ export const moveZ = (s: KeyState, arrows: boolean) =>
 export const attackPressed = (s: KeyState, arrows: boolean) =>
   !!s.mousePressed[0] || (arrows && (s.wasPressed('ControlLeft') || s.wasPressed('ControlRight')));
 /** Aim / square-up held: right mouse or R; Del in arrow mode. */
+/** Square-up held: right mouse; Del in arrow mode (R aims the pistol but does not square up). */
+export const guardDown = (s: KeyState, arrows: boolean) =>
+  !!s.mouseDown[2] || (arrows && s.isDown('Delete'));
 export const aimDown = (s: KeyState, arrows: boolean) =>
   !!s.mouseDown[2] || s.isDown('KeyR') || (arrows && s.isDown('Delete'));
 /** The Q action (kick, heavy swing, reload): Q, or Insert in arrow mode. */

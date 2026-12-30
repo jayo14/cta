@@ -57,6 +57,7 @@ export class Input {
   moveZ() { return C.moveZ(this, this.arrows); }
   attackPressed() { return C.attackPressed(this, this.arrows); }
   aimDown() { return C.aimDown(this, this.arrows); }
+  guardDown() { return C.guardDown(this, this.arrows); }
   qPressed() { return C.qPressed(this, this.arrows); }
   jumpPressed() { return C.jumpPressed(this, this.arrows); }
   jumpDown() { return C.jumpDown(this, this.arrows); }
