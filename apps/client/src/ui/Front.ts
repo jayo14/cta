@@ -15,7 +15,7 @@ const LEADS = [
 ] as const;
 
 const FICTION = 'A work of fiction, not connected with the university or with Rockstar Games. Map data © OpenStreetMap contributors.';
-const CREDITS = 'Map data © OpenStreetMap contributors (ODbL); extra buildings from Google Open Buildings (CC BY 4.0); contains modified Copernicus Sentinel data 2026. People: made for this game on MakeHuman bodies (CC0). Animations: Quaternius and Mesh2Motion (CC0). Props &amp; sounds: Kenney (CC0). Radio music: written for this game, played on MuseScore General (MIT, S. Christian Collins, Michael Cowgill, Frank Wen) and the Versilian Community Sample Library (CC0). Lead models: created with Meshy (CC BY 4.0), rigged, coloured and textured for this game.';
+const CREDITS = 'Map data © OpenStreetMap contributors (ODbL); extra buildings from Google Open Buildings (CC BY 4.0); contains modified Copernicus Sentinel data 2026. People: made for this game on MakeHuman bodies (CC0). Animations: Quaternius and Mesh2Motion (CC0). Props &amp; sounds: Kenney (CC0). Loading theme &amp; mission sting: “Golden Hour in the Courtyard”, supplied by the owner. Radio music: written for this game, played on MuseScore General (MIT, S. Christian Collins, Michael Cowgill, Frank Wen) and the Versilian Community Sample Library (CC0). Lead models: created with Meshy (CC BY 4.0), rigged, coloured and textured for this game.';
 const logo = `<div class="f-logo">${LOGO}</div>`;
 /** seconds each banner is on screen */
 const HOLD = 11;
