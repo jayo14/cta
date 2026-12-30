@@ -27,6 +27,10 @@ export class Stance {
   }
   /** A landing or a blow: the knees give by about this much (m) and push back up. */
   dip(d: number) { this.giveV -= d * 22; }
+  /** Landing from `drop` metres: the knees give in proportion and spring back (the recovery). */
+  land(drop: number) { this.dip(ANIM.landingRecovery ? clamp(0.04 + drop * 0.14, 0, 0.3) : clamp(0.05 + drop * 0.12, 0, 0.26)); }
+  /** The crouch before a jump, overlapping the takeoff so the jump never waits for it. */
+  anticipate(leap: boolean) { if (ANIM.anticipation) this.dip(leap ? 0.05 : 0.09); }
   /** Lets go of the ground at once (a teleport, a fall, a seat). */
   release() { for (const f of this.feet) { f.down = false; f.off.set(0, 0, 0); f.step = 1; } }
 

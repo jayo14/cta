@@ -86,3 +86,25 @@ describe('additive lean', () => {
     setAnimFlag('additiveLean', true);
   });
 });
+
+describe('landing and anticipation', () => {
+  it('knees give more from a bigger drop and recover to level', () => {
+    const dipOf = (drop: number) => { const { stance } = rig(); stance.land(drop); return (stance as any).giveV as number; };
+    expect(dipOf(1.5)).toBeLessThan(dipOf(0.3));
+    const { root, map, stance } = rig();
+    stance.land(1.2);
+    let lowest = 9;
+    for (let t = 0; t < 1.2; t += 1 / 60) { stance.update(1 / 60, 1, 0); lowest = Math.min(lowest, map.hips!.getWorldPosition(new THREE.Vector3()).y); }
+    expect(lowest).toBeLessThan(0.9); // the knees really give
+    expect(map.hips!.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(0.95, 1); // and recover
+    expect(root.position.y).toBe(0);
+  });
+  it('anticipation crouches only with its switch on', () => {
+    const { stance } = rig(); stance.anticipate(false);
+    expect((stance as any).giveV).toBeLessThan(0);
+    setAnimFlag('anticipation', false);
+    const { stance: off } = rig(); off.anticipate(false);
+    expect((off as any).giveV).toBe(0);
+    setAnimFlag('anticipation', true);
+  });
+});
