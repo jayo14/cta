@@ -13,6 +13,7 @@ import type { Physics } from '../physics/Physics';
 import type { RoadGraph } from '../world/RoadGraph';
 import { clamp, damp, pick, rand, wrapAngle } from '../core/math';
 import { leanFor } from '../anim/Stance';
+import { Stride } from './Stride';
 
 export type NPCState = 'walk' | 'idle' | 'flee' | 'fight' | 'chase' | 'hit' | 'ragdoll' | 'getup' | 'greet' | 'held' | 'down' | 'gone';
 
@@ -54,6 +55,10 @@ export class NPC {
   edge = 0; toNode = 0; side = 1;
   private target = new THREE.Vector3();
   private vel = new THREE.Vector3();
+  /** the same weight the leads have: speed is built up, and turns are swung through */
+  private readonly stride = new Stride();
+  /** a push from outside, dying away */
+  private shove = new THREE.Vector3();
   /** seconds until another bump counts */
   bumpT = 0;
   /** how fast and which way they are walking (read only) */
@@ -268,13 +273,10 @@ export class NPC {
     const to = this.target.clone().sub(pos).setY(0);
     if (this.detourT > 0) { this.detourT -= dt; to.applyAxisAngle(UP, this.detour); }
     const dist = to.length();
-    const want = dist > 0.2 && speed > 0 ? to.multiplyScalar(speed / dist) : new THREE.Vector3();
-    this.vel.lerp(want, damp(8, dt));
-    if (this.vel.lengthSq() > 0.05 && this.state !== 'hit') {
-      h.yaw += wrapAngle(Math.atan2(this.vel.x, this.vel.z) - h.yaw) * damp(8, dt);
-    }
+    if (this.state === 'hit') this.vel.multiplyScalar(1 - damp(8, dt));
+    else if (dt > 0) { const st = this.stride, going = dist > 0.2 && speed > 0; st.vel.copy(this.vel); st.yaw = h.yaw; st.update(dt, { x: going ? to.x / dist : 0, z: going ? to.z / dist : 0, speed, grounded: true, ease: anim === 'run' ? 1 : 0.4 }); this.vel.copy(st.vel); h.yaw = st.yaw; }
     const before = pos.clone();
-    this.body.move(this.vel.x, this.vel.z, dt);
+    this.body.move(this.vel.x + this.shove.x, this.vel.z + this.shove.z, dt); this.shove.multiplyScalar(1 - damp(8, dt));
     h.root.position.copy(this.body.feet);
     const moved = this.body.feet.distanceTo(before) / Math.max(dt, 1e-3);
     if (speed > 0.5 && moved < speed * 0.25) this.stuck += dt; else this.stuck = Math.max(0, this.stuck - dt);
@@ -365,7 +367,7 @@ export class NPC {
   }
   /** Knocked off their stride, not off their feet. */
   stagger(dir: THREE.Vector3, hard: number) {
-    if (!this.upright || this.state === 'getup') return; this.humanoid.play('Hit_Chest', 0.06, { once: true, restart: true, speed: 1.2 }); this.vel.addScaledVector(dir, Math.min(3, hard * 0.6)); if (this.state === 'walk' || this.state === 'idle') { this.seen = 2; this.looks = true; }
+    if (!this.upright || this.state === 'getup') return; this.humanoid.play('Hit_Chest', 0.06, { once: true, restart: true, speed: 1.2 }); this.shove.addScaledVector(dir, Math.min(3, hard * 0.6)); if (this.state === 'walk' || this.state === 'idle') { this.seen = 2; this.looks = true; }
   }
 
   dispose() {

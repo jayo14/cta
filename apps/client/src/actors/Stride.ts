@@ -13,6 +13,8 @@ export interface StrideWish {
   face?: number;
   /** feet on the ground */
   grounded: boolean;
+  /** how briskly they pick up and lose speed, 1 = the leads; strollers take less */
+  ease?: number;
 }
 
 /**
@@ -37,11 +39,11 @@ export class Stride {
 
   update(dt: number, w: StrideWish) {
     const v0 = this.speed, y0 = this.yaw, want = Math.hypot(w.x, w.z) > 0.01 ? w.speed : 0, aim = Math.atan2(w.x, w.z);
-    if (!w.grounded) this.fly(dt, w, want); else if (w.face !== undefined) this.square(dt, w, want, w.face); else this.run(dt, want, aim);
+    if (!w.grounded) this.fly(dt, w, want); else if (w.face !== undefined) this.square(dt, w, want, w.face); else this.run(dt, want, aim, w.ease ?? 1);
     this.push = (this.speed - v0) / dt; this.spin = wrapAngle(this.yaw - y0) / dt;
   }
 
-  private run(dt: number, want: number, aim: number) {
+  private run(dt: number, want: number, aim: number, ease = 1) {
     let v = this.speed; if (v < 0.25) this.heading = this.yaw; const off = want ? wrapAngle(aim - this.heading) : 0, far = Math.abs(off);
     if (this.pivot) { if (!want || far < 0.5 || v < 0.2 && far < 1.1) this.pivot = false; } else if (want && v > 2.6 && far > 2.1) this.pivot = true;
     if (this.pivot) { // brake with the body already coming round, then drive off the other way
@@ -50,7 +52,7 @@ export class Stride {
     }
     if (want) { const k = (13.5 - 8.2 * clamp(v / PACE.sprint, 0, 1) ** 0.7) * dt; this.heading += clamp(off, -k, k); }
     const left = want ? Math.abs(wrapAngle(aim - this.heading)) : 0, goal = want * (left > 1.4 && v < 1.6 ? 0.12 : 1 - 0.32 * clamp(left / 1.5, 0, 1)); // from a stand the body turns before it goes
-    const rate = v < goal ? (v < PACE.jog ? 13 : 4.6) : want ? 9 : v > 4.6 ? 10.5 : 15; v = v < goal ? Math.min(goal, v + rate * dt) : Math.max(goal, v - rate * dt);
+    const rate = ease * (v < goal ? (v < PACE.jog ? 13 : 4.6) : want ? 9 : v > 4.6 ? 10.5 : 15); v = v < goal ? Math.min(goal, v + rate * dt) : Math.max(goal, v - rate * dt);
     this.vel.set(Math.sin(this.heading) * v, 0, Math.cos(this.heading) * v); const k = 15 * dt; this.yaw += clamp(wrapAngle(this.heading - this.yaw), -k, k);
   }
   /** Facing one way, going any way. */
