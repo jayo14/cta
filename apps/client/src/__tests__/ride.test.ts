@@ -4,10 +4,15 @@ import { L, Physics, RAPIER, groups } from '../physics/Physics';
 import { SPECS, Vehicle } from '../vehicles/Vehicle';
 import { Player } from '../actors/Player';
 import hud from '../ui/HUD.ts?raw';
+import * as C from '../core/Controls';
 
 /** somebody with no model: remembers where they were put and which clip they were given */
 const dummy = () => ({ gaze: { to: null }, root: new THREE.Group(), map: {}, yaw: 0, currentName: '', progress: 1, seated: undefined, ragdoll: {}, update() {}, unseat() {}, play(name: string) { this.currentName = name; } });
-const keys = (...down: string[]) => ({ isDown: (k: string) => down.includes(k), wasPressed: (k: string) => down.includes(k), axis: () => 0, mouseDown: [false, false, false], mousePressed: [false, false, false], consume() {} });
+const keys = (...down: string[]) => { const s = { isDown: (k: string) => down.includes(k), wasPressed: (k: string) => down.includes(k), axis: () => 0, mouseDown: [false, false, false], mousePressed: [false, false, false], consume() {} };
+  return { ...s, arrows: false, moveX: () => C.moveX(s, false), moveZ: () => C.moveZ(s, false), attackPressed: () => C.attackPressed(s, false),
+    aimDown: () => C.aimDown(s, false), guardDown: () => C.guardDown(s, false), qPressed: () => C.qPressed(s, false),
+    jumpPressed: () => C.jumpPressed(s, false), jumpDown: () => C.jumpDown(s, false), crouchPressed: () => C.crouchPressed(s, false),
+    sprintDown: () => C.sprintDown(s, false), usePressed: () => C.usePressed(s, false) }; };
 
 describe('getting into a vehicle', () => {
   it('puts the driver on the seat, and leaves them there', async () => {
