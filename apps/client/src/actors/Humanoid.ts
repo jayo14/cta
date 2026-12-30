@@ -12,7 +12,7 @@ import { makeShelter, type Shelter } from './Umbrella';
 import { SWAY, Sway, drapeSkirt } from '../anim/Sway';
 import { ANIM } from '../anim/Flags';
 import { counterRotation } from '../anim/Counter';
-import { twist } from '../anim/Pose';
+import { level, twist } from '../anim/Pose';
 import { Inertia } from '../anim/Inertia';
 import type { BagKind, LaptopKind } from '../gameplay/Wardrobe';
 import { loadBag, putOn, type Worn } from './Bags';
@@ -38,6 +38,8 @@ export function loadRig(sex: Sex, moves?: MoveSet): Promise<Template | null> {
 }
 
 const WALKS: GaitSet = { idle: 'Idle_Loop', walk: 'Walk_Loop', jog: 'Jog_Fwd_Loop', sprint: 'Sprint_Loop', back: 'Walk_Back', left: 'Strafe_L', right: 'Strafe_R', crouch: 'Crouch_Idle_Loop', crouchWalk: 'Crouch_Fwd_Loop' };
+
+const LEAN = new THREE.Euler();
 
 /** A skinned, animated, ragdoll-capable person. Gameplay (player / NPC) drives it. */
 export class Humanoid {
@@ -249,7 +251,7 @@ export class Humanoid {
       if (this.counterK > 0.01) { const c = counterRotation(Math.hypot(this.want.ahead, this.want.left), this.gait.phase, this.lead); twist(this, c.hips * this.counterK, this.upper ? 0 : c.chest * this.counterK); }
       if (seat) { if (this.currentName === seat.clip) { seat.undo = holdPose(this.map); seat.fit(); } else this.seated = undefined; }
       if (this.frozen) this.thaw(dt); else if (this.inertia && this.inertia.apply(dt)) this.inertia = null;
-      if (this.grounded && !this.seated) this.stance.update(dt, this.planted, this.yaw, this.lift); else if (this.stood) { this.stance.release(); this.model.quaternion.identity(); this.model.position.y = this.lift; } this.stood = this.grounded && !this.seated;
+      if (this.grounded && !this.seated) { this.stance.update(dt, this.planted, this.yaw, this.lift); if (ANIM.additiveLean) { const e = LEAN.setFromQuaternion(this.model.quaternion); level(this, e.x, e.z); } } else if (this.stood) { this.stance.release(); this.model.quaternion.identity(); this.model.position.y = this.lift; } this.stood = this.grounded && !this.seated;
     }
     this.gaze.update(this, dt, !this.ragdoll.active && !this.upper && !/^(Punch|Hit|Melee|Signature|Death|Jump|Roll)/.test(this.currentName));
     if (this.worn) this.holdBag(dt);
