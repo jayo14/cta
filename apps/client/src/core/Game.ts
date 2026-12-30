@@ -37,6 +37,7 @@ import { CHASSIS_Y } from '../world/ParkedCars';
 import { Input } from './Input';
 import { HUD } from '../ui/HUD';
 import { Audio } from './Audio';
+import { Soundtrack } from './Soundtrack';
 import { Soundscape } from './Soundscape';
 import { CampusCrowd } from '../gameplay/CampusCrowd';
 import { Vendors, WARES, okadaFare, OKADA_LINES } from '../gameplay/Vendors';
@@ -110,6 +111,7 @@ export class Game {
   cam!: FollowCamera;
   hud = new HUD();
   audio = new Audio();
+  soundtrack: Soundtrack;
   soundscape = new Soundscape(this.audio);
   private ssTimer = 0;
   player!: Player;
@@ -145,6 +147,7 @@ export class Game {
   gender: 'male' | 'female' = 'male';
 
   constructor(container: HTMLElement, public quality: Quality, readonly settings = new Settings()) {
+    this.soundtrack = new Soundtrack(settings);
     this.r = new Renderer(container, quality);
     this.r.setQuality(quality, settings.get('renderScale'));
     this.input = new Input(this.r.renderer.domElement);
@@ -360,6 +363,7 @@ export class Game {
       if (has('subtitles')) this.hud.subtitlesOn = s.subtitles;
       if (has('flashes')) { this.lightning.soft = !s.flashes; if (this.havoc) this.havoc.soft = !s.flashes; }
       if (has('showFps')) this.hud.showFps(s.showFps);
+      if (has('arrows')) { this.input.arrows = s.arrows; this.hud.setScheme(s.arrows); if (s.arrows && document.pointerLockElement) document.exitPointerLock?.(); }
     });
   }
   /** a ?q= URL override wins over the saved quality (for testing), without being saved */
@@ -380,7 +384,7 @@ export class Game {
     this.audio.setPaused(on || this.opening instanceof Film);
     if (on) { this.audio.setEngine(null); this.audio.horn(false); }
     this.hud.showPause(on, (a) => {
-      if (a === 'resume') { this.r.renderer.domElement.requestPointerLock?.(); this.pause(false); }
+      if (a === 'resume') { if (!this.input.arrows) this.r.renderer.domElement.requestPointerLock?.(); this.pause(false); }
       if (a === 'save') this.hud.pauseNote(this.wanted.level > 0 ? 'You can\'t save while security is looking for you.' : this.save() ? 'Game saved.' : 'Could not save.');
       if (a === 'help') this.hud.helpVisible = !this.hud.helpVisible;
       if (a === 'settings') this.openSettings();
@@ -409,7 +413,7 @@ export class Game {
     // Esc releases the mouse: treat that as "pause"
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === this.r.renderer.domElement;
-      if (locked) { this.wasLocked = true; this.pause(false); } else if (this.wasLocked && !this.map.open) this.pause(true);
+      if (locked) { this.wasLocked = true; this.pause(false); } else if (this.wasLocked && !this.map.open && !this.input.arrows) this.pause(true);
     });
     window.addEventListener('blur', () => { if (this.wasLocked) this.pause(true); });
     this.setupStory(); this.preset(new URLSearchParams(location.search));
@@ -488,7 +492,7 @@ export class Game {
     const host: StoryHost = {
       subtitle: (w, t, ms) => { hud.subtitle(w, t, ms); this.speaking = w; this.speakT = this.simTime + (ms ?? 3500) / 1000; },
       objective: (o) => hud.objective(o),
-      card: (k, t, sub) => hud.missionCard(k, t, sub),
+      card: (k, t, sub) => { hud.missionCard(k, t, sub); if (k === 'MISSION PASSED') this.soundtrack.missionPassed(); },
       phone: (c) => hud.phone(c, this.env.hourString),
       waypoint: (w, name) => { const o = this.job.to; if (!w || !o || o.x !== w.x || o.z !== w.z) this.job.set(w && { x: w.x, z: w.z, name: name && title(name) }); },
       pay: (n) => { this.money = Math.max(0, this.money + n); if (n > 0) this.stats.earned += n; },
@@ -985,7 +989,7 @@ export class Game {
       if (this.story && !this.hallBusy) this.updatePeople(dt);
       const story = this.story && this.tale;
       if (story?.ringing) {
-        if (input.wasPressed('KeyE')) { input.consume('KeyE'); story.answer(); }
+        if (input.interactPressed()) { input.consume('KeyE'); input.consume('Enter'); story.answer(); }
         else if (input.wasPressed('Backspace')) { input.consume('Backspace'); story.decline(); }
       }
       if (story && !this.hallBusy) {
@@ -1002,16 +1006,19 @@ export class Game {
     }
     this.updateSet();
     for (const t of this.timers.filter((x) => x.t <= this.simTime)) { this.timers.splice(this.timers.indexOf(t), 1); t.fn(); }
-    if (p.onFoot && this.flow === 'play' && !this.inRoom && input.wasPressed('KeyV')) this.cam.next();
-    if (!this.roomMenu && p.onFoot && this.flow === 'play') for (let k = 0; k < ORDER.length; k++) if (input.wasPressed('Digit' + (k + 1))) this.equip(ORDER[k]);
+    if (p.onFoot && this.flow === 'play' && !this.inRoom && input.cameraPressed()) this.cam.next();
+    if (!this.roomMenu && p.onFoot && this.flow === 'play') {
+      for (let k = 0; k < ORDER.length; k++) if (input.wasPressed('Digit' + (k + 1))) this.equip(ORDER[k]);
+      if (input.weaponSwapPressed()) { const owned = ORDER.filter((w) => p.inv.has(w)), at = owned.indexOf(p.inv.current); if (owned.length > 1) this.equip(owned[(at + 1) % owned.length]); }
+    }
     this.cam.aim = p.aiming && p.aimHeld;
     this.stealTarget = p.aiming ? this.aimedVehicle() : null;
-    if (this.stealTarget && input.wasPressed('KeyE')) { input.consume('KeyE'); this.gunpointJack(this.stealTarget); }
+    if (this.stealTarget && input.interactPressed()) { input.consume('KeyE'); input.consume('Enter'); this.gunpointJack(this.stealTarget); }
     if (this.dressing?.open) { this.dressing.keys(); input.consume('KeyE'); }
     { const who = this.hud.speaker, me = p.humanoid; p.facing = null;
       for (const h of Humanoid.named) { h.gaze.talking = h.called === who; if (h !== me && who && (who === h.called || who === me.called) && h.root.visible && h.root.position.distanceTo(p.position) < 6) p.facing = h.root.position.clone().setY(h.root.position.y + 1.5); } }
     if (this.roomMenu) this.roomMenuInput();
-    if (input.wasPressed('KeyE') && p.onFoot && !this.roomBusy && this.flow === 'play' && !this.hallBusy) this.interact();
+    if (input.interactPressed() && p.onFoot && !this.roomBusy && this.flow === 'play' && !this.hallBusy) this.interact();
 
     const pp = p.position;
     if (this.flow !== 'set') for (const n of this.npcs) n.update(dt, this.world.roads, pp, p.onFoot);
@@ -1046,16 +1053,16 @@ export class Game {
       throttle: i.isDown('KeyW') || i.isDown('ArrowUp') ? 1 : 0,
       brake: i.isDown('KeyS') || i.isDown('ArrowDown') ? 1 : 0,
       steer: (i.isDown('KeyA') || i.isDown('ArrowLeft') ? 1 : 0) - (i.isDown('KeyD') || i.isDown('ArrowRight') ? 1 : 0),
-      handbrake: i.isDown('Space'),
+      handbrake: i.isDown('Space') || (i.arrows && (i.isDown('ControlLeft') || i.isDown('ControlRight'))),
     };
-    v.horn = i.isDown('KeyH');
-    if (i.wasPressed('KeyV')) { this.cam.drive.next(); this.settings.set({ view: this.cam.drive.view }); }
+    v.horn = i.isDown('KeyH') || (i.arrows && i.isDown('Insert'));
+    if (i.cameraPressed()) { this.cam.drive.next(); this.settings.set({ view: this.cam.drive.view }); }
     if (i.wasPressed('KeyR') && (v.upsideDownTime > 1 || Math.abs(v.speed) < 1)) {
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(v.quaternion);
       if (up.y < 0.6) v.rightSelf();
     }
     if (v.horn) for (const n of this.npcs) if (n.upright && n.position.distanceTo(v.position) < 8 && Math.random() < 0.02) n.panic(v.position);
-    if (i.wasPressed('KeyF')) { i.consume('KeyF'); this.boarding.leave(v); }
+    if (i.usePressed()) { i.consume('KeyF'); i.consume('Enter'); this.boarding.leave(v); }
   }
 
   /** A car in a car park is scenery until it is driven, hit or blown up: put a real one in its place, same colour, same plate. */
@@ -1394,6 +1401,7 @@ export class Game {
       if (d.open) { d.x += i.mouseDX; d.y += i.mouseDY; const l = Math.hypot(d.x, d.y); if (l > 130) { d.x *= 130 / l; d.y *= 130 / l; } i.mouseDX = i.mouseDY = 0; if (l > 28) d.pick = slotAt(d.x, d.y, this.slots().length); }
     } else { if (on && d.t > 0) { if (d.open) { const id = this.slots()[d.pick].id; this.radio.tune(id === 'off' ? null : id); } else this.radio.next(); } d.t = 0; d.open = false; }
     if (on && i.wheel) { this.radio.next(i.wheel > 0 ? 1 : -1); i.wheel = 0; }
+    if (on && i.arrows && i.wasPressed('Home')) this.radio.next(); // arrow scheme: Home tunes on, no wheel to turn
     this.hud.radioWheel(d.open ? { slots: this.slots(), pick: d.pick, song: this.songOf(this.slots()[d.pick].id) } : null);
     const talk = this.tale?.talking || this.tale?.ringing || this.simTime < this.speakT; this.radio.update(dt, v, (talk ? 0.3 : 1) * (this.cam.drive.inside ? 1 : 0.78)); if (v?.cabin && this.radio.on) v.cabin.caption = `${this.radio.on.freq || ''} ${this.radio.on.name}`.trim().toUpperCase();
   }
@@ -1895,6 +1903,8 @@ export class Game {
     if (this.input.wasPressed('F3') || this.input.wasPressed('Backquote')) { this.input.consume('F3'); this.input.consume('Backquote'); this.perf.toggle(); }
     if (this.input.wasPressed('KeyM') && this.flow === 'play') { this.input.consume('KeyM'); this.toggleMap(); }
     if (this.map.open && this.input.wasPressed('Escape')) { this.input.consume('Escape'); this.toggleMap(false); }
+    // no pointer lock to lose in arrow mode: Esc itself pauses and resumes
+    if (this.input.arrows && this.input.wasPressed('Escape') && !this.map.open && this.flow !== 'scene') { this.input.consume('Escape'); this.pause(!this.paused); }
     if (this.map.open) {
       this.map.frame(dt, this.input, this.mapState(dt));
       this.input.endRender();
@@ -2055,13 +2065,15 @@ export class Game {
     if (p.aiming) prompt = this.stealTarget ? `<kbd>E</kbd> Steal the ${this.stealTarget.spec.label}` : null;
     else if (!prompt && p.onFoot && this.flow === 'play' && !this.tale.talking && !this.roomMenu && this.vehicles.some((v) => v.driver === 'ai' && v.position.distanceTo(pp) < 12 && Math.abs(v.speed) < 9))
       prompt = 'Hold <kbd>RMB</kbd> or <kbd>R</kbd> to aim, then press <kbd>E</kbd> to steal.';
+    if (prompt && this.input.arrows) prompt = prompt.replaceAll('<kbd>E</kbd>', '<kbd>Enter</kbd>').replaceAll('<kbd>F</kbd>', '<kbd>Enter</kbd>')
+      .replace('Hold <kbd>RMB</kbd> or <kbd>R</kbd> to aim, then press <kbd>Enter</kbd> to steal.', 'Hold <kbd>Del</kbd> to aim, then press <kbd>Enter</kbd> to steal.');
     this.hud.prompt(prompt);
 
     if (this.flow === 'play') this.radar.draw(dt, this.mapState(dt), this.cam.yaw, veh ? Math.abs(veh.speed) : p.speed);
 
     this.hud.update({
       money: this.money, stars: this.wanted.level, flashing: this.wanted.evading, time: this.env.hourString, date: shortDate(this.day), sky: { ...describe(this.env.air, this.env.isNight), temp: this.env.air.temp },
-      location: this.location, health: clamp(p.health, 0, 100), sapa: this.sapa, stamina: p.stamina, locked: this.input.locked,
+      location: this.location, health: clamp(p.health, 0, 100), sapa: this.sapa, stamina: p.stamina, locked: this.input.locked || this.input.arrows,
       weapon: p.onFoot ? { id: p.inv.current, name: p.inv.spec.name, mag: p.pistol.mag, reserve: p.pistol.reserve, aiming: p.aiming, reloading: p.pistol.reloading,
         show: p.aiming || this.weaponShowT > 0 || this.wheelOpen } : undefined,
       reticle: p.takesAim && this.flow === 'play' && !this.roomMenu && !this.wheelOpen

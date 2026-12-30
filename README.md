@@ -15,10 +15,21 @@ Needs Node 22.12 or newer and pnpm (`npm install -g pnpm`). Every model, texture
 git clone https://github.com/jayo14/cta.git && cd cta
 pnpm install
 pnpm dev          # http://localhost:5173
-pnpm build        # production build in apps/client/dist
+pnpm build        # production build in apps/client/dist, copied to dist/ at the root
+pnpm verify:build # check both dist outputs are deployable
 ```
 
 Add `?autostart&gender=female&q=low` to the URL to skip the menu.
+
+## Deploy
+
+The game deploys to Vercel from this repository. `vercel.json` at the root
+and in `apps/client` both build with `pnpm build` and publish `dist`, so the
+deployment works whether the project's Root Directory is the repository
+root or `apps/client`. Do not set an Output Directory override in the
+Vercel dashboard that disagrees with that: a build that succeeds but
+publishes a folder that does not exist fails with
+`No Output Directory named "dist" found`.
 
 ## Controls
 
@@ -36,7 +47,7 @@ Add `?autostart&gender=female&q=low` to the URL to skip the menu.
 
 A new game opens with a short scene; Enter skips it. To swap in your own banners, title picture or opening film, see [docs/art](docs/art/README.md).
 
-T skips an hour; P hides the controls.
+T skips an hour; P hides the controls. Keyboard-only players can switch to the arrow-key cluster (arrows move, Ctrl attacks, Del aims) in Settings → Controls; see [docs/controls.md](docs/controls.md).
 
 ## Stack
 

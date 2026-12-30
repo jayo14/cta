@@ -4,10 +4,14 @@
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "dev": "pnpm --filter client dev",
-    "build": "pnpm --filter client build",
+    "build": "pnpm --filter client build && node tools/copy-client-dist.mjs",
     "preview": "pnpm --filter client preview",
     "typecheck": "pnpm --filter client typecheck",
     "test": "pnpm --filter client test",
-    "fetch:osm": "node tools/fetch-osm.mjs"
+    "fetch:osm": "node tools/fetch-osm.mjs",
+    "verify:build": "node tools/verify-build.mjs"
+  },
+  "engines": {
+    "node": ">=22.12"
   }
 }

@@ -14,7 +14,7 @@ import '@fontsource/inter/700.css';
 
 /** The largest files the campus needs, fetched into the browser's cache while the studio logo plays. */
 const EARLY = ['anim/AnimationLibrary_Godot_Standard.gltf', 'anim/AnimationLibrary_Godot_Standard.bin', 'people/people.json', 'people/body_male.bin', 'people/body_female.bin', 'people/rig_male.glb', 'people/rig_female.glb', 'people/prints.webp',
-  'vehicles/highlander.glb', 'vehicles/highlander08.glb', 'vehicles/camry_big_daddy.glb', 'vehicles/keke.glb', 'vehicles/korope.glb', 'audio/ambience.ogg'];
+  'vehicles/highlander.glb', 'vehicles/highlander08.glb', 'vehicles/camry_big_daddy.glb', 'vehicles/keke.glb', 'vehicles/korope.glb', 'audio/ambience.ogg', 'audio/loading.ogg', 'audio/mission-passed.ogg'];
 const settings = new Settings();
 const urlQ = new URLSearchParams(location.search).get('q') as Quality | null;
 const validQ = urlQ === 'low' || urlQ === 'medium' || urlQ === 'high' ? urlQ : null;
@@ -37,6 +37,7 @@ async function start() {
     await game.loadWorld(progress);
     if (params.has('autostart')) {
       await game.loadLead(params.get('gender') === 'female' ? 'female' : 'male');
+      front.stopMusic(); // autostart never started it; belt and braces
       front.el.remove();
     } else {
       progress('Dare and Favour are on their way…');

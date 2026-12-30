@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp } from '../core/math';
+import { ANIM } from './Flags';
 
 /** One walking, running or standing clip, measured on the body that uses it. */
 export interface Step {
@@ -37,7 +38,9 @@ export function gaitWeights(set: GaitSet, steps: Map<string, Step>, w: GaitWish)
     }
   }
   if (low > 0) { const k = smooth(v / 0.8); add(set.crouch, low * (1 - k)); add(set.crouchWalk, low * k); }
-  let cycle = 0, all = 0; for (const [n, k] of out) { const s = steps.get(n)!; all += k; cycle += k * Math.hypot(...s.v) * s.dur; }
+  // The cycle length is the moving clips' alone: a standing clip blended in covers no ground, and
+  // counting it shrank the cycle until the phase spun at its cap while somebody was barely creeping.
+  let cycle = 0, all = 0; for (const [n, k] of out) { const s = steps.get(n)!, pace = Math.hypot(...s.v); if (ANIM.gait && pace <= 0.05) continue; all += k; cycle += k * pace * s.dur; }
   return { weights: out, cycle: all ? cycle / all : 0 };
 }
 

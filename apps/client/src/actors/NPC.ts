@@ -12,6 +12,9 @@ import type { Spec } from '../people/Spec';
 import type { Physics } from '../physics/Physics';
 import type { RoadGraph } from '../world/RoadGraph';
 import { clamp, damp, pick, rand, wrapAngle } from '../core/math';
+import { leanFor } from '../anim/Stance';
+import { Stride } from './Stride';
+import { arriveSpeed, sidestep } from './Steer';
 
 export type NPCState = 'walk' | 'idle' | 'flee' | 'fight' | 'chase' | 'hit' | 'ragdoll' | 'getup' | 'greet' | 'held' | 'down' | 'gone';
 
@@ -33,6 +36,7 @@ const CROWD_BAGS: Record<'male' | 'female', BagKind[]> = { male: ['slim', 'slim'
 export const ease = (id: string, sex: 'male' | 'female') => (atHand(`${sex[0]}_${id}`) ? 1.6 : roomLeft() > 14 ? 1 : 0);
 
 const AT = new THREE.Vector3();
+const ROUND: THREE.Vector3[] = [];
 let phone: THREE.Object3D | null = null; const crowdPhone = () => { const p = (phone ??= phoneMesh()).clone(); p.visible = true; return p; };
 export class NPC {
   /** how hard it rains on everybody who is outside, 0 to 1 (the game sets it) */
@@ -53,6 +57,10 @@ export class NPC {
   edge = 0; toNode = 0; side = 1;
   private target = new THREE.Vector3();
   private vel = new THREE.Vector3();
+  /** the same weight the leads have: speed is built up, and turns are swung through */
+  private readonly stride = new Stride();
+  /** a push from outside, dying away */
+  private shove = new THREE.Vector3();
   /** seconds until another bump counts */
   bumpT = 0;
   /** how fast and which way they are walking (read only) */
@@ -66,6 +74,8 @@ export class NPC {
   private detour = 0;
   private detourT = 0;
   threat = new THREE.Vector3();
+  /** the moment it takes to understand what that noise was */
+  private startle = 0;
   walkSpeed = rand(1.1, 1.6);
   ready = false;
   /** walking directions to a destination (RoadGraph.towards); null = wander */
@@ -232,6 +242,7 @@ export class NPC {
         if (this.timer <= 0) this.state = 'walk';
         break;
       case 'flee': {
+        if (this.startle > 0) { this.startle -= dt; this.face(this.threat, dt); break; } // look first, then run
         const away = pos.clone().sub(this.threat).setY(0);
         if (away.lengthSq() < 0.01) away.set(Math.random() - 0.5, 0, Math.random() - 0.5);
         this.target.copy(pos).add(away.normalize().multiplyScalar(5));
@@ -267,13 +278,17 @@ export class NPC {
     const to = this.target.clone().sub(pos).setY(0);
     if (this.detourT > 0) { this.detourT -= dt; to.applyAxisAngle(UP, this.detour); }
     const dist = to.length();
-    const want = dist > 0.2 && speed > 0 ? to.multiplyScalar(speed / dist) : new THREE.Vector3();
-    this.vel.lerp(want, damp(8, dt));
-    if (this.vel.lengthSq() > 0.05 && this.state !== 'hit') {
-      h.yaw += wrapAngle(Math.atan2(this.vel.x, this.vel.z) - h.yaw) * damp(8, dt);
+    // round people, not through them; friends walk beside each other, and a fighter goes straight at the lead
+    if (speed > 0 && dist > 0.6 && (this.state === 'walk' || this.state === 'flee')) {
+      ROUND.length = 0; for (const o of CharacterBody.all) if (o !== this.body && o.on && Math.abs(o.feet.y - pos.y) < 1.3 && !this.crew?.members.some((m) => m.body === o)) ROUND.push(o.feet);
+      const turn = sidestep(pos.x, pos.z, to.x / dist, to.z / dist, ROUND); if (turn) to.applyAxisAngle(UP, turn);
     }
+    const stopping = this.state === 'walk' && !!(this.post || (this.goal && this.toNode === this.goalNode && !this.crew));
+    if (stopping) speed = arriveSpeed(dist, speed);
+    if (this.state === 'hit') this.vel.multiplyScalar(1 - damp(8, dt));
+    else if (dt > 0) { const st = this.stride, going = dist > 0.2 && speed > 0; st.vel.copy(this.vel); st.yaw = h.yaw; st.update(dt, { x: going ? to.x / dist : 0, z: going ? to.z / dist : 0, speed, grounded: true, ease: anim === 'run' ? 1 : 0.4 }); this.vel.copy(st.vel); h.yaw = st.yaw; }
     const before = pos.clone();
-    this.body.move(this.vel.x, this.vel.z, dt);
+    this.body.move(this.vel.x + this.shove.x, this.vel.z + this.shove.z, dt); this.shove.multiplyScalar(1 - damp(8, dt));
     h.root.position.copy(this.body.feet);
     const moved = this.body.feet.distanceTo(before) / Math.max(dt, 1e-3);
     if (speed > 0.5 && moved < speed * 0.25) this.stuck += dt; else this.stuck = Math.max(0, this.stuck - dt);
@@ -288,7 +303,7 @@ export class NPC {
       const v = this.vel.length(), f = this.vel.x * Math.sin(h.yaw) + this.vel.z * Math.cos(h.yaw); h.gait.set.idle = this.state === 'fight' || this.state === 'chase' ? 'Fight_Idle' : 'Idle_Loop';
       if (v < 0.15 && this.post?.pose === 'sit' && this.state === 'idle') h.play('Sitting_Idle_Loop', 0.4);
       else if (v < 0.15 && anim === 'talk') h.play('Idle_Talking_Loop', 0.3); else h.move({ ahead: Math.max(0, f), left: 0 }, 0.25);
-      if (near) { const spin = wrapAngle(h.yaw - this.yaw0) / Math.max(dt, 1e-3); h.stance.pitch = clamp(((v - this.v0) / Math.max(dt, 1e-3)) * 0.008, -0.08, 0.08); h.stance.roll = clamp(-spin * v * 0.008, -0.14, 0.14); } this.v0 = v;
+      if (near) { const spin = wrapAngle(h.yaw - this.yaw0) / Math.max(dt, 1e-3), push = (v - this.v0) / Math.max(dt, 1e-3), lean = leanFor(push, spin * v, v, 0.65, { pitch: clamp(push * 0.008, -0.08, 0.08), roll: clamp(-spin * v * 0.008, -0.14, 0.14) }); h.stance.pitch = lean.pitch; h.stance.roll = lean.roll; } this.v0 = v;
     }
     this.yaw0 = h.yaw; this.habits(dt, near);
     if (this.crew?.lead === this) this.crew.update(dt); this.watch(dt, playerPos);
@@ -332,6 +347,7 @@ export class NPC {
   panic(from: THREE.Vector3) {
     if (!this.upright || this.state === 'fight' || this.state === 'chase') return;
     this.threat.copy(from);
+    if (this.state !== 'flee') this.startle = rand(0.08, 0.5);
     this.state = 'flee'; this.timer = rand(6, 11);
   }
 
@@ -364,7 +380,7 @@ export class NPC {
   }
   /** Knocked off their stride, not off their feet. */
   stagger(dir: THREE.Vector3, hard: number) {
-    if (!this.upright || this.state === 'getup') return; this.humanoid.play('Hit_Chest', 0.06, { once: true, restart: true, speed: 1.2 }); this.vel.addScaledVector(dir, Math.min(3, hard * 0.6)); if (this.state === 'walk' || this.state === 'idle') { this.seen = 2; this.looks = true; }
+    if (!this.upright || this.state === 'getup') return; this.humanoid.play('Hit_Chest', 0.06, { once: true, restart: true, speed: 1.2 }); this.shove.addScaledVector(dir, Math.min(3, hard * 0.6)); if (this.state === 'walk' || this.state === 'idle') { this.seen = 2; this.looks = true; }
   }
 
   dispose() {
