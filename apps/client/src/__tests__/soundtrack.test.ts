@@ -91,6 +91,20 @@ describe('Soundtrack', () => {
     expect(els[0].plays).toBe(1); expect(armed()).toBe(0);
   });
 
+  it('waits out the ident delay, and a stop cancels it', async () => {
+    const { els, st } = rig();
+    st.startLoading(0, 3600);
+    vi.advanceTimersByTime(3500); await tick();
+    expect(els).toHaveLength(0);
+    vi.advanceTimersByTime(200); await tick();
+    expect(els[0].plays).toBe(1);
+    const again = rig();
+    again.st.startLoading(0, 3600);
+    again.st.stopLoading(0);
+    vi.advanceTimersByTime(4000); await tick();
+    expect(again.els).toHaveLength(0);
+  });
+
   it('plays the sting once, restarting rather than overlapping', async () => {
     const { els, st } = rig();
     st.missionPassed(); await tick();
