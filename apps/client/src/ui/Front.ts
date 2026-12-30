@@ -4,6 +4,7 @@ import { SettingsPanel } from './SettingsPanel';
 import { startTips } from './LoadingTips';
 import { LOGO } from './logo';
 import { Ident, IDENT } from './Ident';
+import { Soundtrack } from '../core/Soundtrack';
 import { BANNERS, COVER, TILES, art } from './titleArt';
 
 export interface Choice { gender: 'male' | 'female'; save?: SaveData }
@@ -28,14 +29,18 @@ export class Front {
   private pct = 0;
   private tips?: { stop: () => void };
   private ident?: Ident;
+  private music?: Soundtrack;
 
   constructor(private settings: Settings) {
     this.el.id = 'front';
     document.body.append(this.el);
   }
 
-  /** `studio`: open with the studio logo, and hold the first banner back until it parts. */
+  /** `studio`: open with the studio logo, and hold the first banner back until it parts.
+   * The loading theme plays under the banners, title and lead choice (not in autostart,
+   * which passes studio=false); it starts on the first click or key if autoplay is blocked. */
   loading(studio = false) {
+    if (studio) { this.music ??= new Soundtrack(this.settings); this.music.startLoading(); }
     const n = BANNERS.length, wait = studio ? IDENT.open - 0.7 : 0;
     this.el.innerHTML = `<div class="f-banners" style="--n:${n}">${BANNERS.map((b, i) => `
       <div class="f-banner${b.figure ? '' : ' whole'}" style="animation-duration:${n * HOLD}s;animation-delay:${wait + i * HOLD}s">
@@ -64,7 +69,7 @@ export class Front {
     this.q('.f-track > div').style.transform = `scaleX(${pct / 100})`; this.q('.f-track').setAttribute('aria-valuenow', String(Math.round(pct)));
   }
 
-  fail(why: string) { this.el.className = ''; if (!this.q('#f-step')) this.loading(); this.q('#f-step').textContent = 'Failed to load: ' + why; this.el.classList.add('failed'); }
+  fail(why: string) { this.music?.stopLoading(300); this.el.className = ''; if (!this.q('#f-step')) this.loading(); this.q('#f-step').textContent = 'Failed to load: ' + why; this.el.classList.add('failed'); }
 
   /** The world is built: offer START, and leave the banners turning until it is taken. */
   /** Resolves when the studio logo has cleared the screen. */
@@ -121,8 +126,12 @@ export class Front {
     });
   }
 
+  /** Stop the loading theme now (autostart takes the page away without leave()). */
+  stopMusic() { this.music?.stopLoading(300); }
+
   /** Fade to black, run `then` behind it, and lift the page away. */
   async leave(then: () => Promise<void> | void) {
+    this.music?.stopLoading(1200);
     this.el.classList.add('out');
     await new Promise((r) => setTimeout(r, 450));
     await then();
