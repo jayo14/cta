@@ -37,6 +37,7 @@ import { CHASSIS_Y } from '../world/ParkedCars';
 import { Input } from './Input';
 import { HUD } from '../ui/HUD';
 import { Audio } from './Audio';
+import { Soundtrack } from './Soundtrack';
 import { Soundscape } from './Soundscape';
 import { CampusCrowd } from '../gameplay/CampusCrowd';
 import { Vendors, WARES, okadaFare, OKADA_LINES } from '../gameplay/Vendors';
@@ -110,6 +111,7 @@ export class Game {
   cam!: FollowCamera;
   hud = new HUD();
   audio = new Audio();
+  soundtrack: Soundtrack;
   soundscape = new Soundscape(this.audio);
   private ssTimer = 0;
   player!: Player;
@@ -145,6 +147,7 @@ export class Game {
   gender: 'male' | 'female' = 'male';
 
   constructor(container: HTMLElement, public quality: Quality, readonly settings = new Settings()) {
+    this.soundtrack = new Soundtrack(settings);
     this.r = new Renderer(container, quality);
     this.r.setQuality(quality, settings.get('renderScale'));
     this.input = new Input(this.r.renderer.domElement);
@@ -488,7 +491,7 @@ export class Game {
     const host: StoryHost = {
       subtitle: (w, t, ms) => { hud.subtitle(w, t, ms); this.speaking = w; this.speakT = this.simTime + (ms ?? 3500) / 1000; },
       objective: (o) => hud.objective(o),
-      card: (k, t, sub) => hud.missionCard(k, t, sub),
+      card: (k, t, sub) => { hud.missionCard(k, t, sub); if (k === 'MISSION PASSED') this.soundtrack.missionPassed(); },
       phone: (c) => hud.phone(c, this.env.hourString),
       waypoint: (w, name) => { const o = this.job.to; if (!w || !o || o.x !== w.x || o.z !== w.z) this.job.set(w && { x: w.x, z: w.z, name: name && title(name) }); },
       pay: (n) => { this.money = Math.max(0, this.money + n); if (n > 0) this.stats.earned += n; },
