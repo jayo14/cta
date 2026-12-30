@@ -1,0 +1,21 @@
+// the lead greets somebody in the real game: node meet.cjs PORT PREFIX Q GENDER 'JSON {who:"male|female", role, npc:true, times:[…]}'
+const { chromium } = require('playwright'), fs = require('fs');
+(async () => {
+  const [, , port, prefix, q, g, js] = process.argv, o = JSON.parse(js); setTimeout(() => { console.log('STOP'); process.exit(1); }, 110000);
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const p = await b.newPage({ viewport: { width: 960, height: 540 } }), logs = []; p.on('console', (m) => { if (m.type() === 'error') logs.push(m.text().slice(0, 700)); }); p.on('pageerror', (e) => logs.push('PAGEERROR ' + e.message + (e.stack || '').slice(0, 400)));
+  await p.goto(`http://localhost:${port}/?autostart&q=${q}&gender=${g}&hour=10&date=2026-10-27`, { waitUntil: 'commit' }); await p.waitForFunction(() => window.game?.frames > 3 && window.game.story, null, { timeout: 90000 });
+  console.log(await p.evaluate(async (o) => {
+    const G = window.game, T = window.THREE; document.querySelector('#clicktoplay')?.remove(); G.r.nextCheck = 1e9; const draw = G.r.render.bind(G.r); G.r.render = (d) => { if (window.draw) draw(d); }; G.input.locked = true;
+    const at = o.at ?? [-180, 262, 0.5]; G.player.teleport(new T.Vector3(at[0], 0.1, at[1]), at[2]); G.cam.yaw = at[2] + Math.PI; G.cam.pitch = -0.12;
+    for (let i = 0; i < 300 && !G.npcs.some((n) => n.ready); i++) { G.frame(1 / 30); await new Promise((r) => setTimeout(r, 10)); }
+    let want = G.npcs.find((n) => n.ready && n.female === (o.who === 'female') && n.role === (o.role ?? 'student') && !n.post);
+    if (!want) { want = G.npcs.find((n) => n.ready && n.role === 'student'); if (want) { want.dispose(); const N = want.constructor, w = new N(G.physics, new T.Vector3(at[0], .1, at[1]), o.who === 'female'); await w.init(o.role ?? 'student'); G.scene.add(w.humanoid.root); G.npcs.push(w); want = w; } } if (!want) return 'nobody: ' + G.npcs.map((n) => (n.female ? 'f' : 'm') + n.role + n.ready).join(' ');
+    want.crew?.drop(want); const d = o.d ?? 2; want.body.teleport(new T.Vector3(at[0] + Math.sin(at[2]) * d, 0.1, at[1] + Math.cos(at[2]) * d)); want.humanoid.yaw = at[2] + Math.PI - 0.6; want.waits(20); window.W = want;
+    const sk = G.audio.skid.bind(G.audio); G.audio.skid = (...a) => { if (a.some((v) => typeof v === 'number' && !Number.isFinite(v))) { if (!window.bad) { window.bad = 1; console.error('SKID ' + a.join(',') + ' | ' + G.vehicles.filter((v) => !Number.isFinite(v.position.x + v.speed)).map((v) => v.spec.label + ' ' + v.driver + ' ' + v.position.toArray().join(',')).join(' ; ') + ' cam ' + G.r.camera.position.toArray().join(',') + ' player ' + G.player.position.toArray().join(',')); } return; } sk(...a); };
+    window.go = async (t) => { while (window.T0 < t) { G.frame(1 / 60); window.T0 += 1 / 60; if (Math.random() < 0.2) await new Promise((r) => setTimeout(r, 1)); } }; window.T0 = 0; for (let i = 0; i < 10; i++) G.frame(1 / 60);
+    const near = G.greetings.near(); G.input.pressed.add('KeyG'); return near && near.way + ' | ' + document.querySelector('#prompt')?.textContent;
+  }, o));
+  for (const [i, t] of o.times.entries()) { const s = await p.evaluate(async (t) => { await window.go(t); const P = window.game.player, W = window.W, G = window.game; window.draw = true; if (window.CAM !== false) { const q = P.position, w = W.position, c = q.clone().lerp(w, .5), side = new window.THREE.Vector3(w.z - q.z, 0, q.x - w.x).normalize(); G.cam.photo = { pos: c.clone().addScaledVector(side, 2.6).setY(q.y + 1.55), look: c.setY(q.y + 1.1), fov: 40 }; } G.frame(1 / 1000); window.draw = false; G.cam.photo = null; return { url: G.r.renderer.domElement.toDataURL('image/jpeg', .9), d: +P.position.distanceTo(W.position).toFixed(2), a: P.busy, b: W.state, c: P.humanoid.currentName, sub: document.querySelector('#subtitle')?.textContent }; }, t); fs.writeFileSync(`shots/${prefix}${i}.jpg`, Buffer.from(s.url.split(',')[1], 'base64')); delete s.url; console.log(t, JSON.stringify(s)); }
+  if (logs.length) console.log([...new Set(logs)].slice(0, 5).join('\n')); await b.close(); process.exit(0);
+})().catch((e) => { console.error(e.message.slice(0, 1200)); process.exit(1); });

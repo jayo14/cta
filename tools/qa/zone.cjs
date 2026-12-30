@@ -1,0 +1,9 @@
+// the area and street name: where it shows, and what it says at a list of spots
+const {chromium}=require('playwright');(async()=>{const [PORT,PREFIX]=process.argv.slice(2);setTimeout(()=>{console.log('STOP');process.exit(1)},110000);const S='shots/';
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:1280,height:720}});p.on('pageerror',e=>console.log('ERR',e.message.slice(0,500)));p.on('console',m=>{if(m.type()==='error')console.log('CON',m.text().slice(0,300))});
+await p.goto(`http://localhost:${PORT}/?autostart&q=low`);await p.waitForFunction(()=>window.game?.frames>3&&window.game.story,null,{timeout:90000});
+await p.evaluate(()=>{const G=window.game,R=G.r.render.bind(G.r);window.draw=false;G.r.render=d=>{if(window.draw)R(d)};document.querySelector('#clicktoplay').style.visibility='hidden'});
+const say=()=>p.evaluate(()=>{const G=window.game;for(let i=0;i<30;i++)G.frame(0.05);return document.querySelector('#loc b').textContent+' / '+document.querySelector('#loc span').textContent});
+for(const [n,x,z] of [['gate',-1030,-620],['link road',-740,-527],['pitch',-900,-700],['library door',-208,246],['walk',-316,430],['senate',222,-404],['union',-31,-240],['farm',284,760],['first gate road',-1200,-684],['sagamu',-1088,-741],['town',-600,1100],['north',300,-700]]){await p.evaluate(([x,z])=>{const T=window.THREE,G=window.game;G.player.teleport(new T.Vector3(x,.2,z),0)},[x,z]);console.log(n,'->',await say())}
+await p.evaluate(()=>{const G=window.game,T=window.THREE;G.player.teleport(new T.Vector3(-740,.2,-527),1.3);G.cam.yaw=1.2});await say();await p.evaluate(()=>{window.draw=true;window.game.frame(.016)});await p.waitForTimeout(300);await p.screenshot({path:S+PREFIX+'.jpg',quality:85,type:'jpeg'});
+await b.close();process.exit(0)})().catch(e=>{console.log('FAIL',e.message.slice(0,900));process.exit(1)})

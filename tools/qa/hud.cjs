@@ -1,0 +1,7 @@
+// the status panel in each kind of weather, in one picture
+const {chromium}=require('playwright');(async()=>{setTimeout(()=>{console.log('STOP');process.exit(1)},100000);const S='shots/';
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:1100,height:620},deviceScaleFactor:2});p.on('pageerror',e=>console.log('ERR',e.message.slice(0,500)));p.on('console',m=>{if(m.type()==='error')console.log('CON',m.text().slice(0,700))});
+await p.goto('http://localhost:5173/?autostart&q=low');await p.waitForFunction(()=>window.game?.frames>3&&window.game.story,null,{timeout:90000});
+await p.evaluate(()=>{const G=window.game,R=G.r.render.bind(G.r);window.draw=false;G.r.render=d=>{if(window.draw)R(d)};document.querySelector('#clicktoplay').style.visibility='hidden'});
+let i=0;for(const [k,h] of [['clear',11],['clear',22],['cloudy',11],['drizzle',11],['rain',11],['storm',15],['haze',8],['heat',14]]){const t=await p.evaluate(([k,h])=>{const G=window.game;G.tryWeather(k);G.env.time=h;for(let i=0;i<3;i++)G.frame(0.03);return document.querySelector('#hud .sky').innerText+' | '+G.env.air.temp.toFixed(1)},[k,h]);console.log(k,h,t);await p.waitForTimeout(900);await p.screenshot({path:S+'hud'+(i++)+'.png',clip:{x:860,y:10,width:235,height:120}})}
+await b.close();process.exit(0)})().catch(e=>{console.log('FAIL',e.message.slice(0,900));process.exit(1)})

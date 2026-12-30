@@ -1,0 +1,9 @@
+// looks at the Admin building from above and from the lead's place, and prints its footprint, front wall and what is around it
+const {chromium}=require('playwright');(async()=>{setTimeout(()=>process.exit(1),110000);
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:960,height:540}});p.on('pageerror',e=>console.log('ERR',e.message.slice(0,300)));
+await p.goto('http://localhost:5173/?autostart&q=low&gender=male');await p.waitForFunction(()=>window.game?.frames>4&&window.game.story,null,{timeout:90000});
+console.log(await p.evaluate(()=>{const G=window.game;G.env.time=10;const b=G.world.named.find(b=>b.name==='BURSARY & ADMIN'),pl=G.place('BURSARY & ADMIN');const at=[];for(let i=0;i<9;i++)at.push(G.place('BURSARY & ADMIN#'+(i+1)).spot);
+ const grid=[];const n={x:Math.sin(pl.spot.yaw),z:Math.cos(pl.spot.yaw)},t={x:n.z,z:-n.x};for(let o=-4;o<16;o++){let r='';for(let a=-40;a<=40;a++)r+=G.world.grid.get(pl.spot.x+n.x*o+t.x*a,pl.spot.z+n.z*o+t.z*a);grid.push(String(o).padStart(3)+' '+r)}
+ return JSON.stringify({pts:b.pts.map(q=>q.map(v=>+v.toFixed(1))),c:b.center,spot:pl.spot,road:pl.road,r:pl.r,at:at.map(s=>[+s.x.toFixed(1),+s.z.toFixed(1)])})+'\n'+grid.join('\n')}));
+const shot=async(name,pos,look,fov)=>{await p.evaluate(([pos,look,fov])=>{const G=window.game,s=G.place('BURSARY & ADMIN').spot,n={x:Math.sin(s.yaw),z:Math.cos(s.yaw)},t={x:n.z,z:-n.x},w=([a,y,o])=>new THREE.Vector3(s.x+t.x*a+n.x*o,y,s.z+t.z*a+n.z*o);G.player.teleport(w([0,0.3,3]),s.yaw+Math.PI);G.cam.photo={pos:w(pos),look:w(look),fov};for(let i=0;i<3;i++)G.frame(0.03)},[pos,look,fov]);await p.screenshot({path:'shots/'+name+'.png'})};
+await shot('ad1',[0,34,46],[0,0,0],55);await shot('ad2',[-10,2.2,9],[4,1.4,0],50);await b.close();process.exit(0)})()
