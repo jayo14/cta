@@ -1903,6 +1903,8 @@ export class Game {
     if (this.input.wasPressed('F3') || this.input.wasPressed('Backquote')) { this.input.consume('F3'); this.input.consume('Backquote'); this.perf.toggle(); }
     if (this.input.wasPressed('KeyM') && this.flow === 'play') { this.input.consume('KeyM'); this.toggleMap(); }
     if (this.map.open && this.input.wasPressed('Escape')) { this.input.consume('Escape'); this.toggleMap(false); }
+    // no pointer lock to lose in arrow mode: Esc itself pauses and resumes
+    if (this.input.arrows && this.input.wasPressed('Escape') && !this.map.open && this.flow !== 'scene') { this.input.consume('Escape'); this.pause(!this.paused); }
     if (this.map.open) {
       this.map.frame(dt, this.input, this.mapState(dt));
       this.input.endRender();
