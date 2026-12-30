@@ -12,6 +12,7 @@ import type { Spec } from '../people/Spec';
 import type { Physics } from '../physics/Physics';
 import type { RoadGraph } from '../world/RoadGraph';
 import { clamp, damp, pick, rand, wrapAngle } from '../core/math';
+import { leanFor } from '../anim/Stance';
 
 export type NPCState = 'walk' | 'idle' | 'flee' | 'fight' | 'chase' | 'hit' | 'ragdoll' | 'getup' | 'greet' | 'held' | 'down' | 'gone';
 
@@ -288,7 +289,7 @@ export class NPC {
       const v = this.vel.length(), f = this.vel.x * Math.sin(h.yaw) + this.vel.z * Math.cos(h.yaw); h.gait.set.idle = this.state === 'fight' || this.state === 'chase' ? 'Fight_Idle' : 'Idle_Loop';
       if (v < 0.15 && this.post?.pose === 'sit' && this.state === 'idle') h.play('Sitting_Idle_Loop', 0.4);
       else if (v < 0.15 && anim === 'talk') h.play('Idle_Talking_Loop', 0.3); else h.move({ ahead: Math.max(0, f), left: 0 }, 0.25);
-      if (near) { const spin = wrapAngle(h.yaw - this.yaw0) / Math.max(dt, 1e-3); h.stance.pitch = clamp(((v - this.v0) / Math.max(dt, 1e-3)) * 0.008, -0.08, 0.08); h.stance.roll = clamp(-spin * v * 0.008, -0.14, 0.14); } this.v0 = v;
+      if (near) { const spin = wrapAngle(h.yaw - this.yaw0) / Math.max(dt, 1e-3), push = (v - this.v0) / Math.max(dt, 1e-3), lean = leanFor(push, spin * v, v, 0.65, { pitch: clamp(push * 0.008, -0.08, 0.08), roll: clamp(-spin * v * 0.008, -0.14, 0.14) }); h.stance.pitch = lean.pitch; h.stance.roll = lean.roll; } this.v0 = v;
     }
     this.yaw0 = h.yaw; this.habits(dt, near);
     if (this.crew?.lead === this) this.crew.update(dt); this.watch(dt, playerPos);

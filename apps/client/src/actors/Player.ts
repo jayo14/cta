@@ -11,6 +11,7 @@ import { L, groups } from '../physics/Physics';
 import type { ClipName } from '../anim/AnimLibrary';
 import { feel, type Obstacle } from './Obstacle';
 import { PACE, Stride } from './Stride';
+import { leanFor } from '../anim/Stance';
 import { Pistol, pistolMesh } from '../gameplay/Pistol';
 import { Inventory, WEAPONS, type WeaponId, type WeaponSpec } from '../gameplay/Inventory';
 import { clubMesh, attachToHand, phoneMesh } from '../gameplay/WeaponMeshes';
@@ -255,7 +256,7 @@ export class Player {
   /** What the legs show: standing, any gait, or the air. */
   private legs(dt: number) {
     const h = this.humanoid, st = this.stride, on = this.body.grounded, v = st.speed; h.grounded = true; h.planted = on ? 1 : 0; h.stance.ground = this.groundAt;
-    h.stance.pitch = on ? clamp(st.push * 0.0105, -0.13, 0.12) : 0; h.stance.roll = on ? clamp(-st.spin * v * 0.0105, -0.21, 0.21) : 0;
+    const lean = on ? leanFor(st.push, st.spin * v, v, 1, { pitch: clamp(st.push * 0.0105, -0.13, 0.12), roll: clamp(-st.spin * v * 0.0105, -0.21, 0.21) }) : { pitch: 0, roll: 0 }; h.stance.pitch = lean.pitch; h.stance.roll = lean.roll;
     if (!on) { this.stillT = 0; if (this.airT > 0.12 && !(/^Jump_(Start|Run)/.test(h.currentName) && h.progress < 0.85)) h.play('Jump_Loop', 0.25); return; }
     h.gait.set.idle = this.foe ? 'Fight_Idle' : 'Idle_Loop';
     if (v < 0.12 && !this.foe && !this.aiming && !this.crouched) { this.idle(dt); return; } this.stillT = 0;

@@ -73,3 +73,16 @@ describe('planted feet', () => {
     expect(off.worst).toBeGreaterThan(walk(1.4).worst);
   });
 });
+
+import { leanFor } from '../anim/Stance';
+describe('additive lean', () => {
+  it('leans forward at a sprint and into a turn, and the switch restores the old figures', () => {
+    expect(leanFor(0, 0, 7, 1, { pitch: 0, roll: 0 }).pitch).toBeGreaterThan(0.04);
+    expect(leanFor(0, 0, 1.4, 1, { pitch: 0, roll: 0 }).pitch).toBe(0);
+    expect(leanFor(0, 10, 4, 1, { pitch: 0, roll: 0 }).roll).toBeLessThan(-0.1);
+    expect(leanFor(5, 0, 1.4, 1, { pitch: 0, roll: 0 }).pitch).toBeGreaterThan(leanFor(-5, 0, 1.4, 1, { pitch: 0, roll: 0 }).pitch);
+    setAnimFlag('additiveLean', false);
+    expect(leanFor(9, 9, 7, 1, { pitch: 0.03, roll: -0.02 })).toEqual({ pitch: 0.03, roll: -0.02 });
+    setAnimFlag('additiveLean', true);
+  });
+});

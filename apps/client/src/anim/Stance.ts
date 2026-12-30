@@ -69,3 +69,17 @@ export class Stance {
     });
   }
 }
+
+/**
+ * Additive lean: forward with speed and with starting or stopping, sideways into a turn.
+ * `push` is forward acceleration (m/s²), `lateral` is spin × speed, `scale` softens it for
+ * the crowd. With the switch off, the caller's old figures stand.
+ */
+export function leanFor(push: number, lateral: number, speed: number, scale: number, legacy: { pitch: number; roll: number }): { pitch: number; roll: number } {
+  if (!ANIM.additiveLean) return legacy;
+  const run = clamp((speed - 2) / 5, 0, 1);
+  return {
+    pitch: clamp(0.055 * run + push * 0.009, -0.13, 0.14) * scale,
+    roll: clamp(-lateral * 0.012, -0.24, 0.24) * scale,
+  };
+}
