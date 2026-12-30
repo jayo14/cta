@@ -1,6 +1,12 @@
 # CTA — handover to the next session
 
-Written 30 December 2026, at commit `f01f6cd` on `claude/laughing-cray-c2ea1d` (identical to `main`).
+Written 30 December 2026 on `claude/laughing-cray-c2ea1d`, which now carries everything on `main`.
+
+**You are not the only session on this repository.** While this was being written, another session
+pushed 62 commits to `main` — arrow-key controls, a lot of animation feel work, NPC movement, a
+soundtrack and Vercel deployment. That work is merged in here and is credited in §6, so you do not
+redo it. Before you start, run `git fetch origin && git log --oneline origin/main -15` to see what
+has landed since. Coordinate; do not force-push over anyone.
 
 You are taking over a game that has been built over many long sessions. **Read this whole file
 before writing code.** It holds the owner's rules, what exists, what was decided and why, what was
@@ -201,7 +207,7 @@ Things that were hard, so you do not rediscover them:
 Dictated 30 December 2026, after playing. Quotes are theirs. The owner is prepared to run at high or
 maximum effort to get this right, and wants it done thoroughly rather than patched.
 
-### 6.1 Player movement and camera — the biggest problem
+### 6.1 Player movement and camera — the biggest problem (partly done already)
 > "The way it runs, the way it works is somehow, it's not as intuitive. Like the camera is the one
 > that's actually running, not him... even the jump is rubbish. The stance is close, but it's rubbish."
 
@@ -211,18 +217,29 @@ numbers. Look at `src/anim/Gait.ts`, `Stance.ts`, `MoveSets.ts`, `src/actors/Pla
 response, how the camera leads or lags the body, how much the camera moves at all while running, and
 the jump arc, take-off and landing.
 
-Research this properly before changing values — the owner insists on it. Useful ground already found:
-spring-based camera and roll-call damping (theorangeduck.com/page/spring-roll-call), GDC camera talks,
-and GTA's own control conventions (gta.wiki). Measure with `tools/qa/move.cjs` and the `chrono`
-helper, which report foot slide, planted-foot share and hip acceleration.
+**Already landed on `main` by the other session** — read `docs/character-animation.md` and
+`docs/MOVEMENT.md` before touching any of it: hips and shoulders counter-rotation, leaning into speed
+and turns, the back tipping forward in a sprint, heads kept level when bodies lean, a planted foot
+that stretches instead of sliding, gait cadence kept distance-driven at low speed, pose velocity
+carried across clip changes, crouching into jumps and recovering from landings, gravity eased at the
+top of a jump, jump presses forgiven just before landing or after an edge, and animation feature flags.
 
-### 6.2 Keyboard-only control (no mouse)
+**So re-play it first and judge what is left.** The owner's complaint was made before all of this was
+merged. What probably remains is the camera itself — "the camera is the one that's actually running"
+points at how much the camera moves, leads or lags while running, not at the legs. Look at
+`src/render/FollowCamera.ts`. Research before changing values; useful ground already found:
+spring-based damping (theorangeduck.com/page/spring-roll-call), GDC camera talks, and GTA's control
+conventions (gta.wiki). Measure with `tools/qa/move.cjs` and the `chrono` helper, which report foot
+slide, planted-foot share and hip acceleration.
+
+### 6.2 Keyboard-only control (no mouse) — done, needs playing
 > "What if I'm using a laptop and I don't have an external mouse?... For me to just use the arrow
 > keys, and the camera moves the same way, and I can walk about, I can run, and I can jump, I can sprint."
 
-Add a full keyboard scheme: arrow keys turn the camera, letter keys move, with running, sprinting and
-jumping, so the game is playable on a trackpad-less laptop. Treat it as a first-class control mode,
-not a fallback. `src/core/Input.ts`.
+**Built by the other session and on `main`**: an arrow-key control scheme with its own action-mapping
+layer, camera turn and tilt from the keyboard, on-screen prompts naming the arrow keys, bindings shown
+on the controls screen, Escape to pause in arrow mode, and tests. See `docs/controls.md`.
+Play it and confirm it is what the owner wanted before calling it finished.
 
 ### 6.3 Vehicle physics — "Oh, it's so bad"
 > "I can't drift. Even the drifting, it just skids. I mean, a Camry can drift. It is very possible to,
@@ -351,8 +368,13 @@ meant** rather than rebuilding something that works.
 
 ## 10. State on the day of handover
 
-- `main` and `claude/laughing-cray-c2ea1d` both at `f01f6cd`, pushed, identical.
-- 332 tests pass; types clean; production build clean.
+- `claude/laughing-cray-c2ea1d` carries this handover plus everything that was on `main`.
+- The other session's 62 commits are merged in cleanly, with no conflicts.
+- 332 tests passed at `f01f6cd`; types clean; production build clean. **Re-run everything after the
+  merge** — the other session's changes have not been tested together with this branch.
+- A few recent commits on `main` do not follow the owner's message rules (one reads `upfates`, and
+  there are merge commits from pull requests). Not worth rewriting history again, but keep to the
+  rules from here: one line, a prefix, authored by jayo14.
 - One flaky test: `onfoot.test.ts` "backs away from a wall and goes round a wreck" failed once in
   about twenty runs, under load. Driver patience is randomised; it has not been reproduced since and
   is unrelated to recent work. Worth pinning the seed one day.
