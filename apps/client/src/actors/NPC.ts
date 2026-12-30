@@ -74,6 +74,8 @@ export class NPC {
   private detour = 0;
   private detourT = 0;
   threat = new THREE.Vector3();
+  /** the moment it takes to understand what that noise was */
+  private startle = 0;
   walkSpeed = rand(1.1, 1.6);
   ready = false;
   /** walking directions to a destination (RoadGraph.towards); null = wander */
@@ -240,6 +242,7 @@ export class NPC {
         if (this.timer <= 0) this.state = 'walk';
         break;
       case 'flee': {
+        if (this.startle > 0) { this.startle -= dt; this.face(this.threat, dt); break; } // look first, then run
         const away = pos.clone().sub(this.threat).setY(0);
         if (away.lengthSq() < 0.01) away.set(Math.random() - 0.5, 0, Math.random() - 0.5);
         this.target.copy(pos).add(away.normalize().multiplyScalar(5));
@@ -344,6 +347,7 @@ export class NPC {
   panic(from: THREE.Vector3) {
     if (!this.upright || this.state === 'fight' || this.state === 'chase') return;
     this.threat.copy(from);
+    if (this.state !== 'flee') this.startle = rand(0.08, 0.5);
     this.state = 'flee'; this.timer = rand(6, 11);
   }
 
