@@ -87,3 +87,6 @@ export function leanFor(push: number, lateral: number, speed: number, scale: num
     roll: clamp(-lateral * 0.012, -0.24, 0.24) * scale,
   };
 }
+
+/** How far the back tips forward out of a jog (radians): a sprinter is long and low, on top of the lean of the whole body. */
+export function sprintBend(speed: number) { return ANIM.additiveLean ? clamp((speed - 4) / 3, 0, 1) * 0.24 : 0; }

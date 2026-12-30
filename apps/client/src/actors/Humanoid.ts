@@ -3,7 +3,7 @@ import { enableSkinnedCulling } from '../render/Batching';
 import { loadGLTF, cloneScene } from '../core/Assets';
 import { crowdClips, leadClips, type ClipName, type Travel } from '../anim/AnimLibrary';
 import { Gait, type GaitSet, type GaitWish, type Step } from '../anim/Gait';
-import { Stance } from '../anim/Stance';
+import { sprintBend, Stance } from '../anim/Stance';
 import { CROWD, type MoveSet } from '../anim/MoveSets';
 import { mapSkeleton, type SlotMap } from '../anim/Retarget';
 import { holdPose, measureBuild, type Build } from './Seating';
@@ -12,7 +12,7 @@ import { makeShelter, type Shelter } from './Umbrella';
 import { SWAY, Sway, drapeSkirt } from '../anim/Sway';
 import { ANIM } from '../anim/Flags';
 import { counterRotation } from '../anim/Counter';
-import { level, twist } from '../anim/Pose';
+import { bend, level, twist } from '../anim/Pose';
 import { Inertia } from '../anim/Inertia';
 import type { BagKind, LaptopKind } from '../gameplay/Wardrobe';
 import { loadBag, putOn, type Worn } from './Bags';
@@ -89,7 +89,7 @@ export class Humanoid {
   /** Other clothes on the same person. */
   async redress(spec: Spec) { const n = ++this.wish, d = await dress(spec); if (!d || !this.person) return false; if (n !== this.wish) { undress(d); return false; }  this.person.redress(d); this.body = `${spec.sex}||${spec.wear.map((w) => w.id).join()}`; const k = this.model.scale.x; this.lift = this.model.position.y = d.pieces.reduce((h, p) => Math.max(h, p.item.lift ?? 0), 0) * k; return true; }
 
-  private lead = false; private counterK = 0;
+  private lead = false; private counterK = 0; private tip = 0;
   /** where in the step a passer-by begins, so that a crowd does not march in time */
   private gaitStart = 0;
   private inertia: Inertia | null = null; private prevRaw: THREE.Quaternion[] = []; private prevDt = 0;
@@ -249,6 +249,9 @@ export class Humanoid {
       const twisting = ANIM.counterRotation && this.gait.on && this.planted > 0 && !this.seated;
       this.counterK += ((twisting ? 1 : 0) - this.counterK) * Math.min(1, dt * 6);
       if (this.counterK > 0.01) { const c = counterRotation(Math.hypot(this.want.ahead, this.want.left), this.gait.phase, this.lead); twist(this, c.hips * this.counterK, this.upper ? 0 : c.chest * this.counterK); }
+      // into a sprint the back goes forward, and the head comes back up to see the way
+      const tip = this.gait.on && !this.upper && !this.seated ? sprintBend(Math.hypot(this.want.ahead, this.want.left)) * (this.want.ahead > 0 ? 1 : 0) : 0;
+      this.tip += (tip - this.tip) * Math.min(1, dt * 6); if (this.tip > 0.005) { bend(this, this.tip); level(this, this.tip, 0); }
       if (seat) { if (this.currentName === seat.clip) { seat.undo = holdPose(this.map); seat.fit(); } else this.seated = undefined; }
       if (this.frozen) this.thaw(dt); else if (this.inertia && this.inertia.apply(dt)) this.inertia = null;
       if (this.grounded && !this.seated) { this.stance.update(dt, this.planted, this.yaw, this.lift); if (ANIM.additiveLean) { const e = LEAN.setFromQuaternion(this.model.quaternion); level(this, e.x, e.z); } } else if (this.stood) { this.stance.release(); this.model.quaternion.identity(); this.model.position.y = this.lift; } this.stood = this.grounded && !this.seated;
