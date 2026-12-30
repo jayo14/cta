@@ -10,6 +10,7 @@
 | Trees, plants, rocks (`assets/nature`; no longer drawn, replaced by `Trees.ts`) | [Quaternius](https://quaternius.com) (via quaternius-showcase) | CC0 |
 | Radio music (`assets/radio`): all 24 songs and the stations' own notes were written for this game (`tools/radio`) and played by a computer on these instruments: | [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) soundfont by S. Christian Collins, after FluidR3 by Frank Wen and FluidR3Mono by Michael Cowgill | MIT |
 | | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | CC0 |
+| Loading theme and mission-passed sting (`assets/audio/loading.ogg`, `assets/audio/mission-passed.ogg`): “Golden Hour in the Courtyard”, loop and sting cut from the one track | Supplied by the project owner, theirs to use | — |
 | Animations (`assets/anim/AnimationLibrary_Godot_Standard`) | Quaternius Universal Animation Library (glTF conversion by J-Ponzo) | CC0 |
 | More animations (`assets/anim/moves.glb`: climbing, dodging, sidesteps, getting up, phone calls and others) | [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) | CC0 |
 | Props (`assets/props`), okada/truck models (`assets/vehicles`), sound effects (`assets/audio`) | [Kenney](https://kenney.nl) | CC0 |
