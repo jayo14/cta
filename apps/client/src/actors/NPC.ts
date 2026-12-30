@@ -14,6 +14,7 @@ import type { RoadGraph } from '../world/RoadGraph';
 import { clamp, damp, pick, rand, wrapAngle } from '../core/math';
 import { leanFor } from '../anim/Stance';
 import { Stride } from './Stride';
+import { arriveSpeed, sidestep } from './Steer';
 
 export type NPCState = 'walk' | 'idle' | 'flee' | 'fight' | 'chase' | 'hit' | 'ragdoll' | 'getup' | 'greet' | 'held' | 'down' | 'gone';
 
@@ -35,6 +36,7 @@ const CROWD_BAGS: Record<'male' | 'female', BagKind[]> = { male: ['slim', 'slim'
 export const ease = (id: string, sex: 'male' | 'female') => (atHand(`${sex[0]}_${id}`) ? 1.6 : roomLeft() > 14 ? 1 : 0);
 
 const AT = new THREE.Vector3();
+const ROUND: THREE.Vector3[] = [];
 let phone: THREE.Object3D | null = null; const crowdPhone = () => { const p = (phone ??= phoneMesh()).clone(); p.visible = true; return p; };
 export class NPC {
   /** how hard it rains on everybody who is outside, 0 to 1 (the game sets it) */
@@ -273,6 +275,8 @@ export class NPC {
     const to = this.target.clone().sub(pos).setY(0);
     if (this.detourT > 0) { this.detourT -= dt; to.applyAxisAngle(UP, this.detour); }
     const dist = to.length();
+    const stopping = this.state === 'walk' && !!(this.post || (this.goal && this.toNode === this.goalNode && !this.crew));
+    if (stopping) speed = arriveSpeed(dist, speed);
     if (this.state === 'hit') this.vel.multiplyScalar(1 - damp(8, dt));
     else if (dt > 0) { const st = this.stride, going = dist > 0.2 && speed > 0; st.vel.copy(this.vel); st.yaw = h.yaw; st.update(dt, { x: going ? to.x / dist : 0, z: going ? to.z / dist : 0, speed, grounded: true, ease: anim === 'run' ? 1 : 0.4 }); this.vel.copy(st.vel); h.yaw = st.yaw; }
     const before = pos.clone();
