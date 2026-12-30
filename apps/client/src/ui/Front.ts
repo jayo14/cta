@@ -132,6 +132,7 @@ export class Front {
   /** Fade to black, run `then` behind it, and lift the page away. */
   async leave(then: () => Promise<void> | void) {
     this.music?.stopLoading(1200);
+    setTimeout(() => this.music?.dispose(), 1400); // unhook from settings once faded
     this.el.classList.add('out');
     await new Promise((r) => setTimeout(r, 450));
     await then();
