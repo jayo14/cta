@@ -88,6 +88,8 @@ export class Humanoid {
   async redress(spec: Spec) { const n = ++this.wish, d = await dress(spec); if (!d || !this.person) return false; if (n !== this.wish) { undress(d); return false; }  this.person.redress(d); this.body = `${spec.sex}||${spec.wear.map((w) => w.id).join()}`; const k = this.model.scale.x; this.lift = this.model.position.y = d.pieces.reduce((h, p) => Math.max(h, p.item.lift ?? 0), 0) * k; return true; }
 
   private lead = false; private counterK = 0;
+  /** where in the step a passer-by begins, so that a crowd does not march in time */
+  private gaitStart = 0;
   private inertia: Inertia | null = null; private prevRaw: THREE.Quaternion[] = []; private prevDt = 0;
   /** Carry the pose's velocity into whatever plays next (inertialization), instead of a plain crossfade. */
   private carryPose(fade: number) { if (!ANIM.inertialization || fade <= 0 || !this.raw.length || !this.prevRaw.length) return; this.inertia = new Inertia(this.raw.map(([b], i) => [b, this.prevRaw[i]] as [THREE.Object3D, THREE.Quaternion]), this.raw, this.prevDt, Math.min(0.5, Math.max(0.18, fade * 1.8))); }
@@ -103,7 +105,7 @@ export class Humanoid {
     this.build = measureBuild(this.root, this.map, height);
     this.mixer = new THREE.AnimationMixer(this.model);
     for (const clip of t.clips) this.actions.set(clip.name, this.mixer.clipAction(clip));
-    const k = this.model.scale.x, steps = new Map([...t.steps].map(([n, s]) => [n, { ...s, v: [s.v[0] * k, s.v[1] * k] as [number, number] }])); this.gait = new Gait(this.actions, steps, { ...WALKS }); this.stance = new Stance(this.root, this.model, this.map); this.travel = t.travel;
+    if (!lead) this.gaitStart = Math.random() * Math.PI * 2; const k = this.model.scale.x, steps = new Map([...t.steps].map(([n, s]) => [n, { ...s, v: [s.v[0] * k, s.v[1] * k] as [number, number] }])); this.gait = new Gait(this.actions, steps, { ...WALKS }); this.gait.phase = this.gaitStart; this.stance = new Stance(this.root, this.model, this.map); this.travel = t.travel;
     this.ragdoll = new Ragdoll(this.physics, this.map);
     for (const [name, tuning] of Object.entries(SWAY)) { const b = byName.get(name); if (b) this.sways.push(new Sway(b, tuning)); }
     const panel = (n: string) => this.sways.find((s) => s.bone.name === n), front = panel('skirt_front'), back = panel('skirt_back');
