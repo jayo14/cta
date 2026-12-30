@@ -275,6 +275,11 @@ export class NPC {
     const to = this.target.clone().sub(pos).setY(0);
     if (this.detourT > 0) { this.detourT -= dt; to.applyAxisAngle(UP, this.detour); }
     const dist = to.length();
+    // round people, not through them; friends walk beside each other, and a fighter goes straight at the lead
+    if (speed > 0 && dist > 0.6 && (this.state === 'walk' || this.state === 'flee')) {
+      ROUND.length = 0; for (const o of CharacterBody.all) if (o !== this.body && o.on && Math.abs(o.feet.y - pos.y) < 1.3 && !this.crew?.members.some((m) => m.body === o)) ROUND.push(o.feet);
+      const turn = sidestep(pos.x, pos.z, to.x / dist, to.z / dist, ROUND); if (turn) to.applyAxisAngle(UP, turn);
+    }
     const stopping = this.state === 'walk' && !!(this.post || (this.goal && this.toNode === this.goalNode && !this.crew));
     if (stopping) speed = arriveSpeed(dist, speed);
     if (this.state === 'hit') this.vel.multiplyScalar(1 - damp(8, dt));
