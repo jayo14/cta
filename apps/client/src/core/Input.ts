@@ -1,3 +1,5 @@
+import * as C from './Controls';
+
 /** Keyboard + mouse input with pointer lock. Query per frame; call endFrame() after update. */
 export class Input {
   private down = new Set<string>();
@@ -9,10 +11,12 @@ export class Input {
   mouseDown = [false, false, false];
   mousePressed = [false, false, false];
   locked = false;
+  /** arrow-key scheme: no pointer lock, cluster keys act (see Controls.ts) */
+  arrows = false;
 
   constructor(private el: HTMLElement) {
     window.addEventListener('keydown', (e) => {
-      if (['Space', 'ArrowUp', 'ArrowDown', 'Tab', 'F1', 'F3'].includes(e.code)) e.preventDefault();
+      if (C.PREVENT_DEFAULT.includes(e.code)) e.preventDefault();
       if (!this.down.has(e.code)) this.pressed.add(e.code);
       this.down.add(e.code);
     });
@@ -22,7 +26,7 @@ export class Input {
     });
     window.addEventListener('blur', () => this.down.clear());
     el.addEventListener('click', () => {
-      if (!this.locked) el.requestPointerLock?.();
+      if (!this.locked && !this.arrows) el.requestPointerLock?.();
     });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === el;
@@ -47,6 +51,23 @@ export class Input {
   /** Mark a press as handled so nothing else this step reacts to it. */
   consume(code: string) { this.pressed.delete(code); }
   axis(neg: string, pos: string) { return (this.isDown(pos) ? 1 : 0) - (this.isDown(neg) ? 1 : 0); }
+
+  // scheme-aware actions (Controls.ts); mouse mode is unchanged behaviour
+  moveX() { return C.moveX(this, this.arrows); }
+  moveZ() { return C.moveZ(this, this.arrows); }
+  attackPressed() { return C.attackPressed(this, this.arrows); }
+  aimDown() { return C.aimDown(this, this.arrows); }
+  qPressed() { return C.qPressed(this, this.arrows); }
+  jumpPressed() { return C.jumpPressed(this, this.arrows); }
+  jumpDown() { return C.jumpDown(this, this.arrows); }
+  crouchPressed() { return C.crouchPressed(this, this.arrows); }
+  sprintDown() { return C.sprintDown(this, this.arrows); }
+  interactPressed() { return C.interactPressed(this, this.arrows); }
+  usePressed() { return C.usePressed(this, this.arrows); }
+  cameraPressed() { return C.cameraPressed(this, this.arrows); }
+  weaponSwapPressed() { return C.weaponSwapPressed(this, this.arrows); }
+  cameraTurn() { return C.cameraTurn(this, this.arrows); }
+  cameraTilt() { return C.cameraTilt(this, this.arrows); }
 
   /** Clears one-shot key/mouse presses. Called after each fixed simulation step that consumed them. */
   endFrame() {
