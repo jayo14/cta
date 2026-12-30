@@ -1,0 +1,55 @@
+# QA harness: driving the real game headlessly
+
+These scripts open the actual game in headless Chromium, drive it with real key presses or by
+calling into `window.game`, and save pictures to `tools/qa/shots/` (not committed). They are how
+every visual and gameplay claim in this project has been checked. **Look at the pictures. A number
+that passes is not proof that something looks or feels right.**
+
+Chromium and Playwright are pre-installed; `require('playwright')` works from any folder.
+
+## Running
+
+Everything goes through `with.sh`, which starts the dev server, runs your command in this folder
+and stops the server afterwards:
+
+```bash
+cd tools/qa
+./with.sh 'W=1280 H=720 node spot.cjs $PORT shot high "[[-160,2,232, -150,1.5,235, 50, 10]]"'
+```
+
+`$CTA` is worked out from this file's location; set it if your checkout is elsewhere.
+
+**Never put `wait` inside the quoted command** — it waits for the dev server too and hangs.
+To run two things at once use `./both.sh 'cmd1' 'cmd2'`, or chain with `;`.
+
+The first frame at `q=high` can take over 30 s, so screenshots need a long timeout
+(`p.screenshot({..., timeout: 150000})`).
+
+## The ones you will want
+
+| Script | What it does |
+|---|---|
+| `flow.cjs` | **The whole game from the loading screen**: title, pick-your-student, opening scene, then plays missions. `node flow.cjs male 1 first-gate` |
+| `story.cjs` | Plays the story from any mission with real key presses (`START=` to jump in) |
+| `move.cjs` | Walk, run, sprint, crouch, jump; prints foot slide and hip acceleration |
+| `drive.cjs`, `crash.cjs`, `jam.cjs` | Driving, damage and traffic |
+| `cab.cjs`, `board.cjs`, `bail.cjs` | Getting in and out of vehicles, boarding, jumping out |
+| `attack.cjs`, `greet.cjs`, `getup.cjs` | Fighting, greetings, standing up |
+| `spot.cjs` | Stills from given camera positions, any hour and weather |
+| `crowd.cjs` | The real crowd where the game puts it, with frame times |
+| `five.cjs` | Chosen people posed anywhere on campus (`site:` places them relative to a landmark) |
+| `lab.cjs` + `mk.cjs`, `trio.sh`, `heads.sh`, `duo.sh` | People on a plain ground: line-ups, turnarounds, close-ups |
+| `dress.cjs` | The hostel wardrobe |
+| `hall.cjs`, `convo.cjs` | Lecture hall, exam, convocation |
+| `radio.cjs`, `sound.cjs` | Radio stations and sound |
+| `map.cjs`, `mapst.cjs`, `icons.cjs` | The map screen and its icons |
+
+`chrono` (inside the people lab page) measures gait: foot slide, share of time a foot is planted,
+hip acceleration. Use it when changing movement — it is the only objective read on "does it glide".
+
+## The people lab page
+
+`lab.cjs` loads `/zz-people.html`, a dev-only page that dresses people on a plain ground with no
+world loaded, so it starts in seconds. `apps/client/zz-people.{html,ts}` are committed for this
+purpose and a copy is kept in `people-lab/`. Vite does not include them in a production build
+(it builds `index.html` only) — check with `ls dist | grep zz` after a build if you touch it.

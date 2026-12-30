@@ -1,0 +1,11 @@
+// node sky.cjs PORT PREFIX 'JSON [[day,hour,[lookx,looky,lookz],fov?,js?],…]'
+const {chromium}=require('playwright');(async()=>{setTimeout(()=>{console.log('STOP');process.exit(1)},115000);const S='shots/';
+const [port,pre,list]=process.argv.slice(2);
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:+(process.env.W||900),height:+(process.env.H||506)}});p.on('pageerror',e=>console.log('ERR',e.message.slice(0,500)));p.on('console',m=>{if(m.type()==='error'||m.type()==='warning'&&/THREE|shader/i.test(m.text()))console.log('CON',m.text().slice(0,700))});
+await p.goto('http://localhost:'+port+'/?autostart&q='+(process.env.Q||'low')+'&gender='+(process.env.G||'male'));await p.waitForFunction(()=>window.game?.frames>3&&window.game.story,null,{timeout:90000});
+await p.evaluate(()=>{const G=window.game,R=G.r.render.bind(G.r);window.draw=false;G.r.render=d=>{if(window.draw)R(d)};if(G.r.ao){G.r.aoDisabled=G.r.bloomDisabled=true;G.r.ao=undefined;G.r.composer.dispose();G.r.buildComposer()}document.querySelector('#clicktoplay').style.visibility='hidden';const q=G.player.position;window.eye=new THREE.Vector3(q.x,q.y+1.6,q.z)});
+if(process.env.PRE)console.log(await p.evaluate(process.env.PRE));
+for(const [i,[day,hour,look,fov,js]] of JSON.parse(list).entries()){
+ const r=await p.evaluate(([day,hour,look,fov,js])=>{const G=window.game;if('day' in G.env)G.env.day=day;G.env.time=hour;const e=window.eye;G.cam.photo={pos:e.clone(),look:e.clone().add(new THREE.Vector3(...look)),fov:fov||60};if(js)eval(js);for(let i=0;i<3;i++){if('day' in G.env)G.env.day=day;G.env.time=hour;G.lastHour=hour;G.lastDay=day;G.frame(0.03)}window.draw=true;G.env.time=hour;G.frame(0.02);G.env.time=hour;G.frame(0.02);window.draw=false;const s=G.env.sun;return JSON.stringify({h:G.env.hourString,day:G.env.day,light:+s.intensity.toFixed(2),col:s.color.getHexString(),hemi:+G.env.hemi.intensity.toFixed(2),exp:+G.env.exposure.toFixed(2),ibl:+G.scene.environmentIntensity.toFixed(2),lamp:G.env.lamp,shade:G.env.shade&&+G.env.shade.toFixed(2)})},[day,hour,look,fov,js]);
+ console.log(pre+i,r);await p.screenshot({path:S+pre+i+'.jpg',type:'jpeg',quality:86})}
+await b.close();process.exit(0)})().catch(e=>{console.log('FAIL',e.message.slice(0,900));process.exit(1)})

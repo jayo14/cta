@@ -1,0 +1,7 @@
+// what materials the world is made of
+const {chromium}=require('playwright');(async()=>{setTimeout(()=>{console.log('STOP');process.exit(1)},90000);
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:320,height:180}});p.on('pageerror',e=>console.log('ERR',e.message.slice(0,500)));
+await p.goto('http://localhost:5173/?autostart&q=medium');await p.waitForFunction(()=>window.game?.frames>3&&window.game.story,null,{timeout:80000});
+console.log(await p.evaluate(()=>{const G=window.game,seen=new Map();G.world.group.traverse(o=>{if(!o.isMesh)return;for(const m of [].concat(o.material)){let e=seen.get(m);if(!e)seen.set(m,e={n:0,tri:0,names:new Set()});e.n++;const g=o.geometry;e.tri+=((g.index?g.index.count:g.attributes.position.count)/3)*(o.isInstancedMesh?o.count:1);let q=o;while(q&&!q.name)q=q.parent;e.names.add(q?.name||'?')}});
+return [...seen].sort((a,b)=>b[1].tri-a[1].tri).slice(0,70).map(([m,e])=>[m.type.replace('Mesh','').replace('Material',''),m.name||'-',m.color?.getHexString(),'r'+m.roughness,'m'+m.metalness,m.map?'map':'',m.transparent?'TR':'',m.alphaTest?'AT':'',m.side===2?'DS':'',m.onBeforeCompile.toString().length>20?'OBC':'',e.n+'x',Math.round(e.tri),[...e.names].slice(0,3).join('/')].join(' ')).join('\n')+'\nTOTAL '+seen.size}));
+await b.close();process.exit(0)})().catch(e=>{console.log('FAIL',e.message.slice(0,900));process.exit(1)})
