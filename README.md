@@ -44,7 +44,7 @@ publishes a folder that does not exist fails with
 
 A new game opens with a short scene; Enter skips it. To swap in your own banners, title picture or opening film, see [docs/art](docs/art/README.md).
 
-T skips an hour; P hides the controls.
+T skips an hour; P hides the controls. Keyboard-only players can switch to the arrow-key cluster (arrows move, Ctrl attacks, Del aims) in Settings → Controls; see [docs/controls.md](docs/controls.md).
 
 ## Stack
 
