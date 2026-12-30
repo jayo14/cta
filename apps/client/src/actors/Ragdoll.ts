@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Physics, RAPIER, L, groups } from '../physics/Physics';
 import type { SlotMap, Slot } from '../anim/Retarget';
+import { ANIM } from '../anim/Flags';
 
 interface Part {
   slot: Slot; bone: THREE.Bone; body: RAPIER.RigidBody;
@@ -9,6 +10,8 @@ interface Part {
   /** hips only: bone world position relative to body, in body space */
   posOffset?: THREE.Vector3;
   parent?: Part;
+  /** how this part lay against its parent when the blow came: what the muscles pull back to */
+  rest?: THREE.Quaternion;
 }
 
 // [slot, end slot (defines length & direction), radius, parent slot]
@@ -26,6 +29,10 @@ const SEGMENTS: [Slot, Slot | null, number, Slot | null][] = [
   ['shinR', 'footR', 0.065, 'thighR'],
 ];
 
+/** Muscle: how hard a joint may pull (rad/s²), and how long (s) before it lets go and how long the letting go takes. */
+const MOST = 260, HOLD = 0.9, SLACK = 0.6;
+const turnOf = (b: RAPIER.RigidBody) => { const r = b.rotation(); return new THREE.Quaternion(r.x, r.y, r.z, r.w); };
+
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4();
 const bonePos = (b: THREE.Object3D) => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld);
 const boneQuat = (b: THREE.Object3D) => { b.matrixWorld.decompose(_v, _q, _s); return _q.clone(); };
@@ -37,6 +44,23 @@ export class Ragdoll {
   active = false;
 
   constructor(private physics: Physics, private map: SlotMap) {}
+
+  private since = 0;
+  private drive = (dt: number) => {
+    this.since += dt; const t = this.since, fade = Math.min(1, 1 - (t - HOLD) / SLACK); if (fade <= 0 || !ANIM.activeRagdoll) return;
+    const omega = 4 + 8 * Math.min(1, t / 0.3); // stunned at first, then they catch themselves
+    for (const part of this.parts) {
+      if (!part.parent || !part.rest) continue;
+      const k = /arm/.test(part.slot) ? omega * 0.7 : omega, q = turnOf(part.body), off = turnOf(part.parent.body).multiply(part.rest).multiply(q.clone().invert()); if (off.w < 0) off.set(-off.x, -off.y, -off.z, -off.w);
+      const s = Math.hypot(off.x, off.y, off.z), angle = 2 * Math.atan2(s, off.w), a = part.body.angvel(), b = part.parent.body.angvel();
+      const pull = new THREE.Vector3(off.x, off.y, off.z).multiplyScalar(s > 1e-5 ? (angle / s) * k * k : 0).sub(new THREE.Vector3(a.x - b.x, a.y - b.y, a.z - b.z).multiplyScalar(2 * k)).clampLength(0, MOST);
+      // a capsule turns far more easily about its own length than end over end: give each way its own weight
+      const I = part.body.principalInertia(), least = Math.min(I.x, I.y, I.z), most = Math.max(I.x, I.y, I.z), along = new THREE.Vector3(0, 1, 0).applyQuaternion(q), spin = along.clone().multiplyScalar(pull.dot(along));
+      const push = pull.sub(spin).multiplyScalar(most).addScaledVector(spin, least).multiplyScalar(fade * dt);
+      // equal and opposite: muscles bend a body, they never carry it anywhere
+      part.body.applyTorqueImpulse(push, true); part.parent.body.applyTorqueImpulse(push.negate(), true);
+    }
+  };
 
   get hips() { return this.parts[0]?.body; }
 
@@ -88,6 +112,7 @@ export class Ragdoll {
       const a1 = local(part.parent.body), a2 = local(part.body);
       const j = w.createImpulseJoint(RAPIER.JointData.spherical(a1, a2), part.parent.body, part.body, true);
       j.setContactsEnabled(false);
+      part.rest = turnOf(part.parent.body).invert().multiply(turnOf(part.body));
       this.joints.push(j);
     }
     if (impulse && this.hips) {
@@ -99,7 +124,7 @@ export class Ragdoll {
       // spread some of the impulse so the whole body flies, not just one limb
       for (const p of this.parts) if (p.body !== target) p.body.applyImpulse({ x: impulse.x * 0.06, y: impulse.y * 0.06, z: impulse.z * 0.06 }, true);
     }
-    this.active = true;
+    this.active = true; this.since = 0; this.physics.onFixed.push(this.drive);
   }
 
   /** Copies ragdoll body transforms onto the skeleton. Call after the physics step. */
@@ -136,7 +161,7 @@ export class Ragdoll {
   }
 
   dispose() {
-    const w = this.physics.world;
+    const w = this.physics.world, k = this.physics.onFixed.indexOf(this.drive); if (k >= 0) this.physics.onFixed.splice(k, 1);
     for (const j of this.joints) w.removeImpulseJoint(j, true);
     for (const p of this.parts) w.removeRigidBody(p.body);
     this.parts = []; this.joints = []; this.active = false;

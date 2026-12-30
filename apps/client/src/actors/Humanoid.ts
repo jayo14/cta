@@ -3,7 +3,7 @@ import { enableSkinnedCulling } from '../render/Batching';
 import { loadGLTF, cloneScene } from '../core/Assets';
 import { crowdClips, leadClips, type ClipName, type Travel } from '../anim/AnimLibrary';
 import { Gait, type GaitSet, type GaitWish, type Step } from '../anim/Gait';
-import { Stance } from '../anim/Stance';
+import { sprintBend, Stance } from '../anim/Stance';
 import { CROWD, type MoveSet } from '../anim/MoveSets';
 import { mapSkeleton, type SlotMap } from '../anim/Retarget';
 import { holdPose, measureBuild, type Build } from './Seating';
@@ -12,7 +12,7 @@ import { makeShelter, type Shelter } from './Umbrella';
 import { SWAY, Sway, drapeSkirt } from '../anim/Sway';
 import { ANIM } from '../anim/Flags';
 import { counterRotation } from '../anim/Counter';
-import { twist } from '../anim/Pose';
+import { bend, level, twist } from '../anim/Pose';
 import { Inertia } from '../anim/Inertia';
 import type { BagKind, LaptopKind } from '../gameplay/Wardrobe';
 import { loadBag, putOn, type Worn } from './Bags';
@@ -38,6 +38,8 @@ export function loadRig(sex: Sex, moves?: MoveSet): Promise<Template | null> {
 }
 
 const WALKS: GaitSet = { idle: 'Idle_Loop', walk: 'Walk_Loop', jog: 'Jog_Fwd_Loop', sprint: 'Sprint_Loop', back: 'Walk_Back', left: 'Strafe_L', right: 'Strafe_R', crouch: 'Crouch_Idle_Loop', crouchWalk: 'Crouch_Fwd_Loop' };
+
+const LEAN = new THREE.Euler();
 
 /** A skinned, animated, ragdoll-capable person. Gameplay (player / NPC) drives it. */
 export class Humanoid {
@@ -87,7 +89,9 @@ export class Humanoid {
   /** Other clothes on the same person. */
   async redress(spec: Spec) { const n = ++this.wish, d = await dress(spec); if (!d || !this.person) return false; if (n !== this.wish) { undress(d); return false; }  this.person.redress(d); this.body = `${spec.sex}||${spec.wear.map((w) => w.id).join()}`; const k = this.model.scale.x; this.lift = this.model.position.y = d.pieces.reduce((h, p) => Math.max(h, p.item.lift ?? 0), 0) * k; return true; }
 
-  private lead = false; private counterK = 0;
+  private lead = false; private counterK = 0; private tip = 0;
+  /** where in the step a passer-by begins, so that a crowd does not march in time */
+  private gaitStart = 0;
   private inertia: Inertia | null = null; private prevRaw: THREE.Quaternion[] = []; private prevDt = 0;
   /** Carry the pose's velocity into whatever plays next (inertialization), instead of a plain crossfade. */
   private carryPose(fade: number) { if (!ANIM.inertialization || fade <= 0 || !this.raw.length || !this.prevRaw.length) return; this.inertia = new Inertia(this.raw.map(([b], i) => [b, this.prevRaw[i]] as [THREE.Object3D, THREE.Quaternion]), this.raw, this.prevDt, Math.min(0.5, Math.max(0.18, fade * 1.8))); }
@@ -103,7 +107,7 @@ export class Humanoid {
     this.build = measureBuild(this.root, this.map, height);
     this.mixer = new THREE.AnimationMixer(this.model);
     for (const clip of t.clips) this.actions.set(clip.name, this.mixer.clipAction(clip));
-    const k = this.model.scale.x, steps = new Map([...t.steps].map(([n, s]) => [n, { ...s, v: [s.v[0] * k, s.v[1] * k] as [number, number] }])); this.gait = new Gait(this.actions, steps, { ...WALKS }); this.stance = new Stance(this.root, this.model, this.map); this.travel = t.travel;
+    if (!lead) this.gaitStart = Math.random() * Math.PI * 2; const k = this.model.scale.x, steps = new Map([...t.steps].map(([n, s]) => [n, { ...s, v: [s.v[0] * k, s.v[1] * k] as [number, number] }])); this.gait = new Gait(this.actions, steps, { ...WALKS }); this.gait.phase = this.gaitStart; this.stance = new Stance(this.root, this.model, this.map); this.travel = t.travel;
     this.ragdoll = new Ragdoll(this.physics, this.map);
     for (const [name, tuning] of Object.entries(SWAY)) { const b = byName.get(name); if (b) this.sways.push(new Sway(b, tuning)); }
     const panel = (n: string) => this.sways.find((s) => s.bone.name === n), front = panel('skirt_front'), back = panel('skirt_back');
@@ -245,9 +249,12 @@ export class Humanoid {
       const twisting = ANIM.counterRotation && this.gait.on && this.planted > 0 && !this.seated;
       this.counterK += ((twisting ? 1 : 0) - this.counterK) * Math.min(1, dt * 6);
       if (this.counterK > 0.01) { const c = counterRotation(Math.hypot(this.want.ahead, this.want.left), this.gait.phase, this.lead); twist(this, c.hips * this.counterK, this.upper ? 0 : c.chest * this.counterK); }
+      // into a sprint the back goes forward, and the head comes back up to see the way
+      const tip = this.gait.on && !this.upper && !this.seated ? sprintBend(Math.hypot(this.want.ahead, this.want.left)) * (this.want.ahead > 0 ? 1 : 0) : 0;
+      this.tip += (tip - this.tip) * Math.min(1, dt * 6); if (this.tip > 0.005) { bend(this, this.tip); level(this, this.tip, 0); }
       if (seat) { if (this.currentName === seat.clip) { seat.undo = holdPose(this.map); seat.fit(); } else this.seated = undefined; }
       if (this.frozen) this.thaw(dt); else if (this.inertia && this.inertia.apply(dt)) this.inertia = null;
-      if (this.grounded && !this.seated) this.stance.update(dt, this.planted, this.yaw, this.lift); else if (this.stood) { this.stance.release(); this.model.quaternion.identity(); this.model.position.y = this.lift; } this.stood = this.grounded && !this.seated;
+      if (this.grounded && !this.seated) { this.stance.update(dt, this.planted, this.yaw, this.lift); if (ANIM.additiveLean) { const e = LEAN.setFromQuaternion(this.model.quaternion); level(this, e.x, e.z); } } else if (this.stood) { this.stance.release(); this.model.quaternion.identity(); this.model.position.y = this.lift; } this.stood = this.grounded && !this.seated;
     }
     this.gaze.update(this, dt, !this.ragdoll.active && !this.upper && !/^(Punch|Hit|Melee|Signature|Death|Jump|Roll)/.test(this.currentName));
     if (this.worn) this.holdBag(dt);

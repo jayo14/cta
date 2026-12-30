@@ -16,7 +16,7 @@ Everything below is the game's own code on top of those clips.
 | 2 | Foot locking | Planted feet held, but the lock let go past 17 cm of disagreement and the foot slid (25 cm in the test rig at jog speed) | The lock stretches to 34 cm while moving instead of releasing; standing feet still step after the body. Test rig: 2.6 → 1.2 cm slide at walk, 25 → 2.4 cm at jog speed | `footLock` | `anim/Stance.ts` |
 | 3 | Counter-rotation | Baked into the leads' walk sway only; the crowd and every jog/sprint had almost none | Additive hips-vs-shoulders twist through `Humanoid`, so leads and crowd both get it: ~14° apart at a walk, less at sprint, top-up only for leads, chest left alone while aiming | `counterRotation` | `anim/Counter.ts`, `anim/Pose.ts` |
 | 4 | Overlapping action | Done: damped pendulums for braids, skirt, hem, bag | Unchanged, now switchable | `overlapping` | `anim/Sway.ts` |
-| 5 | Additive lean | Lean from acceleration and turning, separately tuned for player and crowd | One `leanFor`: forward lean grows with speed as well as push, roll into turns, crowd softened | `additiveLean` | `anim/Stance.ts` |
+| 5 | Additive lean | Lean from acceleration and turning, separately tuned for player and crowd | One `leanFor`: forward lean grows with speed as well as push, roll into turns, crowd softened; neck and head tip part of the way back (`Pose.level`), and from a jog into a sprint the back tips up to 14° further (`sprintBend`) | `additiveLean` | `anim/Stance.ts` |
 | 6 | Stride warping | — | Deferred: the gait already matches cadence to ground speed; warping stride length needs pose scaling that would fight foot locking | `strideWarp` (off) | — |
 | 7 | Anticipation | Jump clips only | A crouch dip overlapping takeoff (no input delay: the jump never waits for it) | `anticipation` | `anim/Stance.ts`, `actors/Player.ts` |
 | 8 | Hang time | Flat 22 m/s² gravity | Gravity eases to 12 m/s² near the top of a real jump only: ~a beat longer in the air, under 6 cm higher (tested) | `hangTime` | `actors/CharacterBody.ts` |
@@ -26,7 +26,7 @@ Everything below is the game's own code on top of those clips.
 | 12 | Hand IK | Done: hands reach door handles, walls, bonnets | Unchanged, now switchable | `handIk` | `anim/Pose.ts` |
 | 13 | Inertialization | Crossfades; a pose melt only out of ragdoll/seats | Pose velocity is captured from the last two mixer poses and carried across clip and gait changes, decaying into the new clip | `inertialization` | `anim/Inertia.ts`, `actors/Humanoid.ts` |
 | 14 | Kinetic chain | Partial: lead blows are baked hip-to-fist in their move keys | Unchanged; no switch — it is baked into the clips, not a layer | `kineticChain` (off) | `anim/MoveSets.ts` |
-| 15 | Active ragdoll | Ragdoll exists (Rapier bodies), purely limp | Deferred: muscle needs per-joint drives tuned against the character controller; a limp fall that recovers is safer than a twitching one | `activeRagdoll` (off) | `actors/Ragdoll.ts` |
+| 15 | Active ragdoll | Purely limp: long wrappers splayed into flat sheets | Each joint pulls back to the pose the blow caught it in (soft while stunned, then firmer), slack after 1.5 s; equal and opposite, so it never pushes the body along. Not a recorded fall: the goal is that one pose | `activeRagdoll` | `actors/Ragdoll.ts` |
 
 ## Measuring
 
@@ -36,6 +36,8 @@ Everything below is the game's own code on top of those clips.
 - Gait distance: `apps/client/src/__tests__/stride.test.ts`.
 - Counter-rotation, inertialization, lean, hang time: `counter.test.ts`, `inertia.test.ts`,
   `stance.test.ts`, `hangtime.test.ts`.
+- Ragdoll muscle, sidestep and arrival, sprint posture, jump grace: `ragdoll.test.ts`,
+  `steer.test.ts`, `sprint.test.ts`, `jumpwindow.test.ts`.
 
 ## Recast Navigation (NPC pathfinding)
 

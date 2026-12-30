@@ -8,6 +8,8 @@ Everything here works the same for the two leads and, where it makes sense, for 
 - Feet that stand are held where they stand and follow kerbs and slopes; the body leans into a start, a stop and a bend.
 - Hips and shoulders counter-rotate as people walk, a pose keeps its velocity when the clip changes, jumps crouch into takeoff and hang a beat at the top, and landings give at the knees and recover. Each of these has a switch: see `docs/character-animation.md`.
 - The crowd: elders walk slowly (0.8 to 1.05 m/s), lecturers and staff formally, students in four styles. Some read or talk on the phone on the way, or fold their arms while they wait.
+- The crowd has the leads' weight (`actors/Stride.ts`, taken gently at a walk): speed is built up and turns are swung through. They ease into a stop, step round people ahead (passing on the right when head on), look for a moment before they flee, and do not walk in step with each other (`actors/Steer.ts`).
+- Space is forgiven: a press up to 0.14 s before landing, or 0.12 s after running off an edge, still jumps (`actors/JumpWindow.ts`).
 
 ## Over, under and down (`actors/Obstacle.ts`, `actors/Player.ts`)
 | What | When |

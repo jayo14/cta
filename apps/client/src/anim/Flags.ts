@@ -35,7 +35,7 @@ export interface AnimFlags {
   inertialization: boolean;
   /** 14: blows travel hips to fist (deferred as a switch; baked into the lead moves) */
   kineticChain: boolean;
-  /** 15: ragdoll with muscle (deferred) */
+  /** 15: a ragdoll with muscle: it braces towards the pose it was hit in, then goes slack */
   activeRagdoll: boolean;
 }
 
@@ -43,7 +43,7 @@ export const ANIM_DEFAULTS: AnimFlags = {
   gait: true, footLock: true, counterRotation: true, overlapping: true, additiveLean: true,
   strideWarp: false, anticipation: true, hangTime: true, landingRecovery: true,
   motionWarping: false, surfaceNormal: true, handIk: true, inertialization: true,
-  kineticChain: false, activeRagdoll: false,
+  kineticChain: false, activeRagdoll: true,
 };
 
 export const ANIM_FLAGS_KEY = 'cta.animFlags';
