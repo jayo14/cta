@@ -5,3 +5,4 @@ dist
 .vercel
 test-results
 __pycache__/
+package-lock.json
