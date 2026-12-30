@@ -10,6 +10,9 @@ import { holdPose, measureBuild, type Build } from './Seating';
 import { solveLimb } from '../anim/Restyle';
 import { makeShelter, type Shelter } from './Umbrella';
 import { SWAY, Sway, drapeSkirt } from '../anim/Sway';
+import { ANIM } from '../anim/Flags';
+import { counterRotation } from '../anim/Counter';
+import { twist } from '../anim/Pose';
 import type { BagKind, LaptopKind } from '../gameplay/Wardrobe';
 import { loadBag, putOn, type Worn } from './Bags';
 import { inTote, loadLaptop } from './Laptops';
@@ -76,14 +79,15 @@ export class Humanoid {
     const [t, d] = await Promise.all([loadRig(spec.sex, moves), dress(spec)]); if (!t || !d) return false;
     const lift = d.pieces.reduce((h, p) => Math.max(h, p.item.lift ?? 0), 0), k = spec.height / t.height; this.body = `${spec.sex}|${moves?.id ?? ''}|${spec.wear.map((w) => w.id).join()}`;
     this.model = cloneScene(t.scene); this.model.scale.setScalar(k); this.lift = this.model.position.y = lift * k; this.root.add(this.model);
-    const hands = this.model.getObjectByName('hands') as THREE.SkinnedMesh; this.rigUp(t, spec.height + lift * k);
+    const hands = this.model.getObjectByName('hands') as THREE.SkinnedMesh; this.rigUp(t, spec.height + lift * k, !!moves);
     this.person = new PersonMesh(d, hands.skeleton.bones, hands.skeleton.boneInverses); hands.parent!.add(this.person); hands.removeFromParent(); enableSkinnedCulling(this.model, spec.height);
     return true;
   }
   /** Other clothes on the same person. */
   async redress(spec: Spec) { const n = ++this.wish, d = await dress(spec); if (!d || !this.person) return false; if (n !== this.wish) { undress(d); return false; }  this.person.redress(d); this.body = `${spec.sex}||${spec.wear.map((w) => w.id).join()}`; const k = this.model.scale.x; this.lift = this.model.position.y = d.pieces.reduce((h, p) => Math.max(h, p.item.lift ?? 0), 0) * k; return true; }
 
-  private rigUp(t: Template, height: number) {
+  private lead = false; private counterK = 0;
+  private rigUp(t: Template, height: number, lead = false) { this.lead = lead;
     enableSkinnedCulling(this.model, height);
     // map the clone through the template's slots (it was mapped with the original glTF bone names, which three sanitises)
     const byName = new Map<string, THREE.Bone>();
@@ -231,6 +235,10 @@ export class Humanoid {
       const seat = this.seated; seat?.undo?.(); for (const [b, q] of this.raw) b.quaternion.copy(q); // the mixer leaves joints alone that do not move: what was added on top of them last time comes off first
       this.gait.update(dt, this.want); if (this.gait.on) this.currentName = this.gait.main;
       this.mixer.update(dt); for (const [b, q] of this.raw) q.copy(b.quaternion);
+      // counter-rotation on top of the gait; an aiming chest stays where it aims, a seat keeps its own pose
+      const twisting = ANIM.counterRotation && this.gait.on && this.planted > 0 && !this.seated;
+      this.counterK += ((twisting ? 1 : 0) - this.counterK) * Math.min(1, dt * 6);
+      if (this.counterK > 0.01) { const c = counterRotation(Math.hypot(this.want.ahead, this.want.left), this.gait.phase, this.lead); twist(this, c.hips * this.counterK, this.upper ? 0 : c.chest * this.counterK); }
       if (seat) { if (this.currentName === seat.clip) { seat.undo = holdPose(this.map); seat.fit(); } else this.seated = undefined; }
       if (this.frozen) this.thaw(dt);
       if (this.grounded && !this.seated) this.stance.update(dt, this.planted, this.yaw, this.lift); else if (this.stood) { this.stance.release(); this.model.quaternion.identity(); this.model.position.y = this.lift; } this.stood = this.grounded && !this.seated;
@@ -239,7 +247,7 @@ export class Humanoid {
     if (this.worn) this.holdBag(dt);
     if (this.over) this.holdOver(dt);
     if (this.skirt) drapeSkirt(...this.skirt);
-    for (const s of this.sways) s.update(dt);
+    if (ANIM.overlapping) for (const s of this.sways) s.update(dt);
   }
 
   private raw: [THREE.Object3D, THREE.Quaternion][] = [];
