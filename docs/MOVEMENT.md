@@ -6,6 +6,7 @@ Everything here works the same for the two leads and, where it makes sense, for 
 - Speeds: walk 1.4 m/s (people walk at about 1.3), jog 4, sprint 7, crouched 1.5, crouched in a hurry 2.6. A change of speed takes time; so does a turn, the more the faster you go. Turning right round in a run plants the feet first.
 - Every walking and running clip is measured on the body that uses it, and played at the rate at which its feet do not slide. Walk, jog and sprint melt into each other with their steps in time.
 - Feet that stand are held where they stand and follow kerbs and slopes; the body leans into a start, a stop and a bend.
+- Hips and shoulders counter-rotate as people walk, a pose keeps its velocity when the clip changes, jumps crouch into takeoff and hang a beat at the top, and landings give at the knees and recover. Each of these has a switch: see `docs/character-animation.md`.
 - The crowd: elders walk slowly (0.8 to 1.05 m/s), lecturers and staff formally, students in four styles. Some read or talk on the phone on the way, or fold their arms while they wait.
 
 ## Over, under and down (`actors/Obstacle.ts`, `actors/Player.ts`)

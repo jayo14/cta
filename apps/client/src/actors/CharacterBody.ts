@@ -1,7 +1,16 @@
 import * as THREE from 'three';
 import { Physics, RAPIER, L, groups } from '../physics/Physics';
+import { ANIM } from '../anim/Flags';
 
 export const CAPSULE_HALF = 0.55;
+/**
+ * Gravity (m/s²): a little heavier than real feels better in third person, easing near the top
+ * of a jump so there is a moment of hang. Only after a real rise (`hung`), never stepping off
+ * a kerb. Pure, so the jump arc can be tested without the physics world.
+ */
+export function gravityFor(vy: number, hung: boolean): number {
+  return ANIM.hangTime && hung && Math.abs(vy) < 1.6 ? 12 : 22;
+}
 export const CAPSULE_R = 0.3;
 /** half the straight part of the capsule when somebody crouches */
 const LOW_HALF = 0.2;
@@ -25,6 +34,7 @@ export class CharacterBody {
   weight = 1; on = true;
   /** the last one bumped into, and how fast that went (m/s); the owner reads and clears it */
   bump: { who: CharacterBody; speed: number } | null = null;
+  private hung = false;
   private half = CAPSULE_HALF; private get centre() { return this.half + CAPSULE_R; }
   private queryGroups = groups(L.CHARACTER | L.SENSE, L.WORLD | L.VEHICLE | L.PROP);
   private push = new THREE.Vector2();
@@ -69,7 +79,8 @@ export class CharacterBody {
 
   /** Move by a horizontal velocity (m/s) for dt seconds, applying gravity. */
   move(vx: number, vz: number, dt: number) {
-    this.vy -= 22 * dt; // a little heavier than real gravity feels better in third person
+    if (this.vy > 2) this.hung = true; if (this.grounded) this.hung = false;
+    this.vy -= gravityFor(this.vy, this.hung) * dt;
     if (this.grounded && this.vy < 0) this.vy = -2;
     const desired = { x: vx * dt, y: this.vy * dt, z: vz * dt }; if (this.on) this.elbow(desired, dt); desired.x += this.push.x; desired.z += this.push.y; this.push.set(0, 0);
     this.kcc.computeColliderMovement(this.collider, desired, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, this.queryGroups);

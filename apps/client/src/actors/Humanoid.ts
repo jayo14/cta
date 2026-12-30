@@ -10,6 +10,10 @@ import { holdPose, measureBuild, type Build } from './Seating';
 import { solveLimb } from '../anim/Restyle';
 import { makeShelter, type Shelter } from './Umbrella';
 import { SWAY, Sway, drapeSkirt } from '../anim/Sway';
+import { ANIM } from '../anim/Flags';
+import { counterRotation } from '../anim/Counter';
+import { twist } from '../anim/Pose';
+import { Inertia } from '../anim/Inertia';
 import type { BagKind, LaptopKind } from '../gameplay/Wardrobe';
 import { loadBag, putOn, type Worn } from './Bags';
 import { inTote, loadLaptop } from './Laptops';
@@ -76,14 +80,18 @@ export class Humanoid {
     const [t, d] = await Promise.all([loadRig(spec.sex, moves), dress(spec)]); if (!t || !d) return false;
     const lift = d.pieces.reduce((h, p) => Math.max(h, p.item.lift ?? 0), 0), k = spec.height / t.height; this.body = `${spec.sex}|${moves?.id ?? ''}|${spec.wear.map((w) => w.id).join()}`;
     this.model = cloneScene(t.scene); this.model.scale.setScalar(k); this.lift = this.model.position.y = lift * k; this.root.add(this.model);
-    const hands = this.model.getObjectByName('hands') as THREE.SkinnedMesh; this.rigUp(t, spec.height + lift * k);
+    const hands = this.model.getObjectByName('hands') as THREE.SkinnedMesh; this.rigUp(t, spec.height + lift * k, !!moves);
     this.person = new PersonMesh(d, hands.skeleton.bones, hands.skeleton.boneInverses); hands.parent!.add(this.person); hands.removeFromParent(); enableSkinnedCulling(this.model, spec.height);
     return true;
   }
   /** Other clothes on the same person. */
   async redress(spec: Spec) { const n = ++this.wish, d = await dress(spec); if (!d || !this.person) return false; if (n !== this.wish) { undress(d); return false; }  this.person.redress(d); this.body = `${spec.sex}||${spec.wear.map((w) => w.id).join()}`; const k = this.model.scale.x; this.lift = this.model.position.y = d.pieces.reduce((h, p) => Math.max(h, p.item.lift ?? 0), 0) * k; return true; }
 
-  private rigUp(t: Template, height: number) {
+  private lead = false; private counterK = 0;
+  private inertia: Inertia | null = null; private prevRaw: THREE.Quaternion[] = []; private prevDt = 0;
+  /** Carry the pose's velocity into whatever plays next (inertialization), instead of a plain crossfade. */
+  private carryPose(fade: number) { if (!ANIM.inertialization || fade <= 0 || !this.raw.length || !this.prevRaw.length) return; this.inertia = new Inertia(this.raw.map(([b], i) => [b, this.prevRaw[i]] as [THREE.Object3D, THREE.Quaternion]), this.raw, this.prevDt, Math.min(0.5, Math.max(0.18, fade * 1.8))); }
+  private rigUp(t: Template, height: number, lead = false) { this.lead = lead;
     enableSkinnedCulling(this.model, height);
     // map the clone through the template's slots (it was mapped with the original glTF bone names, which three sanitises)
     const byName = new Map<string, THREE.Bone>();
@@ -166,7 +174,7 @@ export class Humanoid {
   move(w: GaitWish, fade = 0.18) {
     if (!this.ready || this.ragdoll.active) return; this.want = w;
     if (this.gait.on) return; if (this.current && this.currentName === this.gait.set.idle) { this.current.stopFading().stopWarping(); this.current.setEffectiveTimeScale(1); this.current = undefined; } // it is standing already: the same clip cannot fade out and in at once
-    this.gait.start(this.current ? fade : 0); if (this.current) { if (fade > 0) this.current.fadeOut(fade); else this.current.stop(); } this.current = undefined; this.currentName = this.gait.set.idle;
+    if (this.current) this.carryPose(fade); this.gait.start(this.current ? fade : 0); if (this.current) { if (fade > 0) this.current.fadeOut(fade); else this.current.stop(); } this.current = undefined; this.currentName = this.gait.set.idle;
   }
   /** Ground speeds (m/s) at which the clips do not slide at their own rate. */
   get pace() { const v = (n: string) => { const s = this.gait?.steps.get(n); return s ? Math.hypot(...s.v) : 1; }; return { walk: v('Walk_Loop'), jog: v('Jog_Fwd_Loop'), sprint: v('Sprint_Loop') }; }
@@ -175,6 +183,7 @@ export class Humanoid {
     const a = (this.upper && this.actions.get(name + '__L')) || this.actions.get(name);
     if (!a) return undefined;
     if (this.current === a && !opts.restart) { if (opts.speed) a.timeScale = opts.speed; return a; }
+    if (this.current || this.gait.on) this.carryPose(fade);
     a.reset();
     a.enabled = true;
     a.timeScale = opts.speed ?? 1;
@@ -230,16 +239,21 @@ export class Humanoid {
     } else {
       const seat = this.seated; seat?.undo?.(); for (const [b, q] of this.raw) b.quaternion.copy(q); // the mixer leaves joints alone that do not move: what was added on top of them last time comes off first
       this.gait.update(dt, this.want); if (this.gait.on) this.currentName = this.gait.main;
+      if (ANIM.inertialization) { this.prevRaw = this.raw.map(([, q], i) => (this.prevRaw[i] ?? new THREE.Quaternion()).copy(q)); this.prevDt = dt; }
       this.mixer.update(dt); for (const [b, q] of this.raw) q.copy(b.quaternion);
+      // counter-rotation on top of the gait; an aiming chest stays where it aims, a seat keeps its own pose
+      const twisting = ANIM.counterRotation && this.gait.on && this.planted > 0 && !this.seated;
+      this.counterK += ((twisting ? 1 : 0) - this.counterK) * Math.min(1, dt * 6);
+      if (this.counterK > 0.01) { const c = counterRotation(Math.hypot(this.want.ahead, this.want.left), this.gait.phase, this.lead); twist(this, c.hips * this.counterK, this.upper ? 0 : c.chest * this.counterK); }
       if (seat) { if (this.currentName === seat.clip) { seat.undo = holdPose(this.map); seat.fit(); } else this.seated = undefined; }
-      if (this.frozen) this.thaw(dt);
+      if (this.frozen) this.thaw(dt); else if (this.inertia && this.inertia.apply(dt)) this.inertia = null;
       if (this.grounded && !this.seated) this.stance.update(dt, this.planted, this.yaw, this.lift); else if (this.stood) { this.stance.release(); this.model.quaternion.identity(); this.model.position.y = this.lift; } this.stood = this.grounded && !this.seated;
     }
     this.gaze.update(this, dt, !this.ragdoll.active && !this.upper && !/^(Punch|Hit|Melee|Signature|Death|Jump|Roll)/.test(this.currentName));
     if (this.worn) this.holdBag(dt);
     if (this.over) this.holdOver(dt);
     if (this.skirt) drapeSkirt(...this.skirt);
-    for (const s of this.sways) s.update(dt);
+    if (ANIM.overlapping) for (const s of this.sways) s.update(dt);
   }
 
   private raw: [THREE.Object3D, THREE.Quaternion][] = [];
@@ -297,7 +311,7 @@ export class Humanoid {
     this.raw.forEach(([b, q], i) => { b.quaternion.copy(now[i]); q.copy(now[i]); }); if (hips) this.map.hips!.position.copy(hips);
     this.model.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.frustumCulled = false; }); // it may tumble far from where it stood
     this.gait.stop(0); this.gait.layer(false, 0); this.model.quaternion.identity(); this.model.position.y = this.lift; this.stance.release(); this.stood = false;
-    this.current = undefined; this.currentName = ''; this.upper = undefined; this.upperName = '';
+    this.current = undefined; this.currentName = ''; this.inertia = null; this.upper = undefined; this.upperName = '';
     this.ragdoll.activate(this.model, velocity, impulse, at);
   }
 
