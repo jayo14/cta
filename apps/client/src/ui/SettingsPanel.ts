@@ -19,6 +19,7 @@ const SECTIONS: [string, Row[]][] = [
   ['Controls', [
     { kind: 'range', key: 'mouse', label: 'Mouse sensitivity', min: 0.25, max: 3, step: 0.05, fmt: (v) => `${v.toFixed(2)}×` },
     { kind: 'toggle', key: 'invertY', label: 'Invert mouse Y' },
+    { kind: 'toggle', key: 'arrows', label: 'Arrow-key controls (no mouse)' },
   ]],
   ['Driving', [
     { kind: 'select', key: 'view', label: 'Camera', options: [['near', 'Near'], ['middle', 'Middle'], ['far', 'Far'], ['bonnet', 'On the bonnet'], ['driver', 'Driver\'s seat'], ['film', 'Film']] },

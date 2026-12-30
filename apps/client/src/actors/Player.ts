@@ -171,31 +171,31 @@ export class Player {
     }
     if (Math.abs(wrapAngle(h.yaw - st.yaw)) > 0.001) st.stop(h.yaw); // somebody turned the lead from outside
 
-    const { forward, right } = cam.basis(), mx = input.axis('KeyA', 'KeyD'), mz = input.axis('KeyS', 'KeyW'), wish = new THREE.Vector3().addScaledVector(forward, mz).addScaledVector(right, mx); let moving = wish.lengthSq() > 0.01; if (moving) wish.normalize();
-    let going = 0, facing: number | undefined; if (this.errand) { const e = this.errand; e.t += dt; if ((moving && e.t > 0.3) || e.t > 7 || input.wasPressed('Space')) { this.errand = null; e.cancel(); } else { const { at, yaw, left } = e.to(); wish.set(at.x - this.body.feet.x, 0, at.z - this.body.feet.z); const d = wish.length(); if (left < 0.12 || (left < 0.45 && this.stride.speed < 0.25 && e.t > 0.5)) { this.errand = null; this.stride.stop(this.stride.yaw); e.arrive(); if (this.act) { this.perform(dt, cam); return; } wish.set(0, 0, 0); moving = false; } else { wish.divideScalar(d || 1); moving = true; going = clamp(left * 3.2, 0.7, left > 2.6 ? 4 : 2.4); if (left < 0.5) facing = yaw; } } }
+    const { forward, right } = cam.basis(), mx = input.moveX(), mz = input.moveZ(), wish = new THREE.Vector3().addScaledVector(forward, mz).addScaledVector(right, mx); let moving = wish.lengthSq() > 0.01; if (moving) wish.normalize();
+    let going = 0, facing: number | undefined; if (this.errand) { const e = this.errand; e.t += dt; if ((moving && e.t > 0.3) || e.t > 7 || input.jumpPressed()) { this.errand = null; e.cancel(); } else { const { at, yaw, left } = e.to(); wish.set(at.x - this.body.feet.x, 0, at.z - this.body.feet.z); const d = wish.length(); if (left < 0.12 || (left < 0.45 && this.stride.speed < 0.25 && e.t > 0.5)) { this.errand = null; this.stride.stop(this.stride.yaw); e.arrive(); if (this.act) { this.perform(dt, cam); return; } wish.set(0, 0, 0); moving = false; } else { wish.divideScalar(d || 1); moving = true; going = clamp(left * 3.2, 0.7, left > 2.6 ? 4 : 2.4); if (left < 0.5) facing = yaw; } } }
     { // the head goes where the camera looks, as far as a neck allows, or to whoever the lead is dealing with
       const p = this.body.feet; h.gaze.to = this.foe ? (this.ahead_ ??= new THREE.Vector3()).copy(this.foe.position).setY(this.foe.position.y + 1.5) : this.facing ?? (this.aiming ? null : (this.ahead_ ??= new THREE.Vector3()).set(p.x + forward.x * 9, p.y + 1.55 + Math.sin(cam.pitch + 0.1) * 5, p.z + forward.z * 9)); }
     if (this.sig) { this.signature(dt, cam); return; }
     if (input.wasPressed('CapsLock') || input.wasPressed('KeyX')) this.walkToggle = !this.walkToggle;
 
-    const spec = this.inv.spec, blow = input.mousePressed[0] || (!spec.gun && input.wasPressed('KeyQ')), heavy = !spec.gun && input.wasPressed('KeyQ');
+    const spec = this.inv.spec, blow = input.attackPressed() || (!spec.gun && input.qPressed()), heavy = !spec.gun && input.qPressed();
     if (this.act) {
       if (blow && !this.aiming && this.act.name === 'strike') this.queued = heavy ? 'heavy' : 'light'; // pressed a little early: it follows
-      const cut = this.act.t >= this.act.free && (this.queued || (moving && this.act.name !== 'getup') || input.wasPressed('Space')); if (!cut) { this.perform(dt, cam); return; } this.finish();
+      const cut = this.act.t >= this.act.free && (this.queued || (moving && this.act.name !== 'getup') || input.jumpPressed()); if (!cut) { this.perform(dt, cam); return; } this.finish();
     }
 
     // ---- squaring up, crouching, aiming
     const ground = this.body.grounded; this.counter = Math.max(0, this.counter - dt); const canGun = !!spec.gun && ground && !this.noWeapons; this.comboT -= dt;
-    if (!spec.gun && input.mouseDown[2] && ground && !this.crouched) { if (!this.foe?.upright || this.foe.position.distanceTo(this.body.feet) > 9) this.foe = this.findFoe?.() ?? null; } else this.foe = null;
-    if (input.wasPressed('KeyC') && ground) { if (this.stride.speed > 5 && !this.foe) { this.roll(); this.perform(dt, cam); return; } if (this.crouched) this.crouched = !this.body.crouch(false); else this.crouched = this.body.crouch(true); }
+    if (!spec.gun && input.guardDown() && ground && !this.crouched) { if (!this.foe?.upright || this.foe.position.distanceTo(this.body.feet) > 9) this.foe = this.findFoe?.() ?? null; } else this.foe = null;
+    if (input.crouchPressed() && ground) { if (this.stride.speed > 5 && !this.foe) { this.roll(); this.perform(dt, cam); return; } if (this.crouched) this.crouched = !this.body.crouch(false); else this.crouched = this.body.crouch(true); }
     this.low += ((this.crouched ? 1 : 0) - this.low) * damp(11, dt);
-    this.aimHeld = canGun && (input.mouseDown[2] || input.isDown('KeyR'));
-    if (canGun && input.mousePressed[0] && !this.aiming) this.hipT = 0.9; // hip fire: raise the gun briefly
+    this.aimHeld = canGun && input.aimDown();
+    if (canGun && input.attackPressed() && !this.aiming) this.hipT = 0.9; // hip fire: raise the gun briefly
     this.hipT = Math.max(0, this.hipT - dt);
     this.setAim(canGun && (this.aimHeld || this.hipT > 0));
 
     // ---- how fast, and which way
-    const run = input.isDown('ShiftLeft') && moving && this.stamina > 0.05 && !this.walkToggle, sprinting = run && !this.crouched && !this.aiming && !this.foe && !this.guarding;
+    const run = input.sprintDown() && moving && this.stamina > 0.05 && !this.walkToggle, sprinting = run && !this.crouched && !this.aiming && !this.foe && !this.guarding;
     this.stamina = clamp(this.stamina + (sprinting ? -0.12 * (1 + 0.6 * this.heat) : 0.18 * (1 - 0.4 * this.heat)) * dt, 0, 1);
     let speed = this.crouched ? (run ? PACE.sneak : PACE.crouch) : this.walkToggle ? PACE.walk : sprinting ? PACE.sprint : PACE.jog; if (going) speed = going; if (this.aiming || this.guarding) speed = Math.min(speed, 1.6); else if (this.foe) speed = run ? 3.2 : 2;
     const at = this.foe?.position, face = this.aiming ? Math.atan2(forward.x, forward.z) : at ? Math.atan2(at.x - this.body.feet.x, at.z - this.body.feet.z) : facing;
@@ -205,10 +205,10 @@ export class Player {
 
     // ---- hands
     if (this.aiming) {
-      if (input.mousePressed[0] && this.pistol.fire()) { this.hipT = Math.max(this.hipT, 0.6); this.onShoot?.(); cam.shake = Math.max(cam.shake, 0.05); }
-      if (input.wasPressed('KeyQ')) this.pistol.startReload();
+      if (input.attackPressed() && this.pistol.fire()) { this.hipT = Math.max(this.hipT, 0.6); this.onShoot?.(); cam.shake = Math.max(cam.shake, 0.05); }
+      if (input.qPressed()) this.pistol.startReload();
       h.setUpper(this.pistol.reloading ? 'Pistol_Reload' : 'Pistol_Aim_Neutral', 0.12);
-    } else if (spec.gun) { if (input.wasPressed('KeyQ')) this.pistol.startReload(); }
+    } else if (spec.gun) { if (input.qPressed()) this.pistol.startReload(); }
     else if ((blow || this.queued) && ground && !this.crouched && !this.guarding) {
       const kind = this.queued ?? (heavy ? 'heavy' : 'light'); this.queued = null;
       if (sprinting && spec.id === 'fist' && this.moves && this.stamina > this.moves.signature.cost && st.speed > 3) { // the lead's own move, out of a sprint
@@ -219,7 +219,7 @@ export class Player {
     }
 
     // ---- Space: over what is in front, or up; with somebody squared up to, out of the way (tap) or behind the arms (hold)
-    if (input.wasPressed('Space')) this.spaceT = 0; else if (this.spaceT >= 0) this.spaceT += dt; const held = this.spaceT >= 0 && input.isDown('Space');
+    if (input.jumpPressed()) this.spaceT = 0; else if (this.spaceT >= 0) this.spaceT += dt; const held = this.spaceT >= 0 && input.jumpDown();
     if (this.foe) {
       this.guarding = held && this.spaceT > 0.17; if (this.guarding) h.setUpper('Guard', 0.1); else if (h.upperName === 'Guard') h.setUpper(null, 0.12);
       if (this.spaceT >= 0 && !held) { if (this.spaceT <= 0.17 && this.stamina > 0.12) { this.dodge(wish, moving); this.perform(dt, cam); this.spaceT = -1; return; } this.spaceT = -1; }
@@ -232,7 +232,7 @@ export class Player {
       } else if (this.spaceT > 0.3) this.spaceT = -1;
     }
 
-    if (input.wasPressed('KeyF')) this.onUse?.();
+    if (input.usePressed()) { input.consume('Enter'); input.consume('NumpadEnter'); this.onUse?.(); }
     if (!this.onFoot) return; // sitting in a vehicle now: leave the seat and the pose alone
     if (this.act) { this.perform(dt, cam); return; }
 

@@ -12,7 +12,7 @@ beforeAll(async () => { physics = new Physics(); await physics.init(); });
 
 const UP = new THREE.Vector3(0, 1, 0);
 const ride = (over: Partial<Ride> = {}, yaw = 0): Ride => ({ at: new THREE.Vector3(0, 0.55, 0), turned: new THREE.Quaternion().setFromAxisAngle(UP, yaw), velocity: new THREE.Vector3(), speed: 0, steer: 0, half: 2.25, roof: 0.82, eye: new THREE.Vector3(0.38, 0.68, -0.46), hood: new THREE.Vector3(0, 0.6, 1.22), ...over });
-const press = (keys: string[] = [], dx = 0, dy = 0) => ({ mouseDX: dx, mouseDY: dy, isDown: (k: string) => keys.includes(k) });
+const press = (keys: string[] = [], dx = 0, dy = 0) => ({ mouseDX: dx, mouseDY: dy, arrows: false, cameraTurn: () => 0, cameraTilt: () => 0, isDown: (k: string) => keys.includes(k) });
 const make = (view: View, r = ride()) => { const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.2, 3500); camera.position.set(0, 2, -6); camera.lookAt(0, 1, 0); camera.updateMatrixWorld(); const d = new DriveCamera(camera, physics); d.set(view); d.start(r); return { camera, d }; };
 const run = (d: DriveCamera, r: Ride, input = press(), seconds = 1.5, fps = 60) => { for (let i = 0; i < seconds * fps; i++) { r.at.addScaledVector(r.velocity, 1 / fps); d.update(1 / fps, input, r); } };
 const facing = (c: THREE.Camera) => c.getWorldDirection(new THREE.Vector3());
