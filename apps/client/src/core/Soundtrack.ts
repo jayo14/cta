@@ -33,6 +33,7 @@ export class Soundtrack {
   private wantLoading = false; // asked to play and not yet told to stop
   private playing = false;
   private fadeTimer?: ReturnType<typeof setInterval>;
+  private delayTimer?: ReturnType<typeof setTimeout>;
   private level = 0; // 0..1 fade multiplier over the settings volume
   private unsub: () => void;
   private make: (src: string) => MusicEl;
@@ -96,11 +97,16 @@ export class Soundtrack {
       () => { if (this.wantLoading && !this.loadingBroken) this.armGesture(); });
   }
 
-  /** Start (or keep) the loading loop, fading in. Safe to call again: never double-starts. */
-  startLoading(fadeMs = 1200) {
+  /** Start (or keep) the loading loop, fading in, optionally after a delay (the studio
+   * ident gets the first seconds to itself). Safe to call again: never double-starts. */
+  startLoading(fadeMs = 1200, delayMs = 0) {
     if (this.loadingBroken) return;
     const was = this.wantLoading;
     this.wantLoading = true;
+    if (delayMs > 0 && !this.playing && !this.delayTimer) {
+      this.delayTimer = setTimeout(() => { this.delayTimer = undefined; if (this.wantLoading) this.startLoading(fadeMs); }, delayMs);
+      return;
+    }
     this.fadeTo(1, fadeMs);
     if (!was || !this.playing) this.tryPlay();
   }
@@ -108,6 +114,7 @@ export class Soundtrack {
   /** Fade the loading loop out and stop it. Also the autostart/failure path. */
   stopLoading(fadeMs = 900) {
     this.wantLoading = false;
+    if (this.delayTimer) { clearTimeout(this.delayTimer); this.delayTimer = undefined; }
     this.unarmGesture();
     if (!this.loading || (!this.playing && this.level === 0)) { this.level = 0; return; }
     this.fadeTo(0, fadeMs, () => {

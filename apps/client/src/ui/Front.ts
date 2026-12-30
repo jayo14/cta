@@ -40,7 +40,7 @@ export class Front {
    * The loading theme plays under the banners, title and lead choice (not in autostart,
    * which passes studio=false); it starts on the first click or key if autoplay is blocked. */
   loading(studio = false) {
-    if (studio) { this.music ??= new Soundtrack(this.settings); this.music.startLoading(); }
+    if (studio) { this.music ??= new Soundtrack(this.settings); this.music.startLoading(2000, (IDENT.open - 0.7) * 1000); // in as the banners part, after the ident }
     const n = BANNERS.length, wait = studio ? IDENT.open - 0.7 : 0;
     this.el.innerHTML = `<div class="f-banners" style="--n:${n}">${BANNERS.map((b, i) => `
       <div class="f-banner${b.figure ? '' : ' whole'}" style="animation-duration:${n * HOLD}s;animation-delay:${wait + i * HOLD}s">
