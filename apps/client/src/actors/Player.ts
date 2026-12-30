@@ -11,6 +11,7 @@ import { L, groups } from '../physics/Physics';
 import type { ClipName } from '../anim/AnimLibrary';
 import { feel, type Obstacle } from './Obstacle';
 import { PACE, Stride } from './Stride';
+import { BUFFER, mayJump } from './JumpWindow';
 import { leanFor } from '../anim/Stance';
 import { Pistol, pistolMesh } from '../gameplay/Pistol';
 import { Inventory, WEAPONS, type WeaponId, type WeaponSpec } from '../gameplay/Inventory';
@@ -225,11 +226,11 @@ export class Player {
       if (this.spaceT >= 0 && !held) { if (this.spaceT <= 0.17 && this.stamina > 0.12) { this.dodge(wish, moving); this.perform(dt, cam); this.spaceT = -1; return; } this.spaceT = -1; }
     } else {
       if (this.guarding || h.upperName === 'Guard') { this.guarding = false; h.setUpper(null, 0.12); }
-      if (this.spaceT === 0 && ground && !this.aiming) {
+      if (mayJump(this.spaceT, this.airT, this.body.vy) && !this.aiming) {
         this.spaceT = -1; const way = new THREE.Vector3(Math.sin(st.yaw), 0, Math.cos(st.yaw)), o = this.noWeapons ? null : feel(this.physics, this.body.feet, way, 0.75 + st.speed * 0.17);
         if (this.crouched) this.crouched = !this.body.crouch(false); else if (o) { this.over(o); this.perform(dt, cam); return; }
         else { const leap = st.speed > 2.2; h.stance.anticipate(leap); this.body.vy = leap ? LEAP : HOP; h.play(leap ? 'Jump_Run' : 'Jump_Start', 0.07, { once: true, restart: true, speed: leap ? 1.1 : 1.5 }); this.onBody?.('jump', 0.4); }
-      } else if (this.spaceT > 0.3) this.spaceT = -1;
+      } else if (this.spaceT > BUFFER) this.spaceT = -1;
     }
 
     if (input.wasPressed('KeyF')) this.onUse?.();
