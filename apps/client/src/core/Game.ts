@@ -2063,6 +2063,8 @@ export class Game {
     if (p.aiming) prompt = this.stealTarget ? `<kbd>E</kbd> Steal the ${this.stealTarget.spec.label}` : null;
     else if (!prompt && p.onFoot && this.flow === 'play' && !this.tale.talking && !this.roomMenu && this.vehicles.some((v) => v.driver === 'ai' && v.position.distanceTo(pp) < 12 && Math.abs(v.speed) < 9))
       prompt = 'Hold <kbd>RMB</kbd> or <kbd>R</kbd> to aim, then press <kbd>E</kbd> to steal.';
+    if (prompt && this.input.arrows) prompt = prompt.replaceAll('<kbd>E</kbd>', '<kbd>Enter</kbd>').replaceAll('<kbd>F</kbd>', '<kbd>Enter</kbd>')
+      .replace('Hold <kbd>RMB</kbd> or <kbd>R</kbd> to aim, then press <kbd>Enter</kbd> to steal.', 'Hold <kbd>Del</kbd> to aim, then press <kbd>Enter</kbd> to steal.');
     this.hud.prompt(prompt);
 
     if (this.flow === 'play') this.radar.draw(dt, this.mapState(dt), this.cam.yaw, veh ? Math.abs(veh.speed) : p.speed);
