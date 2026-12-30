@@ -30,6 +30,31 @@ export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
   ] },
 ];
 
+/** The same screen for the arrow-key scheme (Settings: Arrow-key controls). */
+export const ARROW_CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
+  { title: 'On foot', rows: [
+    ['↑ ↓ ← →', 'Move'], [',  .', 'Turn the camera (numpad 4 / 6; 8 / 2 tilt, + / − zoom)'], ['Right Shift', 'Sprint'], ['End', 'Jump; at a wall, a table or a bonnet: over it, or up onto it'], ['X', 'Walk'], ['PgDn', 'Crouch; out of a sprint: roll'],
+    ['G', 'Greet: Dare daps other men, Favour hugs other women, and elders get a good morning'], ['Enter', 'Talk, buy, go to class; get into a vehicle'],
+    ['Ctrl', 'Punch, three in a row, or shoot'], ['Insert', 'Kick, or a heavy swing of the club; reload the pistol'],
+    ['Del (hold)', 'Square up to somebody; with the pistol: aim'],
+    ['Del + End', 'Tap: dodge. Hold: block. Hit back at once and it counts for more'],
+    ['Right Shift + Ctrl', 'Bare hands, sprinting: your own move (Dare barges, Favour sidesteps and shoves)'],
+    ['Home', 'Swap weapon'], ['1  2  3', 'Fist, club, Glock'],
+    ['PgUp', 'Change how far behind you the camera is'], ['Z (hold)', 'Zoom in on somebody\'s face'],
+    ['Del, then Enter', 'Carjack at gunpoint'],
+  ] },
+  { title: 'Driving', rows: [
+    ['↑  /  ↓', 'Accelerate, brake'], ['←  →', 'Steer'], ['Ctrl', 'Handbrake: pull it and steer to slide the tail out, then steer the other way to catch it'],
+    ['PgUp', 'Change the camera: near, middle, far, bonnet, driver\'s seat, film'], [',  .', 'Look left, look right'], ['PgDn', 'Look behind'],
+    ['Insert', 'Horn'], ['Enter', 'Get out; at speed you jump'],
+    ['Home', 'Radio: next station'],
+  ] },
+  { title: 'Everywhere', rows: [
+    ['M', 'Map: arrows pan, Del clears the target'], ['J', 'Handbook: timetable, attendance, notes, results'], ['T', 'Skip one hour'], ['Shift + T', 'Try another kind of weather'],
+    ['F1', 'This screen'], ['Esc', 'Pause menu'], ['F3', 'Performance readout'],
+  ] },
+];
+
 /** How long the "F1 · Controls" reminder stays on screen after a game starts (ms). */
 const HINT_MS = 9000;
 /** How long the area name stays on screen after entering an area (ms). */
@@ -58,6 +83,11 @@ export class HUD {
   private shownMoney = 0;
   /** F1 controls screen; closed by default so the view is clean */
   helpVisible = false;
+  /** Show the active scheme's bindings on the F1 screen. */
+  setScheme(arrows: boolean) {
+    const groups = arrows ? ARROW_CONTROL_GROUPS : CONTROL_GROUPS, el = this.el.controls?.querySelector('.ctl-groups');
+    if (el) el.innerHTML = groups.map((g) => `<section><h4>${g.title}</h4>${g.rows.map(([k, v]) => `<div class="ctl-row"><kbd>${k}</kbd><span>${v}</span></div>`).join('')}</section>`).join('');
+  }
   paused = false;
 
   /** Show or hide the pause menu; onAction receives resume | save | settings | help | quit. */
