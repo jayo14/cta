@@ -4,6 +4,7 @@ import { SettingsPanel } from './SettingsPanel';
 import { startTips } from './LoadingTips';
 import { LOGO } from './logo';
 import { Ident, IDENT } from './Ident';
+import { Soundtrack } from '../core/Soundtrack';
 import { BANNERS, COVER, TILES, art } from './titleArt';
 
 export interface Choice { gender: 'male' | 'female'; save?: SaveData }
@@ -14,7 +15,7 @@ const LEADS = [
 ] as const;
 
 const FICTION = 'A work of fiction, not connected with the university or with Rockstar Games. Map data © OpenStreetMap contributors.';
-const CREDITS = 'Map data © OpenStreetMap contributors (ODbL); extra buildings from Google Open Buildings (CC BY 4.0); contains modified Copernicus Sentinel data 2026. People: made for this game on MakeHuman bodies (CC0). Animations: Quaternius and Mesh2Motion (CC0). Props &amp; sounds: Kenney (CC0). Radio music: written for this game, played on MuseScore General (MIT, S. Christian Collins, Michael Cowgill, Frank Wen) and the Versilian Community Sample Library (CC0). Lead models: created with Meshy (CC BY 4.0), rigged, coloured and textured for this game.';
+const CREDITS = 'Map data © OpenStreetMap contributors (ODbL); extra buildings from Google Open Buildings (CC BY 4.0); contains modified Copernicus Sentinel data 2026. People: made for this game on MakeHuman bodies (CC0). Animations: Quaternius and Mesh2Motion (CC0). Props &amp; sounds: Kenney (CC0). Loading theme &amp; mission sting: “Golden Hour in the Courtyard”, supplied by the owner. Radio music: written for this game, played on MuseScore General (MIT, S. Christian Collins, Michael Cowgill, Frank Wen) and the Versilian Community Sample Library (CC0). Lead models: created with Meshy (CC BY 4.0), rigged, coloured and textured for this game.';
 const logo = `<div class="f-logo">${LOGO}</div>`;
 /** seconds each banner is on screen */
 const HOLD = 11;
@@ -28,14 +29,18 @@ export class Front {
   private pct = 0;
   private tips?: { stop: () => void };
   private ident?: Ident;
+  private music?: Soundtrack;
 
   constructor(private settings: Settings) {
     this.el.id = 'front';
     document.body.append(this.el);
   }
 
-  /** `studio`: open with the studio logo, and hold the first banner back until it parts. */
+  /** `studio`: open with the studio logo, and hold the first banner back until it parts.
+   * The loading theme plays under the banners, title and lead choice (not in autostart,
+   * which passes studio=false); it starts on the first click or key if autoplay is blocked. */
   loading(studio = false) {
+    if (studio) { this.music ??= new Soundtrack(this.settings); this.music.startLoading(2000, (IDENT.open - 0.7) * 1000); } // in as the banners part, after the ident
     const n = BANNERS.length, wait = studio ? IDENT.open - 0.7 : 0;
     this.el.innerHTML = `<div class="f-banners" style="--n:${n}">${BANNERS.map((b, i) => `
       <div class="f-banner${b.figure ? '' : ' whole'}" style="animation-duration:${n * HOLD}s;animation-delay:${wait + i * HOLD}s">
@@ -64,7 +69,7 @@ export class Front {
     this.q('.f-track > div').style.transform = `scaleX(${pct / 100})`; this.q('.f-track').setAttribute('aria-valuenow', String(Math.round(pct)));
   }
 
-  fail(why: string) { this.el.className = ''; if (!this.q('#f-step')) this.loading(); this.q('#f-step').textContent = 'Failed to load: ' + why; this.el.classList.add('failed'); }
+  fail(why: string) { this.music?.stopLoading(300); this.el.className = ''; if (!this.q('#f-step')) this.loading(); this.q('#f-step').textContent = 'Failed to load: ' + why; this.el.classList.add('failed'); }
 
   /** The world is built: offer START, and leave the banners turning until it is taken. */
   /** Resolves when the studio logo has cleared the screen. */
@@ -121,8 +126,13 @@ export class Front {
     });
   }
 
+  /** Stop the loading theme now (autostart takes the page away without leave()). */
+  stopMusic() { this.music?.stopLoading(300); }
+
   /** Fade to black, run `then` behind it, and lift the page away. */
   async leave(then: () => Promise<void> | void) {
+    this.music?.stopLoading(1200);
+    setTimeout(() => this.music?.dispose(), 1400); // unhook from settings once faded
     this.el.classList.add('out');
     await new Promise((r) => setTimeout(r, 450));
     await then();
