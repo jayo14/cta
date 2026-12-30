@@ -81,6 +81,11 @@ export class FollowCamera {
     this.yaw -= input.mouseDX * this.sensitivity * slow;
     this.pitch = clamp(this.pitch - input.mouseDY * this.sensitivity * slow * (this.invertY ? -1 : 1), -1.2, 0.6);
     if (input.wheel) this.distance = clamp(this.distance + input.wheel * 0.6, 2.2, 12);
+    // arrow scheme: , . turn the camera, numpad 8/2 tilt it, numpad +/- move it in and out
+    const turn = input.cameraTurn(), tilt = input.cameraTilt();
+    if (turn) this.yaw -= turn * 2.4 * dt * slow;
+    if (tilt) this.pitch = clamp(this.pitch + tilt * 1.6 * dt * slow, -1.2, 0.6);
+    if (input.arrows) this.distance = clamp(this.distance + ((input.isDown('NumpadAdd') ? 1 : 0) - (input.isDown('NumpadSubtract') ? 1 : 0)) * 4 * dt, 2.2, 12);
 
     if (this.focus && Math.abs(input.mouseDX) + Math.abs(input.mouseDY) < 6) { // the picture settles on the face
       const e = this.camera.position, dx = this.focus.x - e.x, dy = this.focus.y - e.y, dz = this.focus.z - e.z, k = damp(6, dt); this.yaw += wrapAngle(Math.atan2(-dx, -dz) - this.yaw) * k; this.pitch += (clamp(Math.atan2(dy, Math.hypot(dx, dz)), -1.2, 0.6) - this.pitch) * k;

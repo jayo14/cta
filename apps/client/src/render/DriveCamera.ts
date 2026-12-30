@@ -81,7 +81,7 @@ export class DriveCamera {
   private nose(r: Ride) { const f = FORE.clone().applyQuaternion(r.turned); return Math.hypot(f.x, f.z) > 0.2 ? Math.atan2(f.x, f.z) : this.heading.x; }
 
   /** `quiet`: E is busy with something else (a phone is ringing). */
-  update(dt: number, input: Pick<Input, 'mouseDX' | 'mouseDY' | 'isDown'>, r: Ride, quiet = false) {
+  update(dt: number, input: Pick<Input, 'mouseDX' | 'mouseDY' | 'isDown' | 'cameraTurn' | 'arrows'>, r: Ride, quiet = false) {
     this.clock += dt; this.fresh = Math.max(0, this.fresh - dt / 0.9);
     const nose = this.nose(r), fast = clamp(Math.abs(r.speed) / 45, 0, 1), v = r.velocity;
     const slip = Math.hypot(v.x, v.z) > 4 && r.speed > 0 ? clamp(wrapAngle(Math.atan2(v.x, v.z) - nose), -1.2, 1.2) : 0;
@@ -89,7 +89,8 @@ export class DriveCamera {
     const push = dt > 0 ? v.clone().sub(this.last).divideScalar(dt).applyQuaternion(r.turned.clone().invert()).clampLength(0, 14) : new THREE.Vector3(); this.last.copy(v);
 
     // ---- where the player is looking: the mouse, a held key, or back to the road
-    const left = input.isDown('KeyQ'), right = input.isDown('KeyE') && !quiet, behind = input.isDown('KeyC') || (left && right), side = behind ? 0 : left ? 1 : right ? -1 : 0;
+    const glance = input.cameraTurn(), left = input.isDown('KeyQ') || glance < 0, right = (input.isDown('KeyE') && !quiet) || glance > 0,
+      behind = input.isDown('KeyC') || (input.arrows && input.isDown('PageDown')) || (left && right), side = behind ? 0 : left ? 1 : right ? -1 : 0;
     const seated = this.view === 'driver' || this.view === 'bonnet', turned = input.mouseDX !== 0 || input.mouseDY !== 0;
     if (turned) {
       if (this.idle >= LET_GO) { this.held = this.look.x; this.heldTilt = this.tilt.x; }
