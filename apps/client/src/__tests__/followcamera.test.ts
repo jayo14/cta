@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Physics } from '../physics/Physics';
 import { FollowCamera } from '../render/FollowCamera';
 import { PACE } from '../actors/Stride';
+import { wrapAngle } from '../core/math';
 import type { Input } from '../core/Input';
 
 let physics: Physics;
@@ -48,4 +49,21 @@ describe('the camera on foot', () => {
     const at = [30, 60, 144].map((fps) => { const s = new Shot(fps); s.vel.copy(s.ahead).multiplyScalar(PACE.sprint); s.run(1); return s.gap; });
     expect(Math.max(...at) - Math.min(...at)).toBeLessThan(0.02);
   });
+});
+
+describe('arrow keys alone', () => {
+  /** how far off the camera's line somebody going sideways still is after `seconds` */
+  const off = (input: Input, seconds: number, side = 1) => { const s = new Shot(); s.vel.copy(s.cam.basis().right).multiplyScalar(PACE.jog * side); s.run(seconds, input); return Math.abs(wrapAngle(Math.atan2(-s.vel.x, -s.vel.z) - s.cam.yaw)); };
+  it('swing the camera round behind whoever is running, either way', () => {
+    for (const side of [1, -1]) { expect(off(keys({ arrows: true }), 0.4, side)).toBeGreaterThan(0.9); expect(off(keys({ arrows: true }), 3, side)).toBeLessThan(0.12); }
+  });
+  it('leave it to the mouse when there is one', () => { expect(off(keys(), 3)).toBeCloseTo(Math.PI / 2, 2); });
+  it('let somebody run towards the camera without spinning it round', () => {
+    const s = new Shot(), yaw = s.cam.yaw; s.vel.copy(s.ahead).multiplyScalar(-PACE.jog); s.run(1.5, keys({ arrows: true })); expect(Math.abs(wrapAngle(s.cam.yaw - yaw))).toBeLessThan(0.05);
+  });
+  it('do not fight a turn made by hand', () => {
+    const s = new Shot(), input = keys({ arrows: true, turn: 1 }); s.vel.copy(s.ahead).multiplyScalar(PACE.jog); const yaw = s.cam.yaw; s.run(0.6, input); const turned = Math.abs(wrapAngle(s.cam.yaw - yaw)); expect(turned).toBeGreaterThan(1);
+    const held = s.cam.yaw; s.run(0.4, keys({ arrows: true })); expect(Math.abs(wrapAngle(s.cam.yaw - held))).toBeLessThan(0.25);
+  });
+  it('stand still when nobody is moving', () => { const s = new Shot(), yaw = s.cam.yaw; s.run(3, keys({ arrows: true })); expect(s.cam.yaw).toBe(yaw); });
 });

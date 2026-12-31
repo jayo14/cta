@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Physics, L, groups } from '../physics/Physics';
 import { clamp, damp, lerp, Spring, wrapAngle } from '../core/math';
 import type { Input } from '../core/Input';
+import { PACE } from '../actors/Stride';
 import { DriveCamera, type Ride } from './DriveCamera';
 import { portrait, TalkShots, type Talk } from './PeopleCamera';
 
@@ -14,8 +15,8 @@ export const DISTANCES = [2.3, 3.4, 5.6];
 const TRAIL = 0.08, RISE = 0.06, TIGHT = 0.02;
 /** Feet this far (m) over the ground they left lift the camera with them; less is a jump, which only shows if the camera stays down. */
 const JUMP_ROOM = 0.9;
-/** Turning by key (rad/s). */
-const TURN = 2.4;
+/** Arrow keys: how fast (rad/s) the camera comes round behind somebody running square across it, and how long it waits after a turn by hand (s). */
+const SWING = 1.5, HANDS_OFF = 0.6, TURN = 2.4;
 
 /** The camera on foot: third person, orbiting, with collision. In a vehicle it hands over to `drive`. */
 export class FollowCamera {
@@ -24,7 +25,7 @@ export class FollowCamera {
   distance = DISTANCES[1];
   private curDist = DISTANCES[1];
   private target = new THREE.Vector3(); private trail = [new Spring(), new Spring(), new Spring()]; private floor = 0; private was = new THREE.Vector3();
-  private turning = 0;
+  private turning = 0; private handsOff = HANDS_OFF;
   fovKick = 0;
   /** true while the player aims a weapon: tight over-the-shoulder view */
   aim = false;
@@ -98,7 +99,8 @@ export class FollowCamera {
     // arrow scheme: , . turn the camera, numpad 8/2 tilt it, numpad +/- move it in and out
     const turn = input.cameraTurn(), tilt = input.cameraTilt();
     this.turning += (turn * TURN - this.turning) * damp(16, dt); if (!turn && Math.abs(this.turning) < 0.01) this.turning = 0;
-    this.yaw -= this.turning * dt * slow;
+    this.yaw -= this.turning * dt * slow; this.handsOff = turn || input.mouseDX ? 0 : this.handsOff + dt;
+    if (input.arrows && opts.moveVel && !this.aim && !opts.foe && !this.focus && !this.talk) this.swing(dt, opts.moveVel);
     if (tilt) this.pitch = clamp(this.pitch + tilt * 1.6 * dt * slow, -1.2, 0.6);
     if (input.arrows) this.distance = clamp(this.distance + ((input.isDown('NumpadAdd') ? 1 : 0) - (input.isDown('NumpadSubtract') ? 1 : 0)) * 4 * dt, 2.2, 12);
 
@@ -154,6 +156,12 @@ export class FollowCamera {
     }
     this.shots.stop(); this.rest = this.camera.fov;
     if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov = lerp(this.camera.fov, fov, damp(quick, dt)); this.camera.updateProjectionMatrix(); this.rest = this.camera.fov; }
+  }
+
+  /** No mouse to look round with: come round behind whoever is running. Nothing pulls when they run straight at the camera, so it stays in front of them. */
+  private swing(dt: number, vel: THREE.Vector3) {
+    const speed = Math.hypot(vel.x, vel.z), ease = clamp((this.handsOff - HANDS_OFF) / 0.5, 0, 1); if (speed < 0.4 || !ease) return;
+    this.yaw += Math.sin(wrapAngle(Math.atan2(-vel.x, -vel.z) - this.yaw)) * SWING * clamp(speed / PACE.jog, 0.35, 1.3) * ease * dt;
   }
 
   /** Horizontal forward/right vectors for camera-relative movement. */
