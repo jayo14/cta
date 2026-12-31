@@ -1,13 +1,13 @@
 # CTA — handover to the next session
 
 Updated 31 December 2026 on `claude/laughing-cray-c2ea1d`. First written the day before; since then one long session went
-through the owner's complaints in §6 and began on recognisable buildings (§6.10). All of it is on that branch, none of it on `main`.
+through the owner's complaints in §6 and began on recognisable buildings (§6.10). Pull request 7 put everything up to `e2b2333` on `main` on 31 December; what came after is on the branch only.
 
 **The three things to know first**
 
 1. **The owner has not played any of it yet.** "Done" in §6 means built, tested and looked at in pictures. Feel is theirs to judge.
 2. **Nobody has played the story through since these changes.** Do that before building anything new (§10 says what was and was not checked).
-3. **The owner has been given a page to mark missing buildings on** (§6.9). Their notes, when they come, are the next job.
+3. **The owner's first 15 notes about the campus are in** (§6.9). They may send more from the same page.
 
 **You may not be the only session on this repository.** Another one pushed 62 commits to `main` on 30 December. Before you start, run
 `git fetch origin && git log --oneline HEAD..origin/main`. Do not force-push over anyone.
@@ -237,8 +237,8 @@ Dictated 30 December 2026, after playing. Quotes are theirs. They want it right 
 | 6.6 | Riding a keke | Done, at the owner's own fares |
 | 6.7 | Secondary motion on Favour | Cloth and bag only |
 | 6.8 | Trees | Done |
-| 6.9 | The map and missing buildings | **Waiting for the owner's notes** |
-| 6.10 | Buildings a student would recognise | Five done from the drone video, five more written but not looked at; the rest need the owner's photos |
+| 6.9 | The map and missing buildings | First 15 notes done; more may come |
+| 6.10 | Buildings a student would recognise | Everything the drone video shows is built and looked at; the rest need the owner's photos |
 
 ### 6.1 Running, camera, jump and stance
 > "The way it runs, the way it works is somehow, it's not as intuitive. Like the camera is the one
@@ -322,8 +322,8 @@ drone video shows them; which kind stands anywhere else is ours. Costs 6 to 19% 
 The rest were painted courts, trees, or footprints removed on purpose: see "Checked again" in `docs/WORLD_DESIGN.md`. So no open source shows what the owner misses. Their
 video is of October 2022, the one the landmarks were built from, and shows nothing newer either.
 
-**Waiting.** The owner has `docs/reference/campus-check.html`. A click on a building or an empty spot opens the same spot in Google Maps for them to look at, and takes a note.
-They paste the notes into the chat as a list:
+**The page.** The owner has `docs/reference/campus-check.html`. A click on a building or an empty spot opens the same spot in Google Maps for them to look at, and takes a note. A note can be edited, moved, deleted
+or brought back with Undo; the buildings themselves cannot be touched. `tools/qa/notes.cjs` tests it. They paste the notes into the chat as a list:
 
 ```json
 { "what": "missing | gone | name | looks", "x": -102.4, "z": 33.1, "building": "", "id": "", "name": "New lab", "about": "2 floors, blue roof" }
@@ -332,6 +332,28 @@ They paste the notes into the chat as a list:
 `x` is east and `z` south, in metres, as in the data files. To act on them: `missing` goes into `buildings` in `campus-2026.json`, `gone` into `remove`, `looks` into `looks`, and `name`
 into `campus-places.json`. Read outlines off Sentinel-2 or Overture, never off Google's pictures (§2). Then run `campusupdate.test.ts`, which finds buildings that stand on roads or on
 each other, and make the page again with `tools/campus-check.py`.
+
+**The first 15 notes (31 December), all acted on.** They overrule the older guesses in this file.
+
+| Building | Was | Is |
+|---|---|---|
+| 1101224477 | Senior Staff Quarters | Computer Science Department |
+| `ob:6FR5JGXC+5MQ2` | no name | Mass Communication Department |
+| 1124707621 | no name | Ajara Hall. What it is used for is not known; ask |
+| 1124707613, 1124707612 | no name | Physical Sciences Lab, Chemical Sciences Lab |
+| 1101224463 | no name | Directorate of Students' Affairs |
+| 778598789 | Lecture Theatre | Cattle Shed: an open roof on posts, as the map also has it |
+| 778598791 | PTDF Building | Huawei ICT Lab. The press puts the lab in the PTDF building too (May 2025) |
+| 746264221 | Mass Communication | 500-Seater Lecture Theatre |
+| `ob:6FR5JGRF+8MWX` | College of Basic Sciences | Department of Mathematical Sciences |
+| `ob:6FR5JGRF+5JQP` | Science Laboratories | Department of Hospitality and Tourism Management (sent as "looks", but it carried only a name) |
+| 778598793 | Civil Engineering | Science Laboratories. Civil Engineering now has no building |
+| 793629093, 793629089 | no name | Department of Marketing, both. Names must be unique, so the second is "(SECOND BLOCK)" in the data, which is never shown |
+| `n:smbs-hub` | missing | SMBS Relaxation Hub: a plain open shelter, 12 by 8 m. **Only its place is known; size and looks are ours** |
+
+What moved with them: classes, exams and errands of the Lecture Theatre go to the 500-seater; Physics and Electronics classes stay in the same block under its new name; the tail in
+*You Owe Me* starts at the School of Technology, because the 500-seater is only 90 m from the Bursary. The area round Computer Science is called after the two departments.
+Computer Science, Mass Communication, Ajara Hall and the two labs still have the general façade: they need photos.
 
 ### 6.10 Buildings a student would recognise
 > "Are they built in a way that someone in the school can tell what they are, and are very recognisable?"
@@ -350,10 +372,9 @@ given in its own metres. A building drawn by a module has `"style": "own", "roof
 | Art and Industrial Design: mural tower, reliefs, open stair, statue lawn | 25 to 34 s | `ArtBlock.ts` | Built 31 Dec. The mural and reliefs are our own drawings in the manner of the real ones |
 | The brick quarter, about 60 buildings | 25 to 51 s | `brickFacade` in `Textures.ts` | Restyled 31 Dec: dull red brick, pairs of barred windows under a pale lintel, plain bays between, no glass ridge |
 
-#### Stopped here: the last five from the video are written but nobody has looked at them (31 December)
+#### The last five from the video (31 December)
 
-The owner asked for the last five on the video; the session ran out of quota. **The code is committed and wired in, but no picture of it has been taken.** The first try at photographing crashed (`Target crashed`)
-while other programs had nearly filled the machine's memory, so it is not known whether the cause was memory or the new code. Types: 0 errors. `landmarks`, `campusupdate` and `regions` tests: Tests 21 passed (21). The full suite and the production build have not been run on it.
+Written in one session, photographed and compared with the frames in the next. All stand the right way round, walls and roofs meet, signs face out. The earlier `Target crashed` was memory: the same pages load with 1 GB free.
 
 | Building | Footprints | Module, and group name for `look.cjs` | Frames of the video |
 |---|---|---|---|
@@ -367,11 +388,7 @@ while other programs had nearly filled the machine's memory, so it is not known 
 All but PTDF's details stand on `raiseBlock` in the new `Block.ts`: walls on any footprint, with windows, open galleries or nothing on each side, and a parapet or gable roof. `Site.ts` gained `solid2` (a solid of any plan) and
 `solidBox` (a turned one). `EstateManagement.ts` also hangs two signs read off the video on the brick blocks beside it: "Urban and Regional Planning" on 1088535621, now three floors, and "School of Environmental Studies" on 1088535243.
 
-**Next, in this order:**
-1. With at least 1 GB of memory free (`free -m`), photograph each from its own metres with `tools/qa/look.cjs`, two or three pictures at a time, and compare with the frames above. Look for: galleries whose ends or roofs do not meet the walls,
-   signs facing into a wall, the sails by ICT, the stair tower against the alley, the annexe strip of the Medical Centre.
-2. Check that each side faces the right way. Directions were worked out from the map and the frames, not seen.
-3. Run the full suite in two shards and the production build, then correct this section and the table above.
+**Seen but left:** shade trees stand in front of the Social Sciences blocks, where the 2022 video has open grass; the long block's lettering now reads "Department of Marketing", after the owner's note.
 
 **Guessed or our own:** the sides the video does not show; the round device on PTDF (not the real emblem); the painted strip on the Medical Centre; the wording of the pink boards and "College of Applied Social Sciences", which cannot be read on the video.
 The years after "TETF PROJECT" cannot be read and are left out.
@@ -381,14 +398,10 @@ The years after "TETF PROJECT" cannot be read and are left out.
 **Mind this:** the doors are painted on; nobody can go in. The five add 12 to 80 draw calls to a view and hardly any triangles. `landmarks.test.ts` fails if a building is handed to a module that does not
 exist, because it would vanish. In the whole game none of them has been walked round yet, only on the empty campus.
 
-**Computer Science and Mass Communication** are both just off the Second Gate road, says the owner (31 Dec). The game has Mass Communication near the Bursary, which is wrong, and
-Computer Science nowhere. The buildings along that road are numbered in a picture the owner has (`tools/qa/shots/gate2.png`, made on the day, not committed); **ask for the two numbers, and for
-photos**, then name them in `campus-places.json` and take the wrong label off. Nothing published says which they are.
-
 **What the owner said about the way through the school** (31 December), in walking order. Main road: First Gate, ICT, Engineering, Environmental Design, Library, Third Gate. Back by the clay road, the
 shortcut: College of Agriculture with the 500-seat auditorium, a very large field, the Marketing department, the 700-seater, Business Administration, the back of the Library, the College of Basic Sciences. Then
-the Activities Centre, the SUG building, **Computer Science, Mass Communication, the Physical Sciences laboratory, the Chemistry laboratory, the high school, the banks and ATMs**, and Second Gate. The game has no Marketing
-department, no banks, and puts the science laboratories beside the School of Technology, which this contradicts. `docs/reference/campus-walk-prompt.md` is a prompt the owner may give to another
+the Activities Centre, the SUG building, **Computer Science, Mass Communication, the Physical Sciences laboratory, the Chemistry laboratory, the high school, the banks and ATMs**, and Second Gate. The game still has no banks
+or ATMs. `docs/reference/campus-walk-prompt.md` is a prompt the owner may give to another
 agent to look for these in Street View; its notes are for finding out which building is which, not for tracing.
 
 ---
@@ -426,7 +439,7 @@ agent to look for these in Street View; its notes are for finding out which buil
 4. Side-view reference pictures of the four women, which would make their profiles their own
    instead of inferred.
 5. Whether to delete the `backup/before-rewrite-20261228-092652` branch.
-6. Their notes from `docs/reference/campus-check.html`, and any newer photos or videos of buildings put up since 2022.
+6. What Ajara Hall is, where Civil Engineering is, what the SMBS Relaxation Hub looks like, whether both Marketing marks are meant, and any newer photos or videos of buildings put up since 2022.
 7. How the camera, the driving and the arrow keys feel (§6.1 to 6.3).
 
 ---
@@ -457,7 +470,7 @@ agent to look for these in Street View; its notes are for finding out which buil
 
 ## 10. State on 31 December 2026
 
-- Branch `claude/laughing-cray-c2ea1d`, ahead of `main` (`9ce5bbe`), pushed up to `9462d0a`; see `git log origin/claude/laughing-cray-c2ea1d..` for what is not. No pull request is open. `main` has had nothing new since.
+- Branch `claude/laughing-cray-c2ea1d`, ahead of `main` (`233d2f6`, the merge of pull request 7).
 - 407 tests pass, types are clean, the production build is clean, and none of the dev pages are in it.
 
 **What was looked at, and how far**
