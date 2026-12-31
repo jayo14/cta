@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 (async () => {
   const t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(0) + 's'; setTimeout(() => { console.log('STOP', at()); process.exit(1); }, 140000);
   const [port, pre = 'keke', who = 'female', scheme = ''] = process.argv.slice(2), arrows = scheme === 'arrows', USE = arrows ? 'Enter' : 'KeyE';
-  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 800, height: 450 } });
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: +(process.env.W || 800), height: +(process.env.H || 450) } });
   p.on('pageerror', (e) => console.log('ERR', e.message.slice(0, 400))); p.on('crash', () => { console.log('PAGE CRASHED (out of memory?)', at()); process.exit(1); });
   await p.goto(`http://localhost:${port}/?autostart&q=low&weather=clear&hour=15&gender=${who}`); await p.waitForFunction(() => window.game?.frames > 3 && window.game.story, null, { timeout: 110000 }); console.log('loaded', at());
   const shot = async (n) => { await p.evaluate(() => { window.draw = true; window.game.frame(1 / 60); window.draw = false; }); await p.screenshot({ path: `shots/${pre}-${n}.jpg`, type: 'jpeg', quality: 82, timeout: 60000 }); };
