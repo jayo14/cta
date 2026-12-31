@@ -15,6 +15,8 @@ import { buildSenate } from './Senate';
 import { buildIct } from './IctCentre';
 import { buildAuditorium } from './Auditorium';
 import { buildGalleryBlock } from './GalleryBlock';
+import { buildWorkshops } from './Workshops';
+import { buildArtBlock } from './ArtBlock';
 import { stainedConcrete } from './Masonry';
 import { COURT_SPORTS, buildCourts, buildHelipad, type Sport } from './Courts';
 import { buildEastGate } from './EastGate';
@@ -484,6 +486,7 @@ export class OSMWorld {
       this.glowMats.push(m);
       wallMats[k] = m;
     });
+    const bareBrick = new THREE.MeshStandardMaterial({ map: wallTexture({ ...WALL_STYLES.brickBlock, blank: true }, 140), roughness: 0.92 });
     const roofFlat = new THREE.MeshStandardMaterial({ map: concreteTexture('#9a958c'), roughness: 0.95 });
     const ledgeMat = new THREE.MeshStandardMaterial({ map: concreteTexture('#d8ceb4'), roughness: 0.9 });
     (roofFlat.map as THREE.Texture).repeat.set(1 / 5, 1 / 5);
@@ -497,7 +500,7 @@ export class OSMWorld {
       return m;
     };
     const plainMats: Record<string, THREE.MeshStandardMaterial> = {};
-    for (const k of styleKeys) plainMats[k] = new THREE.MeshStandardMaterial({ color: WALL_STYLES[k].brick ? '#93472f' : WALL_STYLES[k].wall, roughness: 0.9 });
+    for (const k of styleKeys) plainMats[k] = new THREE.MeshStandardMaterial({ color: WALL_STYLES[k].brick ? '#a96d54' : WALL_STYLES[k].wall, roughness: 0.9 });
     const clereGlass = new THREE.MeshStandardMaterial({ color: 0x2b3946, roughness: 0.15, metalness: 0.3, emissive: 0xffe2b0, emissiveIntensity: 0 });
     clereGlass.userData.nightGlow = 0.8;
     this.glowMats.push(clereGlass);
@@ -586,6 +589,10 @@ export class OSMWorld {
           const ribbed = !!look?.ribs && len > 20;
           if (look?.ribs && !ribbed) get(`end:${style}:${tileKey}`, blankMat(style)).quad(A, B, Bt, At, n, [0, 0, len / 6, 0, len / 6, 1, 0, 1]);
           else if (len < 2.4) get(`gable:${style}:${tileKey}`, plainMats[style]).quad(A, B, Bt, At, n, [0, 0, 1, 0, 1, 1, 0, 1]);
+          else if (WALL_STYLES[style].brick) for (let k = 0; k < bays; k++) { // bay by bay: about one in three is plain brick, more on the short sides
+            const a = new THREE.Vector3().lerpVectors(A, B, k / bays), b = new THREE.Vector3().lerpVectors(A, B, (k + 1) / bays), bare = hash01(`${f.id}/${i}/${k}`) < (len < 13 ? 0.6 : 0.28);
+            (bare ? get(`bare:${tileKey}`, bareBrick) : walls).quad(a, b, b.clone().setY(h), a.clone().setY(h), n, [k, 0, k + 1, 0, k + 1, vt, k, vt]);
+          }
           else walls.quad(A, B, Bt, At, n, [u0, 0, u0 + bays, 0, u0 + bays, vt, u0, vt]);
           pushTri(A, B, Bt); pushTri(A, Bt, At);
           if (ribbed) { // upright piers between the bays under a deep stained band
@@ -594,7 +601,7 @@ export class OSMWorld {
             standOut(get(`band:${tileKey}`, bandMat), p, q, n, h - 0.95, h + 0.2, 0.78);
           }
           // concrete slab edges / sun-shade ledges at each floor on campus blocks
-          if (inCampus && floors >= 2 && !own && !look?.ribs) {
+          if (inCampus && floors >= 2 && !own && !look?.ribs && !WALL_STYLES[style].brick) {
             const lb = get(`ledge:${tileKey}`, ledgeMat);
             const o = 0.35, upN = new THREE.Vector3(0, 1, 0), dn = new THREE.Vector3(0, -1, 0);
             for (let fl = 1; fl <= floors; fl++) {
@@ -635,7 +642,7 @@ export class OSMWorld {
       const longSpan = sheeted && rectangular && Math.min(o.w, o.d) < 34 && Math.max(o.w, o.d) < 120;
       if (longSpan) {
         this.longSpanRoof(get(`r:ls:${roof}:${tileKey}`, roofMat(roof!)), get(`clere:${tileKey}`, clereGlass),
-          get(`gable:${style}:${tileKey}`, plainMats[style]), o, h, pushTri);
+          get(`gable:${style}:${tileKey}`, plainMats[style]), o, h, pushTri, !WALL_STYLES[style].brick);
       } else if (sheeted && area < 6000) {
         // irregular academic blocks (L, T, Z plans) get hipped metal roofs that follow the footprint
         skeletonRoof(get(`r:ls:${roof}:${tileKey}`, roofMat(roof!)), ring, h, 0.2, 2.8, pushTri);
@@ -697,12 +704,12 @@ export class OSMWorld {
    * ridge on wide spans: the LASUSTECH academic-block roof in the aerial photo.
    */
   private longSpanRoof(roof: GeoBuf, glass: GeoBuf, gable: GeoBuf, o: ReturnType<typeof obb>, h: number,
-    pushTri: (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => void) {
+    pushTri: (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => void, lit = true) {
     const ov = 0.7, pitch = 0.2;
     const alongX = o.w >= o.d;
     const Lw = (alongX ? o.w : o.d) / 2, Sw = (alongX ? o.d : o.w) / 2;  // wall half-length / half-span
     const L = Lw + ov, S = Sw + ov;
-    const clere = Sw > 6.5 && Lw > 8;
+    const clere = lit && Sw > 6.5 && Lw > 8;
     const cw = clere ? Math.min(1.7, Sw * 0.16) : 0, cH = clere ? 0.95 : 0;
     const top = h + (Sw - cw) * pitch, capTop = top + cH + (cw + 0.3) * pitch;
     const ca = Math.cos(o.angle), sa = Math.sin(o.angle);
@@ -849,6 +856,9 @@ export class OSMWorld {
     known('700-SEAT AUDITORIUM', (b) => buildAuditorium(ctx, b.pts));
     known('BUSINESS ADMINISTRATION', (b) => buildGalleryBlock(ctx, b.pts, { name: 'business-administration', painted: 1, sign: 'BUSINESS ADMINISTRATION' }));
     const twin = this.buildings.find((q) => String(q.id) === '793629095'); if (twin) raise(twin, buildGalleryBlock(ctx, twin.pts, { name: 'business-twin', painted: -1 }));
+    const byId = (id: string) => this.buildings.find((q) => String(q.id) === id), five = ['1057390596', '1057390602', '1057390603', '1057390604', '1057390605'].map(byId), shops = byId('1057390603');
+    if (shops && five.every(Boolean)) raise(shops, buildWorkshops(ctx, five.map((b) => b!.pts)));
+    const mural = byId('1088535238'), arts = byId('1088535239'), link = byId('1088535240'), hall = byId('1088535241'); if (mural && arts) raise(arts, buildArtBlock(ctx, mural.pts, arts.pts, [link, hall].flatMap((b) => (b ? [b.center] : []))));
     this.glowMats.push(...this.landmarks.flatMap((l) => l.glowMats));
     buildCourts(ctx, this.courts);
     if (this.helipad) buildHelipad(ctx, this.helipad.at, this.helipad.up);

@@ -111,11 +111,11 @@ export function concreteTexture(base = '#a39e94') {
   return toTexture(c);
 }
 
-export interface WallStyle { wall: string; trim: string; window: string; frame: string; bars: boolean; dirt: number; louvre: boolean; brick?: boolean; roof?: string; /** a wide and a narrow window in every bay */ pair?: boolean; /** walls of pierced concrete blocks with a slit of windows under them */ screen?: boolean }
+export interface WallStyle { wall: string; trim: string; window: string; frame: string; bars: boolean; dirt: number; louvre: boolean; brick?: boolean; /** brick without windows */ blank?: boolean; roof?: string; /** a wide and a narrow window in every bay */ pair?: boolean; /** walls of pierced concrete blocks with a slit of windows under them */ screen?: boolean }
 
 export const WALL_STYLES: Record<string, WallStyle> = {
   // LASUSTECH academic blocks, from the aerial reference photo (docs/WORLD_DESIGN.md §3)
-  brickBlock: { wall: '#9a4a33', trim: '#cfcbc2', window: '#2c3d4c', frame: '#c4c9ce', bars: false, dirt: 0.3, louvre: false, brick: true, roof: '#b8a67c' },
+  brickBlock: { wall: '#8a4f3b', trim: '#d2c3a4', window: '#2c3d4c', frame: '#c4c9ce', bars: false, dirt: 0.3, louvre: false, brick: true, roof: '#b8a67c' },
   campusCream: { wall: '#e8d7a8', trim: '#7a5a3a', window: '#2f4f6a', frame: '#f2efe8', bars: false, dirt: 0.35, louvre: true, roof: '#7b4a2c' },
   // Library Complex (drone video and Commons photo): pale grey render, the upper floors behind pierced screen blocks
   libraryGrey: { wall: '#bfc3c0', trim: '#d5d8d3', window: '#1f2a31', frame: '#dfe1dc', bars: false, dirt: 0.5, louvre: false, screen: true, roof: '#c6bfac' },
@@ -201,51 +201,30 @@ function pairFacade(c: HTMLCanvasElement, g: CanvasRenderingContext2D, style: Wa
   noise(g, W, H, 12, seed + 2); return c;
 }
 
+/** The two windows of a brick bay, in pixels of its picture. */
+const BRICK_PANES = [[40, 78], [138, 78]] as const, BRICK_TOP = 62, BRICK_HIGH = 92;
 /**
- * Red face-brick storey with a continuous aluminium ribbon window and an exposed concrete slab band,
- * the dominant LASUSTECH academic-block facade in the aerial photo. Same 4 m × 3.3 m module.
+ * A storey of the brick quarter (Environmental Design, Art, Engineering), from the owner's drone video: dull red stretcher bond, two dark barred windows side
+ * by side under one pale lintel, a thin pale line at each floor. `blank`: the same without windows. Same 4 m × 3.3 m module.
  */
 function brickFacade(c: HTMLCanvasElement, g: CanvasRenderingContext2D, style: WallStyle, seed: number) {
   const W = c.width, H = c.height, r = rng(seed);
-  // mortar, then stretcher-bond bricks (~0.23 m × 0.075 m → 15 px × 5 px at 64 px/m)
-  g.fillStyle = '#9c8a74'; g.fillRect(0, 0, W, H);
-  const bw = 15, bh = 5;
-  for (let row = 0, y = 0; y < H; row++, y += bh + 1) {
-    for (let x = (row % 2) * -bw / 2; x < W; x += bw + 1) {
-      const v = r();
-      const base = v < 0.15 ? [128, 56, 38] : v < 0.3 ? [168, 84, 56] : [150, 70, 48];
-      const j = (r() - 0.5) * 18;
-      g.fillStyle = `rgb(${base[0] + j},${base[1] + j * 0.6},${base[2] + j * 0.5})`;
-      g.fillRect(x, y, bw, bh);
+  g.fillStyle = '#b39a84'; g.fillRect(0, 0, W, H); // mortar, then bricks (~0.23 m × 0.075 m: 15 × 5 px at 64 px/m)
+  for (let row = 0, y = 0; y < H; row++, y += 6) for (let x = (row % 2) * -7.5; x < W; x += 16) { const v = r(), base = v < 0.15 ? [142, 88, 68] : v < 0.3 ? [190, 130, 103] : [168, 108, 83], j = (r() - 0.5) * 16; g.fillStyle = `rgb(${base[0] + j},${base[1] + j * 0.7},${base[2] + j * 0.6})`; g.fillRect(x, y, 15, 5); }
+  blotches(g, W, H, '#2a1a14', 8, 46, seed + 9, 0.09);
+  g.fillStyle = style.trim; g.fillRect(0, 0, W, 8); g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(0, 8, W, 2);
+  if (!style.blank) {
+    g.fillStyle = style.trim; g.fillRect(32, BRICK_TOP - 13, W - 64, 13); g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(32, BRICK_TOP, W - 64, 3);
+    for (const [x, w] of BRICK_PANES) {
+      g.fillStyle = '#1b2023'; g.fillRect(x, BRICK_TOP, w, BRICK_HIGH); const q = g.createLinearGradient(x, BRICK_TOP, x + w, BRICK_TOP + BRICK_HIGH); q.addColorStop(0, 'rgba(120,140,148,0.4)'); q.addColorStop(0.5, 'rgba(60,74,80,0.25)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x + 4, BRICK_TOP + 4, w - 8, BRICK_HIGH - 8);
+      if (r() < 0.4) { g.fillStyle = 'rgba(170,150,120,0.35)'; g.fillRect(x + 5, BRICK_TOP + 5, w * 0.4, BRICK_HIGH - 10); }
+      g.fillStyle = '#2b3134'; for (let k = 1; k < 7; k++) g.fillRect(x + (k * w) / 7, BRICK_TOP, 2, BRICK_HIGH); for (let k = 1; k < 4; k++) g.fillRect(x, BRICK_TOP + (k * BRICK_HIGH) / 4, w, 2); // burglar bars
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x, BRICK_TOP, 4, BRICK_HIGH);
     }
+    g.fillStyle = 'rgba(214,204,188,0.5)'; g.fillRect(36, BRICK_TOP + BRICK_HIGH, W - 72, 4);
+    for (let i = 0; i < 8; i++) { const x = 36 + r() * (W - 76), q = g.createLinearGradient(0, BRICK_TOP + BRICK_HIGH + 4, 0, H); q.addColorStop(0, `rgba(30,22,18,${0.35 * style.dirt})`); q.addColorStop(1, 'rgba(30,22,18,0)'); g.fillStyle = q; g.fillRect(x, BRICK_TOP + BRICK_HIGH + 4, 2 + r() * 4, H); }
   }
-  // exposed concrete slab band at floor level (top of the module = slab above)
-  g.fillStyle = style.trim; g.fillRect(0, 0, W, 16);
-  g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 16, W, 2);
-  // ribbon window running the full module width (tiles into a continuous band)
-  const wy = 62, wh = 82;
-  g.fillStyle = style.frame; g.fillRect(0, wy - 5, W, wh + 10);
-  g.fillStyle = style.window; g.fillRect(0, wy, W, wh);
-  const gr = g.createLinearGradient(0, wy, 0, wy + wh);
-  gr.addColorStop(0, 'rgba(210,225,240,0.35)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.04)'); gr.addColorStop(1, 'rgba(120,140,160,0.15)');
-  g.fillStyle = gr; g.fillRect(0, wy, W, wh);
-  g.fillStyle = style.frame;
-  for (let x = 0; x < W; x += 43) g.fillRect(x, wy, 4, wh);          // mullions
-  g.fillRect(0, wy + wh * 0.38, W, 3);                                 // transom
-  // some panes open (sliding sashes pushed aside) and some curtains drawn
-  for (let x = 4; x < W - 40; x += 43) if (r() < 0.35) { g.fillStyle = `rgba(${200 + r() * 40},${170 + r() * 50},${120 + r() * 60},0.55)`; g.fillRect(x, wy + wh * 0.4, 39, wh * 0.6); }
-  // concrete sill and rain stains under it
-  g.fillStyle = style.trim; g.fillRect(0, wy + wh + 5, W, 7);
-  for (let i = 0; i < 10; i++) {
-    const x = r() * W;
-    const grd = g.createLinearGradient(0, wy + wh + 12, 0, H);
-    grd.addColorStop(0, `rgba(30,25,20,${0.3 * style.dirt})`); grd.addColorStop(1, 'rgba(30,25,20,0)');
-    g.fillStyle = grd; g.fillRect(x, wy + wh + 12, 2 + r() * 3, H);
-  }
-  const sp = g.createLinearGradient(0, H, 0, H - 30);
-  sp.addColorStop(0, `rgba(120,60,30,${style.dirt * 0.6})`); sp.addColorStop(1, 'rgba(120,60,30,0)');
-  g.fillStyle = sp; g.fillRect(0, H - 30, W, 30);
-  noise(g, W, H, 12, seed + 2);
+  noise(g, W, H, 10, seed + 2);
   return c;
 }
 
@@ -343,6 +322,7 @@ export function windowGlowTexture(seed: number, litShare = 0.55, style?: WallSty
     g.fillStyle = warm ? `rgba(255,${190 + r() * 40},${120 + r() * 40},${b})` : `rgba(215,235,255,${b})`;
     if (style?.pair) for (const { x, w } of PAIR) { g.fillRect(i * W + x, j * H + PAIR_Y, w, PAIR_H); g.fillRect(i * W + x, j * H + SLIT_Y, w, SLIT_H); }
     else if (style?.screen) { screenHoles((x, y, w, h) => g.fillRect(i * W + x, j * H + y, w, h)); g.fillRect(i * W + 11, j * H + 155, W - 22, 20); }
+    else if (style?.brick) for (const [x, w] of BRICK_PANES) g.fillRect(i * W + x + 3, j * H + BRICK_TOP + 3, w - 6, BRICK_HIGH - 6);
     else g.fillRect(i * W + 70, j * H + 55, 116, 92);
   }
   const t = toTexture(c);
