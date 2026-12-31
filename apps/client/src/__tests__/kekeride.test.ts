@@ -4,7 +4,7 @@ import { FIXED_DT as DT, L, Physics, RAPIER, groups } from '../physics/Physics';
 import { Vehicle } from '../vehicles/Vehicle';
 import { AIDriver } from '../vehicles/Traffic';
 import { RoadGraph } from '../world/RoadGraph';
-import { kekeFare, okadaFare } from '../gameplay/Vendors';
+import { kekeFare } from '../gameplay/Vendors';
 import { Player } from '../actors/Player';
 import { Boarding } from '../actors/Boarding';
 import { KekeRide, type Stop } from '../core/KekeRide';
@@ -43,7 +43,13 @@ describe('a keke for hire', () => {
     const roads = block(), k = keke(roads, 0, 0.2); k.d.carry(80, 170); k.d.jumpAhead(); drive(k, 15, () => k.d.arrived); expect(k.d.arrived).toBe(true); expect(Math.hypot(k.v.position.x - 80, k.v.position.z - 160)).toBeLessThan(6);
     k.d.release(); drive(k, 4); expect(k.v.speed).toBeGreaterThan(2);
   });
-  it('costs less than an okada, and never less than the least fare', () => { expect(kekeFare(0)).toBe(200); expect(kekeFare(1500)).toBeLessThan(okadaFare(1500)); expect(kekeFare(1730) % 50).toBe(0); });
+  it('costs what it costs on campus: N200 as far as ICT or the Activities Centre from either gate, N300 beyond', () => {
+    const line = { first: { x: -1063, z: -630 }, third: { x: 1055.6, z: 611.4 }, middle: [{ x: -502, z: -176 }, { x: -307, z: -292 }] }, { first, third } = line, ict = line.middle[0], act = line.middle[1], library = { x: -195, z: 209 }, agric = { x: 795, z: 365 }, bursary = { x: -780, z: -420 };
+    const pay = (a: typeof first, b: typeof first) => kekeFare(a, b, line);
+    for (const to of [bursary, ict, act]) expect(pay(first, to)).toBe(200); for (const to of [library, agric, third]) expect(pay(first, to)).toBe(300);
+    for (const to of [agric, library, act, ict]) expect(pay(third, to)).toBe(200); for (const to of [bursary, first]) expect(pay(third, to)).toBe(300);
+    expect(pay(ict, first)).toBe(200); expect(pay(act, third)).toBe(200);
+  });
 });
 
 /** The whole of it with a real player, on foot and in the seat; only the figure is a stand-in. */
@@ -54,8 +60,8 @@ function street(o: { money?: number; riders?: number } = {}) {
   const input: any = { arrows: false, isDown: (c: string) => down.has(c), wasPressed: (c: string) => hit.has(c), consume: (c: string) => hit.delete(c), moveX: () => 0, moveZ: () => 0, attackPressed: () => false, aimDown: () => false, guardDown: () => false, qPressed: () => false, jumpPressed: () => hit.has('Space'), jumpDown: () => false, crouchPressed: () => false, sprintDown: () => false, usePressed: () => hit.has('KeyF'), interactPressed: () => hit.has('KeyE'), mouseDown: [], mousePressed: [] };
   const cam: any = { basis: () => ({ forward: new THREE.Vector3(0, 0, -1), right: new THREE.Vector3(1, 0, 0) }), yaw: 0, pitch: 0 }, later: { t: number; fn: () => void }[] = []; let now = 0;
   const boarding = new Boarding({ player: () => p, scene: () => scene, sound: nothing, blocked: () => false, halt: () => { throw new Error('a passenger holds nobody up'); }, taking: () => { throw new Error('nothing is stolen'); }, driverOf: () => { throw new Error('nobody is thrown out'); }, seated: nothing, left: nothing });
-  const ride = new KekeRide({ player: () => p, boarding, input: () => input, drivers: () => [k.d], wanted: () => wanted, money: () => money, pay: (n) => { money -= n; }, stops: () => [{ x: 80, z: 170, name: 'the far side' }, { x: 62, z: 4, name: 'here' }], ask: (m) => { menu = m; }, says: (_w, t) => said.push(t), notify: nothing, fade: nothing, later: (t, fn) => later.push({ t: now + t, fn }), skipped: nothing, reached: (to) => { reached = to; } });
-  const step = (seconds: number, until?: () => boolean) => { for (let t = 0; t < seconds; t += DT) { now += DT; boarding.update(DT, nothing); ride.update(DT); p.update(DT, input, cam); if (hit.has('KeyE') && p.onFoot) ride.use(true) || ride.use(false); for (const q of later.filter((x) => x.t <= now)) { later.splice(later.indexOf(q), 1); q.fn(); } AIDriver.walkers = p.onFoot ? [{ at: p.body.feet, vel: p.stride.vel, you: true }] : []; k.d.update(DT); k.v.fixedUpdate(DT); ph.world.step(ph.eventQueue); hit.clear(); if (until?.()) return true; } return false; };
+  const ride = new KekeRide({ player: () => p, boarding, input: () => input, drivers: () => [k.d], wanted: () => wanted, money: () => money, pay: (n) => { money -= n; }, fare: (a, b) => kekeFare(a, b, { first: { x: 0, z: 0 }, third: { x: 160, z: 160 }, middle: [{ x: 110, z: 0 }] }), stops: () => [{ x: 80, z: 170, name: 'the far side' }, { x: 62, z: 4, name: 'here' }], ask: (m) => { menu = m; }, says: (_w, t) => said.push(t), notify: nothing, fade: nothing, later: (t, fn) => later.push({ t: now + t, fn }), skipped: nothing, reached: (to) => { reached = to; } });
+  const step = (seconds: number, until?: () => boolean) => { for (let t = 0; t < seconds; t += DT) { now += DT; boarding.update(DT, nothing); ride.update(); p.update(DT, input, cam); if (hit.has('KeyE') && p.onFoot) ride.use(true) || ride.use(false); for (const q of later.filter((x) => x.t <= now)) { later.splice(later.indexOf(q), 1); q.fn(); } AIDriver.walkers = p.onFoot ? [{ at: p.body.feet, vel: p.stride.vel, you: true }] : []; k.d.update(DT); k.v.fixedUpdate(DT); ph.world.step(ph.eventQueue); hit.clear(); if (until?.()) return true; } return false; };
   const press = (c: string) => { hit.add(c); step(DT * 0.5); };
   /** call it, get in and set off */
   const off = () => { step(8, () => !!ride.near()); press('KeyE'); expect(step(15, () => !!ride.near()?.here), 'it stops for her').toBe(true); press('KeyE'); expect(menu, 'he asks where to').not.toBeNull(); const m = menu!; m.items[0].fn(); expect(step(9, () => ride.seated), 'she sits').toBe(true); return m; };

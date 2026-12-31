@@ -296,8 +296,8 @@ relaxed about the laptop itself but not about the combination. `src/actors/Bags.
 should go entirely or just the tote contents, if it is not obvious once you look at it.
 
 ### 6.6 Boarding a keke as a passenger — done 31 Dec, needs playing
-> *Status:* `core/KekeRide.ts`. Call it, say where to, ride or skip, pay on the way out. `boarding.clear()` is wired in. Fares are an estimate:
-> no published keke fare for Ikorodu was found. Ask the owner what a drop really costs.
+> *Status:* `core/KekeRide.ts`. Call it, say where to, ride or skip, pay on the way out. `boarding.clear()` is wired in. Fares are the owner's
+> (31 Dec): ₦200 from First or Third Gate as far as ICT or the Activities Centre, ₦300 beyond.
 
 > "The player should be able to board a keke, not just hijack one."
 
@@ -375,7 +375,7 @@ meant** rather than rebuilding something that works.
 4. Side-view reference pictures of the four women, which would make their profiles their own
    instead of inferred.
 5. Whether to delete the `backup/before-rewrite-20261228-092652` branch.
-6. What one seat in a keke costs around the school, and whether Favour's body should have any motion of its own at all (§6.7).
+6. Whether Favour's body should have any motion of its own at all (§6.7).
 
 ---
 

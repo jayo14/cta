@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { JUMP, type Boarding } from '../actors/Boarding';
 import type { Player } from '../actors/Player';
-import { kekeFare } from '../gameplay/Vendors';
 import { KERB, type AIDriver } from '../vehicles/Traffic';
 import { pick } from './math';
 import type { Input } from './Input';
@@ -14,6 +13,8 @@ export interface RideHost {
   /** security is after the lead: nobody stops for them */
   wanted(): boolean;
   money(): number; pay(n: number): void;
+  /** what a seat costs from one place to another */
+  fare(from: { x: number; z: number }, to: { x: number; z: number }): number;
   /** where the lead may want to go, the likeliest first */
   stops(): Stop[];
   ask(m: { title: string; sub: string; items: { label: string; right?: string; desc?: string; fn: () => void }[] } | null): void;
@@ -31,7 +32,7 @@ const CALL = 32, STEP = 4.4;
 
 /** Kekes as they are really used: call one from the roadside, say where to, sit in the back, pay on the way out. */
 export class KekeRide {
-  private trip: { d: AIDriver; to: Stop; fare: number; stage: Stage; gone: number; stopping: boolean; skipping: boolean; free: boolean } | null = null;
+  private trip: { d: AIDriver; to: Stop; fare: number; stage: Stage; from: { x: number; z: number }; stopping: boolean; skipping: boolean; free: boolean } | null = null;
   constructor(private host: RideHost) {}
   /** The lead is on their way in, in the back, or on their way out. */
   get on() { return !!this.trip; }
@@ -60,24 +61,24 @@ export class KekeRide {
   }
 
   private where(d: AIDriver) {
-    const v = d.vehicle; d.hail(v.position, 40); const me = this.host.player().position, items = this.host.stops().filter((s) => Math.hypot(s.x - me.x, s.z - me.z) > 60).slice(0, 9).map((s) => ({ s, far: d.quote(s.x, s.z) })).filter((q): q is { s: Stop; far: number } => q.far !== null).slice(0, 7); // nobody pays to go where they stand
+    const v = d.vehicle; d.hail(v.position, 40); const me = this.host.player().position, items = this.host.stops().filter((s) => Math.hypot(s.x - me.x, s.z - me.z) > 60).slice(0, 9).filter((s) => d.quote(s.x, s.z) !== null).slice(0, 7); // nobody pays to go where they stand
     if (!items.length) { this.host.says('Keke driver', 'No road goes there, my friend.'); return; }
-    this.host.ask({ title: 'Keke', sub: 'Where are you going?', items: items.map(({ s, far }) => ({ label: s.name ?? 'Your target', right: `₦${kekeFare(far)}`, fn: () => { this.host.ask(null); this.board(d, s, kekeFare(far)); } })) });
+    this.host.ask({ title: 'Keke', sub: 'Where are you going?', items: items.map((s) => { const n = this.host.fare(me, s); return { label: s.name ?? 'Your target', right: `₦${n}`, fn: () => { this.host.ask(null); this.board(d, s, n); } }; }) });
   }
   private board(d: AIDriver, to: Stop, fare: number) {
     if (this.trip || d.vehicle.driver !== 'ai') return; if (this.host.money() < fare) { this.host.says('Keke driver', `It is ₦${fare}. Come back when you have it.`); return; }
-    d.hail(d.vehicle.position, Infinity); this.trip = { d, to, fare, stage: 'in', gone: 0, stopping: false, skipping: false, free: false }; this.host.boarding.enter(d.vehicle, KERB); this.host.says('Keke driver', pick(['Enter, let us go.', 'Move in well, please.', 'Hold on to the bar.']));
+    d.hail(d.vehicle.position, Infinity); const { x, z } = this.host.player().position; this.trip = { d, to, fare, stage: 'in', from: { x, z }, stopping: false, skipping: false, free: false }; this.host.boarding.enter(d.vehicle, KERB); this.host.says('Keke driver', pick(['Enter, let us go.', 'Move in well, please.', 'Hold on to the bar.']));
   }
 
   /** Once a step. */
-  update(dt: number) {
+  update() {
     const t = this.trip; if (!t) return; const { boarding } = this.host, input = this.host.input(), p = this.host.player(), v = t.d.vehicle, inside = p.vehicle === v;
     if (t.stage === 'in') {
       if (boarding.busy) return; if (!inside) { this.end(); return; } // changed their mind on the way
       t.stage = 'go'; if (t.d.carry(t.to.x, t.to.z) === null) { t.free = true; this.stop(); } else this.host.notify(`To <b>${t.to.name ?? 'your target'}</b> for ₦${t.fare}. You pay when you get down.`, 3500); return;
     }
     if (t.stage === 'out') { if (!inside && !boarding.busy) this.end(); return; }
-    t.gone += Math.abs(v.speed) * dt; if (!inside) { this.end(); return; } // the story, or a fire, took them out of it
+    if (!inside) { this.end(); return; } // the story, or a fire, took them out of it
     if (boarding.busy || t.skipping) return;
     if (v.wrecked || v.burning || v.driver !== 'ai' || !this.host.drivers().includes(t.d)) { t.free = true; t.stage = 'out'; boarding.leave(v); return; }
     if (this.host.wanted() && !t.stopping) { t.free = true; this.host.says('Keke driver', 'Security? I don\'t want trouble. Get down!'); this.stop(); }
@@ -90,7 +91,7 @@ export class KekeRide {
   /** Pull in here and now. */
   private stop() { const t = this.trip!, v = t.d.vehicle; t.stopping = true; t.d.release(); t.d.hail(v.position.addScaledVector(v.forward, 2 + v.speed ** 2 / 5), Infinity); }
   private pay() {
-    const t = this.trip!; if (t.free) return; const there = t.d.arrived, n = there ? t.fare : Math.min(t.fare, kekeFare(t.gone)); this.host.pay(n);
+    const t = this.trip!; if (t.free) return; const there = t.d.arrived, n = there ? t.fare : Math.min(t.fare, this.host.fare(t.from, t.d.vehicle.position)); this.host.pay(n);
     this.host.says('Keke driver', there ? pick(['Here we are.', 'This is your stop.']) : pick(['Okay. Mind the road.', 'No problem.'])); this.host.notify(`You paid <b>₦${n}</b>.`, 3000); if (there) this.host.reached(t.to);
   }
   private skip() {

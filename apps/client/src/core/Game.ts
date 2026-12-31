@@ -40,7 +40,7 @@ import { Audio } from './Audio';
 import { Soundtrack } from './Soundtrack';
 import { Soundscape } from './Soundscape';
 import { CampusCrowd } from '../gameplay/CampusCrowd';
-import { Vendors, WARES, okadaFare, OKADA_LINES } from '../gameplay/Vendors';
+import { Vendors, WARES, kekeFare, okadaFare, OKADA_LINES } from '../gameplay/Vendors';
 import type { Post } from '../world/GateLife';
 import { Settings, type SettingsData } from './Settings';
 import { SettingsPanel } from '../ui/SettingsPanel';
@@ -969,7 +969,7 @@ export class Game {
 
     if (this.flow === 'play') {
       this.boarding.update(dt, (v) => { v.input = { throttle: 0, brake: v.speed > 0.4 ? 1 : 0, steer: 0, handbrake: v.speed < 1.5 }; });
-      this.rides.update(dt); if (this.rides.seated && input.cameraPressed()) { this.cam.drive.next(); this.settings.set({ view: this.cam.drive.view }); }
+      this.rides.update(); if (this.rides.seated && input.cameraPressed()) { this.cam.drive.next(); this.settings.set({ view: this.cam.drive.view }); }
       if (p.state === 'driving' && p.vehicle && !this.boarding.busy && !p.riding) this.driveInput(p.vehicle);
       p.update(dt, input, this.cam);
     } else {
@@ -1116,6 +1116,7 @@ export class Game {
   readonly rides = new KekeRide({
     player: () => this.player, boarding: this.boarding, input: () => this.input, drivers: () => this.traffic.drivers, wanted: () => this.wanted.level > 0,
     money: () => this.money, pay: (n) => { this.money = Math.max(0, this.money - n); },
+    fare: (from, to) => { const [f, , t] = this.world.gatePoints, at = (role: string) => { const b = this.world.named.find((q) => q.role === role); return b ? [{ x: b.center[0], z: b.center[1] }] : []; }; return kekeFare(from, to, { first: { x: f[0], z: f[1] }, third: { x: t[0], z: t[1] }, middle: [...at('ict'), ...at('cafeteria')] }); }, // the Activities Centre is the cafeteria
     stops: () => {
       const { x, z } = this.player.position, out: Target[] = [], add = (t: Target | null) => { if (t && !out.some((o) => Math.hypot(o.x - t.x, o.z - t.z) < 40)) out.push(t); }; add(this.own.to); if (!this.stage.walking) add(this.job.to);
       for (const s of this.signs) if (s.kind === 'home') add({ ...s.to, name: s.name });

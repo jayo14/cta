@@ -8,8 +8,18 @@ export const WARES: Record<Exclude<PostKind, 'okada'>, { seller: string; items: 
   snacks: { seller: 'Snack seller', items: [{ name: 'sausage roll', price: 200, sapa: 0.15 }, { name: 'plantain chips', price: 150, sapa: 0.12 }, { name: 'pack of groundnuts', price: 100, sapa: 0.08 }] },
 };
 
-/** One seat in a shared keke: less than an okada, which you have to yourself. Our estimate, like the okada's; no price list was found. */
-export function kekeFare(metres: number) { return Math.max(200, Math.round((100 + metres * 0.3) / 50) * 50); }
+type Spot = { x: number; z: number };
+/** What a seat in a shared keke is measured by: the two gates it runs between, and the places in the middle where the cheap half ends. */
+export interface KekeLine { first: Spot; third: Spot; middle: Spot[] }
+/**
+ * One seat in a shared keke, as the owner says it is on campus: N200 from either gate as far as the ICT Centre or the Activities
+ * Centre, N300 beyond them, so also from gate to gate. A ride that starts between the two costs N200 whichever way it goes.
+ */
+export function kekeFare(from: Spot, to: Spot, line: KekeLine) {
+  const dx = line.third.x - line.first.x, dz = line.third.z - line.first.z, along = (p: Spot) => ((p.x - line.first.x) * dx + (p.z - line.first.z) * dz) / Math.hypot(dx, dz), ROOM = 60; // (m) the stop is on the road, not in the building
+  const mid = line.middle.map(along), near = Math.min(...mid) - ROOM, far = Math.max(...mid) + ROOM, a = along(from), b = along(to);
+  return (a < near && b > far) || (a > far && b < near) ? 300 : 200;
+}
 /** Okada fare: a flat base plus distance, rounded to ₦50 as riders quote it. */
 export function okadaFare(metres: number) { return Math.max(200, Math.round((150 + metres * 0.5) / 50) * 50); }
 
