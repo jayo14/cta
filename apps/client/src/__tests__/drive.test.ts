@@ -103,6 +103,27 @@ describe('sliding', () => {
   });
 });
 
+describe('dry road and wet', () => {
+  /** Seconds of tyre noise in `seconds` of driving like this, from `speed` (m/s). */
+  const skids = (kind: VehicleKind, speed: number, input: Partial<VehicleInput>, seconds: number) => {
+    const v = track.spawn(kind); if (speed) v.launch(Math.min(speed, SPECS[kind].topSpeed * 0.9)); let s = 0;
+    track.run(v, input, seconds, () => { if (v.velocity.length() > 0.8 && Math.max(...v.drive.skid) > 0.2) s += FIXED_DT; }); track.off(v); return s;
+  };
+  const HABITS: [string, number, Partial<VehicleInput>, number][] = [['full brakes', 16.7, { brake: 1 }, 2], ['pulling away', 0, { throttle: 1 }, 3], ['a bend on the gas', 12.5, { steer: 1, throttle: 1 }, 3], ['a fast bend', 20, { steer: 1, throttle: 0.5 }, 3], ['a swerve', 14, { steer: -1 }, 1]];
+  it('in the dry nothing skids, whatever keys are held, until the handbrake is pulled', () => {
+    for (const k of ALL_KINDS) for (const [what, speed, input, seconds] of HABITS) expect(skids(k, speed, input, seconds), `${k}, ${what}`).toBeLessThan(0.15);
+    for (const k of CARS) expect(skids(k, 16.7, { steer: 1, handbrake: true }, 1), k).toBeGreaterThan(0.5);
+    expect(skids('keke', 12.5, { steer: 1, handbrake: true }, 1)).toBeLessThan(0.15);
+  });
+  it('in the rain bends are slippery, and wheels without ABS lock', () => {
+    road.wet = 1; const bend = CARS.map((k) => skids(k, 16.7, { steer: 1, throttle: 1 }, 3)), lock = (['keke', 'korope', 'danfo'] as const).map((k) => skids(k, 14, { brake: 1 }, 1.5)), abs = skids('saloon', 16.7, { brake: 1 }, 2), spin = skids('saloon', 0, { throttle: 1 }, 3); road.wet = 0;
+    for (const s of bend) expect(s).toBeGreaterThan(1); for (const s of lock) expect(s).toBeGreaterThan(0.7); expect(abs).toBeLessThan(0.15); expect(spin).toBeGreaterThan(0.7);
+  });
+  it('a car turns harder without the skid than it did with it', () => {
+    const v = track.spawn('saloon'); v.launch(16.7); let turned = 0; track.run(v, { steer: 1, throttle: 1 }, 3, () => (turned += v.body.angvel().y * FIXED_DT)); track.off(v); expect(turned * 57.3).toBeGreaterThan(66);
+  });
+});
+
 describe('standing', () => {
   it('rests at the height each model was cut for, and stays put', () => {
     for (const [k, y] of [['korope', 0.58], ['saloon', 0.66], ['suv', 0.74], ['suv08', 0.74]] as const) { const v = track.spawn(k), p = v.position; expect(Math.abs(p.y - y), k).toBeLessThan(0.02); track.run(v, {}, 5); expect(v.position.distanceTo(p), k).toBeLessThan(0.02); track.off(v); }
