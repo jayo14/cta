@@ -136,7 +136,7 @@ export class HostelRoom {
     await Promise.all([...bags.slice(0, 4).map(async (b, i) => {
       const [bag, pc] = await Promise.all([loadBag(b.kind), b.laptop && b.kind === 'tote' ? loadLaptop(b.laptop) : null]); if (!bag) return;
       const o = setDown(b.kind, bag, b.color, pc ? inTote(pc) : undefined); // packs lean on the wall; a tote stands by itself
-      o.position.set(-0.55 - i * 0.44, 0, -D / 2 + (b.kind === 'tote' ? 0.17 : bag.d + 0.07)); o.rotation.set(b.kind === 'tote' ? 0 : -0.1, b.kind === 'tote' ? 0.18 : (i % 2 ? -0.08 : 0.06), 0); next.add(o);
+      o.position.set(-0.55 - i * 0.44, 0, -D / 2 + (b.kind === 'tote' ? 0.17 : b.kind === 'canvas' ? 0.09 : bag.d + 0.07)); o.rotation.set(b.kind === 'tote' ? 0 : -0.1, b.kind === 'tote' ? 0.18 : (i % 2 ? -0.08 : 0.06), 0); next.add(o);
     }), (async () => {
       const pc = desk && (await loadLaptop(desk)); if (!pc) return;
       const o = openLaptop(pc, desk!); o.position.set(0.98, 0.776, -D / 2 + 0.4); o.rotation.y = 0.12; next.add(o);

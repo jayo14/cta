@@ -24,7 +24,7 @@ import { HostelRoom } from '../world/HostelRoom';
 import { Film, Opening } from './Opening';
 import { FILMS } from '../gameplay/Openings';
 import { MOVE_SETS } from '../anim/MoveSets';
-import { BAGS, CARRIES, FIRST_LAPTOP, LAPTOPS, WARDROBE, begChance, look, status, statusName, type BagKind, type LaptopKind } from '../gameplay/Wardrobe';
+import { BAGS, CARRIES, FIRST_LAPTOP, LAPTOPS, PACKED, WARDROBE, begChance, look, status, statusName, type BagKind, type LaptopKind } from '../gameplay/Wardrobe';
 import { ROOMMATES, sleepUntil, sapaAfterSleep, deposit, withdraw, canTakeAmmo } from '../gameplay/Hostel';
 import type { Building } from '../world/OSMWorld';
 import { Inventory, ORDER, WEAPONS, type WeaponId, type WeaponSpec } from '../gameplay/Inventory';
@@ -204,7 +204,7 @@ export class Game {
     this.gender = gender;
     this.worn = { ...START[gender] }; this.closet = []; this.outfits = [];
     await this.player.init(leadSpec(gender, this.worn), MOVE_SETS[gender]);
-    this.bags = [...CARRIES[gender].owned]; this.bag = CARRIES[gender].worn; this.laptop = FIRST_LAPTOP[gender]; this.laptops = [this.laptop]; this.packed = true;
+    this.bags = [...CARRIES[gender].owned]; this.bag = CARRIES[gender].worn; this.laptop = FIRST_LAPTOP[gender]; this.laptops = [this.laptop]; this.packed = PACKED[gender];
     this.applyOutfit(); this.player.humanoid.called = gender === 'male' ? 'Dare' : 'Favour';
     this.scene.add(this.player.humanoid.root);
     this.player.humanoid.root.position.copy(this.world.spawn);
@@ -1577,7 +1577,7 @@ export class Game {
   private laptopMenu(sel = 0) {
     const put = (l: LaptopKind | null, packed: boolean, at: number) => { this.laptop = l; this.packed = packed; this.applyOutfit(); this.laptopMenu(at); };
     this.roomMenu = { title: 'Laptop', sub: `Your look: ${statusName(this.status)}`, sel, back: () => { this.openRoomMenu(); this.roomMenu!.sel = 3; }, items: [
-      { label: 'Keep it', desc: 'In a tote, everybody can see it. In a backpack, nobody can.', right: this.packed ? 'In the bag' : 'On the desk', fn: () => put(this.laptop, !this.packed, 0) },
+      { label: 'Keep it', desc: 'In a leather tote, everybody can see it. In any other bag, nobody can.', right: this.packed ? 'In the bag' : 'On the desk', fn: () => put(this.laptop, !this.packed, 0) },
       ...(Object.keys(LAPTOPS) as LaptopKind[]).map((l, i) => {
         const own = this.laptops.includes(l), it = LAPTOPS[l];
         return { label: it.name, desc: it.desc, right: this.laptop === l ? '✓' : own ? 'Yours' : '₦' + it.price.toLocaleString(), fn: () => {
