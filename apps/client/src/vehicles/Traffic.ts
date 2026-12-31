@@ -93,6 +93,8 @@ export class AIDriver {
   private fare: { edge: number; t: number; node: number; at: THREE.Vector3; way: Int32Array } | null = null;
   /** Somebody at `at` wants to get in: pull in there, and give them `wait` seconds. */
   hail(at: THREE.Vector3, wait = 14) { this.pull = { at: at.clone(), wait }; }
+  /** It is pulling in for somebody, or stands there. */
+  get called() { return !!this.pull; }
   /** It has pulled in and stands. */
   get standing() { return !!this.pull && Math.abs(this.vehicle.speed) < 0.6; }
   /** The way to the road nearest to (x, z), or null if no road leads there. */

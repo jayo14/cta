@@ -1084,7 +1084,6 @@ export class Game {
 
   private tryEnterVehicle(): boolean {
     if (!this.input.wasPressed('KeyF') && (this.roomMenu || this.tale?.talking || this.tale?.ringing)) return false; // Enter is answering somebody
-    if (!this.input.wasPressed('KeyF') && this.rides.near()?.here) return false; // Enter asks the driver of a keke for a ride; F throws them out of it
     const pp = this.player.position;
     let best: Vehicle | null = null, bd = Infinity;
     for (const v of this.vehicles) {
@@ -1101,6 +1100,7 @@ export class Game {
         best = this.wakeParked(pi); this.lifted.add(best);
       }
     }
+    if (best?.driver === 'ai' && best.spec.kind === 'keke' && !this.input.wasPressed('KeyF')) return false; // Enter asks the driver of a keke for a ride; only F throws them out
     if (best) this.boarding.enter(best); return !!best;
   }
   /** Getting in and out of vehicles, for the lead and for whoever sat there before. */
@@ -2062,7 +2062,7 @@ export class Game {
     let prompt: string | null = null;
     if (p.onFoot && this.flow === 'play') {
       const v = this.vehicles.find((x) => !x.wrecked && x.position.distanceTo(pp) - x.spec.half[2] * 0.6 < 3.2);
-      if (v) prompt = v.driver === 'ai' ? `<kbd>F</kbd> Drag the driver out of the ${v.spec.label}` : `<kbd>F</kbd> Enter ${v.spec.label}`;
+      if (v) prompt = v.driver === 'ai' ? `${v.spec.kind === 'keke' ? '<kbd class="own">F</kbd>' : '<kbd>F</kbd>'} Drag the driver out of the ${v.spec.label}` : `<kbd>F</kbd> Enter ${v.spec.label}`;
       else if (this.world.parked && this.world.parked.nearest(pp.x, pp.z, 3.6) >= 0) prompt = '<kbd>F</kbd> Break into the car';
       else if (!this.inRoom && this.vendors.nearby(pp.x, pp.z)) {
         const vp = this.vendors.nearby(pp.x, pp.z)!, to = this.fareTo;

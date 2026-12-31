@@ -43,7 +43,7 @@ export class KekeRide {
     const p = this.host.player(); if (this.trip || !p.onFoot || p.busy || this.host.wanted()) return null; const at = p.position; let best: { d: AIDriver; here: boolean } | null = null, least = Infinity;
     for (const d of this.host.drivers()) {
       const v = d.vehicle; if (v.spec.kind !== 'keke' || d.mode !== 'cruise' || d.full || v.driver !== 'ai' || v.wrecked || v.burning) continue;
-      const to = at.clone().sub(v.position).setY(0), far = to.length(); if (far > CALL || far >= least) continue; const here = far < STEP && Math.abs(v.speed) < 1.2, ahead = to.dot(v.forward), aside = Math.sqrt(Math.max(0, far * far - ahead * ahead));
+      const to = at.clone().sub(v.position).setY(0), far = to.length(); if (far > CALL || far >= least) continue; const here = far < STEP && Math.abs(v.speed) < (d.called ? 2.6 : 1.2), ahead = to.dot(v.forward), aside = Math.sqrt(Math.max(0, far * far - ahead * ahead));
       if (here || (!d.standing && ahead > 2 + Math.max(0, v.speed) ** 2 / 7 && aside < 9)) { best = { d, here }; least = far; } // it can still stop in time
     }
     return best;
