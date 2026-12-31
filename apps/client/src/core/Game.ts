@@ -52,6 +52,7 @@ import { Radio, slotAt } from './Radio';
 import { myStation } from './MyMusic';
 import { Greetings, WAY_LABEL } from './Greetings';
 import { Boarding } from '../actors/Boarding';
+import { KekeRide } from './KekeRide';
 import { NPC, LINES_BEG_NO, LINES_BUMP, LINES_BEG_RICH, LINES_BEG_YES, LINES_FLEE, LINES_HAIL, LINES_HIT } from '../actors/NPC';
 import { loadCars } from '../vehicles/CarModels';
 import { loadOkada } from '../vehicles/OkadaModel';
@@ -446,7 +447,7 @@ export class Game {
       this.audio.setPaused(false);
       if (o.failed && !skip) { o.end(); this.opening = this.newOpening(); return; } // missing or unplayable file: play the scene
     }
-    o.end(); this.opening = null; this.flow = 'play'; this.tryWeather(SKIES[this.trying - 1] ?? null);
+    o.end(); this.offTheRoad(); this.opening = null; this.flow = 'play'; this.tryWeather(SKIES[this.trying - 1] ?? null);
     this.player.teleport(this.world.spawn, this.world.spawnYaw + Math.PI);
     this.cam.yaw = this.world.spawnYaw; this.cam.pitch = -0.04; this.day = this.lastDay = FIRST_DAY; this.lastHour = this.env.time;
     this.welcome();
@@ -501,13 +502,13 @@ export class Game {
       notify: (t) => hud.notify(t),
       place: (ref) => this.place(ref),
       cast: (who, ref, kerb) => { const p = ref && this.place(ref); if (p) void this.stage.stand(who, p, ref!, kerb); else this.stage.dismiss(who); },
-      board: (who) => { if (who) { const v = this.player.vehicle; if (v) void this.stage.board(who, v); } else { const w = this.stage.passenger(); if (w) this.stage.dismiss(w); } },
+      board: (who) => { if (who) { const v = this.player.vehicle; if (v && !this.player.riding) void this.stage.board(who, v); } else { const w = this.stage.passenger(); if (w) this.stage.dismiss(w); } },
       menu: (m) => { this.storyMenu = m; if (!m && this.roomMenu?.story) this.closeRoomMenu(); },
       now: () => ({ day: this.day, hour: this.env.time }),
       pass: (h) => this.passTime(h),
       date: (day, hour) => this.goToDate(day, hour),
       ride: () => {
-        const v = this.player.vehicle, b = this.stage.boarded; if (!v) return null;
+        const v = this.player.vehicle, b = this.stage.boarded; if (!v || this.player.riding) return null; // a passenger drives nobody anywhere
         if (this.stage.stranded && !v.burning) void this.stage.board(this.stage.stranded, v); // had to jump out of the last one
         if (b && b !== v) { if (b.wrecked || !this.vehicles.includes(b)) { const w = this.stage.passenger(); if (w) void this.stage.board(w, v); } else return null; }
         return { kind: v.spec.kind, speed: v.speed };
@@ -612,10 +613,10 @@ export class Game {
   private goToDate(day: number, hour: number): boolean {
     const p = this.player;
     if (this.passing || this.roomBusy || this.hallBusy || this.setBusy || this.flow !== 'play' || this.wanted.level > 0 || p.state === 'ragdoll' || p.health <= 0) return false;
-    this.passing = true; this.closeRoomMenu(); this.toggleBook(0); this.toggleMap(false);
+    this.passing = true; this.rides.end(); this.closeRoomMenu(); this.toggleBook(0); this.toggleMap(false);
     const gone = day - this.day; this.hud.fade(true, [later(gone), longDate(day)]);
     this.later(0.9, () => {
-      const v = p.vehicle; if (v) { v.body.setLinvel({ x: 0, y: 0, z: 0 }, true); p.exitVehicle(this.scene); this.audio.setEngine(null); }
+      this.offTheRoad(); const v = p.vehicle; if (v) { v.body.setLinvel({ x: 0, y: 0, z: 0 }, true); p.exitVehicle(this.scene); this.audio.setEngine(null); }
       this.setDate(day, hour); p.health = 100; p.stamina = 1; this.sapa = Math.max(this.sapa, 0.7);
       if (!this.inRoom) { const at = this.stage.place('room', (r) => this.findPlace(r))?.spot; if (at) { p.teleport(new THREE.Vector3(at.x, 0.2, at.z), at.yaw); this.cam.yaw = at.yaw + Math.PI; this.cam.pitch = -0.08; } }
     });
@@ -654,7 +655,7 @@ export class Game {
   private async enterHall(d: Door | null) {
     if (this.inHall || this.hallBusy || this.flow !== 'play') return;
     if (this.wanted.level > 0) { this.hud.notify('Lose the security first.'); return; }
-    this.hallBusy = true; this.player.scripted = true; this.hud.fade(true);
+    this.offTheRoad(); this.hallBusy = true; this.player.scripted = true; this.hud.fade(true);
     const b = this.findPlace('exam') ?? this.world.named[0];
     this.hall ??= new LectureHall(this.physics, new THREE.Vector3(b.center[0], -40, b.center[1]));
     await Promise.all([this.hall.build(this.scene), new Promise((r) => setTimeout(r, 600))]);
@@ -693,7 +694,7 @@ export class Game {
     else if (this.flow === 'play' && !this.inRoom && !this.hallBusy && (this.player.onFoot || this.player.vehicle)) void this.enterSet();
   }
   private async enterSet() {
-    const p = this.player, v = p.vehicle; this.setBusy = true;
+    this.offTheRoad(); const p = this.player, v = p.vehicle; this.setBusy = true;
     if (v) { v.body.setLinvel({ x: 0, y: 0, z: 0 }, true); p.exitVehicle(this.scene); this.audio.setEngine(null); }
     this.wanted.clear(); for (const g of this.guards) g.dispose(); this.guards = [];
     this.closeRoomMenu(); this.toggleBook(0); this.save(); // quit in there and the story comes back to this door
@@ -968,7 +969,8 @@ export class Game {
 
     if (this.flow === 'play') {
       this.boarding.update(dt, (v) => { v.input = { throttle: 0, brake: v.speed > 0.4 ? 1 : 0, steer: 0, handbrake: v.speed < 1.5 }; });
-      if (p.state === 'driving' && p.vehicle && !this.boarding.busy) this.driveInput(p.vehicle);
+      this.rides.update(dt); if (this.rides.seated && input.cameraPressed()) { this.cam.drive.next(); this.settings.set({ view: this.cam.drive.view }); }
+      if (p.state === 'driving' && p.vehicle && !this.boarding.busy && !p.riding) this.driveInput(p.vehicle);
       p.update(dt, input, this.cam);
     } else {
       p.update(dt, input, this.cam);
@@ -1082,6 +1084,7 @@ export class Game {
 
   private tryEnterVehicle(): boolean {
     if (!this.input.wasPressed('KeyF') && (this.roomMenu || this.tale?.talking || this.tale?.ringing)) return false; // Enter is answering somebody
+    if (!this.input.wasPressed('KeyF') && this.rides.near()?.here) return false; // Enter asks the driver of a keke for a ride; F throws them out of it
     const pp = this.player.position;
     let best: Vehicle | null = null, bd = Infinity;
     for (const v of this.vehicles) {
@@ -1109,6 +1112,22 @@ export class Game {
     driverOf: (v) => this.unseat(v),
     seated: () => {}, left: () => this.audio.setEngine(null),
   });
+  /** Rides in the back of a keke. */
+  readonly rides = new KekeRide({
+    player: () => this.player, boarding: this.boarding, input: () => this.input, drivers: () => this.traffic.drivers, wanted: () => this.wanted.level > 0,
+    money: () => this.money, pay: (n) => { this.money = Math.max(0, this.money - n); },
+    stops: () => {
+      const { x, z } = this.player.position, out: Target[] = [], add = (t: Target | null) => { if (t && !out.some((o) => Math.hypot(o.x - t.x, o.z - t.z) < 40)) out.push(t); }; add(this.own.to); if (!this.stage.walking) add(this.job.to);
+      for (const s of this.signs) if (s.kind === 'home') add({ ...s.to, name: s.name });
+      for (const s of this.places.filter((q) => q.from === 0 && q.kind !== 'sport').sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))) add({ ...s.to, name: s.name }); return out;
+    },
+    ask: (m) => { if (m) { this.roomMenu = { ...m, sel: 0, story: true }; this.menuAt = this.player.position.clone(); } else this.closeRoomMenu(); },
+    says: (who, what) => this.hud.subtitle(who, what, 2400), notify: (t, ms) => this.hud.notify(t, ms), fade: (on) => this.hud.fade(on), later: (s, fn) => this.later(s, fn),
+    skipped: (m) => { this.env.time = (this.env.time + m / 9 / this.env.secondsPerHour / 4) % 24; this.cam.driving = false; },
+    reached: (to) => { if (this.own.to === to) this.own.set(null); },
+  });
+  /** The story or the game takes the lead somewhere else: nobody is half way into a vehicle any more, and no ride goes on. */
+  private offTheRoad() { this.rides.end(); this.boarding.clear(); }
   /** cars taken from a car park and not reported yet */
   private lifted = new Set<Vehicle>();
   /** Takes the driver away from the wheel, as one of the people on foot; the riders on the back bench get off and run. */
@@ -1284,6 +1303,7 @@ export class Game {
     const who = this.personHere(); if (who) { this.startSide(who); return; }
     if (this.dressing?.open) return;
     if (this.inRoom) { if (this.byWardrobe()) this.openDressing(); else this.openRoomMenu(); return; }
+    if (this.rides.use(true)) return;
     const cd = this.classDoor(); if (cd) { this.useClassDoor(cd); return; }
     const h = this.hostelDoor();
     if (h) {
@@ -1303,6 +1323,7 @@ export class Game {
       this.tale.ate();
       return;
     }
+    if (this.rides.use(false)) return;
     // ask the nearest pedestrian for change
     const n = this.npcs.find((x) => x.upright && !x.post && x.state !== 'fight' && x.position.distanceTo(pp) < 2.2);
     if (n) {
@@ -1771,7 +1792,7 @@ export class Game {
         person.hit(throwVel, vel.clone().multiplyScalar(25).setY(speed * 10), at);
         v.damage(speed * 3);
         this.audio.play('impact', clamp(speed / 15, 0.3, 1), 0.9);
-        if (v === this.player.vehicle) {
+        if (v === this.player.vehicle && !this.player.riding) {
           this.cam.shake = 0.2;
           const killed = person.npc ? person.npc.health <= 0 : false;
           this.crime(killed ? 'killPedestrian' : 'hitPedestrian', person.pos);
@@ -1851,7 +1872,7 @@ export class Game {
     this.flow = f; this.flowTimer = 0; this.bustT = 0;
     if (f === 'busted') this.hud.banner('CAUGHT BY SECURITY', 'You were taken to the Security Post. Fine: half your money.', '#7fb2ff');
     if (f === 'wasted') this.hud.banner('YOU FAINTED', 'You were rushed to the Medical Centre. Bill: ₦1,000.', '#ff6b6b');
-    if (this.player.state === 'driving') this.player.vehicle!.input = { throttle: 0, brake: 1, steer: 0, handbrake: true };
+    if (this.player.state === 'driving' && !this.player.riding) this.player.vehicle!.input = { throttle: 0, brake: 1, steer: 0, handbrake: true };
   }
 
   private updateFlow(dt: number) {
@@ -1872,7 +1893,7 @@ export class Game {
       if (b) { const rp = this.world.roads.nearestPoint(b.center[0], b.center[1]); if (rp) at = new THREE.Vector3(rp.p[0] + 3, 0.1, rp.p[1] + 3); }
       else if (busted) { const g = this.world.roads.nearestPoint(this.world.mainGate[0], this.world.mainGate[1]); if (g) at = new THREE.Vector3(g.p[0] + 6, 0.1, g.p[1] + 6); }
       this.audio.setEngine(null);
-      p.respawn(at, this.scene);
+      this.offTheRoad(); p.respawn(at, this.scene);
       this.wanted.clear();
       for (const g of this.guards) g.dispose(); this.guards = [];
       this.flow = 'play';
@@ -1930,7 +1951,8 @@ export class Game {
     if (veh) {
       const at = veh.root.position, nose = new THREE.Vector3(0, 0, 1).applyQuaternion(veh.root.quaternion), train = veh.drive.train;
       this.eBusy = this.tale.ringing || (this.eBusy && this.input.isDown('KeyE')); // E answers a ringing phone, and does not also look right
-      this.cam.ride(dt, this.input, veh.ride(), this.eBusy);
+      const r = veh.ride(); if (p.riding) r.eye = r.eye.clone().sub(veh.spec.seat).add(veh.spec.passengerSeats[2] ?? veh.spec.seat); // from where they sit
+      this.cam.ride(dt, this.input, r, this.eBusy || p.riding);
       this.audio.setEngine(veh.spec.kind === 'keke' ? 'engine-motorcycle' : 'engine', clamp((train.rpm - train.engine.idle) / (train.engine.limit - train.engine.idle), 0, 1), train.load);
       this.audio.horn(veh.horn, veh.spec.kind === 'keke');
       // headlight
@@ -2063,7 +2085,8 @@ export class Game {
       if (this.tale.ringing || this.tale.talking || this.roomMenu || this.passing) prompt = null;
     }
     if (p.onFoot && this.flow === 'play' && !this.inRoom && !this.roomMenu && !this.tale.talking && !this.tale.ringing && this.wanted.level === 0 && !p.aiming) { const g = this.greetings.near(); if (g) prompt = `<kbd>G</kbd> ${WAY_LABEL[g.way]}${prompt ? ` &nbsp; ${prompt}` : ''}`; }
-    if (veh && veh.upsideDownTime > 1.5) prompt = '<kbd>R</kbd> Flip vehicle';
+    if (this.flow === 'play' && !this.roomMenu && !this.tale.talking && !this.tale.ringing && !this.passing) { const r = this.rides.prompt(this.input.arrows); if (r && (this.rides.on || this.rides.near()?.here || !prompt || prompt.includes('Ask for some change'))) prompt = r; }
+    if (veh && veh.upsideDownTime > 1.5 && !p.riding) prompt = '<kbd>R</kbd> Flip vehicle';
     if (p.aiming) prompt = this.stealTarget ? `<kbd>E</kbd> Steal the ${this.stealTarget.spec.label}` : null;
     else if (!prompt && p.onFoot && this.flow === 'play' && !this.tale.talking && !this.roomMenu && this.vehicles.some((v) => v.driver === 'ai' && v.position.distanceTo(pp) < 12 && Math.abs(v.speed) < 9))
       prompt = 'Hold <kbd>RMB</kbd> or <kbd>R</kbd> to aim, then press <kbd>E</kbd> to steal.';
