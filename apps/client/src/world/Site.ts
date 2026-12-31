@@ -53,7 +53,8 @@ export function metric(g: THREE.BufferGeometry, x = 0, y = 0, z = 0) {
  */
 export class Site {
   readonly root = new THREE.Group();
-  private solids: [hx: number, hy: number, hz: number, x: number, y: number, z: number][] = [];
+  private solids: [hx: number, hy: number, hz: number, x: number, y: number, z: number, turn?: number][] = [];
+  private hulls: [V2[], number][] = [];
 
   constructor(private ctx: SiteContext, name: string, at: V2, facing: V2) {
     this.root.name = name;
@@ -76,6 +77,10 @@ export class Site {
     return this.add(metric(new THREE.BoxGeometry(w, h, d), x, y, z), m, x, y, z);
   }
   solid(hx: number, hy: number, hz: number, x: number, y: number, z: number) { this.solids.push([hx, hy, hz, x, y, z]); }
+  /** The same, turned about its own middle. */
+  solidBox(hx: number, hy: number, hz: number, x: number, y: number, z: number, turn: number) { this.solids.push([hx, hy, hz, x, y, z, turn]); }
+  /** Everything over a plan of any shape, up to `h`. */
+  solid2(plan: V2[], h: number) { this.hulls.push([plan, h]); }
   /** A point of the site on the map. */
   world(x: number, z: number): V2 { const v = new THREE.Vector3(x, 0, z).applyMatrix4(this.root.matrixWorld); return [v.x, v.z]; }
   local(p: V2): V2 { const v = this.root.worldToLocal(new THREE.Vector3(p[0], 0, p[1])); return [v.x, v.z]; }
@@ -93,10 +98,14 @@ export class Site {
   finish(keep: THREE.Material[] = []) {
     const body = this.ctx.physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     const q = new THREE.Quaternion().setFromEuler(this.root.rotation);
-    for (const [hx, hy, hz, x, y, z] of this.solids) {
-      const w = this.world(x, z);
+    for (const [plan, h] of this.hulls) { // walls all round as triangles, and a lid: nobody can get inside, so it need not be solid through
+      const v: number[] = [], k: number[] = [], at = plan.map((p) => this.world(p[0], p[1])); at.forEach((p) => v.push(p[0], 0, p[1], p[0], h, p[1])); at.forEach((_, i) => { const a = i * 2, b = ((i + 1) % at.length) * 2; k.push(a, b, b + 1, a, b + 1, a + 1); }); for (const t of THREE.ShapeUtils.triangulateShape(at.map((p) => new THREE.Vector2(p[0], p[1])), [])) k.push(t[0] * 2 + 1, t[1] * 2 + 1, t[2] * 2 + 1);
+      this.ctx.physics.world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(v), new Uint32Array(k)).setCollisionGroups(groups(L.WORLD, ALL)), body);
+    }
+    for (const [hx, hy, hz, x, y, z, turn] of this.solids) {
+      const w = this.world(x, z), r = turn ? q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn)) : q;
       this.ctx.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(w[0], y, w[1])
-        .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setCollisionGroups(groups(L.WORLD, ALL)), body);
+        .setRotation({ x: r.x, y: r.y, z: r.z, w: r.w }).setCollisionGroups(groups(L.WORLD, ALL)), body);
     }
     mergeByMaterial(this.root, new Set(keep));
     return this.root;

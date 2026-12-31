@@ -7,10 +7,10 @@ import type { Landmark } from './Library';
 
 type V2 = [number, number];
 
-/** One bay of the wall behind a gallery: a red-brown door between barred windows, on pale blue. */
-function rooms(seed: number) {
+/** The wall behind a gallery, four bays to a picture: red-brown doors between barred windows, on pale blue unless told otherwise. */
+export function rooms(seed: number, colour = '#7fa9b4') {
   const map = canvasTex(1024, 256, (g) => {
-    const r = rng(seed); g.fillStyle = '#7fa9b4'; g.fillRect(0, 0, 1024, 256); for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(30,50,60,${0.03 + r() * 0.05})`; g.fillRect(r() * 1024, 0, 4 + r() * 20, 256); }
+    const r = rng(seed); g.fillStyle = colour; g.fillRect(0, 0, 1024, 256); for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(30,50,60,${0.03 + r() * 0.05})`; g.fillRect(r() * 1024, 0, 4 + r() * 20, 256); }
     for (let k = 0; k < 4; k++) { const x = k * 256, door = k % 2 === 0; if (door) { g.fillStyle = '#d8d9d2'; g.fillRect(x + 16, 62, 66, 194); g.fillStyle = r() < 0.4 ? '#14181a' : '#5e2c25'; g.fillRect(x + 22, 68, 54, 188); }
       for (const [a, w] of door ? [[104, 132]] : [[18, 100], [138, 100]]) { g.fillStyle = '#e3e5de'; g.fillRect(x + a - 5, 62, w + 10, 108); g.fillStyle = '#1d282d'; g.fillRect(x + a, 67, w, 98); g.fillStyle = 'rgba(150,176,184,0.35)'; g.fillRect(x + a, 67, w * (0.3 + r() * 0.4), 98); g.fillStyle = 'rgba(214,218,212,0.9)'; for (let b = 0; b <= w; b += 11) g.fillRect(x + a + b, 67, 2, 98); for (const y of [95, 130]) g.fillRect(x + a, y, w, 2); } }
   });
@@ -78,6 +78,6 @@ function slab(site: Site, a: V2, b: V2, [ha, hb]: [number, number], m: THREE.Mat
 function edge(site: Site, m: THREE.Material, a: THREE.Vector3Tuple, b: THREE.Vector3Tuple) {
   const p = new THREE.Vector3(...a), q = new THREE.Vector3(...b), mesh = site.add(new THREE.BoxGeometry(0.08, 0.3, p.distanceTo(q)), m); mesh.position.copy(p).add(q).multiplyScalar(0.5); mesh.lookAt(q.clone().applyMatrix4(site.root.matrixWorld));
 }
-const board = (text: string) => new THREE.MeshStandardMaterial({ roughness: 0.6, map: canvasTex(512, 150, (g) => { g.fillStyle = '#c2255c'; g.fillRect(0, 0, 512, 150); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 26px Arial, sans-serif'; g.fillText('Welcome to', 256, 32); g.font = '800 42px Arial, sans-serif'; text.split(' ').forEach((t, i) => g.fillText(t, 256, 72 + i * 38, 480)); g.font = '700 24px Arial, sans-serif'; g.fillText('Department', 256, 140); }) });
+export const board = (text: string) => new THREE.MeshStandardMaterial({ roughness: 0.6, map: canvasTex(512, 150, (g) => { g.fillStyle = '#c2255c'; g.fillRect(0, 0, 512, 150); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 26px Arial, sans-serif'; g.fillText('Welcome to', 256, 32); g.font = '800 42px Arial, sans-serif'; text.split(' ').forEach((t, i) => g.fillText(t, 256, 72 + i * 38, 480)); g.font = '700 24px Arial, sans-serif'; g.fillText('Department', 256, 140); }) });
 let lettering: THREE.MeshStandardMaterial | null = null;
 const paint = () => (lettering ??= new THREE.MeshStandardMaterial({ transparent: true, alphaTest: 0.35, roughness: 0.8, map: canvasTex(512, 226, (g) => { g.clearRect(0, 0, 512, 226); g.fillStyle = '#23282b'; g.font = '800 64px Arial, sans-serif'; g.textAlign = 'center'; ['TETFUND', '2009/2010', 'PROJECT'].forEach((t, i) => g.fillText(t, 256, 66 + i * 70, 500)); }) }));
