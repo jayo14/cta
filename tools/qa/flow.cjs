@@ -35,12 +35,12 @@ await p.evaluate(([pick,start,shots,bad,choice,friends])=>{const G=window.game;w
    case 'eat':{const q=P('cafeteria');tp(q.spot.x,q.spot.z);G.advance(.1);const n=G.money;press('KeyE');if(s.step===st){tp(q.spot.x+4,q.spot.z+4);G.advance(.1);press('KeyE')}break}
    case 'enter':enter();return 'wait';
    case 'until':if(!G.inRoom){enter();return 'wait'}if(!G.roomBusy){press('KeyE');press('Digit1');G.advance(2)}break;
-   case 'hours':out();G.advance(.1);press('KeyT');break;
-   case 'lectures':{if(out())return 'wait';const n=G.school.next(G.day,G.env.time);if(n.day>G.day||n.slot.hour-G.env.time>4){press('KeyT');break}const q=P(n.slot.at).spot;tp(q.x+1,q.z);G.advance(.1);press('KeyE');return 'wait'}
+   case 'hours':out();G.advance(.1);G.env.time=(G.env.time+1)%24;break;
+   case 'lectures':{if(out())return 'wait';const n=G.school.next(G.day,G.env.time);if(n.day>G.day||n.slot.hour-G.env.time>4){G.env.time=(G.env.time+1)%24;break}const q=P(n.slot.at).spot;tp(q.x+1,q.z);G.advance(.1);press('KeyE');return 'wait'}
    case 'drive':{const v=G.freeKeke();if(!v){const q=P(st.at);if(!q){log.push('NO KEKE PLACE')}else{if(G.player.vehicle)G.player.exitVehicle(G.scene);tp(q.road.x,q.road.z)}window.nk=(window.nk||0)+1;if(window.nk%20===0)log.push('NO KEKE x'+window.nk);G.advance(1);break}tp(v.position.x+1.6,v.position.z);G.advance(.1);press('KeyF');G.advance(.3);break}
    case 'drop':{const q=P(s.phase==='ride'?st.to:st.from).road;tp(q.x,q.z);G.advance(1.5);break}
    case 'tail':{const a=G.stage.actor(st.who);if(!a){G.advance(.1);return 'wait'}const r=a.h.root.position,y=a.h.yaw;const T=G.stage.tail;if(T&&T.started&&!T.ff&&T.pause>0){T.ff=1;T.i=T.path.length-1;r.copy(T.path[T.i-1])}if(T&&T.started){tp(r.x-Math.sin(y)*(T.pause>0?-28:14),r.z-Math.cos(y)*(T.pause>0?-28:14))}else tp(r.x+12,r.z+3);G.advance(.25);break}
-   case 'exam':{if(out())return 'wait';if(!s.examOpen){press('KeyT');break}const q=P('exam').spot;tp(q.x+1,q.z);G.advance(.1);press('KeyE');return 'wait'}
+   case 'exam':{if(out())return 'wait';if(!s.examOpen){G.env.time=(G.env.time+1)%24;break}const q=P('exam').spot;tp(q.x+1,q.z);G.advance(.1);press('KeyE');return 'wait'}
   }}G.advance(.5)};
  window.enter=()=>{const h=G.myHostel(),q=G.place('room').spot;const [x,z]=[q.x,q.z];let best=1e9,bx=x,bz=z;const P=h.pts;for(let i=0;i<P.length;i++){const [ax,az]=P[i],[cx,cz]=P[(i+1)%P.length],dx=cx-ax,dz=cz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));const a=ax+dx*t,b=az+dz*t,d=Math.hypot(x-a,z-b);if(d<best){best=d;bx=a;bz=b}}const d=Math.max(best,.1),k=1.4/d;tp(bx+(x-bx)*k,bz+(z-bz)*k);G.advance(.1);press('KeyE')};
 window.choice=choice;window.friends=friends;

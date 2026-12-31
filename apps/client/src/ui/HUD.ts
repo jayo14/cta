@@ -25,7 +25,7 @@ export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
     ['R', 'Radio: next station. Held: choose one. On its roof: turn the vehicle upright'], ['Mouse wheel', 'Radio: one station on or back'],
   ] },
   { title: 'Everywhere', rows: [
-    ['M', 'Map: click a place to set your target'], ['J', 'Handbook: timetable, attendance, notes, results'], ['T', 'Skip one hour'], ['Shift + T', 'Try another kind of weather'],
+    ['M', 'Map: click a place to set your target'], ['J', 'Handbook: timetable, attendance, notes, results'], ['Hold T', 'Skip one hour'], ['Shift + T', 'Try another kind of weather'],
     ['F1', 'This screen'], ['Esc', 'Pause menu'], ['F3', 'Performance readout'],
   ] },
 ];
@@ -50,7 +50,7 @@ export const ARROW_CONTROL_GROUPS: { title: string; rows: [string, string][] }[]
     ['Home', 'Radio: next station'],
   ] },
   { title: 'Everywhere', rows: [
-    ['M', 'Map: arrows pan, Del clears the target'], ['J', 'Handbook: timetable, attendance, notes, results'], ['T', 'Skip one hour'], ['Shift + T', 'Try another kind of weather'],
+    ['M', 'Map: arrows pan, Del clears the target'], ['J', 'Handbook: timetable, attendance, notes, results'], ['Hold T', 'Skip one hour'], ['Shift + T', 'Try another kind of weather'],
     ['F1', 'This screen'], ['Esc', 'Pause menu'], ['F3', 'Performance readout'],
   ] },
 ];

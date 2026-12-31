@@ -80,3 +80,14 @@ describe('arrow-key scheme mapping', () => {
     expect(C.PREVENT_DEFAULT).not.toContain('ControlRight');
   });
 });
+
+describe('a key that has to be held', () => {
+  const run = (steps: number, h = new C.Hold(1), begin = true) => { let n = 0; for (let i = 0; i < steps; i++) if (h.update(1 / 60, begin && i === 0, true)) n++; return n; };
+  it('does nothing for a tap, however often', () => {
+    const h = new C.Hold(1); let n = 0;
+    for (let k = 0; k < 10; k++) { n += run(20, h); if (h.update(1 / 60, false, false)) n++; }
+    expect(n).toBe(0);
+  });
+  it('fires once a second while it stays down', () => { expect(run(59)).toBe(0); expect(run(60)).toBe(1); expect(run(185)).toBe(3); });
+  it('needs a fresh press', () => { expect(run(200, new C.Hold(1), false)).toBe(0); });
+});

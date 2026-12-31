@@ -3,6 +3,7 @@ import { Story, type Place, type StoryHost, type StorySave } from '../gameplay/S
 import { NAMES, story as chapters } from '../gameplay/Chapters';
 import { people, waiting, type Person, unseen } from '../gameplay/People';
 import { Academics, clockText, DAYS, EXAM_HALL, NEEDED, weekday, type AcademicsSave, type Door } from '../gameplay/Academics';
+import { Hold } from './Controls';
 import { StoryStage } from './StoryStage';
 import { ExamScene, LectureScene, type HallStage } from './HallScenes';
 import { LectureHall } from '../world/LectureHall';
@@ -592,6 +593,7 @@ export class Game {
     this.later(1.3, () => { this.hud.fade(false); this.passing = false; });
   }
   private passing = false;
+  private skipHour = new Hold(1);
   private parkT = 0;
   /** Hold the sky to one kind of weather, or (null) let the day have its own. */
   tryWeather(kind: string | null) { this.env.held = kind ? hold(kind) : null; }
@@ -977,9 +979,11 @@ export class Game {
     }
     if (this.placeEditor) this.placeEditor.update(input.wasPressed('KeyB'));
     if (input.wasPressed('KeyP') || input.wasPressed('F1')) { input.consume('F1'); this.hud.helpVisible = !this.hud.helpVisible; }
-    if (input.wasPressed('KeyT') && this.flow !== 'set') {
-      if (input.isDown('ShiftLeft') || input.isDown('ShiftRight')) { this.trying = (this.trying + 1) % (SKIES.length + 1); this.tryWeather(SKIES[this.trying - 1] ?? null); this.hud.notify(this.trying ? `Weather held: ${SKIES[this.trying - 1]}` : 'Weather of the day', 1500); }
-      else { this.env.time = (this.env.time + 1) % 24; this.hud.notify(`Time skipped to ${this.env.hourString}`, 1500); }
+    if (this.flow !== 'set') {
+      const tap = input.wasPressed('KeyT'), shift = input.isDown('ShiftLeft') || input.isDown('ShiftRight');
+      if (tap && shift) { this.trying = (this.trying + 1) % (SKIES.length + 1); this.tryWeather(SKIES[this.trying - 1] ?? null); this.hud.notify(this.trying ? `Weather held: ${SKIES[this.trying - 1]}` : 'Weather of the day', 1500); }
+      else if (tap) this.hud.notify('Hold <kbd>T</kbd> to skip an hour', 1000);
+      if (this.skipHour.update(dt, tap && !shift, input.isDown('KeyT') && !shift)) { this.env.time = (this.env.time + 1) % 24; this.hud.notify(`Time skipped to ${this.env.hourString}`, 1500); }
     }
     if (this.flow === 'play') {
       this.countDays();

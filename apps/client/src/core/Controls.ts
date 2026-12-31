@@ -76,3 +76,16 @@ export const PREVENT_DEFAULT = [
   'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F1', 'F3',
   'Delete', 'PageUp', 'PageDown', 'Home', 'End', 'Insert',
 ];
+
+/** A key that has to be held, so that a stray tap does nothing. Fires once for every `seconds` it stays down. */
+export class Hold {
+  private t = -1;
+  constructor(readonly seconds = 1) {}
+  /** `begin`: the key went down in this step. True in the step the time is up. */
+  update(dt: number, begin: boolean, down: boolean): boolean {
+    if (begin) this.t = 0; else if (!down) this.t = -1;
+    if (this.t < 0 || !down) return false;
+    this.t += dt; if (this.t < this.seconds - 1e-6) return false;
+    this.t = 0; return true;
+  }
+}
