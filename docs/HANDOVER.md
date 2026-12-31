@@ -339,7 +339,7 @@ each other, and make the page again with `tools/campus-check.py`.
 |---|---|---|
 | 1101224477 | Senior Staff Quarters | Computer Science Department |
 | `ob:6FR5JGXC+5MQ2` | no name | Mass Communication Department |
-| 1124707621 | no name | Ajara Hall. What it is used for is not known; ask |
+| 1124707621 | no name | Ajara Hall, used for lectures |
 | 1124707613, 1124707612 | no name | Physical Sciences Lab, Chemical Sciences Lab |
 | 1101224463 | no name | Directorate of Students' Affairs |
 | 778598789 | Lecture Theatre | Cattle Shed: an open roof on posts, as the map also has it |
@@ -347,8 +347,9 @@ each other, and make the page again with `tools/campus-check.py`.
 | 746264221 | Mass Communication | 500-Seater Lecture Theatre |
 | `ob:6FR5JGRF+8MWX` | College of Basic Sciences | Department of Mathematical Sciences |
 | `ob:6FR5JGRF+5JQP` | Science Laboratories | Department of Hospitality and Tourism Management (sent as "looks", but it carried only a name) |
-| 778598793 | Civil Engineering | Science Laboratories. Civil Engineering now has no building |
-| 793629093, 793629089 | no name | Department of Marketing, both. Names must be unique, so the second is "(SECOND BLOCK)" in the data, which is never shown |
+| 778598793 | Civil Engineering | Science Laboratories. Civil Engineering now has no building; the owner will name it later |
+| 793629093 | no name | Department of Insurance. The note said Marketing; the owner corrected it |
+| 793629089 | no name | Department of Marketing |
 | `n:smbs-hub` | missing | SMBS Relaxation Hub: a plain open shelter, 12 by 8 m. **Only its place is known; size and looks are ours** |
 
 What moved with them: classes, exams and errands of the Lecture Theatre go to the 500-seater; Physics and Electronics classes stay in the same block under its new name; the tail in
@@ -388,7 +389,7 @@ Written in one session, photographed and compared with the frames in the next. A
 All but PTDF's details stand on `raiseBlock` in the new `Block.ts`: walls on any footprint, with windows, open galleries or nothing on each side, and a parapet or gable roof. `Site.ts` gained `solid2` (a solid of any plan) and
 `solidBox` (a turned one). `EstateManagement.ts` also hangs two signs read off the video on the brick blocks beside it: "Urban and Regional Planning" on 1088535621, now three floors, and "School of Environmental Studies" on 1088535243.
 
-**Seen but left:** shade trees stand in front of the Social Sciences blocks, where the 2022 video has open grass; the long block's lettering now reads "Department of Marketing", after the owner's note.
+**Seen but left:** shade trees stand in front of the Social Sciences blocks, where the 2022 video has open grass; the long block's lettering now reads "Department of Insurance", after the owner's word.
 
 **Guessed or our own:** the sides the video does not show; the round device on PTDF (not the real emblem); the painted strip on the Medical Centre; the wording of the pink boards and "College of Applied Social Sciences", which cannot be read on the video.
 The years after "TETF PROJECT" cannot be read and are left out.
@@ -439,7 +440,7 @@ agent to look for these in Street View; its notes are for finding out which buil
 4. Side-view reference pictures of the four women, which would make their profiles their own
    instead of inferred.
 5. Whether to delete the `backup/before-rewrite-20261228-092652` branch.
-6. What Ajara Hall is, where Civil Engineering is, what the SMBS Relaxation Hub looks like, whether both Marketing marks are meant, and any newer photos or videos of buildings put up since 2022.
+6. Where Civil Engineering is and photos of the SMBS Relaxation Hub, Computer Science, Mass Communication, Ajara Hall and the two labs (they will send both later), and any newer photos or videos of buildings put up since 2022.
 7. How the camera, the driving and the arrow keys feel (§6.1 to 6.3).
 
 ---

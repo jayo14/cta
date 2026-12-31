@@ -18,7 +18,7 @@ const letters = (rows: string[]) => new THREE.MeshStandardMaterial({ transparent
  * The College of Applied Social Sciences, from the owner's drone video (8 to 10 s): long white blocks of two floors with a pale blue foot, every roof a
  * sheet of pale blue lying behind a high white parapet; open galleries on both floors, a wing standing out with three windows on each floor and
  * air conditioners between them, and black tanks on the flat link between two blocks. `west`: the footprint with two wings on the road side; `long`: the one
- * towards the auditorium, which is the Department of Marketing; `mid`: the small one between them.
+ * towards the auditorium, which is the Department of Insurance; `mid`: the small one between them.
  */
 export function buildSocialSciences(ctx: SiteContext, west: V2[], long: V2[] | null, mid: V2[] | null): Landmark {
   const all = [...west, ...(long ?? []), ...(mid ?? [])], site = new Site(ctx, 'social-sciences', middle(all), NORTH), plaster = (c: string, k: number) => new THREE.MeshStandardMaterial({ map: plasterTexture(c, k), roughness: 0.9 });
@@ -27,11 +27,11 @@ export function buildSocialSciences(ctx: SiteContext, west: V2[], long: V2[] | n
   const S = 3.4, look = { floors: 2, storey: S, wall: white, trim: rim, base: foot, roof: { kind: 'parapet' as const, sheet: roof, up: 0.95 } }, H = 2 * S + 0.3;
   const reach = (P: V2[], s: 1 | -1) => Math.max(...P.map((p) => p[1] * s)); // how far its wings stand out on that side
   const block = (pts: V2[], open: 1 | -1) => { const P = pts.map((p) => site.local(p)), far = reach(P, open); raiseBlock(site, P, { ...look, side: (out, m, len) => (out[1] * open > 0.7 ? (m[1] * open > far - 0.8 ? few : len > 5 ? gallery : { kind: 'plain' }) : windows) }); return P; };
-  let door = site.stand(0, 0); const sign = letters(['COLLEGE OF APPLIED', 'SOCIAL SCIENCES']), marketing = letters(['DEPARTMENT OF', 'MARKETING']), pink = board('SOCIAL SCIENCES');
+  let door = site.stand(0, 0); const sign = letters(['COLLEGE OF APPLIED', 'SOCIAL SCIENCES']), insurance = letters(['DEPARTMENT OF', 'INSURANCE']), pink = board('SOCIAL SCIENCES');
 
   if (long) { // open to the north, one wing standing out that way
     const P = block(long, 1), z = reach(P, 1), wing = P.filter((p) => p[1] > z - 0.8).map((p) => p[0]), a = Math.min(...wing), b = Math.max(...wing), F = z - 8;
-    site.add(new THREE.PlaneGeometry(5.6, 1.85), marketing, (a + b) / 2, 3.95, z + 0.09).castShadow = false; site.box(3.0, 0.9, 0.05, pink, b + 6.6, S + 0.45, F + 0.1).castShadow = false;
+    site.add(new THREE.PlaneGeometry(5.6, 1.85), insurance, (a + b) / 2, 3.95, z + 0.09).castShadow = false; site.box(3.0, 0.9, 0.05, pink, b + 6.6, S + 0.45, F + 0.1).castShadow = false;
     for (const [dz, y] of [[-2.2, 2.9], [-4.8, 2.9], [-2.2, 0.75], [-4.4, 0.75], [-6.4, 0.75], [-2.2, 3.55]] as const) unit(site, b + 0.2, y, z + dz, true);
     const w = Math.max(...P.map((p) => p[0])); site.block(w - 3.1, w + 2.6, H + 0.3, H + 0.55, F - 11, F - 1.5, slab); for (const dz of [-4.2, -6.2]) { site.add(new THREE.CylinderGeometry(0.78, 0.84, 1.7, 16), tank, w - 1.2, H + 1.4, F + dz); site.add(new THREE.CylinderGeometry(0.3, 0.78, 0.25, 16), tank, w - 1.2, H + 2.37, F + dz); }
     door = site.stand(b + 5, F + 2.4); for (let x = b; x <= b + 14; x += 3) site.keepClear(x, F + 2, 2);
