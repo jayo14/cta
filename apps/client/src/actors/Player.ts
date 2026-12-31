@@ -85,8 +85,8 @@ export class Player {
   onBody?: (what: 'jump' | 'land' | 'roll' | 'grab', force: number) => void;
   /** Set by Game: called when a punch connects window opens */
   onPunch?: (origin: THREE.Vector3, dir: THREE.Vector3, melee: NonNullable<WeaponSpec['melee']>) => boolean;
-  /** Ask the game for a vehicle to enter */
-  onUse?: () => void;
+  /** Ask the game for a vehicle to enter. False when there is none: the key is then free for something else, which matters where Enter does both (arrow keys) */
+  onUse?: () => boolean | void;
   walkToggle = false;
   pistol = new Pistol();
   gun = pistolMesh();
@@ -233,7 +233,7 @@ export class Player {
       } else if (this.spaceT > BUFFER) this.spaceT = -1;
     }
 
-    if (input.usePressed()) { input.consume('Enter'); input.consume('NumpadEnter'); this.onUse?.(); }
+    if (input.usePressed() && this.onUse?.()) { input.consume('KeyF'); input.consume('Enter'); input.consume('NumpadEnter'); }
     if (!this.onFoot) return; // sitting in a vehicle now: leave the seat and the pose alone
     if (this.act) { this.perform(dt, cam); return; }
 

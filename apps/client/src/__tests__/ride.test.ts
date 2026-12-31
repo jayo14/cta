@@ -14,6 +14,17 @@ const keys = (...down: string[]) => { const s = { isDown: (k: string) => down.in
     jumpPressed: () => C.jumpPressed(s, false), jumpDown: () => C.jumpDown(s, false), crouchPressed: () => C.crouchPressed(s, false),
     sprintDown: () => C.sprintDown(s, false), usePressed: () => C.usePressed(s, false) }; };
 
+describe('one key for two things', () => {
+  it('Enter is left for talking when there is no vehicle to get into, and used up when there is', async () => {
+    const physics = new Physics(); await physics.init(); const player = new Player(physics, new THREE.Vector3(0, 0, 0)); (player as any).humanoid = dummy();
+    const cam = { basis: () => ({ forward: new THREE.Vector3(0, 0, -1), right: new THREE.Vector3(1, 0, 0) }), yaw: 0, pitch: 0 } as any;
+    for (const there of [false, true]) {
+      const used: string[] = [], down = keys(), i = { ...down, arrows: true, usePressed: () => true, consume: (k: string) => used.push(k) }; let asked = 0; player.state = 'foot'; player.onUse = () => { asked++; player.state = 'driving'; return there; }; // (away from its feet, which this figure has not got)
+      player.update(1 / 60, i as any, cam); expect(asked).toBe(1); expect(used.includes('Enter')).toBe(there);
+    }
+  });
+});
+
 describe('getting into a vehicle', () => {
   it('puts the driver on the seat, and leaves them there', async () => {
     const physics = new Physics(); await physics.init();

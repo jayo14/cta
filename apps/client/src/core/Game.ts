@@ -1080,7 +1080,8 @@ export class Game {
     const at = v.position.addScaledVector(v.forward, Math.sign(s) * v.spec.half[2]).addScaledVector(v.velocity, 0.35), i = this.world.parked.nearest(at.x, at.z, 3); if (i >= 0) this.wakeParked(i);
   }
 
-  private tryEnterVehicle() {
+  private tryEnterVehicle(): boolean {
+    if (!this.input.wasPressed('KeyF') && (this.roomMenu || this.tale?.talking || this.tale?.ringing)) return false; // Enter is answering somebody
     const pp = this.player.position;
     let best: Vehicle | null = null, bd = Infinity;
     for (const v of this.vehicles) {
@@ -1097,7 +1098,7 @@ export class Game {
         best = this.wakeParked(pi); this.lifted.add(best);
       }
     }
-    if (best) this.boarding.enter(best);
+    if (best) this.boarding.enter(best); return !!best;
   }
   /** Getting in and out of vehicles, for the lead and for whoever sat there before. */
   readonly boarding = new Boarding({
@@ -1633,7 +1634,7 @@ export class Game {
     if (i.wasPressed('ArrowUp')) m.sel = (m.sel + m.items.length - 1) % m.items.length;
     if (i.wasPressed('ArrowDown')) m.sel = (m.sel + 1) % m.items.length;
     for (let k = 1; k <= m.items.length; k++) if (i.wasPressed('Digit' + k)) { m.sel = k - 1; i.consume('KeyE'); m.items[k - 1].fn(); return; }
-    if (i.wasPressed('KeyE') || i.wasPressed('Enter')) { i.consume('KeyE'); m.items[m.sel].fn(); return; }
+    if (i.wasPressed('KeyE') || i.wasPressed('Enter')) { i.consume('KeyE'); i.consume('Enter'); m.items[m.sel].fn(); return; }
     if (i.wasPressed('Backspace')) { if (m.back) m.back(); else if (!m.keep) this.closeRoomMenu(); }
   }
 
