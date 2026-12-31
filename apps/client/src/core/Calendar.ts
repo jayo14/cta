@@ -6,6 +6,8 @@
  */
 const DAY = 86_400_000, DAY0 = Date.UTC(2026, 9, 18), J2000 = Date.UTC(2000, 0, 1, 12);
 export const FIRST_DAY = 1;
+/** Real minutes in one game day: two to the hour, as in GTA V. It was 24, and night came too soon. */
+export const DAY_MINUTES = 48;
 
 const WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

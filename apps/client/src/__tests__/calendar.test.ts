@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateOf, dayOf, epochDays, FIRST_DAY, longDate, monthOf, moonAt, moonLit, moonPosition, shortDate, starFrame, sunAt, sunLongitude } from '../core/Calendar';
+import { DAY_MINUTES, dateOf, dayOf, epochDays, FIRST_DAY, longDate, monthOf, moonAt, moonLit, moonPosition, shortDate, starFrame, sunAt, sunLongitude } from '../core/Calendar';
 import { DAYS, weekday } from '../gameplay/Academics';
 
 const DEG = 180 / Math.PI, v = () => ({ x: 0, y: 0, z: 0 });
@@ -11,6 +11,10 @@ const at = (iso: string) => { const t = new Date(iso), day = dayOf(iso.slice(0, 
 const apart = (iso: string) => { const n = epochDays(...at(iso)), d = (moonPosition(n)[0] - sunLongitude(n)) * DEG; return ((d % 360) + 360) % 360; };
 
 describe('dates', () => {
+  it('gives a player over twenty minutes of daylight', () => {
+    const day = dayOf('2026-10-19'), light = crossing(day, 17, 20) - crossing(day, 5, 8);
+    expect(light * DAY_MINUTES / 24).toBeGreaterThan(20); expect(light * DAY_MINUTES / 24).toBeLessThan(30);
+  });
   it('starts on the first day of clearance, a Monday', () => {
     expect(longDate(FIRST_DAY)).toBe('Monday 19 October 2026');
     expect(shortDate(FIRST_DAY)).toBe('Mon 19 Oct');

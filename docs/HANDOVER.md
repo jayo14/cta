@@ -160,7 +160,7 @@ Treat this as "built and checked", not "finished". Each line is a system you can
   imagery: new buildings, roads, car park, pitch. Landmarks hand-built from a drone video the owner
   supplied: Library Complex, Senate Building, School of Technology, the main gate. Named places,
   regions, fingerposts.
-- **Clock and weather.** A clock, day of week and date that run continuously with the sky moving
+- **Clock and weather.** A day takes 48 real minutes (`DAY_MINUTES` in `core/Calendar.ts`; it was 24 until the owner found night came too fast). A clock, day of week and date that run continuously with the sky moving
   smoothly; rain, storm, lightning and thunder, intense heat with shimmer, harmattan haze. The owner
   called the school, weather and daylight **"absolutely beautiful"** — do not spoil this look.
 - **People.** One mesh per person, one shared shader with kinds, three levels of detail. 2 bodies,

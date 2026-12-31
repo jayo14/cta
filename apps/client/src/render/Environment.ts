@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SkyDome } from './SkyDome';
-import { FIRST_DAY, moonAt, moonLit, starFrame, sunAt } from '../core/Calendar';
+import { DAY_MINUTES, FIRST_DAY, moonAt, moonLit, starFrame, sunAt } from '../core/Calendar';
 import { airAt, type Air } from '../gameplay/Weather';
 import { clamp, lerp } from '../core/math';
 
@@ -36,7 +36,7 @@ export class Environment {
   /** Scene exposure for the renderer's ExposureEffect (1 = midday). Rises at dusk and at night. */
   exposure = 1;
   /** Real seconds per in-game hour */
-  secondsPerHour = 60;
+  secondsPerHour = DAY_MINUTES * 60 / 24;
   private pmrem: THREE.PMREMGenerator;
   private envScene = new THREE.Scene();
   private cube = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: false });

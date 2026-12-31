@@ -101,7 +101,7 @@ A data-driven mission system (objectives, triggers, timers, rewards) with repeat
 | 500L / Final | Project supervisor, clearance boss fight | Senate, signing out, graduation cutscene |
 
 ### 3.8 Living campus
-- **Day/night cycle** (about 24 real minutes per in-game day), with campus rhythm: morning rush, lectures, evening buka crowds, night owls
+- **Day/night cycle** (48 real minutes per in-game day, as in GTA V), with campus rhythm: morning rush, lectures, evening buka crowds, night owls
 - **Weather**: harmattan haze (dry season), heavy rain with puddles and slowed traffic (rainy season)
 - **Crowds**: pedestrian NPCs on a navmesh with schedules (class → buka → hostel); LOD'd and instanced
 - **Traffic**: keke and car AI following the road graph with lanes, stops and speed bumps
