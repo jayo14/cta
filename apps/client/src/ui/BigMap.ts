@@ -56,7 +56,7 @@ export class BigMap {
     this.el.id = 'bigmap';
     this.el.innerHTML = `<canvas></canvas>
       <div class="map-side"><h2>LASUSTECH</h2><p>Ikorodu campus</p><div class="map-legend"></div></div>
-      <div class="map-card" aria-live="polite"></div><div class="map-keys"></div>`;
+      <div class="map-cross"></div><div class="map-card" aria-live="polite"></div><div class="map-keys"></div>`;
     root.appendChild(this.el);
     const c = this.canvas = this.el.querySelector('canvas')!;
     c.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -137,10 +137,11 @@ export class BigMap {
 
   frame(dt: number, input: Input, s: MapState) {
     this.state = s; this.since += dt; this.size();
+    if (document.body.classList.contains('pad')) { if (input.stick.x || input.stick.z) this.picked = null; this.pointer.x = this.goal.w / 2; this.pointer.y = this.goal.h / 2; } // a pad points with the middle of the picture
     const v = this.view, g = this.goal, mid = { x: this.pointer.x < 0 ? g.w / 2 : this.pointer.x, y: this.pointer.x < 0 ? g.h / 2 : this.pointer.y };
     if (input.wheel) this.zoom(1.28 ** -input.wheel, mid.x, mid.y);
     const more = (input.isDown('Equal') || input.isDown('NumpadAdd') ? 1 : 0) - (input.isDown('Minus') || input.isDown('NumpadSubtract') ? 1 : 0); if (more) this.zoom(1 + more * dt * 1.8, g.w / 2, g.h / 2);
-    const px = input.axis('KeyA', 'KeyD') + input.axis('ArrowLeft', 'ArrowRight'), pz = input.axis('KeyW', 'KeyS') + input.axis('ArrowUp', 'ArrowDown');
+    const px = input.axis('KeyA', 'KeyD') + input.axis('ArrowLeft', 'ArrowRight') + input.stick.x, pz = input.axis('KeyW', 'KeyS') + input.axis('ArrowUp', 'ArrowDown') - input.stick.z;
     if (px || pz) { g.x += (px * dt * 620) / g.s; g.z += (pz * dt * 620) / g.s; hold(g, this.sheet.box, this.all, CLOSEST); }
     if (input.wasPressed('KeyL')) { this.legend = !this.legend; this.rows = ''; localStorage.setItem('cta.map.legend', this.legend ? 'on' : 'off'); }
     if (input.wasPressed('Space')) { this.picked = null; g.x = s.me.x; g.z = s.me.z; g.s = Math.max(g.s, 1.2); hold(g, this.sheet.box, this.all, CLOSEST); this.since = 0; }

@@ -2,8 +2,8 @@ import * as C from './Controls';
 
 /** Keyboard + mouse input with pointer lock. Query per frame; call endFrame() after update. */
 export class Input {
-  private down = new Set<string>();
-  private pressed = new Set<string>();
+  readonly down = new Set<string>();
+  readonly pressed = new Set<string>();
   private released = new Set<string>();
   mouseDX = 0;
   mouseDY = 0;
@@ -13,6 +13,11 @@ export class Input {
   locked = false;
   /** arrow-key scheme: no pointer lock, cluster keys act (see Controls.ts) */
   arrows = false;
+  /** a gamepad's left stick (x right, z ahead, 0 to 1 long) and, at the wheel, its triggers and steering (left is positive). See Gamepad.ts */
+  readonly stick = { x: 0, z: 0 };
+  readonly pedals = { gas: 0, brake: 0, steer: 0 };
+  /** the stick is only pushed a little: walk */
+  get strolling() { const l = Math.hypot(this.stick.x, this.stick.z); return l > 0 && l < 0.6; }
 
   constructor(private el: HTMLElement) {
     window.addEventListener('keydown', (e) => {
@@ -53,8 +58,8 @@ export class Input {
   axis(neg: string, pos: string) { return (this.isDown(pos) ? 1 : 0) - (this.isDown(neg) ? 1 : 0); }
 
   // scheme-aware actions (Controls.ts); mouse mode is unchanged behaviour
-  moveX() { return C.moveX(this, this.arrows); }
-  moveZ() { return C.moveZ(this, this.arrows); }
+  moveX() { return Math.max(-1, Math.min(1, C.moveX(this, this.arrows) + this.stick.x)); }
+  moveZ() { return Math.max(-1, Math.min(1, C.moveZ(this, this.arrows) + this.stick.z)); }
   attackPressed() { return C.attackPressed(this, this.arrows); }
   aimDown() { return C.aimDown(this, this.arrows); }
   guardDown() { return C.guardDown(this, this.arrows); }

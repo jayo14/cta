@@ -4,6 +4,7 @@ import { NAMES, story as chapters } from '../gameplay/Chapters';
 import { people, waiting, type Person, unseen } from '../gameplay/People';
 import { Academics, clockText, DAYS, EXAM_HALL, NEEDED, weekday, type AcademicsSave, type Door } from '../gameplay/Academics';
 import { Hold } from './Controls';
+import type { Pad } from './Gamepad';
 import { StoryStage } from './StoryStage';
 import { ExamScene, LectureScene, type HallStage } from './HallScenes';
 import { LectureHall } from '../world/LectureHall';
@@ -368,8 +369,23 @@ export class Game {
       if (has('subtitles')) this.hud.subtitlesOn = s.subtitles;
       if (has('flashes')) { this.lightning.soft = !s.flashes; if (this.havoc) this.havoc.soft = !s.flashes; }
       if (has('showFps')) this.hud.showFps(s.showFps);
-      if (has('arrows')) { this.input.arrows = s.arrows; this.hud.setScheme(s.arrows); if (s.arrows && document.pointerLockElement) document.exitPointerLock?.(); }
+      if (has('padNames')) this.pad?.rename();
+      if (has('arrows') || has('padNames')) this.setDevice();
     });
+  }
+  /** The gamepad, if the page has one (main.ts). It plays by the Joystick scheme's rules, so that is on while the pad is in use. */
+  private pad?: Pad;
+  usePad(pad: Pad) {
+    this.pad = pad;
+    pad.host = {
+      input: this.input, sensitivity: () => this.cam.sensitivity, onUse: () => this.setDevice(), onLost: () => { if (this.flow === 'play' && !this.paused && !this.map?.open) this.pause(true); },
+      where: () => this.map?.open ? 'map' : this.roomMenu || this.dressing?.open ? 'menu' : this.tale?.ringing ? 'ring' : this.flow === 'hall' ? 'hall' : this.flow === 'scene' || this.flow === 'set' ? 'scene' : this.player?.state === 'driving' && !this.player.riding ? 'drive' : 'foot',
+    };
+    this.setDevice();
+  }
+  private setDevice() {
+    const pad = !!this.pad?.on, keys = pad || this.settings.get('arrows'); this.input.arrows = keys; this.hud.setScheme(keys, pad ? this.pad!.names : undefined);
+    if (keys && document.pointerLockElement) document.exitPointerLock?.();
   }
   /** a ?q= URL override wins over the saved quality (for testing), without being saved */
   urlQuality: Quality | null = null;
@@ -756,7 +772,7 @@ export class Game {
     if (on === this.map.open || this.paused) return;
     this.map.show(on, this.player.position);
     if (on) { this.audio.setEngine(null); document.exitPointerLock?.(); }
-    else this.r.renderer.domElement.requestPointerLock?.();
+    else if (!this.input.arrows) this.r.renderer.domElement.requestPointerLock?.();
   }
 
   private loop() {
@@ -1059,9 +1075,9 @@ export class Game {
   private driveInput(v: Vehicle) {
     const i = this.input;
     v.input = {
-      throttle: i.isDown('KeyW') || i.isDown('ArrowUp') ? 1 : 0,
-      brake: i.isDown('KeyS') || i.isDown('ArrowDown') ? 1 : 0,
-      steer: (i.isDown('KeyA') || i.isDown('ArrowLeft') ? 1 : 0) - (i.isDown('KeyD') || i.isDown('ArrowRight') ? 1 : 0),
+      throttle: i.isDown('KeyW') || i.isDown('ArrowUp') ? 1 : i.pedals.gas,
+      brake: i.isDown('KeyS') || i.isDown('ArrowDown') ? 1 : i.pedals.brake,
+      steer: (i.isDown('KeyA') || i.isDown('ArrowLeft') ? 1 : 0) - (i.isDown('KeyD') || i.isDown('ArrowRight') ? 1 : 0) + i.pedals.steer,
       handbrake: i.isDown('Space') || (i.arrows && (i.isDown('ControlLeft') || i.isDown('ControlRight'))),
     };
     v.horn = i.isDown('KeyH') || (i.arrows && i.isDown('Insert'));
@@ -1469,7 +1485,7 @@ export class Game {
     else if (!this.faceOf || Math.abs(i.mouseDX) > 14) this.faceOf = this.faceAhead() ?? this.faceOf;
     const f = this.faceOf?.map.head; cam.focus = f && this.faceOf!.root.parent ? f.getWorldPosition(cam.focus ?? new THREE.Vector3()).add(new THREE.Vector3(0, 0.03, 0)) : null;
     // ---- a conversation
-    const moved = i.axis('KeyA', 'KeyD') || i.axis('KeyS', 'KeyW') || i.isDown('Space') || Math.abs(i.mouseDX) + Math.abs(i.mouseDY) > 3; this.stirred = moved ? 2.5 : this.stirred - dt;
+    const moved = i.stick.x || i.stick.z || i.axis('KeyA', 'KeyD') || i.axis('KeyS', 'KeyW') || i.isDown('Space') || Math.abs(i.mouseDX) + Math.abs(i.mouseDY) > 3; this.stirred = moved ? 2.5 : this.stirred - dt;
     const who = free && !cam.focus && this.stirred <= 0 ? this.hud.speaker : null, me = p.humanoid, other = who ? [...Humanoid.named].filter((h) => h !== me && h.root.visible && !h.seated && (who === me.called || who === h.called) && h.root.position.distanceTo(p.position) < 3.4).sort((a, b) => a.root.position.distanceTo(p.position) - b.root.position.distanceTo(p.position))[0] : null;
     const eyes = (h: Humanoid) => h.map.head!.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.07, 0)); this.quiet = who && other ? 0.7 : this.quiet - dt;
     cam.talk = other ? { me: eyes(me), them: eyes(other), who: who === me.called ? 0 : 1 } : free && this.stirred <= 0 && this.quiet > 0 ? cam.talk : null;
@@ -1985,7 +2001,7 @@ export class Game {
     this.fx.update(dt);
     this.dressing?.update(dt); this.updateRoom(dt); this.updateHail(dt);
     this.env.update(this.flow === 'set' ? 0 : dt, p.position); // the clock waits for a scene
-    this.r.exposure = this.env.exposure;
+    this.r.exposure = this.env.exposure; this.pad?.feel(this.cam.shake);
     this.updateWeather(dt);
     const out = this.inRoom || this.flow === 'hall' || this.flow === 'set', ear = this.havoc.noises.ear, eye = this.r.camera, m = eye.matrixWorld.elements;
     ear.x = eye.position.x; ear.y = eye.position.y; ear.z = eye.position.z; ear.rx = m[0]; ear.rz = m[2]; ear.shut = this.soundscape.weather.roof;

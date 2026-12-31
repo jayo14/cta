@@ -19,6 +19,10 @@ export interface SettingsData {
   keySpeed: number;
   /** joystick: the camera comes round behind the lead by itself */
   follow: boolean;
+  /** gamepad: 0.4–2, how fast the right stick turns the camera; whose names its buttons go by; whether it shakes */
+  padSpeed: number;
+  padNames: 'auto' | 'ps' | 'xbox';
+  rumble: boolean;
   /** the camera to drive with; V changes it on the road */
   view: View;
   /** in the driver's seat, the head moves with braking, bends and bumps */
@@ -39,13 +43,13 @@ export interface SettingsData {
 export const SETTINGS_KEY = 'cta.settings';
 
 export const DEFAULTS: SettingsData = {
-  quality: 'medium', renderScale: 1, fov: 60, mouse: 1, invertY: false, arrows: false, keySpeed: 1, follow: true, view: 'middle', sway: true,
+  quality: 'medium', renderScale: 1, fov: 60, mouse: 1, invertY: false, arrows: false, keySpeed: 1, follow: true, padSpeed: 1, padNames: 'auto', rumble: true, view: 'middle', sway: true,
   volMaster: 0.8, volSfx: 0.9, volVehicles: 0.8, volAmbience: 0.7, volRadio: 0.65, volUI: 0.8,
   subtitles: true, flashes: true, showFps: false,
 };
 
 const LIMITS: Partial<Record<keyof SettingsData, [number, number]>> = {
-  renderScale: [0.5, 1], fov: [50, 90], mouse: [0.25, 3], keySpeed: [0.4, 2],
+  renderScale: [0.5, 1], fov: [50, 90], mouse: [0.25, 3], keySpeed: [0.4, 2], padSpeed: [0.4, 2],
   volMaster: [0, 1], volSfx: [0, 1], volVehicles: [0, 1], volAmbience: [0, 1], volRadio: [0, 1], volUI: [0, 1],
 };
 
@@ -61,6 +65,7 @@ export function sanitize(raw: unknown): SettingsData {
       (out[k] as number) = Math.min(hi, Math.max(lo, v));
     } else if (typeof d === 'boolean' && typeof v === 'boolean') (out[k] as boolean) = v;
     else if (k === 'quality' && (v === 'low' || v === 'medium' || v === 'high')) out.quality = v;
+    else if (k === 'padNames' && (v === 'auto' || v === 'ps' || v === 'xbox')) out.padNames = v;
     else if (k === 'view' && VIEWS.includes(v as View)) out.view = v as View;
   }
   return out;

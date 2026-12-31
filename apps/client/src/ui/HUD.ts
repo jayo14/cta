@@ -1,3 +1,4 @@
+import { padHelp, type Brand } from '../core/Gamepad';
 import { stationMark } from './RadioArt';
 /**
  * DOM heads-up display. Hierarchy, most important first: the road and the player, then the radar, then the
@@ -84,8 +85,8 @@ export class HUD {
   /** F1 controls screen; closed by default so the view is clean */
   helpVisible = false;
   /** Show the active scheme's bindings on the F1 screen. */
-  setScheme(arrows: boolean) {
-    const groups = arrows ? ARROW_CONTROL_GROUPS : CONTROL_GROUPS, el = this.el.controls?.querySelector('.ctl-groups');
+  setScheme(arrows: boolean, pad?: Brand) {
+    const groups = pad ? padHelp(pad) : arrows ? ARROW_CONTROL_GROUPS : CONTROL_GROUPS, el = this.el.controls?.querySelector('.ctl-groups');
     if (el) el.innerHTML = groups.map((g) => `<section><h4>${g.title}</h4>${g.rows.map(([k, v]) => `<div class="ctl-row"><kbd>${k}</kbd><span>${v}</span></div>`).join('')}</section>`).join('');
   }
   paused = false;

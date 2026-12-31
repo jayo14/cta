@@ -4,6 +4,7 @@ import type { Quality } from './render/Renderer';
 import { clearSave, loadSave } from './gameplay/Save';
 import { Settings } from './core/Settings';
 import { Front } from './ui/Front';
+import { Pad } from './core/Gamepad';
 // One type system for the whole UI: Barlow Condensed for display text and numbers, Inter for everything else.
 // Both are self-hosted (OFL-1.1) so the HUD looks the same on every machine.
 import '@fontsource/barlow-condensed/600.css';
@@ -16,6 +17,7 @@ import '@fontsource/inter/700.css';
 const EARLY = ['anim/AnimationLibrary_Godot_Standard.gltf', 'anim/AnimationLibrary_Godot_Standard.bin', 'people/people.json', 'people/body_male.bin', 'people/body_female.bin', 'people/rig_male.glb', 'people/rig_female.glb', 'people/prints.webp',
   'vehicles/highlander.glb', 'vehicles/highlander08.glb', 'vehicles/camry_big_daddy.glb', 'vehicles/keke.glb', 'vehicles/korope.glb', 'audio/ambience.ogg', 'audio/loading.ogg', 'audio/mission-passed.ogg'];
 const settings = new Settings();
+const pad = new Pad(() => settings.values); pad.start(); // before the game, so that each picture has the pad as it is now
 const urlQ = new URLSearchParams(location.search).get('q') as Quality | null;
 const validQ = urlQ === 'low' || urlQ === 'medium' || urlQ === 'high' ? urlQ : null;
 
@@ -30,7 +32,8 @@ async function start() {
   const game = new Game(document.getElementById('app')!, validQ ?? settings.get('quality'), settings);
   game.urlQuality = validQ;
   game.playOpening = !params.has('autostart') || params.has('opening');
-  (window as any).game = game;
+  game.usePad(pad);
+  (window as any).game = game; (window as any).pad = pad;
   (window as any).THREE = THREE;
   try {
     // the campus comes first, so that nothing has to load between choosing a lead and the opening scene

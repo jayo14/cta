@@ -21,8 +21,13 @@ export const TABS: Tab[] = [
     ['Camera', [
       { kind: 'range', key: 'mouse', label: 'Mouse speed', min: 0.25, max: 3, step: 0.05, fmt: times, when: (s) => !s.arrows },
       { kind: 'range', key: 'keySpeed', label: 'Turning speed', note: '<kbd>,</kbd> <kbd>.</kbd> turn, <kbd>;</kbd> <kbd>/</kbd> tilt. <kbd>,</kbd> and <kbd>.</kbd> together: back behind you.', min: 0.4, max: 2, step: 0.05, fmt: times, when: (s) => s.arrows },
-      { kind: 'toggle', key: 'follow', label: 'Follow by itself', note: 'Comes round behind you as you run.', when: (s) => s.arrows },
+      { kind: 'toggle', key: 'follow', label: 'Follow by itself', note: 'Joystick and gamepad: the camera comes round behind you as you run.' },
       { kind: 'toggle', key: 'invertY', label: 'Invert up and down' },
+    ]],
+    ['Gamepad', [
+      { kind: 'range', key: 'padSpeed', label: 'Camera speed', note: 'PlayStation or Xbox type: plug it in or pair it, then press any button.', min: 0.4, max: 2, step: 0.05, fmt: times },
+      { kind: 'choice', key: 'padNames', label: 'Button names', options: [['auto', 'Auto'], ['ps', 'PlayStation'], ['xbox', 'Xbox']] },
+      { kind: 'toggle', key: 'rumble', label: 'Vibration' },
     ]],
   ] },
   { id: 'driving', name: 'Driving', groups: [

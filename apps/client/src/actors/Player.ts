@@ -196,9 +196,9 @@ export class Player {
     this.setAim(canGun && (this.aimHeld || this.hipT > 0));
 
     // ---- how fast, and which way
-    const run = input.sprintDown() && moving && this.stamina > 0.05 && !this.walkToggle, sprinting = run && !this.crouched && !this.aiming && !this.foe && !this.guarding;
+    const slow = this.walkToggle || input.strolling, run = input.sprintDown() && moving && this.stamina > 0.05 && !this.walkToggle, sprinting = run && !this.crouched && !this.aiming && !this.foe && !this.guarding;
     this.stamina = clamp(this.stamina + (sprinting ? -0.12 * (1 + 0.6 * this.heat) : 0.18 * (1 - 0.4 * this.heat)) * dt, 0, 1);
-    let speed = this.crouched ? (run ? PACE.sneak : PACE.crouch) : this.walkToggle ? PACE.walk : sprinting ? PACE.sprint : PACE.jog; if (going) speed = going; if (this.aiming || this.guarding) speed = Math.min(speed, 1.6); else if (this.foe) speed = run ? 3.2 : 2;
+    let speed = this.crouched ? (run ? PACE.sneak : PACE.crouch) : slow && !sprinting ? PACE.walk : sprinting ? PACE.sprint : PACE.jog; if (going) speed = going; if (this.aiming || this.guarding) speed = Math.min(speed, 1.6); else if (this.foe) speed = run ? 3.2 : 2;
     const at = this.foe?.position, face = this.aiming ? Math.atan2(forward.x, forward.z) : at ? Math.atan2(at.x - this.body.feet.x, at.z - this.body.feet.z) : facing;
     st.update(dt, { x: wish.x, z: wish.z, speed, face, grounded: ground });
     if (!moving && face === undefined && this.facing && ground) { const turn = wrapAngle(Math.atan2(this.facing.x - this.body.feet.x, this.facing.z - this.body.feet.z) - st.yaw); st.stop(st.yaw + turn * damp(5, dt)); } // turn to whoever you are talking with
