@@ -282,7 +282,7 @@ function bind(g: THREE.BufferGeometry, fig: Figure, tie: (p: THREE.Vector3) => [
     v.fromBufferAttribute(p, i); const k = `${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`; let top = memo.get(k);
     if (!top) {
       const sum = new Map<number, number>(), [hold, R] = tie(v), r2 = R * R;
-      if (hold < 1) { let any = 0; for (let j = 0; j < fig.weights.length; j++) { const dx = fig.pos[j * 3] - v.x, dy = fig.pos[j * 3 + 1] - v.y, dz = fig.pos[j * 3 + 2] - v.z, d = dx * dx + dy * dy + dz * dz; if (d > r2) continue; const f = (1 - d / r2) ** 2; for (const [b, w] of fig.weights[j]) { sum.set(b, (sum.get(b) ?? 0) + w * f); any += w * f; } } if (any) for (const [b, w] of sum) sum.set(b, (w / any) * (1 - hold)); else sum.set(anchor, 1 - hold); }
+      if (hold < 1) { let any = 0, near = -1, least = Infinity; for (let j = 0; j < fig.weights.length; j++) { const dx = fig.pos[j * 3] - v.x, dy = fig.pos[j * 3 + 1] - v.y, dz = fig.pos[j * 3 + 2] - v.z, d = dx * dx + dy * dy + dz * dz; if (d < least) { least = d; near = j; } if (d > r2) continue; const f = (1 - d / r2) ** 2; for (const [b, w] of fig.weights[j]) { sum.set(b, (sum.get(b) ?? 0) + w * f); any += w * f; } } if (any) for (const [b, w] of sum) sum.set(b, (w / any) * (1 - hold)); else for (const [b, w] of fig.weights[near]) sum.set(b, w * (1 - hold)); } // out of reach of the body: like the nearest of it, or the strap would jump there
       sum.set(anchor, (sum.get(anchor) ?? 0) + hold); top = [...sum].sort((a, b) => b[1] - a[1]).slice(0, 4); memo.set(k, top);
     }
     const t = top.reduce((a, b) => a + b[1], 0) || 1; top.forEach(([b, w], q) => { S[i * 4 + q] = b; W[i * 4 + q] = w / t; });
