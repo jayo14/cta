@@ -15,7 +15,7 @@ import { clamp, damp, pick, rand, wrapAngle } from '../core/math';
 import { leanFor } from '../anim/Stance';
 import { Stride } from './Stride';
 import { arriveSpeed, sidestep } from './Steer';
-import { armTo } from '../anim/Pose';
+import { armTo, handTo } from '../anim/Pose';
 import { reply, saw, type Reply, type Sight } from './Temper';
 
 export type NPCState = 'walk' | 'idle' | 'flee' | 'back' | 'fight' | 'chase' | 'hit' | 'ragdoll' | 'getup' | 'greet' | 'held' | 'down' | 'gone';
@@ -327,7 +327,7 @@ export class NPC {
       const v = this.vel.length(), f = this.vel.x * Math.sin(h.yaw) + this.vel.z * Math.cos(h.yaw); h.gait.set.idle = this.state === 'fight' || this.state === 'chase' ? 'Fight_Idle' : 'Idle_Loop';
       if (v < 0.15 && this.post?.pose === 'sit' && this.state === 'idle') h.play('Sitting_Idle_Loop', 0.4);
       else if (v < 0.15 && anim === 'talk') h.play('Idle_Talking_Loop', 0.3); else if (this.squared !== undefined) h.move({ ahead: this.stride.ahead, left: this.stride.left, strafe: true }, 0.2); else h.move({ ahead: Math.max(0, f), left: 0 }, 0.25);
-      if (near) { const spin = wrapAngle(h.yaw - this.yaw0) / Math.max(dt, 1e-3), push = (v - this.v0) / Math.max(dt, 1e-3), lean = leanFor(push, spin * v, v, 0.65, { pitch: clamp(push * 0.008, -0.08, 0.08), roll: clamp(-spin * v * 0.008, -0.14, 0.14) }); h.stance.pitch = lean.pitch; h.stance.roll = lean.roll; } this.v0 = v;
+      if (near) { const spin = wrapAngle(h.yaw - this.yaw0) / Math.max(dt, 1e-3), push = (v - this.v0) / Math.max(dt, 1e-3), lean = leanFor(push, spin * v, v, 0.65, { pitch: clamp(push * 0.008, -0.08, 0.08), roll: clamp(-spin * v * 0.008, -0.14, 0.14) }); const calm = this.squared === undefined ? 1 : 0.15; h.stance.pitch = lean.pitch * calm; h.stance.roll = lean.roll * calm; } this.v0 = v;
     }
     this.yaw0 = h.yaw; this.habits(dt, near);
     if (this.crew?.lead === this) this.crew.update(dt); this.watch(dt, playerPos);
@@ -338,7 +338,7 @@ export class NPC {
   /** Both hands up in front, open: no trouble. */
   private palms() {
     const y = this.humanoid.yaw, s = Math.sin(y), c = Math.cos(y), p = this.humanoid.root.position; this.humanoid.root.updateMatrixWorld(true);
-    for (const [side, q] of [['L', 1], ['R', -1]] as const) armTo(this.humanoid, side, AT.set(p.x + s * 0.38 + c * q * 0.2, p.y + 1.22, p.z + c * 0.38 - s * q * 0.2).clone(), new THREE.Vector3(c * q * 0.5, -1, -s * q * 0.5), 0.9);
+    for (const [side, q] of [['L', 1], ['R', -1]] as const) armTo(this.humanoid, side, AT.set(p.x + s * 0.27 + c * q * 0.27, p.y + 1.24, p.z + c * 0.27 - s * q * 0.27).clone(), new THREE.Vector3(c * q * 0.7 - s * 0.3, -1, -s * q * 0.7 - c * 0.3), 0.9), handTo(this.humanoid, side, new THREE.Vector3(0, 1, 0), new THREE.Vector3(s, 0, c), 0.9);
   }
 
   /** What this one does about being hit by the lead. */
