@@ -483,6 +483,7 @@ agent to look for these in Street View; its notes are for finding out which buil
 
 - Branch `claude/laughing-cray-c2ea1d`, ahead of `main` (`233d2f6`, the merge of pull request 7).
 - 460 tests pass, types are clean, the production build is clean, and none of the dev pages are in it.
+  On the owner's laptop, three shards at once while it is busy can push four slow physics tests (`leap`, `onfoot`, `drive`, `cabin`) over their 20 s limit. That is `Test timed out`, not a wrong result: run that shard again alone.
 
 **What was looked at, and how far**
 
