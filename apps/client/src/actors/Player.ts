@@ -53,6 +53,8 @@ function attachPhone(phone: THREE.Object3D, hand: THREE.Bone, head: THREE.Object
   phone.lookAt(eyes); phone.updateMatrixWorld(true);
   hand.attach(phone);
 }
+/** fastest roll out of a moving vehicle (m/s) */
+const ROLL_MOST = 13;
 
 /** The protagonist: on-foot movement, melee, entering/leaving vehicles, ragdoll. */
 export class Player {
@@ -298,9 +300,9 @@ export class Player {
     this.begin({ name: 'dodge', dur: 0.54, free: 0.4, safe: 0.36, planted: 0, drive: (t) => (t < 0.3 ? [f * v, l * v] : [0, 0]) });
   }
   /** Head over heels: out of a long fall, or low out of a sprint. */
-  private roll(v = Math.max(4.2, Math.min(6.2, this.stride.speed))) {
+  private roll(v = Math.max(4.2, Math.min(6.2, this.stride.speed)), /** how much of the speed it takes off */ slows = 0.45) {
     this.humanoid.play('Roll', 0.06, { once: true, restart: true, speed: 1.55 }); this.body.crouch(true); this.onBody?.('roll', 0.6); const dur = this.humanoid.current ? this.humanoid.current.getClip().duration / 1.55 : 0.7;
-    this.begin({ name: 'roll', dur, free: dur * 0.8, planted: 0, safe: dur * 0.6, drive: (t) => [v * (1 - 0.45 * (t / dur)), 0], end: () => { if (!this.crouched) this.crouched = !this.body.crouch(false); } });
+    this.begin({ name: 'roll', dur, free: dur * 0.8, planted: 0, safe: dur * 0.6, drive: (t) => [v * (1 - slows * (t / dur)), 0], end: () => { if (!this.crouched) this.crouched = !this.body.crouch(false); } });
   }
   /** Over a wall with a hand on it, across a bonnet, or up onto something. */
   private over(o: Obstacle) {
@@ -435,7 +437,7 @@ export class Player {
     const h = this.humanoid; h.unseat(); scene.add(h.root); this.vehicle = null; this.leaning = this.riding = false; this.state = 'foot'; this.act = null; this.body.setEnabled(true); this.body.teleport(at); h.root.position.copy(at); h.root.rotation.set(0, yaw, 0); h.yaw = yaw; this.stride.stop(yaw); this.top = this.viewY = at.y; this.wasGrounded = true; if (speed) this.stride.carry(speed.x, speed.z);
   }
   /** Out of a moving vehicle in a roll. */
-  dive(speed: THREE.Vector3) { this.stride.stop(Math.atan2(speed.x, speed.z)); this.humanoid.yaw = this.stride.yaw; this.stride.carry(speed.x, speed.z); this.roll(Math.min(9, speed.length())); }
+  dive(speed: THREE.Vector3) { this.stride.stop(Math.atan2(speed.x, speed.z)); this.humanoid.yaw = this.stride.yaw; this.stride.carry(speed.x, speed.z); this.roll(Math.min(ROLL_MOST, speed.length()), 0.68); }
 
   exitVehicle(scene: THREE.Scene) {
     const v = this.vehicle; if (!v) return;

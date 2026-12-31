@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { JUMP, ROLL, around, scrape } from '../actors/Boarding';
+import { JUMP, ROLL, RUN, around, braking, scrape } from '../actors/Boarding';
 import { DOORS, part } from '../vehicles/Door';
 import { SPECS } from '../vehicles/Vehicle';
 import { door } from '../core/Noises';
@@ -11,7 +11,7 @@ describe('getting in and out', () => {
     for (let i = 0; i < 800; i++) { const { next, left } = around(q, goal, half); if (left < 0.05) break; const d = Math.hypot(next[0] - q[0], next[1] - q[1]), s = Math.min(0.02, d); q = [q[0] + ((next[0] - q[0]) / d) * s, q[1] + ((next[1] - q[1]) / d) * s]; way += s; expect(Math.abs(q[0]) < half[0] + 0.15 && Math.abs(q[1]) < half[1] + 0.15, `${q}`).toBe(false); }
     expect(Math.hypot(q[0] - goal[0], q[1] - goal[1])).toBeLessThan(0.06); expect(way).toBeLessThan(near + 0.5); expect(around([1.6, -1.5], goal, half).next).toEqual(goal);
   });
-  it('hurts more the faster it goes, and not at all when it stands', () => { expect(scrape(5)).toBe(0); expect(scrape(JUMP + 1)).toBeGreaterThan(0); expect(scrape(ROLL + 1)).toBeGreaterThan(scrape(ROLL)); expect(scrape(60)).toBeLessThanOrEqual(55); });
+  it('hurts more the faster it goes, and not at all when it stands', () => { expect(scrape(JUMP)).toBe(0); expect(scrape(RUN)).toBe(0); expect(scrape(RUN + 1)).toBeGreaterThan(0); expect(scrape(ROLL + 0.01) - scrape(ROLL)).toBeLessThan(0.2); expect(scrape(ROLL + 1)).toBeGreaterThan(scrape(ROLL)); expect(scrape(60)).toBeLessThanOrEqual(55); });
   it('every closed car has a driver\'s door, over the driver\'s seat, hinged at its front edge', () => {
     for (const k of ['saloon', 'suv', 'suv08', 'korope'] as const) { const d = DOORS[k]!, z = d.line.map((p) => p[0]), s = SPECS[k]; expect(Math.min(...z)).toBeLessThan(s.seat.z + 0.02); expect(Math.max(...z)).toBeGreaterThan(s.seat.z + 0.55); expect(d.hinge[1]).toBeGreaterThan(Math.max(...z) - 0.12); expect(d.hinge[0]).toBeLessThan(s.half[0] + 0.02); expect(d.handle[0] - Math.min(...z)).toBeLessThan(0.2); }
     expect(DOORS.keke).toBeUndefined();

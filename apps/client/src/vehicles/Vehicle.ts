@@ -191,6 +191,16 @@ export class Vehicle {
   driver: 'player' | 'ai' | null = null;
   /** its driver has jumped out: it rolls on until it stops by itself */
   coasts = false;
+  private driftT = 0; private driftTo = 1;
+  /**
+   * Rolling with nobody at the wheel. A car's front wheels straighten themselves, so it more or less keeps its line. A three-wheeler's single front wheel hangs on a
+   * handlebar: let go, it wavers, falls to one side and takes the keke with it, sooner and harder the faster it goes.
+   */
+  private adrift(dt: number): VehicleInput {
+    if (!this.driftT) this.driftTo = Math.random() < 0.5 ? -1 : 1; this.driftT += dt; const t = this.driftT;
+    const steer = this.spec.kind === 'keke' ? this.driftTo * Math.min(0.85, 0.06 + 0.24 * t) + 0.16 * Math.sin(t * 7.5) * Math.min(1, t * 2) : this.driftTo * Math.min(0.05, 0.015 * t);
+    return { ...ROLLING, steer };
+  }
   occupants = 0;
   lightsOn = false;
   horn = false;
@@ -313,7 +323,7 @@ export class Vehicle {
     if (this.impact > 2.4) this.crash(_p.sub(this.lastVel));
 
     this.ctrl.updateVehicle(dt, undefined, groups(L.VEHICLE, L.WORLD | L.VEHICLE | L.PROP), (c) => c.parent() !== this.body);
-    this.drive.step(dt, this.body, this.ctrl, this.driver ? this.input : this.coasts ? ROLLING : LEFT_ALONE, !!this.driver); if (this.coasts && (this.driver || n0(this.body) < 0.6)) this.coasts = false;
+    this.drive.step(dt, this.body, this.ctrl, this.driver ? this.input : this.coasts ? this.adrift(dt) : LEFT_ALONE, !!this.driver); if (this.coasts && (this.driver || n0(this.body) < 0.6)) { this.coasts = false; this.driftT = 0; }
     const n = this.body.linvel(); this.lastVel.set(n.x, n.y, n.z);
 
     this.upsideDownTime = _p.set(0, 1, 0).applyQuaternion(this.wasTurned).y < 0.2 ? this.upsideDownTime + dt : 0;

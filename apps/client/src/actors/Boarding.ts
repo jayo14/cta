@@ -19,13 +19,19 @@ export interface BoardingHost {
   /** takes the driver from the wheel and makes them one of the people on foot, still sitting where they sat */
   driverOf: (v: Vehicle) => NPC | null;
   seated: (v: Vehicle) => void; left: (v: Vehicle) => void;
+  /** on the ground after a jump from something at this speed (m/s) */
+  landed?: (speed: number) => void;
 }
-type Stage = 'walk' | 'open' | 'pull' | 'in' | 'stop' | 'out';
+type Stage = 'walk' | 'open' | 'pull' | 'in' | 'stop' | 'out' | 'leap';
 const soft = (x: number) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); }, pulse = (t: number, a: number, b: number, c: number, d: number) => soft((t - a) / (b - a)) * soft((d - t) / (d - c));
-/** Faster than this nobody waits for it to stop: they jump. Up to `ROLL` they can roll with it (m/s). */
-export const JUMP = 8, ROLL = 14.5;
+/** Faster than this (m/s) nobody waits for it to stop: they jump, unless they are braking. Up to `RUN` they land on their feet and run on, up to `ROLL` they roll, and beyond that they tumble. */
+export const JUMP = 2.5, RUN = 6, ROLL = 14.5;
 /** health lost by jumping out of something at this speed (m/s) */
-export const scrape = (v: number) => (v <= JUMP ? 0 : v <= ROLL ? (v - JUMP) * 1.6 : Math.min(55, 12 + (v - ROLL) * 2.4));
+export const scrape = (v: number) => (v <= RUN ? 0 : v <= ROLL ? (v - RUN) * 1.4 : Math.min(55, 12 + (v - ROLL) * 2.4));
+/** Is the driver slowing it down? Going backwards the pedals change places. */
+export const braking = (i: { throttle: number; brake: number; handbrake: boolean }, speed: number) => i.handbrake || (speed >= 0 ? i.brake : i.throttle) > 0.15;
+/** seconds from the seat to thin air: through a door, or straight out of a keke */
+const LEAP = 0.46, LEAP_OPEN = 0.34;
 
 /** Round a vehicle on foot: the next place to walk to, and how far it still is. All in the vehicle's frame, [x, z]. */
 export function around(p: [number, number], goal: [number, number], half: [number, number]): { next: [number, number]; left: number } {
@@ -48,7 +54,9 @@ export class Boarding {
   constructor(private host: BoardingHost) {}
 
   /** The lead is between ground and seat, so that nobody drives and the camera stays outside. */
-  get moving() { return this.stage === 'in' || this.stage === 'out'; }
+  get moving() { return this.stage === 'in' || this.stage === 'out' || this.stage === 'leap'; }
+  /** Braking to a halt, to get out: they may still change their mind and jump. */
+  get stopping() { return this.stage === 'stop'; }
   get busy() { return this.stage !== null; }
 
   private local(v: Vehicle, p: THREE.Vector3) { return p.clone().sub(v.position).applyQuaternion(v.quaternion.invert()); }
@@ -77,7 +85,7 @@ export class Boarding {
     const p = this.host.player(), h = p.humanoid, door = v.door!, start = this.local(v, p.body.feet), y0 = v.yaw; this.stage = 'open'; let heard = false; this.host.taking(v, v.driver === 'ai'); const yaw0 = p.stride.yaw;
     h.move({ ahead: 0, left: 0 }, 0.2);
     p.play({ name: 'other', dur: 0.66, path: (u) => this.world(v, start.clone().add(new THREE.Vector3(this.side * 0.13 * soft((u - 0.4) / 0.5), 0, -0.1 * soft((u - 0.4) / 0.5)))),
-      each: (t) => { const to = v.yaw - (this.side * Math.PI) / 2; p.stride.stop(yaw0 + (v.yaw - y0) + wrapAngle(to - yaw0 - (v.yaw - y0)) * soft(t / 0.22)); door.swing(soft((t - 0.24) / 0.42)); if (!heard && t > 0.24) { heard = true; this.host.sound('latch', this.world(v, door.handle())); } this.t = t; },
+      each: (t) => { const to = v.yaw - (this.side * Math.PI) / 2; p.stride.stop(yaw0 + (v.yaw - y0) + wrapAngle(to - yaw0 - (v.yaw - y0)) * soft(t / 0.22)); door.swing(Math.max(door.open, soft((t - 0.24) / 0.42))); if (!heard && t > 0.24) { heard = true; this.host.sound('latch', this.world(v, door.handle())); } this.t = t; },
       end: () => { p.posed = null; if (this.stage === 'open') this.inside(v); } });
     const s = this.side > 0 ? 'L' : 'R'; p.posed = () => { const k = pulse(this.t, 0, 0.2, 0.52, 0.66), at = this.world(v, door.handle()), out = new THREE.Vector3(this.side, 0, 0).applyQuaternion(v.quaternion); bend(h, 0.1 * k); armTo(h, s, at.addScaledVector(out, 0.06), out.clone().multiplyScalar(0.3).add(new THREE.Vector3(0, -1, 0)), k); handTo(h, s, new THREE.Vector3(0, 0.25, 0).addScaledVector(out, -1), new THREE.Vector3(0, 1, 0), k * 0.8); };
   }
@@ -112,9 +120,10 @@ export class Boarding {
   }
 
   // ---------------------------------------------------------------- out
-  /** The lead wants out. Slow vehicles are stopped first; out of a fast one they jump. */
-  leave(v: Vehicle) {
-    if (this.stage) return; const s = Math.abs(v.speed); if (s > JUMP) { this.jump(v, s); return; }
+  /** The lead wants out. A moving vehicle is left at a jump and rolls on by itself; only with a foot on the brake (`slowing`) is it brought to a halt first. */
+  leave(v: Vehicle, slowing = false) {
+    if (this.stage === 'stop' && this.v === v) { this.stage = null; slowing = false; } // asked twice: no more waiting
+    if (this.stage) return; const s = Math.abs(v.speed); if (s > JUMP && !slowing) { this.jump(v); return; }
     this.v = v; this.t = 0; this.side = this.pick(v); if (v.door && this.side === v.spec.exitSide) { while (!v.door.prepare()) { /* a few small steps */ } } this.stage = s > 1.1 ? 'stop' : 'out'; if (this.stage === 'out') this.step1(v);
   }
   private step1(v: Vehicle) {
@@ -123,11 +132,35 @@ export class Boarding {
   }
   /** Height of the ground beside the vehicle, from its wheels. */
   private floor(v: Vehicle, at: THREE.Vector3) { const s = v.spec, w = this.world(v, new THREE.Vector3(at.x, s.wheelY - s.suspRest * 0.6 - s.wheels[0].radius, at.z)); return w.y + 0.03; }
-  private jump(v: Vehicle, speed: number) {
-    const p = this.host.player(), door = v.door, side = (this.side = this.pick(v)), vel = v.velocity, out = new THREE.Vector3(side, 0, 0).applyQuaternion(v.quaternion); if (this.seat < 0) { v.driver = null; v.horn = false; v.coasts = true; } p.posed = null; this.host.left(v);
-    if (door && side === v.spec.exitSide) { door.swing(0.75); this.doors.set(v, { wait: 1.6, fast: 0.6 }); this.host.sound('latch', this.world(v, door.handle())); }
-    const at = this.spot(v, side, 0.75), w = this.world(v, at); this.seat = -1; w.y = this.floor(v, at) + 0.05; const go = vel.clone().multiplyScalar(0.92).addScaledVector(out, 2.4); p.alights(w, Math.atan2(go.x, go.z), this.host.scene()); p.takeDamage(scrape(speed)); const h = p.humanoid; h.update(0);
-    if (speed <= ROLL && p.health > 0) p.dive(go); else p.ragdoll(go, new THREE.Vector3(out.x * 30, 90, out.z * 30));
+  /** Out of a moving vehicle: nobody drives it from now on, and it is not braked. */
+  private jump(v: Vehicle) {
+    const p = this.host.player(), h = p.humanoid; this.v = v; this.t = 0; this.side = this.pick(v); this.stage = 'leap'; this.sprung = false; if (this.seat < 0) { v.driver = null; v.horn = false; v.coasts = true; } this.host.left(v);
+    const door = this.side === v.spec.exitSide ? v.door : null; if (door) { while (!door.prepare()) { /* a few small steps */ } this.doors.delete(v); this.host.sound('latch', this.world(v, door.handle())); }
+    h.unseat(); v.root.add(h.root); h.grounded = false; h.play(this.seat < 0 ? 'Driving_Loop' : 'Sitting_Idle_Loop', 0); this.leap(v, 0); // still folded up as on the seat until they are out from under the roof
+     const s = this.side > 0 ? 'L' : 'R', far = this.side > 0 ? 'R' : 'L';
+    p.posed = () => { // a shoulder and a hand to the door, the other hand pushing off the seat, head down under the roof
+      const u = this.t / this.leapTime(v); bend(h, this.stoop(v) * pulse(u, 0, 0.35, 0.62, 1) + 0.35 * soft((u - 0.5) / 0.4));
+      if (door) armTo(h, s, this.world(v, door.handle(true)), new THREE.Vector3(0, -1, -0.3).applyQuaternion(v.quaternion), pulse(u, 0, 0.18, 0.45, 0.7));
+      armTo(h, far, this.world(v, this.place(v).clone().add(new THREE.Vector3(this.side * 0.12, -0.12, 0.05))), new THREE.Vector3(-this.side, 0.2, -0.5).applyQuaternion(v.quaternion), pulse(u, 0.05, 0.25, 0.42, 0.62));
+    };
+  }
+  private sprung = false;
+  private leapTime(v: Vehicle) { return v.door && this.side === v.spec.exitSide ? LEAP : LEAP_OPEN; }
+  /** From the seat over the sill and off it, carried along by the vehicle until they let go. */
+  private leap(v: Vehicle, dt: number) {
+    this.t += dt; const p = this.host.player(), h = p.humanoid, u = clamp(this.t / this.leapTime(v), 0, 1), s = v.spec, side = this.side, q = this.place(v), door = side === s.exitSide ? v.door : null;
+    if (door) door.swing(Math.max(door.open, 0.85 * soft(u / 0.45)));
+    const off = this.spot(v, side, 0.75), low = this.local(v, this.world(v, off).setY(this.floor(v, off))).y, seat = new THREE.Vector3(q.x, q.y - 0.55, q.z), sill = new THREE.Vector3(side * (s.half[0] + 0.02), Math.max(low + 0.3, q.y - 0.6), q.z + 0.05), end = new THREE.Vector3(off.x, low + 0.24, off.z - 0.1), a = 0.55;
+    if (u < a) h.root.position.lerpVectors(seat, sill, soft(u / a)); else { const w = (u - a) / (1 - a); h.root.position.lerpVectors(sill, end, w); h.root.position.y += 0.2 * Math.sin(Math.PI * w); }
+    h.yaw = side * (0.95 * soft(u / 0.5) - 0.45 * soft((u - 0.6) / 0.4)); if (u > a && !this.sprung) { this.sprung = true; h.play('Jump_Run', 0.16, { once: true, restart: true, speed: 1.2 }); }
+    if (u >= 1) this.letGo(v, this.world(v, end));
+  }
+  /** In the air, as fast as the vehicle was going: what becomes of them depends on that. */
+  private letGo(v: Vehicle, at: THREE.Vector3) {
+    const p = this.host.player(), h = p.humanoid, out = new THREE.Vector3(this.side, 0, 0).applyQuaternion(v.quaternion), go = v.velocity.setY(0), speed = go.length(); // nobody is left to shut the door: it stays open until somebody gets in again
+    go.multiplyScalar(0.94).addScaledVector(out, 2.4); p.posed = null; this.stage = null; this.v = null; this.seat = -1; p.alights(at, Math.atan2(go.x, go.z), this.host.scene(), go); p.takeDamage(scrape(speed)); h.melt(0.14);
+    if (p.health <= 0 || speed > ROLL) { h.update(0); p.ragdoll(go, new THREE.Vector3(out.x * 30, 60, out.z * 30)); } else if (speed > RUN) p.dive(go); else h.move({ ahead: go.length(), left: 0 }, 0.14);
+    this.host.landed?.(speed);
   }
 
   /** Somebody else gets out: pulled, or by themselves with their hands up. */
@@ -145,7 +178,8 @@ export class Boarding {
       else if (this.stage === 'open' || this.stage === 'pull') { if (p.busy !== 'other' || !p.onFoot) { p.posed = null; this.off(); } }
       else if (p.vehicle !== v) { p.posed = null; this.stage = null; this.v = null; } // blown up, or carried off by the story
       else if (this.stage === 'in') { this.t += dt; const h = p.humanoid, u = clamp(this.t / this.dur(v), 0, 1); h.yaw = this.way(v, this.side, u, this.from, this.turn, h.root.position); if (u >= 1) this.sit(v); }
-      else if (this.stage === 'stop') { this.t += dt; brake(v); if (Math.abs(v.speed) < 1.1 || this.t > 2.2) this.step1(v); }
+      else if (this.stage === 'stop') { this.t += dt; brake(v); if (Math.abs(v.speed) < 1.1) this.step1(v); else if (this.t > 7) { this.stage = null; this.leave(v); } }
+      else if (this.stage === 'leap') this.leap(v, dt);
       else if (this.stage === 'out') {
         this.t += dt; const h = p.humanoid, d = this.dur(v) + 0.12, u = clamp((this.t - 0.16) / (d - 0.16), 0, 1), door = this.side === v.spec.exitSide ? v.door : null, face = this.side * 1.15; if (door) door.swing(Math.max(door.open, soft(this.t / 0.34)));
         h.yaw = this.way(v, this.side, 1 - u, this.from, face, h.root.position); if (this.t >= d) { p.posed = null; const at = this.world(v, this.from); p.alights(at, v.yaw + face, this.host.scene()); h.move({ ahead: 0, left: 0 }, 0.2); this.stage = null; this.v = null; this.seat = -1; if (door) { this.doors.set(v, { wait: 0.22, fast: 1 }); this.pushShut(v); } }

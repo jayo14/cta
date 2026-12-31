@@ -77,7 +77,7 @@ export function padHelp(brand: Brand): { title: string; rows: [string, string][]
     ] },
     { title: 'Driving', rows: [
       [n(7), 'Accelerate'], [n(6), 'Brake, reverse'], ['Left stick', 'Steer'], [n(5), 'Handbrake: pull it and steer to slide the tail out'], ['Right stick', 'Look around'], [n(11), 'Look behind'], [n(10), 'Horn'],
-      [n(3), 'Get out; at speed you jump'], [n(14), 'Radio: next station. Held: choose with the right stick. On its roof: turn the vehicle upright'],
+      [n(3), 'Get out: moving, you jump; with the brake held, it stops first'], [n(14), 'Radio: next station. Held: choose with the right stick. On its roof: turn the vehicle upright'],
     ] },
     { title: 'Everywhere', rows: [
       [n(8), 'Change the camera'], [n(12), 'Map: left stick moves it, ' + n(6) + ' and ' + n(7) + ' zoom, ' + n(0) + ' sets your target'], [n(13), 'Handbook: timetable, attendance, notes, results'], [n(9), 'Pause menu'], [n(0) + '  /  ' + n(1), 'In menus: choose, back'],

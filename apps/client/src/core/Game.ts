@@ -53,7 +53,7 @@ import { Crew } from '../actors/Crew';
 import { Radio, slotAt } from './Radio';
 import { myStation } from './MyMusic';
 import { Greetings, WAY_LABEL } from './Greetings';
-import { Boarding } from '../actors/Boarding';
+import { braking, Boarding } from '../actors/Boarding';
 import { KekeRide } from './KekeRide';
 import { NPC, LINES_BEG_NO, LINES_BUMP, LINES_BEG_RICH, LINES_BEG_YES, LINES_FLEE, LINES_HAIL, LINES_HIT } from '../actors/NPC';
 import { loadCars } from '../vehicles/CarModels';
@@ -988,6 +988,7 @@ export class Game {
     const p = this.player;
 
     if (this.flow === 'play') {
+      if (this.boarding.stopping && input.usePressed() && p.vehicle) { input.consume('KeyF'); input.consume('Enter'); this.boarding.leave(p.vehicle); }
       this.boarding.update(dt, (v) => { v.input = { throttle: 0, brake: v.speed > 0.4 ? 1 : 0, steer: 0, handbrake: v.speed < 1.5 }; });
       this.rides.update(); if (this.rides.seated && input.cameraPressed()) { this.cam.drive.next(); this.settings.set({ view: this.cam.drive.view }); }
       if (p.state === 'driving' && p.vehicle && !this.boarding.busy && !p.riding) this.driveInput(p.vehicle);
@@ -1087,7 +1088,7 @@ export class Game {
       if (up.y < 0.6) v.rightSelf();
     }
     if (v.horn) for (const n of this.npcs) if (n.upright && n.position.distanceTo(v.position) < 8 && Math.random() < 0.02) n.panic(v.position);
-    if (i.usePressed()) { i.consume('KeyF'); i.consume('Enter'); this.boarding.leave(v); }
+    if (i.usePressed()) { i.consume('KeyF'); i.consume('Enter'); this.boarding.leave(v, braking(v.input, v.speed)); }
   }
 
   /** A car in a car park is scenery until it is driven, hit or blown up: put a real one in its place, same colour, same plate. */
@@ -1132,7 +1133,7 @@ export class Game {
     halt: (v, on) => { const d = this.traffic.driverOf(v); if (!d) return; if (on) d.mode = 'parked'; else if (d.mode === 'parked') { d.mode = 'cruise'; d.fright = 6; } },
     taking: (v, driven) => { if (driven) { this.crime('carjack', v.position); this.hud.subtitle('You', pick(['Out! I need this!', 'Get down, please! Now!', 'I\'m sorry, it\'s an emergency!']), 2500, '#7ee081'); } else if (this.lifted.delete(v)) this.crime('theft', v.position); },
     driverOf: (v) => this.unseat(v),
-    seated: () => {}, left: () => this.audio.setEngine(null),
+    seated: () => {}, left: () => this.audio.setEngine(null), landed: (v) => { this.cam.shake = Math.max(this.cam.shake, Math.min(0.35, v * 0.016)); },
   });
   /** Rides in the back of a keke. */
   readonly rides = new KekeRide({
