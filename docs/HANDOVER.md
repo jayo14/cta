@@ -344,9 +344,9 @@ given in its own metres. A building drawn by a module has `"style": "own", "roof
 | Building | In the video | Module | State |
 |---|---|---|---|
 | ICT Centre | 50 to 56 s | `IctCentre.ts` | Built 31 Dec |
-| 700-seat auditorium | 14 to 19 s | | next |
-| Business Administration and its twin | 8 to 13 s | | |
-| Engineering workshops, five gables | 48 to 51 s | | |
+| 700-seat auditorium | 14 to 19 s | `Auditorium.ts` | Built 31 Dec |
+| Business Administration and the block like it next door | 8 to 13 s | `GalleryBlock.ts` | Built 31 Dec. What the twin is used for is not known; ask |
+| Engineering workshops, five gables | 48 to 51 s | | next |
 | Art and Industrial Design, mural tower, statues; the brick quarter | 25 to 34 s | | |
 
 **Computer Science and Mass Communication** are both just off the Second Gate road, says the owner (31 Dec). The game has Mass Communication near the Bursary, which is wrong, and

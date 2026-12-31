@@ -13,6 +13,8 @@ import { applyOverrides, loadOverrides, loadRegionNames, renameRegions } from '.
 import { buildLibrary, type Landmark } from './Library';
 import { buildSenate } from './Senate';
 import { buildIct } from './IctCentre';
+import { buildAuditorium } from './Auditorium';
+import { buildGalleryBlock } from './GalleryBlock';
 import { stainedConcrete } from './Masonry';
 import { COURT_SPORTS, buildCourts, buildHelipad, type Sport } from './Courts';
 import { buildEastGate } from './EastGate';
@@ -843,6 +845,10 @@ export class OSMWorld {
     if (senate) raise(senate, buildSenate(ctx, senate.pts, senate.height));
     const towards = (b: Building): V2 => { const r = this.roads.nearestPoint(b.center[0], b.center[1])!; return [r.p[0] - b.center[0], r.p[1] - b.center[1]]; };
     const ict = this.named.find((b) => b.role === 'ict'); if (ict) raise(ict, buildIct(ctx, ict.pts, towards(ict)));
+    const known = (name: string, f: (b: Building) => Landmark) => { const b = this.named.find((q) => q.name === name); if (b) raise(b, f(b)); };
+    known('700-SEAT AUDITORIUM', (b) => buildAuditorium(ctx, b.pts));
+    known('BUSINESS ADMINISTRATION', (b) => buildGalleryBlock(ctx, b.pts, { name: 'business-administration', painted: 1, sign: 'BUSINESS ADMINISTRATION' }));
+    const twin = this.buildings.find((q) => String(q.id) === '793629095'); if (twin) raise(twin, buildGalleryBlock(ctx, twin.pts, { name: 'business-twin', painted: -1 }));
     this.glowMats.push(...this.landmarks.flatMap((l) => l.glowMats));
     buildCourts(ctx, this.courts);
     if (this.helipad) buildHelipad(ctx, this.helipad.at, this.helipad.up);
