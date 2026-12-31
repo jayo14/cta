@@ -43,6 +43,8 @@ export class Boarding {
   private doors = new Map<Vehicle, { wait: number; fast: number }>();
   /** people getting out by themselves */
   private leaving: { n: NPC; v: Vehicle; t: number; dur: number; side: number; hands: boolean; then: () => void; from: THREE.Vector3 }[] = [];
+  /** which passenger seat the lead is getting into or sits in; below 0 it is the driver's */
+  private seat = -1;
   constructor(private host: BoardingHost) {}
 
   /** The lead is between ground and seat, so that nobody drives and the camera stays outside. */
@@ -52,22 +54,25 @@ export class Boarding {
   private local(v: Vehicle, p: THREE.Vector3) { return p.clone().sub(v.position).applyQuaternion(v.quaternion.invert()); }
   private world(v: Vehicle, p: THREE.Vector3) { return p.clone().applyQuaternion(v.quaternion).add(v.position); }
   /** Beside the seat on one side: where to stand, in the vehicle's frame. */
-  private spot(v: Vehicle, side: number, off = 0.44) { const s = v.spec; return new THREE.Vector3(side * (s.half[0] + off), 0, s.seat.z + (v.door && side === s.exitSide ? -0.36 : 0)); }
+  private spot(v: Vehicle, side: number, off = 0.44) { const s = v.spec; return new THREE.Vector3(side * (s.half[0] + off), 0, this.place(v).z + (v.door && side === s.exitSide && this.seat < 0 ? -0.36 : 0)); }
+  /** The seat it is about, in the vehicle's frame. */
+  private place(v: Vehicle) { return v.spec.passengerSeats[this.seat] ?? v.spec.seat; }
   /** The door side, unless a wall is in the way; on a keke the nearer one. */
   private pick(v: Vehicle, from?: THREE.Vector3) {
-    const own = v.spec.exitSide, free = (s: number) => !this.host.blocked(v.seatWorld(new THREE.Vector3(0, v.spec.seat.y + 0.3, v.spec.seat.z)), this.world(v, this.spot(v, s, 0.75).setY(v.spec.seat.y + 0.3)), v);
-    const first = !v.door && from ? Math.sign(this.local(v, from).x) || own : own; return free(first) || !free(-first) ? first : -first;
+    const at = this.place(v), own = this.seat < 0 ? v.spec.exitSide : Math.sign(at.x) || v.spec.exitSide, free = (s: number) => !this.host.blocked(v.seatWorld(new THREE.Vector3(0, at.y + 0.3, at.z)), this.world(v, this.spot(v, s, 0.75).setY(at.y + 0.3)), v);
+    const first = !v.door && from && this.seat < 0 ? Math.sign(this.local(v, from).x) || own : own; return free(first) || !free(-first) ? first : -first;
   }
 
   // ---------------------------------------------------------------- in
-  enter(v: Vehicle) {
-    if (this.stage || v.wrecked) return; const p = this.host.player(); this.v = v; this.side = this.pick(v, p.position); this.stage = 'walk'; this.t = 0; if (v.driver === 'ai') this.host.halt(v, true);
+  /** `seat`: a passenger's, behind whoever drives; nobody is thrown out for it. */
+  enter(v: Vehicle, seat = -1) {
+    if (this.stage || v.wrecked) return; const p = this.host.player(); this.v = v; this.seat = seat; this.side = this.pick(v, p.position); this.stage = 'walk'; this.t = 0; if (v.driver === 'ai' && seat < 0) this.host.halt(v, true);
     p.errand = { t: 0, cancel: () => this.off(), arrive: () => this.atDoor(), to: () => {
       const q = this.local(v, p.body.feet), g = this.spot(v, this.side), { next, left } = around([q.x, q.z], [g.x, g.z], [v.spec.half[0], v.spec.half[2]]); return { at: this.world(v, new THREE.Vector3(next[0], q.y, next[1])).setY(p.body.feet.y), yaw: v.yaw - (this.side * Math.PI) / 2, left };
     } };
   }
-  private off() { const v = this.v; this.stage = null; this.v = null; this.host.player().posed = null; if (v) { if (v.driver === 'ai') this.host.halt(v, false); if (v.door?.open) this.doors.set(v, { wait: 0.4, fast: 1 }); else v.door?.forget(); } }
-  private atDoor() { const v = this.v!, own = this.side === v.spec.exitSide; if (v.speed > 3 || v.wrecked) { this.off(); return; } if (v.door && own) this.open(v); else this.inside(v); }
+  private off() { const v = this.v; this.stage = null; this.v = null; this.host.player().posed = null; if (v) { if (v.driver === 'ai' && this.seat < 0) this.host.halt(v, false); if (v.door?.open) this.doors.set(v, { wait: 0.4, fast: 1 }); else v.door?.forget(); } }
+  private atDoor() { const v = this.v!, own = this.side === v.spec.exitSide; if (v.speed > 3 || v.wrecked) { this.off(); return; } if (this.seat >= 0) this.climb(v); else if (v.door && own) this.open(v); else this.inside(v); }
   private open(v: Vehicle) {
     const p = this.host.player(), h = p.humanoid, door = v.door!, start = this.local(v, p.body.feet), y0 = v.yaw; this.stage = 'open'; let heard = false; this.host.taking(v, v.driver === 'ai'); const yaw0 = p.stride.yaw;
     h.move({ ahead: 0, left: 0 }, 0.2);
@@ -89,19 +94,19 @@ export class Boarding {
 
   /** Where the feet are and which way they face, between the ground beside the door (0) and the seat (1). */
   private way(v: Vehicle, side: number, u: number, from: THREE.Vector3, yaw0: number, out: THREE.Vector3) {
-    const s = v.spec, mid = new THREE.Vector3(side * (s.half[0] + 0.06), (from.y + s.seat.y - 0.55) / 2, s.seat.z + 0.04), end = new THREE.Vector3(s.seat.x, s.seat.y - 0.55, s.seat.z), a = 0.45; if (u < a) out.lerpVectors(from, mid, soft(u / a) * 0.5 + (u / a) * 0.5); else out.lerpVectors(mid, end, soft((u - a) / (1 - a)) * 0.5 + ((u - a) / (1 - a)) * 0.5);
+    const s = v.spec, mid = new THREE.Vector3(side * (s.half[0] + 0.06), (from.y + this.place(v).y - 0.55) / 2, this.place(v).z + 0.04), q = this.place(v), end = new THREE.Vector3(q.x, q.y - 0.55, q.z), a = 0.45; if (u < a) out.lerpVectors(from, mid, soft(u / a) * 0.5 + (u / a) * 0.5); else out.lerpVectors(mid, end, soft((u - a) / (1 - a)) * 0.5 + ((u - a) / (1 - a)) * 0.5);
     const half = -side * 0.75; return u < a ? yaw0 + wrapAngle(half - yaw0) * soft(u / a) : half * (1 - soft((u - a) / (1 - a)));
   }
   private stoop(v: Vehicle) { return v.door ? (v.spec.kind === 'saloon' ? 0.95 : v.spec.kind === 'korope' ? 0.55 : 0.7) : 0.4; }
   private climb(v: Vehicle) {
     const p = this.host.player(), h = p.humanoid; if (v.wrecked) { this.off(); return; } this.stage = 'in'; this.t = 0; this.from.copy(this.local(v, p.body.feet)); this.turn = wrapAngle(h.yaw - v.yaw);
-    p.boards(v); v.root.add(h.root); h.root.position.copy(this.from); h.yaw = this.turn; h.grounded = false; h.play('Driving_Loop', 0.5); const s = this.side > 0 ? 'L' : 'R';
-    p.posed = () => { const u = this.t / this.dur(v); bend(h, this.stoop(v) * pulse(u, 0.05, 0.42, 0.5, 1)); const k = pulse(u, 0, 0.25, 0.4, 0.75), at = this.world(v, new THREE.Vector3(this.side * (v.spec.half[0] - 0.22), v.spec.roof - 0.12, v.spec.seat.z - 0.18)); armTo(h, s, at, new THREE.Vector3(0, -1, -0.4).applyQuaternion(v.quaternion), k * (v.door ? 0.7 : 0.9)); }; // a hand on the door frame
+    p.boards(v); p.riding = this.seat >= 0; v.root.add(h.root); h.root.position.copy(this.from); h.yaw = this.turn; h.grounded = false; h.play(this.seat < 0 ? 'Driving_Loop' : 'Sitting_Idle_Loop', 0.5); const s = this.side > 0 ? 'L' : 'R';
+    p.posed = () => { const u = this.t / this.dur(v); bend(h, this.stoop(v) * pulse(u, 0.05, 0.42, 0.5, 1)); const k = pulse(u, 0, 0.25, 0.4, 0.75), at = this.world(v, new THREE.Vector3(this.side * (v.spec.half[0] - 0.22), v.spec.roof - 0.12, this.place(v).z - 0.18)); armTo(h, s, at, new THREE.Vector3(0, -1, -0.4).applyQuaternion(v.quaternion), k * (v.door ? 0.7 : 0.9)); }; // a hand on the door frame
   }
   private dur(v: Vehicle) { return v.door ? 0.86 : 0.66; }
   private sit(v: Vehicle) {
-    const p = this.host.player(), h = p.humanoid; this.stage = null; this.v = null; h.unseat(); v.sit(h, -1, 0); h.melt(0.28); v.driver = 'player'; this.host.seated(v); p.posed = null;
-    if (v.door?.open) { // the door is pulled shut from inside
+    const p = this.host.player(), h = p.humanoid; this.stage = null; this.v = null; h.unseat(); v.sit(h, this.seat, 0); h.melt(0.28); if (this.seat < 0) v.driver = 'player'; this.host.seated(v); p.posed = null;
+    if (v.door?.open && this.seat < 0) { // the door is pulled shut from inside
       this.doors.set(v, { wait: 0.16, fast: 1.25 }); let t = 0; const s = this.side > 0 ? 'L' : 'R'; p.posed = (dt) => { t += dt; const d = v.door; if (p.vehicle !== v || !d || t > 0.85) { p.posed = null; return; } armTo(h, s, this.world(v, d.handle(true)), new THREE.Vector3(0, -1, -0.3).applyQuaternion(v.quaternion), pulse(t, 0, 0.14, 0.34, 0.56)); };
     }
   }
@@ -113,15 +118,15 @@ export class Boarding {
     this.v = v; this.t = 0; this.side = this.pick(v); if (v.door && this.side === v.spec.exitSide) { while (!v.door.prepare()) { /* a few small steps */ } } this.stage = s > 1.1 ? 'stop' : 'out'; if (this.stage === 'out') this.step1(v);
   }
   private step1(v: Vehicle) {
-    const p = this.host.player(), h = p.humanoid; this.stage = 'out'; this.t = 0; v.driver = null; v.horn = false; p.posed = null; this.host.left(v); const q = this.spot(v, this.side, 0.5); this.from.copy(this.local(v, this.world(v, q).setY(this.floor(v, q)))); h.unseat(); h.play('Idle_Loop', 0.62); h.melt(0.25); this.doors.delete(v); const s = this.side > 0 ? 'L' : 'R', door = this.side === v.spec.exitSide ? v.door : null; if (door) this.host.sound('latch', this.world(v, door.handle()));
+    const p = this.host.player(), h = p.humanoid; this.stage = 'out'; this.t = 0; if (this.seat < 0) { v.driver = null; v.horn = false; } p.posed = null; this.host.left(v); const q = this.spot(v, this.side, 0.5); this.from.copy(this.local(v, this.world(v, q).setY(this.floor(v, q)))); h.unseat(); h.play('Idle_Loop', 0.62); h.melt(0.25); this.doors.delete(v); const s = this.side > 0 ? 'L' : 'R', door = this.side === v.spec.exitSide ? v.door : null; if (door) this.host.sound('latch', this.world(v, door.handle()));
     p.posed = () => { const u = this.t / (this.dur(v) + 0.12); bend(h, this.stoop(v) * pulse(1 - u, 0.05, 0.42, 0.5, 0.95)); if (door) armTo(h, s, this.world(v, door.handle(true)), new THREE.Vector3(0, -1, -0.3).applyQuaternion(v.quaternion), pulse(this.t, 0, 0.12, 0.3, 0.5)); };
   }
   /** Height of the ground beside the vehicle, from its wheels. */
   private floor(v: Vehicle, at: THREE.Vector3) { const s = v.spec, w = this.world(v, new THREE.Vector3(at.x, s.wheelY - s.suspRest * 0.6 - s.wheels[0].radius, at.z)); return w.y + 0.03; }
   private jump(v: Vehicle, speed: number) {
-    const p = this.host.player(), door = v.door, side = (this.side = this.pick(v)), vel = v.velocity, out = new THREE.Vector3(side, 0, 0).applyQuaternion(v.quaternion); v.driver = null; v.horn = false; v.coasts = true; p.posed = null; this.host.left(v);
+    const p = this.host.player(), door = v.door, side = (this.side = this.pick(v)), vel = v.velocity, out = new THREE.Vector3(side, 0, 0).applyQuaternion(v.quaternion); if (this.seat < 0) { v.driver = null; v.horn = false; v.coasts = true; } p.posed = null; this.host.left(v);
     if (door && side === v.spec.exitSide) { door.swing(0.75); this.doors.set(v, { wait: 1.6, fast: 0.6 }); this.host.sound('latch', this.world(v, door.handle())); }
-    const at = this.spot(v, side, 0.75), w = this.world(v, at); w.y = this.floor(v, at) + 0.05; const go = vel.clone().multiplyScalar(0.92).addScaledVector(out, 2.4); p.alights(w, Math.atan2(go.x, go.z), this.host.scene()); p.takeDamage(scrape(speed)); const h = p.humanoid; h.update(0);
+    const at = this.spot(v, side, 0.75), w = this.world(v, at); this.seat = -1; w.y = this.floor(v, at) + 0.05; const go = vel.clone().multiplyScalar(0.92).addScaledVector(out, 2.4); p.alights(w, Math.atan2(go.x, go.z), this.host.scene()); p.takeDamage(scrape(speed)); const h = p.humanoid; h.update(0);
     if (speed <= ROLL && p.health > 0) p.dive(go); else p.ragdoll(go, new THREE.Vector3(out.x * 30, 90, out.z * 30));
   }
 
@@ -143,7 +148,7 @@ export class Boarding {
       else if (this.stage === 'stop') { this.t += dt; brake(v); if (Math.abs(v.speed) < 1.1 || this.t > 2.2) this.step1(v); }
       else if (this.stage === 'out') {
         this.t += dt; const h = p.humanoid, d = this.dur(v) + 0.12, u = clamp((this.t - 0.16) / (d - 0.16), 0, 1), door = this.side === v.spec.exitSide ? v.door : null, face = this.side * 1.15; if (door) door.swing(Math.max(door.open, soft(this.t / 0.34)));
-        h.yaw = this.way(v, this.side, 1 - u, this.from, face, h.root.position); if (this.t >= d) { p.posed = null; const at = this.world(v, this.from); p.alights(at, v.yaw + face, this.host.scene()); h.move({ ahead: 0, left: 0 }, 0.2); this.stage = null; this.v = null; if (door) { this.doors.set(v, { wait: 0.22, fast: 1 }); this.pushShut(v); } }
+        h.yaw = this.way(v, this.side, 1 - u, this.from, face, h.root.position); if (this.t >= d) { p.posed = null; const at = this.world(v, this.from); p.alights(at, v.yaw + face, this.host.scene()); h.move({ ahead: 0, left: 0 }, 0.2); this.stage = null; this.v = null; this.seat = -1; if (door) { this.doors.set(v, { wait: 0.22, fast: 1 }); this.pushShut(v); } }
       }
     }
     for (const [car, d] of this.doors) { const door = car.door; if (!door || !door.open) { this.doors.delete(car); continue; } if (this.v === car && this.stage && this.stage !== 'walk') continue; if ((d.wait -= dt) > 0) continue; const to = door.open - dt * 2.6 * d.fast * (0.45 + 0.9 * (1 - door.open)); door.swing(to); if (door.open === 0) { this.host.sound('thud', this.world(car, door.handle())); this.doors.delete(car); } }
@@ -162,5 +167,5 @@ export class Boarding {
     if (u < 1) return; end(); const at = this.world(v, l.from), yaw = v.yaw + h.yaw; h.root.updateMatrixWorld(true); this.host.scene().add(h.root); h.yaw = yaw; h.root.rotation.set(0, yaw, 0); h.root.position.copy(at); n.body.setEnabled(true); n.body.teleport(at); n.state = 'idle'; l.then();
   }
   /** Forget everything (a scene begins, or the game is loaded). */
-  clear() { this.stage = null; this.v = null; const p = this.host.player(); if (p) { p.posed = null; p.errand = null; } for (const v of this.doors.keys()) v.door?.shut(); this.doors.clear(); for (const l of [...this.leaving]) l.t = l.dur; }
+  clear() { this.stage = null; this.v = null; this.seat = -1; const p = this.host.player(); if (p) { p.posed = null; p.errand = null; } for (const v of this.doors.keys()) v.door?.shut(); this.doors.clear(); for (const l of [...this.leaving]) l.t = l.dur; }
 }

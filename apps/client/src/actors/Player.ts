@@ -432,7 +432,7 @@ export class Player {
   boards(v: Vehicle) { this.vehicle = v; this.state = 'driving'; this.act = null; this.errand = null; this.body.setEnabled(false); if (this.crouched) { this.crouched = false; this.body.crouch(false); } this.low = 0; this.stride.stop(); this.setAim(false); }
   /** Out of it and standing: at a place in the world, facing `yaw`. */
   alights(at: THREE.Vector3, yaw: number, scene: THREE.Scene, speed?: THREE.Vector3) {
-    const h = this.humanoid; h.unseat(); scene.add(h.root); this.vehicle = null; this.leaning = false; this.state = 'foot'; this.act = null; this.body.setEnabled(true); this.body.teleport(at); h.root.position.copy(at); h.root.rotation.set(0, yaw, 0); h.yaw = yaw; this.stride.stop(yaw); this.top = this.viewY = at.y; this.wasGrounded = true; if (speed) this.stride.carry(speed.x, speed.z);
+    const h = this.humanoid; h.unseat(); scene.add(h.root); this.vehicle = null; this.leaning = this.riding = false; this.state = 'foot'; this.act = null; this.body.setEnabled(true); this.body.teleport(at); h.root.position.copy(at); h.root.rotation.set(0, yaw, 0); h.yaw = yaw; this.stride.stop(yaw); this.top = this.viewY = at.y; this.wasGrounded = true; if (speed) this.stride.carry(speed.x, speed.z);
   }
   /** Out of a moving vehicle in a roll. */
   dive(speed: THREE.Vector3) { this.stride.stop(Math.atan2(speed.x, speed.z)); this.humanoid.yaw = this.stride.yaw; this.stride.carry(speed.x, speed.z); this.roll(Math.min(9, speed.length())); }
@@ -441,10 +441,9 @@ export class Player {
     const v = this.vehicle; if (!v) return;
     const speed = Math.abs(v.speed);
     const exitPos = v.exitWorld();
-    v.driver = null;
-    v.input = { throttle: 0, brake: 0, steer: 0, handbrake: true };
+    if (!this.riding) { v.driver = null; v.input = { throttle: 0, brake: 0, steer: 0, handbrake: true }; } // a passenger leaves the driver where they are
     this.humanoid.unseat(); scene.add(this.humanoid.root);
-    this.vehicle = null; this.leaning = false;
+    this.vehicle = null; this.leaning = this.riding = false;
     this.body.setEnabled(true);
     this.body.teleport(new THREE.Vector3(exitPos.x, Math.max(exitPos.y - 0.4, 0.05), exitPos.z));
     this.humanoid.root.position.copy(this.body.feet);
