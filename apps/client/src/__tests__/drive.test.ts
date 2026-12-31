@@ -122,6 +122,13 @@ describe('dry road and wet', () => {
   it('a car turns harder without the skid than it did with it', () => {
     const v = track.spawn('saloon'); v.launch(16.7); let turned = 0; track.run(v, { steer: 1, throttle: 1 }, 3, () => (turned += v.body.angvel().y * FIXED_DT)); track.off(v); expect(turned * 57.3).toBeGreaterThan(66);
   });
+  it('a drift lasts for as long as you steer into it on the gas, and ends when you let go', () => {
+    for (const wet of [0, 1]) for (const k of ['saloon', 'suv', 'suv08'] as const) {
+      road.wet = wet; const v = track.spawn(k), at: number[] = []; v.launch(16.7); track.run(v, { steer: 1, handbrake: true }, 0.5); track.run(v, { steer: 1, throttle: 1 }, 1); track.run(v, { steer: 1, throttle: 1 }, 4, () => at.push(Math.abs(v.drive.tail) * 57.3));
+      const on = `${k}, ${wet ? 'wet' : 'dry'}`; expect(Math.min(...at), on).toBeGreaterThan(16); expect(Math.max(...at), on).toBeLessThan(55); expect(v.velocity.length(), on).toBeGreaterThan(6);
+      track.run(v, { throttle: 0.6 }, 2); road.wet = 0; expect(Math.abs(v.drive.tail) * 57.3, on).toBeLessThan(4); track.off(v);
+    }
+  });
 });
 
 describe('standing', () => {

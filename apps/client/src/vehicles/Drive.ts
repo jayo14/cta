@@ -8,6 +8,8 @@ import { footing, turnWheel, wheelOut, type Surface, type WheelIn } from './Tyre
 const G = 9.81, AIR = 1.2;
 /** Tyre steps inside one physics step: tyres are stiff, the body is not. */
 const SUB = 4;
+/** Share of side grip a rear tyre has lost once it has let go, and how much of its grip the front may spend on pulling in a drift: more, and it cannot hold the tail out. */
+const LOOSE = 0.3, FEATHER = 0.3;
 
 const Q = new THREE.Quaternion(), QI = new THREE.Quaternion(), V = new THREE.Vector3(), W = new THREE.Vector3(), UP = new THREE.Vector3();
 const F = new THREE.Vector3(), S = new THREE.Vector3(), N = new THREE.Vector3(), P = new THREE.Vector3(), push = new THREE.Vector3(), twist = new THREE.Vector3();
@@ -95,8 +97,8 @@ export class Drive {
       this.patch[i].set(c.x, c.y, c.z); touching++;
       footing(g, road.wet, speed, foot);
       // a tyre carrying more grips more, but not in proportion: this is why weight shift costs grip
-      const share = foot.peak * clamp(1.1 - 0.1 * (fz / (m * G / n)), 0.72, 1.08), tail = wd.rear ? h.tyre.rear * (1 - 0.2 * h.drift * this.loose) : 1;
-      this.muX[i] = h.tyre.pull * share * (wd.rear ? 1 - 0.2 * h.drift * this.loose : 1); this.muY[i] = h.tyre.side * share * tail;
+      const share = foot.peak * clamp(1.1 - 0.1 * (fz / (m * G / n)), 0.72, 1.08), tail = wd.rear ? h.tyre.rear * (1 - LOOSE * h.drift * this.loose) : 1;
+      this.muX[i] = h.tyre.pull * share * (wd.rear ? 1 - LOOSE * h.drift * this.loose : 1); this.muY[i] = h.tyre.side * share * tail;
       this.slide[i] = Math.min(h.tyre.slide * (foot.slide / 0.88), 0.97); grip += foot.peak;
       this.arm[i].set(c.x - t.x, c.y - t.y, c.z - t.z).applyQuaternion(QI).sub(this.com);
       this.brakes[i] = foot.roll * fz * wd.radius;
@@ -124,10 +126,12 @@ export class Drive {
     aim = clamp(aim, -h.lock, h.lock); const swing = 5.5 * dt;
     this.steer += clamp(aim - this.steer, -swing, swing);
 
-    // ---- a tail that lets go
+    // ---- a tail that lets go, and stays out for as long as the driver steers into it on the gas
     let rear = 0; for (let i = 0; i < n; i++) if (s.wheels[i].rear) rear = Math.max(rear, this.slip[i]);
     const held = into || this.hand > 0.3;
-    this.loose = clamp(this.loose + (held && rear > 1.7 && speed > 4 && Math.abs(this.tail) > hold ? 9 : held ? -1 : -4) * dt, 0, 1);
+    const drifting = h.drift > 0 && into && inp.throttle > 0 && speed > 5 && Math.abs(this.tail) > hold * 1.3; // steering in and on the gas: they mean it, and it lasts
+    if (drifting) this.free = Math.max(this.free, 0.5);
+    this.loose = clamp(this.loose + (held && rear > 1.7 && speed > 4 && Math.abs(this.tail) > hold ? 9 : drifting ? 0 : held ? -1 : -4) * dt, 0, 1);
     this.free = inp.handbrake ? 2.5 : Math.abs(this.tail) > 0.2 ? this.free : Math.max(0, this.free - dt);
     const guard = h.stability && manned && !this.free;
 
@@ -148,7 +152,7 @@ export class Drive {
       const wd = s.wheels[i], axle = s.wheels.filter((x) => x.rear === wd.rear).length, cap = this.muX[i] * this.load[i] * wd.radius;
       this.drive[i] = this.own[i] ? torque / this.drivenCount : 0;
       // traction control; or, in the dry, a right foot that gives the wheels no more than cornering leaves them. In the rain that foot is too heavy
-      const spare = Math.sqrt(Math.max(0.03, 1 - Math.min(1, this.lean[i] ** 2))), foot = guard ? 0.95 * lerp(spare, 1, road.wet) : this.free || !manned ? Infinity : lerp(0.95 * spare, 2, road.wet);
+      const spare = Math.sqrt(Math.max(0.03, 1 - Math.min(1, this.lean[i] ** 2))), foot = guard ? 0.95 * lerp(spare, 1, road.wet) : drifting ? FEATHER : this.free || !manned ? Infinity : lerp(0.95 * spare, 2, road.wet);
       if (this.own[i]) this.drive[i] = clamp(this.drive[i], -cap * foot, cap * foot);
       this.brakes[i] += (this.stop * h.brake.force * m * G * (wd.rear ? 1 - h.brake.front : h.brake.front) * wd.radius) / axle;
       if (wd.rear) this.brakes[i] += this.hand * h.brake.hand * h.tyre.pull * this.still[i] * wd.radius;

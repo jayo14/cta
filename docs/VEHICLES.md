@@ -17,9 +17,9 @@ weight, tyres and brakes, and the results come out of the physics. "In game" is 
 | **0 to 100 km/h, real** | 10.5 s | 8.0 to 8.5 s to 60 mph | 7.0 s to 60 mph | not found | does not reach it | not found |
 | **0 to 100 km/h, in game** | 10.8 s | 8.9 s (8.1 to 60 mph) | 7.4 s (7.0 to 60 mph) | 22.6 s | does not reach it | 30.7 s |
 | Quarter mile, real / in game | not found / 17.8 s | not found / 16.6 s | 15.5 s / 15.6 s | not found / 22.1 s | - | not found / 24.5 s |
-| Cornering, real / in game | not found / 0.77 g | not found / 0.74 g | 0.74 g / 0.75 g | not found / 0.62 g | 0.5 g / 0.52 g | not found / 0.57 g |
-| Stop from 50 km/h, in game | 12.6 m | 10.7 m | 11.2 m | 14.9 m | 19.2 m | 15.3 m |
-| Handbrake slide, held | about 41 degrees | about 35 | about 37 | about 40, longest | none: it lifts a wheel | about 32 |
+| Cornering, real / in game | not found / 0.76 g | not found / 0.72 g | 0.74 g / 0.72 g | not found / 0.62 g | 0.5 g / 0.52 g | not found / 0.59 g |
+| Stop from 50 km/h, in game | 11.5 m | 10.8 m | 11.2 m | 14.1 m | 19.8 m | 14.1 m |
+| Drift, held on the gas | 31 to 44 degrees | 32 to 40 | 39 | 40 | none: it lifts a wheel | 31 to 33 |
 
 So: both Highlanders pull away faster than the Camry, and the Camry has the higher top speed because the Highlander is held at 182 km/h.
 
@@ -97,15 +97,21 @@ round a wreck. File: `vehicles/Traffic.ts`; tests in `src/__tests__/onfoot.test.
   what a skid is. Braking, pulling and cornering share the same grip. File: `vehicles/Tyre.ts`.
 - **Weight.** Braking loads the front, speeding up loads the rear, turning loads the outside. A loaded tyre grips more, but not
   in proportion, so a vehicle thrown about has less grip in all.
-- **Ground.** Tarmac, paving, laterite and grass each grip differently, and all are worse wet. A Camry needs 13 m to stop from
-  50 km/h on dry tarmac, 18 m on wet tarmac, 21 m on wet laterite and 33 m on wet grass.
-- **Safety systems.** The Highlanders have ABS and stability control, so they hardly skid on their own. The Camry, korope, keke and
-  danfo lock their wheels if you brake too hard. Pulling the handbrake switches stability control off, or nobody could drift.
+- **Ground.** Tarmac, paving, laterite and grass each grip differently, and all are worse wet. A Camry needs 12 m to stop from
+  50 km/h on dry tarmac, 16 m on wet tarmac, 17 m on wet laterite and 26 m on wet grass.
+- **Dry road: no skidding you did not ask for.** A key is all or nothing, but a driver is not. In the dry the hands stop turning where
+  the front tyres hold best, and the feet give the wheels no more than cornering leaves them, so nothing squeals until the handbrake
+  is pulled. A car turns harder this way, not softer: a sliding tyre holds less. The keke does not skid in the dry at all.
+- **Rain: that is when it skids.** The same hands and feet misjudge a wet road. Bends run wide, the Camry spins its wheels pulling away,
+  and the korope, keke and danfo lock their wheels under full brakes.
+- **Safety systems.** The Camry and both Highlanders have ABS; the Highlanders have stability and traction control too, which were an
+  option on the Camry that this one was bought without. Pulling the handbrake switches them off, or nobody could drift.
 
 ## Drifting
 
 1. Turn in and pull the handbrake (Space) for about half a second. The rear tyres lock, lose side grip, and the tail swings out.
-2. Let go of Space, keep steering into the bend and stay on the gas. The car settles at its own angle and slides round.
+2. Let go of Space, keep steering into the bend and stay on the gas. The car settles at its own angle and slides round for as long as
+   you hold both. A front-wheel-drive car can only do this if the front tyres keep most of their grip for steering, so the gas is feathered.
 3. Let go of the steering, or steer the other way, and it straightens.
 
 The front wheels follow the way the front axle is really travelling, and lead that by up to one tyre's grip to turn the nose
