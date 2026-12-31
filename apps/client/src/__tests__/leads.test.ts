@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Sway, SWAY, drapeSkirt } from '../anim/Sway';
 import { solveLimb } from '../anim/Restyle';
 import { MOVE_SETS } from '../anim/MoveSets';
-import { BAGS, CARRIES, WARDROBE, begChance, look, status, statusName } from '../gameplay/Wardrobe';
+import { BAGS, CARRIES, PACKED, WARDROBE, begChance, look, status, statusName } from '../gameplay/Wardrobe';
 
 const rig = () => { const p = new THREE.Bone(), b = new THREE.Bone(); p.add(b); return { p, b }; };
 const tilt = (b: THREE.Object3D) => THREE.MathUtils.radToDeg(b.quaternion.angleTo(new THREE.Quaternion()));
@@ -51,8 +51,8 @@ describe('move sets', () => {
 describe('wardrobes', () => {
   it('each lead has their own seven, and old or broken saves still dress them', () => {
     for (const g of ['male', 'female'] as const) { expect(WARDROBE[g]).toHaveLength(7); expect(look(g, 6).name).toBeTruthy(); expect(look(g, 99)).toBe(WARDROBE[g][0]); expect(new Set(WARDROBE[g].map((o) => o.name)).size).toBe(7); }
-    // he starts the game with nothing on his back; she starts with her tote, and he is never offered one
-    expect(CARRIES.male.worn).toBeNull(); expect(CARRIES.female.worn).toBe('tote'); expect(CARRIES.male.all).not.toContain('tote');
+    // he starts the game with nothing on his back; she starts with a plain, empty cotton tote and her laptop at home, and he is never offered either tote
+    expect(CARRIES.male.worn).toBeNull(); expect(CARRIES.female.worn).toBe('canvas'); expect(PACKED.female).toBe(false); for (const t of ['tote', 'canvas'] as const) expect(CARRIES.male.all).not.toContain(t);
     for (const c of Object.values(CARRIES)) { expect(c.owned.length).toBeGreaterThan(0); for (const b of c.owned) expect(c.all).toContain(b); }
   });
   it('dressing up raises status, and a rich look earns less from begging', () => {

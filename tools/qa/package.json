@@ -1,0 +1,8 @@
+{
+  "name": "cta-qa",
+  "private": true,
+  "description": "Browser driver for the headless QA scripts. Not part of the game or its build.",
+  "dependencies": {
+    "playwright": "1.66.0"
+  }
+}

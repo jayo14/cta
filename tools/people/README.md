@@ -8,6 +8,7 @@ Everything is made here from numbers; nothing is copied from a photo. What peopl
 | `mh.py` | Loads MakeHuman's body, shape targets, joints and weights (CC0) and folds them into the game's 22 bones |
 | `body.py` | The man's and the woman's fitting form, the builds people are stretched to, and the distance field cloth lies on |
 | `pattern.py` | Flat pattern pieces with named edges, meshed in metres |
+| `../../apps/client/src/people/Skirt.ts` | Not here but part of it: the game splits skirts, dresses and robes at the knee when it assembles somebody, so the files need no change |
 | `tailor.py` | Tops, trousers, skirts, collars, hoods, belts; sewing and hanging |
 | `drape.py` | The cloth itself: small steps, stiff threads, gravity, friction, no passing through the body |
 | `garments.py` | The wardrobe. One function per garment, for men, women or both |

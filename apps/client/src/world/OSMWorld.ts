@@ -12,6 +12,16 @@ import { buildSchoolOfTech } from './SchoolOfTech';
 import { applyOverrides, loadOverrides, loadRegionNames, renameRegions } from '../ui/PlaceEditor';
 import { buildLibrary, type Landmark } from './Library';
 import { buildSenate } from './Senate';
+import { buildIct } from './IctCentre';
+import { buildAuditorium } from './Auditorium';
+import { buildGalleryBlock } from './GalleryBlock';
+import { buildWorkshops } from './Workshops';
+import { buildArtBlock } from './ArtBlock';
+import { buildMedicalCentre } from './MedicalCentre';
+import { buildPtdf } from './PtdfBuilding';
+import { buildSocialSciences } from './SocialSciences';
+import { buildEstateManagement } from './EstateManagement';
+import { buildCreamBlock, buildCreamHall } from './CreamBlocks';
 import { stainedConcrete } from './Masonry';
 import { COURT_SPORTS, buildCourts, buildHelipad, type Sport } from './Courts';
 import { buildEastGate } from './EastGate';
@@ -481,6 +491,7 @@ export class OSMWorld {
       this.glowMats.push(m);
       wallMats[k] = m;
     });
+    const bareBrick = new THREE.MeshStandardMaterial({ map: wallTexture({ ...WALL_STYLES.brickBlock, blank: true }, 140), roughness: 0.92 });
     const roofFlat = new THREE.MeshStandardMaterial({ map: concreteTexture('#9a958c'), roughness: 0.95 });
     const ledgeMat = new THREE.MeshStandardMaterial({ map: concreteTexture('#d8ceb4'), roughness: 0.9 });
     (roofFlat.map as THREE.Texture).repeat.set(1 / 5, 1 / 5);
@@ -494,7 +505,7 @@ export class OSMWorld {
       return m;
     };
     const plainMats: Record<string, THREE.MeshStandardMaterial> = {};
-    for (const k of styleKeys) plainMats[k] = new THREE.MeshStandardMaterial({ color: WALL_STYLES[k].brick ? '#93472f' : WALL_STYLES[k].wall, roughness: 0.9 });
+    for (const k of styleKeys) plainMats[k] = new THREE.MeshStandardMaterial({ color: WALL_STYLES[k].brick ? '#a96d54' : WALL_STYLES[k].wall, roughness: 0.9 });
     const clereGlass = new THREE.MeshStandardMaterial({ color: 0x2b3946, roughness: 0.15, metalness: 0.3, emissive: 0xffe2b0, emissiveIntensity: 0 });
     clereGlass.userData.nightGlow = 0.8;
     this.glowMats.push(clereGlass);
@@ -583,6 +594,10 @@ export class OSMWorld {
           const ribbed = !!look?.ribs && len > 20;
           if (look?.ribs && !ribbed) get(`end:${style}:${tileKey}`, blankMat(style)).quad(A, B, Bt, At, n, [0, 0, len / 6, 0, len / 6, 1, 0, 1]);
           else if (len < 2.4) get(`gable:${style}:${tileKey}`, plainMats[style]).quad(A, B, Bt, At, n, [0, 0, 1, 0, 1, 1, 0, 1]);
+          else if (WALL_STYLES[style].brick) for (let k = 0; k < bays; k++) { // bay by bay: about one in three is plain brick, more on the short sides
+            const a = new THREE.Vector3().lerpVectors(A, B, k / bays), b = new THREE.Vector3().lerpVectors(A, B, (k + 1) / bays), bare = hash01(`${f.id}/${i}/${k}`) < (len < 13 ? 0.6 : 0.28);
+            (bare ? get(`bare:${tileKey}`, bareBrick) : walls).quad(a, b, b.clone().setY(h), a.clone().setY(h), n, [k, 0, k + 1, 0, k + 1, vt, k, vt]);
+          }
           else walls.quad(A, B, Bt, At, n, [u0, 0, u0 + bays, 0, u0 + bays, vt, u0, vt]);
           pushTri(A, B, Bt); pushTri(A, Bt, At);
           if (ribbed) { // upright piers between the bays under a deep stained band
@@ -591,7 +606,7 @@ export class OSMWorld {
             standOut(get(`band:${tileKey}`, bandMat), p, q, n, h - 0.95, h + 0.2, 0.78);
           }
           // concrete slab edges / sun-shade ledges at each floor on campus blocks
-          if (inCampus && floors >= 2 && !own && !look?.ribs) {
+          if (inCampus && floors >= 2 && !own && !look?.ribs && !WALL_STYLES[style].brick) {
             const lb = get(`ledge:${tileKey}`, ledgeMat);
             const o = 0.35, upN = new THREE.Vector3(0, 1, 0), dn = new THREE.Vector3(0, -1, 0);
             for (let fl = 1; fl <= floors; fl++) {
@@ -632,7 +647,7 @@ export class OSMWorld {
       const longSpan = sheeted && rectangular && Math.min(o.w, o.d) < 34 && Math.max(o.w, o.d) < 120;
       if (longSpan) {
         this.longSpanRoof(get(`r:ls:${roof}:${tileKey}`, roofMat(roof!)), get(`clere:${tileKey}`, clereGlass),
-          get(`gable:${style}:${tileKey}`, plainMats[style]), o, h, pushTri);
+          get(`gable:${style}:${tileKey}`, plainMats[style]), o, h, pushTri, !WALL_STYLES[style].brick);
       } else if (sheeted && area < 6000) {
         // irregular academic blocks (L, T, Z plans) get hipped metal roofs that follow the footprint
         skeletonRoof(get(`r:ls:${roof}:${tileKey}`, roofMat(roof!)), ring, h, 0.2, 2.8, pushTri);
@@ -694,12 +709,12 @@ export class OSMWorld {
    * ridge on wide spans: the LASUSTECH academic-block roof in the aerial photo.
    */
   private longSpanRoof(roof: GeoBuf, glass: GeoBuf, gable: GeoBuf, o: ReturnType<typeof obb>, h: number,
-    pushTri: (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => void) {
+    pushTri: (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => void, lit = true) {
     const ov = 0.7, pitch = 0.2;
     const alongX = o.w >= o.d;
     const Lw = (alongX ? o.w : o.d) / 2, Sw = (alongX ? o.d : o.w) / 2;  // wall half-length / half-span
     const L = Lw + ov, S = Sw + ov;
-    const clere = Sw > 6.5 && Lw > 8;
+    const clere = lit && Sw > 6.5 && Lw > 8;
     const cw = clere ? Math.min(1.7, Sw * 0.16) : 0, cH = clere ? 0.95 : 0;
     const top = h + (Sw - cw) * pitch, capTop = top + cH + (cw + 0.3) * pitch;
     const ca = Math.cos(o.angle), sa = Math.sin(o.angle);
@@ -840,6 +855,22 @@ export class OSMWorld {
     const lib = this.named.find((b) => b.role === 'library'), senate = this.named.find((b) => b.role === 'senate');
     if (lib) raise(lib, buildLibrary(ctx, lib.pts, lib.height));
     if (senate) raise(senate, buildSenate(ctx, senate.pts, senate.height));
+    const towards = (b: Building): V2 => { const r = this.roads.nearestPoint(b.center[0], b.center[1])!; return [r.p[0] - b.center[0], r.p[1] - b.center[1]]; };
+    const ict = this.named.find((b) => b.role === 'ict'); if (ict) raise(ict, buildIct(ctx, ict.pts, towards(ict)));
+    const known = (name: string, f: (b: Building) => Landmark) => { const b = this.named.find((q) => q.name === name); if (b) raise(b, f(b)); };
+    known('700-SEAT AUDITORIUM', (b) => buildAuditorium(ctx, b.pts));
+    known('BUSINESS ADMINISTRATION', (b) => buildGalleryBlock(ctx, b.pts, { name: 'business-administration', painted: 1, sign: 'BUSINESS ADMINISTRATION' }));
+    const twin = this.buildings.find((q) => String(q.id) === '793629095'); if (twin) raise(twin, buildGalleryBlock(ctx, twin.pts, { name: 'business-twin', painted: -1 }));
+    const byId = (id: string) => this.buildings.find((q) => String(q.id) === id), five = ['1057390596', '1057390602', '1057390603', '1057390604', '1057390605'].map(byId), shops = byId('1057390603');
+    if (shops && five.every(Boolean)) raise(shops, buildWorkshops(ctx, five.map((b) => b!.pts)));
+    const mural = byId('1088535238'), arts = byId('1088535239'), link = byId('1088535240'), hall = byId('1088535241'); if (mural && arts) raise(arts, buildArtBlock(ctx, mural.pts, arts.pts, [link, hall].flatMap((b) => (b ? [b.center] : []))));
+    const plan = (id: string) => byId(id)?.pts ?? null, put = (id: string, f: (pts: V2[]) => Landmark) => { const b = byId(id); if (b) raise(b, f(b.pts)); };
+    put('778598797', (p) => buildMedicalCentre(ctx, p, plan('778598795')));
+    put('778598791', (p) => buildPtdf(ctx, p, plan('ob:6FR5JGRF+R4WP')));
+    put('793629092', (p) => buildSocialSciences(ctx, p, plan('793629093'), plan('793629094')));
+    put('1088535626', (p) => buildEstateManagement(ctx, p, plan('1088535624'), plan('1088535625'), plan('1088535621'), plan('1088535243')));
+    put('1057390597', (p) => buildCreamBlock(ctx, p));
+    put('778598794', (p) => buildCreamHall(ctx, p));
     this.glowMats.push(...this.landmarks.flatMap((l) => l.glowMats));
     buildCourts(ctx, this.courts);
     if (this.helipad) buildHelipad(ctx, this.helipad.at, this.helipad.up);
@@ -861,7 +892,7 @@ export class OSMWorld {
   // ---------------------------------------------------------------- vegetation
   private async buildVegetation() {
     const r = rng(777);
-    const shade: THREE.Matrix4[] = [], mast: THREE.Matrix4[] = [], palms: THREE.Matrix4[] = [], shrubs: THREE.Matrix4[] = [], hedges: THREE.Matrix4[] = [];
+    const shade: THREE.Matrix4[] = [], almond: THREE.Matrix4[] = [], pines: THREE.Matrix4[] = [], balls: THREE.Matrix4[] = [], mast: THREE.Matrix4[] = [], palms: THREE.Matrix4[] = [], shrubs: THREE.Matrix4[] = [], hedges: THREE.Matrix4[] = [];
     const trunkBody = this.physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     const tr = (x: number, z: number, s: number, yaw = r() * Math.PI * 2) => new THREE.Matrix4().compose(
       new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(s, s, s));
@@ -869,15 +900,17 @@ export class OSMWorld {
       this.physics.world.createCollider(RAPIER.ColliderDesc.cylinder(2, rad).setTranslation(x, 2, z).setCollisionGroups(groups(L.WORLD, ALL)), trunkBody);
       this.grid.mark(x, z, 5);
     };
-    const [gx, gz] = this.mainGate;
+    const [gx, gz] = this.mainGate, ict = this.named.find((b) => b.role === 'ict')?.center ?? this.mainGate;
+    // what kind a tree is does not touch the dice that say where it stands
+    const kin = rng(4242), leafy = (x: number, z: number, m: THREE.Matrix4, wild: boolean) => { const k = kin(); if (k < 0.24) almond.push(m); else if (wild && k > 0.95) { pines.push(m); } else shade.push(m); trunk(x, z, 0.35); };
 
-    // Along campus roads. The drive in from the main gate is formal: clipped hedge behind the pavement,
-    // mast trees and palms in step. Other roads get looser shade trees.
+    // Along campus roads. The drive in from the main gate and the road past the ICT Centre are formal: clipped hedge
+    // behind the pavement, mast trees and palms in step. Other roads get looser shade trees.
     for (const e of this.roads.edges) {
       const a = this.roads.nodes[e.a], b = this.roads.nodes[e.b], mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
       if (!this.isInCampus(mx, mz)) continue;
       const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz); if (len < 6) continue;
-      const nx = -dz / len, nz = dx / len, yaw = Math.atan2(-dz, dx), avenue = e.width >= 6 && Math.hypot(mx - gx, mz - gz) < 420;
+      const nx = -dz / len, nz = dx / len, yaw = Math.atan2(-dz, dx), avenue = e.width >= 6 && (Math.hypot(mx - gx, mz - gz) < 420 || Math.hypot(mx - ict[0], mz - ict[1]) < 170);
       const at = (t: number, off: number): V2 => [a.x + (dx * t) / len + nx * off, a.z + (dz * t) / len + nz * off];
       for (const side of [1, -1]) {
         if (avenue) for (let t = 1; t < len; t += 2) {
@@ -890,7 +923,7 @@ export class OSMWorld {
           if (this.grid.get(x, z) !== 0 || Math.hypot(x - gx, z - gz) < 20) continue;
           if (avenue ? k % 3 === 2 : r() < 0.25) { palms.push(tr(x, z, 0.9 + r() * 0.3)); trunk(x, z, 0.25); }
           else if (avenue) { mast.push(tr(x, z, 0.85 + r() * 0.3)); trunk(x, z, 0.25); }
-          else { shade.push(tr(x, z, 0.85 + r() * 0.4)); trunk(x, z, 0.35); }
+          else leafy(x, z, tr(x, z, 0.85 + r() * 0.4), false);
         }
       }
     }
@@ -899,20 +932,25 @@ export class OSMWorld {
       const x = (r() * 2 - 1) * (WORLD_HALF.x - 20), z = (r() * 2 - 1) * (WORLD_HALF.z - 20);
       if (this.grid.get(x, z) !== 0) continue;
       const roll = r(), campus = this.isInCampus(x, z);
-      if (roll < (campus ? 0.24 : 0.12)) { shade.push(tr(x, z, 0.8 + r() * 0.6)); trunk(x, z, 0.35); }
+      if (roll < (campus ? 0.24 : 0.12)) leafy(x, z, tr(x, z, 0.8 + r() * 0.6), campus);
       else if (roll < 0.3) { palms.push(tr(x, z, 0.8 + r() * 0.45)); trunk(x, z, 0.25); }
       else if (roll < 0.55) { for (let k = 0; k < 3; k++) { const sx = x + (r() - 0.5) * 5, sz = z + (r() - 0.5) * 5; if (this.grid.get(sx, sz) === 0) shrubs.push(tr(sx, sz, 0.8 + r() * 0.9)); } }
     }
     for (const l of this.landmarks) {
       for (const [x, z, yaw] of l.hedges) hedges.push(tr(x, z, 1, yaw));
       for (const [x, z] of l.masts) { mast.push(tr(x, z, 1.15)); trunk(x, z, 0.25); }
+      for (const [x, z] of l.pines ?? []) if (this.grid.get(x, z) === 0) { pines.push(tr(x, z, 0.85 + kin() * 0.35)); trunk(x, z, 0.3); }
+      for (const [x, z] of l.balls ?? []) { balls.push(tr(x, z, 1.05)); trunk(x, z, 0.15); }
     }
     for (const [x, z] of [...this.landmarks.flatMap((l) => l.palms), ...(this.gate?.palms ?? [])]) { palms.push(tr(x, z, 1)); trunk(x, z, 0.25); }
+    // a loose stand of whistling pine round the art lawn, as in the owner's drone video
+    const art = this.named.find((b) => /ART & INDUSTRIAL/.test(b.name ?? ''));
+    if (art) for (let i = 0, n = 0; i < 80 && n < 13; i++) { const a = kin() * 6.283, d = 24 + kin() * 34, x = art.center[0] + Math.cos(a) * d, z = art.center[1] + Math.sin(a) * d; if (this.grid.get(x, z) !== 0 || pines.some((m) => Math.hypot(m.elements[12] - x, m.elements[14] - z) < 5)) continue; pines.push(tr(x, z, 0.85 + kin() * 0.4)); trunk(x, z, 0.3); n++; }
     for (const [x, z] of this.gate?.trees ?? []) { shade.push(tr(x, z, 1.1)); trunk(x, z, 0.35); }
 
     const P = this.profile, tree = { near: P.foliageNear, far: P.foliageFar, shadow: P.foliageShadow }, low = { near: P.groundCover, far: P.groundCover, shadow: 0 };
     const leaf = leafMaterial(this.breeze), bark = barkMaterial(this.breeze);
-    plant('shade', shade, this.foliage, leaf, bark, tree); plant('mast', mast, this.foliage, leaf, bark, tree); plant('palm', palms, this.foliage, leaf, bark, tree);
+    plant('shade', shade, this.foliage, leaf, bark, tree); plant('almond', almond, this.foliage, leaf, bark, tree); plant('pine', pines, this.foliage, leaf, bark, tree); plant('ball', balls, this.foliage, leaf, bark, tree); plant('mast', mast, this.foliage, leaf, bark, tree); plant('palm', palms, this.foliage, leaf, bark, tree);
     plant('shrub', shrubs, this.foliage, leaf, bark, low); plant('hedge', hedges, this.foliage, leaf, bark, tree);
     this.foliage.finalize();
     const areas = this.wornAreas.map((a) => ({ ...a, x0: Math.min(...a.ring.map((p) => p[0])), x1: Math.max(...a.ring.map((p) => p[0])), z0: Math.min(...a.ring.map((p) => p[1])), z1: Math.max(...a.ring.map((p) => p[1])) }));

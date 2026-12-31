@@ -28,7 +28,7 @@
   "778598794": {"name": "FOOD SCIENCE & TECHNOLOGY", "role": "faculty", "floors": 2, "style": "campusCream", "sure": "guess", "about": "It smells better than the other labs."},
   "1088535243": {"name": "COLLEGE OF ENVIRONMENTAL DESIGN & TECH", "role": "faculty", "floors": 2, "style": "brickBlock", "sure": "known", "about": "Red brick around a garden."},
   "1088535626": {"name": "ESTATE MANAGEMENT", "role": "faculty", "floors": 2, "style": "campusYellow", "sure": "likely", "about": "The yellow block beside the brick ones."},
-  "1088535239": {"name": "ART & INDUSTRIAL DESIGN STUDIOS", "role": "faculty", "floors": 3, "style": "brickBlock", "sure": "known", "about": "Statues on the lawn and a mural on the tower."},
+  "1088535239": {"name": "ART & INDUSTRIAL DESIGN STUDIOS", "role": "faculty", "floors": 2, "style": "brickBlock", "sure": "known", "about": "Statues on the lawn and a mural on the tower."},
   "778598797": {"name": "MEDICAL CENTRE", "role": "health", "floors": 2, "style": "campusCream", "sure": "likely", "about": "The green roof on the Link Road. New wards behind it."},
   "ob:6FR5JGQM+4PPR": {"name": "AUTOMOTIVE TRAINING CENTRE", "role": "faculty", "floors": 1, "style": "campusWhite", "sure": "likely", "about": "Commissioned in August 2025."},
   "778598801": {"name": "COLLEGE OF AGRICULTURE", "role": "faculty", "floors": 3, "style": "campusWhite", "sure": "likely", "about": "The white block near the Third Gate."},

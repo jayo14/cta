@@ -1,10 +1,11 @@
 import { DELTA, FINE, MM, TINY, type Box, type Item } from './Library';
 import type { Spec, Wear } from './Spec';
+import { cutAtKnee } from './Skirt';
 
 /** What kind of surface a vertex belongs to (the shader's branches). */
 export const KIND = { cloth: 0, face: 1, limb: 2, eye: 3, lash: 4, hair: 5, plain: 6, mouth: 7, her: 8 } as const;
-/** Colours and picture numbers ride in the unused end of the skeleton's texture: the person first, then a record per thing worn. */
-export const PERSON = 112, RECORDS = 128, CLOTH_TEXELS = 8, TEXELS = 256;
+/** Colours and picture numbers ride in the unused end of the skeleton's texture, after room for 30 bones: the person first, then a record per thing worn. */
+export const PERSON = 120, RECORDS = 136, CLOTH_TEXELS = 8, TEXELS = 256;
 
 export interface Piece { wear: Wear; item: Item; box: Box; /** where its record starts */ at: number }
 export interface Parts { body: Box; hair: Box | null; pieces: Piece[] }
@@ -101,7 +102,7 @@ export function assemble(spec: Spec, { body, hair, pieces }: Parts, lod: 0 | 1 |
     for (let i = 0; i < T.length; i += 3) if (!rim.has(W[i]) && !rim.has(W[i + 1]) && !rim.has(W[i + 2])) for (let u = 0; u <= 5; u++) for (let w = 0; w <= 5 - u; w++) veiled.add(cube(at(i, u, w, 0), at(i, u, w, 1), at(i, u, w, 2)));
   }
   const last = (p: Piece) => (p.item.slot === 'neck' ? 3 : p.item.slot === 'over' ? 2 : OUTER.has(p.item.slot) ? 1 : 0); for (const p of [...pieces].sort((x, y) => last(x) - last(y))) {
-    const { item, box } = p, a = box.a as Record<string, any>, n = box.head.count[lod] as number, at = v; points(a, n, box.head.axes, v); along(a, n, v);
+    const { item, box } = p, a = box.a as Record<string, any>, n = box.head.count[lod] as number, at = v; points(a, n, box.head.axes, v); along(a, n, v); if (a.j) cutAtKnee(m.joints, m.weights, v, n, a.p, MM, body.head.joints['shin.L'][1]);
     if (item.slots) { // shoes and accessories
       for (let i = 0; i < n; i++) { m.info[(v + i) * 4] = p.at + a.slot[i]; m.info[(v + i) * 4 + 1] = KIND.plain; m.aux[(v + i) * 4 + 1] = a.shade[i]; }
       if (item.slot === 'neck') over(p.wear.id === 'lanyard' ? { slot: a.slot, lanyard: true } : a, v, n);

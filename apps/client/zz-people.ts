@@ -8,6 +8,7 @@ import { cast } from './src/people/Looks';
 import { LOOKS } from './src/people/Cast';
 import { MOVE_SETS } from './src/anim/MoveSets';
 import { leadSpec, START } from './src/gameplay/Closet';
+import { BAGS } from './src/gameplay/Wardrobe';
 import { Player } from './src/actors/Player';
 import { NPC } from './src/actors/NPC';
 import { FollowCamera } from './src/render/FollowCamera';
@@ -24,7 +25,7 @@ let line: Humanoid[] = []; const leads: Humanoid[] = [];
   for (const h of line) h.dispose(); line = []; env.time = o.hour ?? 10; env.day = o.date ?? 1; for (let i = 0; i < 3; i++) env.update(0.01, new THREE.Vector3());
   const per = o.per ?? 99; const t0 = performance.now();
   for (const [i, x] of o.roles.entries()) {
-    if (x[0] === 'lead') { const h = new Humanoid(physics); await h.dress(leadSpec(x[1] as 'male', { ...START[x[1] as 'male'], ...(x[2] ?? {}) }), MOVE_SETS[x[1] as 'male']); h.root.position.set((i - (o.roles.length - 1) / 2) * (o.gap ?? 0.75), 0, 0); h.yaw = o.turn ?? 0; h.person!.hold = !!o.hold; r.scene.add(h.root); h.play('Idle_Loop', 0); h.seek(0.5); h.update(0.016); leads.push(h); continue; }
+    if (x[0] === 'lead') { const h = new Humanoid(physics); await h.dress(leadSpec(x[1] as 'male', { ...START[x[1] as 'male'], ...(x[2] ?? {}) }), MOVE_SETS[x[1] as 'male']); h.root.position.set((i - (o.roles.length - 1) / 2) * (o.gap ?? 0.75), 0, 0); h.yaw = o.turn ?? 0; h.person!.hold = !!o.hold; r.scene.add(h.root); if (o.bag) await h.carry(o.bag, BAGS[o.bag as 'tote'].color, false, null); h.play('Idle_Loop', 0); h.seek(0.5); h.update(0.016); leads.push(h); continue; }
     const s = x[0] === 'cast' ? { ...LOOKS[x[1]] } : x[0] === 'spec' ? x[1] : cast(x[0], x[1], x[2], { day: o.day ?? 2, strict: o.strict ?? true, rain: o.rain ?? 0 }); Object.assign(s, x[3] ?? {}); const h = new Humanoid(physics); if (!(await h.dress(s))) { console.warn('no', JSON.stringify(x)); continue; }
     const row = Math.floor(i / per), n = Math.min(per, o.roles.length - row * per); h.root.position.set((i % per - (n - 1) / 2) * (o.gap ?? 0.75), 0, -row * (o.back ?? 1.2)); h.yaw = o.turn ?? 0; h.person!.hold = o.hold ?? true; r.scene.add(h.root);
     if (x[4]) await h.carry(x[4], x[5] ?? 0x6b3f24, false, x[4] === 'tote' ? 'elite' : null); if (o.gaze) h.gaze.to = new THREE.Vector3(...(o.gaze as [number, number, number])); h.gaze.talking = !!o.talk;
@@ -48,7 +49,7 @@ const PROFILES: Record<string, (t: number) => any> = {
 (window as any).chrono = async (o: any) => {
   for (const h of line) h.dispose(); line = []; env.time = 10; for (let i = 0; i < 3; i++) env.update(0.01, new THREE.Vector3()); const out: any = {}, sex = o.sex ?? 'male';
   for (const [row, name] of o.rows.entries()) {
-    const make = async () => { const h = new Humanoid(physics); await h.dress(leadSpec(sex, { ...START[sex as 'male'], ...(o.worn ?? {}) }), MOVE_SETS[sex as 'male']); h.root.position.set(o.x ?? 0, 0, -row * (o.back ?? 3)); r.scene.add(h.root); line.push(h); return h; };
+    const make = async () => { const h = new Humanoid(physics); await h.dress(leadSpec(sex, { ...START[sex as 'male'], ...(o.worn ?? {}) }), MOVE_SETS[sex as 'male']); h.root.position.set(o.x ?? 0, 0, -row * (o.back ?? 3)); r.scene.add(h.root); if (o.bag) await h.carry(o.bag, BAGS[o.bag as 'tote'].color, false, null); line.push(h); return h; };
     const h = await make(), feet = [h.map.toeL!, h.map.toeR!], last = feet.map(() => new THREE.Vector3()), sl: number[] = [], jump: number[] = [], hips = new THREE.Vector3(), hl = new THREE.Vector3(); let n = 0, down = 0, first = true, hv = 0;
     out.steps ??= Object.fromEntries([...h.gait.steps].map(([k, s]) => [k, [+s.v[0].toFixed(2), +s.v[1].toFixed(2), +s.dur.toFixed(2), +s.phase.toFixed(2)]]));
     simulate(h, PROFILES[name], o.until ?? 9, () => { h.root.updateMatrixWorld(true); feet.forEach((f, i) => { const p = f.getWorldPosition(new THREE.Vector3()), s = (h.stance as any).feet[i]; if (!first) { n++; if (s.down) { down++; sl.push(Math.hypot(p.x - last[i].x, p.z - last[i].z) * 60); } } last[i].copy(p); }); h.map.hips!.getWorldPosition(hips); if (!first) { const y = (hips.y - hl.y) * 60; jump.push(Math.abs(y - hv) * 60); hv = y; } hl.copy(hips); first = false; });
@@ -84,6 +85,17 @@ let course: any = null;
 let car: any = null;
 (window as any).car = async (o: any) => { const { Vehicle } = await import('./src/vehicles/Vehicle'); const { loadCars } = await import('./src/vehicles/CarModels'); const { loadKeke } = await import('./src/vehicles/KekeModel') as any; await loadCars(); await loadKeke?.(); for (const h of line) h.dispose(); line = []; env.time = 10; for (let i = 0; i < 3; i++) env.update(0.01, new THREE.Vector3());
   if (car) { car.dispose(); car = null; } car = new Vehicle(physics, o.kind, new THREE.Vector3(0, 0.9, 0), 0, o.color ?? 0x8a1c1c, 5); r.scene.add(car.root); car.render(1); const s_ = car.spec; car.root.position.set(0, -s_.wheelY + 0.12 + s_.wheels[0].radius, 0); s_.wheels.forEach((w: any, i: number) => car.mesh.wheels[i].position.y = s_.wheelY - 0.12); const steps: number[] = []; let t0 = performance.now(); while (!o.plain && car.door && !car.door.prepare()) { const t = performance.now(); steps.push(Math.round(t - t0)); t0 = t; } steps.push(Math.round(performance.now() - t0)); t0 = performance.now(); if (car.door && !o.plain) car.door.swing(o.open ?? 1); const t1 = 0, t2 = t0, t3 = performance.now(); (window as any).marks = steps.join(' ');  t0 = 0; car.root.updateMatrixWorld(true); return { cabin: Math.round(t1 - t0), door: Math.round(t3 - t2), y: car.root.position.y, marks: (window as any).marks, tris: (car.door as any)?.leaf?.children.length }; };
+// plants on the plain ground: { row: [[kind, x, z, scale?, seed index?], …], hour, far } — `far` shows what stands for them in the distance
+let garden: THREE.Group | null = null;
+(window as any).plants = async (o: any) => {
+  const T = await import('./src/world/Trees'), { Foliage } = await import('./src/world/Foliage'); for (const h of line) h.dispose(); line = []; garden?.removeFromParent(); env.time = o.hour ?? 10; for (let i = 0; i < 3; i++) env.update(0.01, new THREE.Vector3());
+  const breeze = { clock: { value: 2 }, blow: { value: new THREE.Vector3(1, 0, o.wind ?? 0.1) } }, leaf = T.leafMaterial(breeze), bark = T.barkMaterial(breeze), f = new Foliage(), kinds = new Map<string, THREE.Matrix4[]>();
+  for (const [k, x, z, s = 1, turn = 0] of o.row) { const m = new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(s, s, s)).setPosition(x, 0, z); kinds.set(k, [...(kinds.get(k) ?? []), m]); }
+  for (const [k, at] of kinds) T.plant(k as any, at, f, leaf, bark, { near: 200, far: 900, shadow: 200 }); f.finalize(); f.update(1, new THREE.Vector3(0, 0, o.far ? -2000 : 0), true); if (o.far) for (const m of f.group.children) m.visible = !(m as THREE.InstancedMesh).isInstancedMesh;
+  garden = f.group; r.scene.add(garden); await new Promise((ok) => setTimeout(ok, 700)); let tris = 0; f.group.traverse((m) => { const q = m as THREE.InstancedMesh; if (q.isInstancedMesh && q.visible) tris += ((q.geometry.index?.count ?? q.geometry.attributes.position.count) / 3) * q.count; }); return { tris, per: Object.fromEntries([...kinds].map(([k, a]) => [k, a.length])) };
+};
+// a lead in one of the seats of the vehicle that `car` put down: { sex, worn, seat } (below 0: the driver's)
+(window as any).seat = async (o: any) => { for (const h of line) h.dispose(); line = []; const h = new Humanoid(physics); await h.dress(leadSpec(o.sex, { ...START[o.sex as 'male'], ...(o.worn ?? {}) }), MOVE_SETS[o.sex as 'male']); h.person!.hold = true; car.sit(h, o.seat ?? -1, 0); for (let i = 0; i < 90; i++) h.update(1 / 60); line.push(h); };
 (window as any).swing = (k: number) => { const t = performance.now(); car.door?.swing(k); return performance.now() - t; };
 (window as any).greet = async (o: any) => {
   for (const h of line) h.dispose(); line = []; env.time = 10; for (let i = 0; i < 3; i++) env.update(0.01, new THREE.Vector3());

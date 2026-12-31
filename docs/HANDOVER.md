@@ -1,12 +1,16 @@
 # CTA — handover to the next session
 
-Written 30 December 2026 on `claude/laughing-cray-c2ea1d`, which now carries everything on `main`.
+Updated 31 December 2026 on `claude/laughing-cray-c2ea1d`. First written the day before; since then one long session went
+through the owner's complaints in §6 and began on recognisable buildings (§6.10). All of it is on that branch, none of it on `main`.
 
-**You are not the only session on this repository.** While this was being written, another session
-pushed 62 commits to `main` — arrow-key controls, a lot of animation feel work, NPC movement, a
-soundtrack and Vercel deployment. That work is merged in here and is credited in §6, so you do not
-redo it. Before you start, run `git fetch origin && git log --oneline origin/main -15` to see what
-has landed since. Coordinate; do not force-push over anyone.
+**The three things to know first**
+
+1. **The owner has not played any of it yet.** "Done" in §6 means built, tested and looked at in pictures. Feel is theirs to judge.
+2. **Nobody has played the story through since these changes.** Do that before building anything new (§10 says what was and was not checked).
+3. **The owner has been given a page to mark missing buildings on** (§6.9). Their notes, when they come, are the next job.
+
+**You may not be the only session on this repository.** Another one pushed 62 commits to `main` on 30 December. Before you start, run
+`git fetch origin && git log --oneline HEAD..origin/main`. Do not force-push over anyone.
 
 You are taking over a game that has been built over many long sessions. **Read this whole file
 before writing code.** It holds the owner's rules, what exists, what was decided and why, what was
@@ -97,17 +101,20 @@ scratch, and they were right to. Aim for *real*, not *nearly*.
 ```
 apps/client/          the game: Vite 8, TypeScript 7, three 0.187, Rapier 0.21, vitest 5
   src/actors/         Player, Humanoid, NPC, Crew, Boarding, Ragdoll, Bags, Seating, Stride
-  src/anim/           Gait, Stance, MoveSets, Pose, Retarget, Sway  ← movement feel lives here
+  src/anim/           Gait, Stance, MoveSets, Pose, Retarget, Sway  ← movement feel lives here; Sway also drives skirts
   src/vehicles/       Vehicle, Handling, Powertrain, Tyre, Steering, Drive, Traffic, Damage ← driving feel
-  src/people/         Assemble, Material, People, Looks, Cast, Library  ← one shared shader, one mesh per person
+  src/people/         Assemble, Skirt, Material, People, Looks, Cast, Library  ← one shared shader, one mesh per person
   src/render/         Renderer, Environment, FollowCamera, DriveCamera, Batching
-  src/core/           Game, Input, Opening, StoryStage, DressingRoom, Radio, Havoc, Audio
+  src/core/           Game, Input, Controls, KekeRide, Opening, StoryStage, DressingRoom, Radio, Havoc, Audio
   src/gameplay/       Chapters (the missions), Story, Closet, Academics, Exam, Hostel, Weather
-  src/world/          OSMWorld, Library, Audience, LectureHall, HostelRoom + landmarks
+  src/world/          OSMWorld, Trees, Foliage, RoadGraph, Library, Audience, LectureHall, HostelRoom + landmarks
   public/assets/people/   everything the people system loads (~21 MB)
-  public/data/campus-2026.json   the campus: buildings, roads, areas
+  public/data/campus-2026.json   what has changed on campus since the map was drawn: buildings, roads, areas
+  zz-*.html, zz-*.ts  dev pages for the QA scripts: people alone, campus alone. Never in a build
 tools/people/         generates all bodies, clothes, hair and faces (Python)
   plotted/            the women's heads, plotted from the owner's reference pictures
+tools/textures/       build_leaves.py draws every leaf; build_textures.py makes the ground and wall pictures
+tools/campus-check.py makes docs/reference/campus-check.html, where the owner marks what is missing
 tools/qa/             headless test harness — read tools/qa/README.md
 .claude/skills/luigi/ "Luigi", the photo-to-3D vehicle modeller
 docs/                 design, story, world, movement, vehicles, research
@@ -118,11 +125,23 @@ docs/                 design, story, world, movement, vehicles, research
 ```bash
 cd apps/client
 npx tsc --noEmit 2>&1 | grep -v "^zz"        # types
-npx vitest run --shard=1/2 & npx vitest run --shard=2/2 & wait   # 332 tests, split to be quick
+npx vitest run --shard=1/2 & npx vitest run --shard=2/2 & wait   # 407 tests, split to be quick
 npx vite build --outDir /tmp/dist --emptyOutDir
 ```
 
 Tests must not import `node:fs` and must not touch canvas or AudioContext.
+
+Looking at the game (once per checkout: `cd tools/qa && npm install`):
+
+```bash
+cd tools/qa
+./with.sh 'node walkcam.cjs $PORT now'        # one script at a time, nothing heavy beside it
+systemd-run --user --scope -p MemoryMax=1500M -p MemorySwapMax=700M ./with.sh 'node trees.cjs $PORT now'
+```
+
+**The owner's laptop has 3.6 GB of memory.** The whole game takes about 1 GB in the headless browser and has been killed there for lack
+of it; when that happens without the cap above, the system may kill the owner's programs too. Prefer the light pages: people alone
+(`lab`, `skirts`, `seat`, `plants`) and campus alone (`trees`, `buildings`), which load in about 12 seconds.
 
 Generating people (needs the Python environments; see `tools/people/README.md`):
 
@@ -153,8 +172,8 @@ Treat this as "built and checked", not "finished". Each line is a system you can
   Marwa, danfo, okada (TVS HLX 125), all built by Luigi from photos and factory dimensions. Engine,
   gears, tyres, weight transfer, damage with dents, broken lamps, smoke, fire and a burnt wreck.
   Radios with 8 invented stations. Driving cameras you can switch, and look left and right.
-- **Movement.** Walk, sprint, jump, crouch, collisions, fighting, taking a vehicle, jumping out of a
-  moving one. Dapping between men, hugging between women. Documented in `docs/MOVEMENT.md`.
+- **Movement.** Walk, sprint, jump, crouch, collisions, fighting, taking a vehicle, riding in the back of a
+  keke, jumping out of a moving one. Mouse, or arrow keys alone. Dapping between men, hugging between women. Documented in `docs/MOVEMENT.md`.
 - **Story.** Four chapters as missions for both leads, a story engine with chapter cards, locked
   choices, side missions and flags that survive the ending. Timetable, attendance, handbook, lecture
   hall, an exam minigame, grades and CGPA. A convocation scene.
@@ -163,10 +182,12 @@ Treat this as "built and checked", not "finished". Each line is a system you can
 - **Hostel wardrobe** (the safe house): change tops, bottoms, shoes, hair, accessories and make-up
   from the same clothes the campus wears.
 - **Map** with a legend, settable target and a name for every place.
+- **Planting** after the owner's drone video: whistling pines, weeping mast trees, almonds, shade trees, palms, hedges.
 
 **Verified on 28 December 2026:** the game runs from the loading screen through the title, character
 select, opening scene and the whole first mission (CLEARANCE) without errors; loading takes about
-16 seconds. Reproduce with `cd tools/qa && ./with.sh 'node flow.cjs male 1 first-gate'`.
+16 seconds. Reproduce with `cd tools/qa && ./with.sh 'node flow.cjs male 1 first-gate'`. **This has not been run again since 31 December's
+changes.**
 
 ---
 
@@ -202,115 +223,173 @@ Things that were hard, so you do not rediscover them:
 
 ---
 
-## 6. The owner's current complaints — this is your work queue
+## 6. The owner's complaints, and where each stands
 
-Dictated 30 December 2026, after playing. Quotes are theirs. The owner is prepared to run at high or
-maximum effort to get this right, and wants it done thoroughly rather than patched.
+Dictated 30 December 2026, after playing. Quotes are theirs. They want it right rather than patched.
 
-### 6.1 Player movement and camera — the biggest problem (partly done already)
+| | Complaint | State on 31 December |
+|---|---|---|
+| 6.1 | Running, camera, jump, stance | Camera done. Jump and stance themselves untouched |
+| 6.2 | Playing without a mouse | Done |
+| 6.3 | Skidding and drifting | Done |
+| 6.4 | Favour's skirt and her legs | Done |
+| 6.5 | What Favour carries | Done |
+| 6.6 | Riding a keke | Done, at the owner's own fares |
+| 6.7 | Secondary motion on Favour | Cloth and bag only |
+| 6.8 | Trees | Done |
+| 6.9 | The map and missing buildings | **Waiting for the owner's notes** |
+| 6.10 | Buildings a student would recognise | Five done from the drone video, five more written but not looked at; the rest need the owner's photos |
+
+### 6.1 Running, camera, jump and stance
 > "The way it runs, the way it works is somehow, it's not as intuitive. Like the camera is the one
 > that's actually running, not him... even the jump is rubbish. The stance is close, but it's rubbish."
 
-The character does not feel like the thing you are driving; the camera does. This is about feel, not
-numbers. Look at `src/anim/Gait.ts`, `Stance.ts`, `MoveSets.ts`, `src/actors/Player.ts`,
-`src/actors/Stride.ts` and `src/render/FollowCamera.ts`. Expect to work on acceleration and turn
-response, how the camera leads or lags the body, how much the camera moves at all while running, and
-the jump arc, take-off and landing.
+**Done.** The owner was right, and it could be measured. The camera aimed ahead of him: at a jog it closed in from 3.36 to 2.64 m, lurched
+1.05 m while he covered 0.4, and rose with every jump, which hid the jump. Now the body leads and the camera trails on a critically damped
+spring, 0.45 m at a jog and 0.8 m in a sprint. In the air it keeps the height of the ground he left. `render/FollowCamera.ts` (the
+constants at the top are the feel), `followcamera.test.ts`, `tools/qa/walkcam.cjs`. Sources in `docs/MOVEMENT.md`.
 
-**Already landed on `main` by the other session** — read `docs/character-animation.md` and
-`docs/MOVEMENT.md` before touching any of it: hips and shoulders counter-rotation, leaning into speed
-and turns, the back tipping forward in a sprint, heads kept level when bodies lean, a planted foot
-that stretches instead of sliding, gait cadence kept distance-driven at low speed, pose velocity
-carried across clip changes, crouching into jumps and recovering from landings, gravity eased at the
-top of a jump, jump presses forgiven just before landing or after an edge, and animation feature flags.
+**Left.** The jump's arc, take-off and landing, and the stance, are as the other session left them (`docs/character-animation.md`). Let the owner
+play with the new camera first: part of "the jump is rubbish" was the camera. One known weakness: the figure is drawn at the physics
+step (60 a second) and not between steps as vehicles are, so on a screen that runs at another rate he may judder slightly.
 
-**So re-play it first and judge what is left.** The owner's complaint was made before all of this was
-merged. What probably remains is the camera itself — "the camera is the one that's actually running"
-points at how much the camera moves, leads or lags while running, not at the legs. Look at
-`src/render/FollowCamera.ts`. Research before changing values; useful ground already found:
-spring-based damping (theorangeduck.com/page/spring-roll-call), GDC camera talks, and GTA's control
-conventions (gta.wiki). Measure with `tools/qa/move.cjs` and the `chrono` helper, which report foot
-slide, planted-foot share and hip acceleration.
-
-### 6.2 Keyboard-only control (no mouse) — done, needs playing
+### 6.2 Playing without a mouse
 > "What if I'm using a laptop and I don't have an external mouse?... For me to just use the arrow
 > keys, and the camera moves the same way, and I can walk about, I can run, and I can jump, I can sprint."
 
-**Built by the other session and on `main`**: an arrow-key control scheme with its own action-mapping
-layer, camera turn and tilt from the keyboard, on-screen prompts naming the arrow keys, bindings shown
-on the controls screen, Escape to pause in arrow mode, and tests. See `docs/controls.md`.
-Play it and confirm it is what the owner wanted before calling it finished.
+**Done.** The other session built the scheme (`docs/controls.md`); it is switched on in Settings. Two things were missing. The camera now swings
+round behind whoever is running, and waits 0.6 s after a turn made by hand. And Enter could never talk, buy, answer the phone or go to class,
+because getting into vehicles used the key up first; now the key is only used up when there is a vehicle.
 
-### 6.3 Vehicle physics — "Oh, it's so bad"
-> "I can't drift. Even the drifting, it just skids. I mean, a Camry can drift. It is very possible to,
-> but why is it skidding? Even the Marua [keke Marwa] is skidding. Why? It's just that when it is
-> raining, that's when the skid can be applied."
+### 6.3 Skidding and drifting
+> "I can't drift. Even the drifting, it just skids. I mean, a Camry can drift... Even the Marua [keke
+> Marwa] is skidding. Why? It's just that when it is raining, that's when the skid can be applied."
 
-Grip is wrong. Everything slides when it should hook up. The intent:
-- A Camry should be able to drift — break traction deliberately, hold an angle, recover.
-- Skidding should be mostly a **wet-weather** behaviour, not the dry default.
-- SUVs (the Highlanders) and the Camry should skid noticeably less than they do now.
-- The keke should not be skidding at all in the dry.
+**Done.** Full steering asked the front tyres for about twice the slip they hold best at, so every bend was a skid, wet or dry, and a drift died after two
+seconds because the driven front wheels had no grip left to hold the tail out. In the dry nothing skids now until the handbrake is pulled, and cars turn
+harder for it. In rain bends run wide, the Camry spins its wheels, and the keke, korope and danfo lock theirs. A drift lasts as long as you steer in on
+the gas. `vehicles/Drive.ts`; figures and reasons in `docs/VEHICLES.md`; `drive.test.ts`; `tools/qa/drift.cjs`.
 
-Files: `src/vehicles/Tyre.ts`, `Handling.ts`, `Powertrain.ts`, `Steering.ts`, `Vehicle.ts`. Research
-real tyre models (slip ratio and slip angle, load sensitivity, a proper friction circle) before
-touching the numbers. Test with `tools/qa/drive.cjs` and `crash.cjs`, in dry and in rain.
+**Mind this:** traffic drives with the same code, and it was switched off in the in-game checks. The traffic tests pass, but watch it for a while.
 
-### 6.4 Favour's clothes clip through her legs
+### 6.4 Favour's skirt and her legs
 > "The clothes is fused with her leg. That's her skirt."
 
-She starts in `denim-skirt` (`src/gameplay/Closet.ts`, `START.female`). The skirt geometry passes
-through the legs when she moves. This is in the cloth pipeline (`tools/people/drape.py`,
-`garments.py`, `tailor.py`) and in how the skirt is skinned and allowed to swing at runtime
-(`src/people/Assemble.ts`). Check every women's skirt and dress, walking, running and sitting.
+**Done.** Skirts were two stiff panels from the hip that knew nothing of the knee, so every raised heel went through the back. Each has a hinge over each
+knee now: four more bones, added when the skeleton loads, with the weights split when somebody is assembled (`people/Skirt.ts`, `drapeSkirt` in
+`anim/Sway.ts`). It works for every skirt, dress and robe, the crowd's too, and no garment file changed. The skeleton's texture now has room for 30 bones and
+all 30 are used (`PERSON` in `people/Assemble.ts`). Prints stretch a little at the side seam when a heel is high.
 
 ### 6.5 What Favour carries
-> "I'm wondering why she's carrying a laptop at that particular time. Laptop and tote bag. She's in
-> 100 level. She should be carrying a simple tote bag, empty tote bag... but we are not seeing
-> anything in it. But I can leave the laptop sharp, I think people might not really notice."
+> "She's in 100 level. She should be carrying a simple tote bag, empty tote bag..."
 
-A 100-level fresher should carry a plain, empty-looking tote — not a loaded laptop bag. The owner is
-relaxed about the laptop itself but not about the combination. `src/actors/Bags.ts`,
-`src/actors/Laptops.ts`, `src/people/Looks.ts` (`CROWD_BAGS`). **Ask the owner** whether the laptop
-should go entirely or just the tote contents, if it is not obvious once you look at it.
+**Done.** A plain, empty cotton tote, made in code (`softTote` in `actors/Bags.ts`); her laptop is on her desk in the hostel. The leather tote can be bought.
+Old saves keep what they had. Two old faults went with it: straps jumped where they leave the shoulder, and the skirt came through the bag.
 
-### 6.6 Boarding a keke as a passenger
+### 6.6 Riding a keke
 > "The player should be able to board a keke, not just hijack one."
 
-Today you can only take a vehicle by force. Add boarding: approach a keke (standing in front of it,
-or hailing it), get in as a passenger, ride, pay, get out. `src/actors/Boarding.ts`,
-`src/vehicles/Traffic.ts`, `src/core/Game.ts`. There is an unfinished thread here: `boarding.clear()`
-is not wired into scene starts (`Game.ts` around lines 601 and 680).
+**Done.** Call one with E, say where to, sit in the back, ride or skip, pay when you get down (`core/KekeRide.ts`, `carry` and `hail` in
+`vehicles/Traffic.ts`). F still throws the driver out; in the arrow scheme only F does, never Enter. `boarding.clear()` is wired in.
+
+**Fares are the owner's own words, do not change them:** ₦200 from First or Third Gate as far as the ICT Centre or the Activities Centre, ₦300 beyond, gate to gate
+included. A ride that starts between the two costs ₦200 either way; that part is our reading of it. The okada's fare is still our estimate.
 
 ### 6.7 Secondary motion on Favour
-> "The female has her own femininity, and I would love some jiggle physics... something that you will
-> notice, but it's not that it will be too obvious or conspicuous that it will become overkill.
-> Something that is there, which is natural. That's what I want for Favour."
+> "I would love some jiggle physics... something that you will notice, but it's not that it will be too
+> obvious or conspicuous that it will become overkill. Something that is there, which is natural."
 
-Subtle secondary motion on Favour only (not the NPCs, for now). **Stay inside the owner's own limit**,
-quoted in §2: it must read as natural settling of body and cloth, never as a feature, never emphasised
-by the camera, never with revealing clothing. Modest amplitude, heavily damped, invisible when still.
-If in doubt, less. There is already a spring system used for braids, skirt hems and bags
-(`src/anim/Sway.ts`) — extend that rather than inventing something new.
+**Done in cloth only.** The lower halves of her skirt swing one by one, and the tote swings and is pushed out by her knee. Nothing was added to her body. The plan
+given to the owner said so and why ("nothing sexualised", younger players), and they told us to go ahead. Do not add any without a fresh word from them.
 
-The owner also wants **clothing to follow the body** rather than float independently of it, and
-remembers a repository that did this well (possibly called "MeshCut" — the name is uncertain, and
-they also mentioned a humanoid rig project they have used). Search for current open-source work on
-cloth that deforms with body motion and on secondary motion in real-time characters, check the
-licence carefully against §2, and report what you find before adopting anything.
+**Left.** They also want clothing to follow the body, and remember a repository that did it well (perhaps "MeshCut"; the name is uncertain). That search has not
+been done. Report what you find, with its licence, before adopting anything.
 
-### 6.8 Trees and general realism
+### 6.8 Trees
 > "The trees, no hyperrealism, some of those things are kind of off."
 
-The foliage does not hold up. Look at the tree models and the foliage system in `src/world/`.
-Keep the overall daylight look intact — the owner likes it.
+**Done.** The old leaves were 25 to 30 cm long and every shade tree was the same umbrella. Leaves are drawn at their real size by
+`tools/textures/build_leaves.py`, and `world/Trees.ts` grows eight kinds from them, each with a full, a lighter and a far version. Groves and avenues stand where the
+drone video shows them; which kind stands anywhere else is ours. Costs 6 to 19% more triangles in a view. Sizes and sources: "Trees and hedges" in
+`docs/ASSET_RESEARCH.md`. `tools/qa/plants.cjs` shows one kind at a time, `trees.cjs` the campus.
 
-### 6.9 The map
-> "It has not gotten a map yet, but no problem."
+**Left.** They have only been seen on a clear morning. Look at them in rain, storm wind, harmattan and at night. The rest of "general realism" is the façades, in §7.
 
-A map system exists with a legend, a settable target and named places. Either it is not opening for
-them or it is not what they expected. **Check it in the game first, then ask the owner what they
-meant** rather than rebuilding something that works.
+### 6.9 The map and missing buildings
+> "The map and the building isn't exactly how the school is, a lot of buildings are missing; I'd love to check it out in the real maps (not osm; it's outdated)."
+
+**Checked.** The newest open map (Overture, 16 December 2026) has 464 buildings on campus and the game had 477. Only two of the ones we lacked proved real, and they are in.
+The rest were painted courts, trees, or footprints removed on purpose: see "Checked again" in `docs/WORLD_DESIGN.md`. So no open source shows what the owner misses. Their
+video is of October 2022, the one the landmarks were built from, and shows nothing newer either.
+
+**Waiting.** The owner has `docs/reference/campus-check.html`. A click on a building or an empty spot opens the same spot in Google Maps for them to look at, and takes a note.
+They paste the notes into the chat as a list:
+
+```json
+{ "what": "missing | gone | name | looks", "x": -102.4, "z": 33.1, "building": "", "id": "", "name": "New lab", "about": "2 floors, blue roof" }
+```
+
+`x` is east and `z` south, in metres, as in the data files. To act on them: `missing` goes into `buildings` in `campus-2026.json`, `gone` into `remove`, `looks` into `looks`, and `name`
+into `campus-places.json`. Read outlines off Sentinel-2 or Overture, never off Google's pictures (§2). Then run `campusupdate.test.ts`, which finds buildings that stand on roads or on
+each other, and make the page again with `tools/campus-check.py`.
+
+### 6.10 Buildings a student would recognise
+> "Are they built in a way that someone in the school can tell what they are, and are very recognisable?"
+
+The honest answer was no: 479 buildings stand in the right places, 40 have names (13 of them sure), and all but the landmarks were the same box with the same windows. The owner
+said to begin with what the drone video shows, and those five are built (31 December). Each has its own module in `world/`, scaled from its footprint and compared with a frame of the video (frames are pulled with
+`ffmpeg` and never committed). `footing` in `Site.ts` finds the front, `block`, `brickwork` and `paneMaterial` do most walls, `tools/qa/look.cjs` photographs a building from places
+given in its own metres. A building drawn by a module has `"style": "own", "roof": "own"` under `looks` in `campus-2026.json`.
+
+| Building | In the video | Module | State |
+|---|---|---|---|
+| ICT Centre | 50 to 56 s | `IctCentre.ts` | Built 31 Dec |
+| 700-seat auditorium | 14 to 19 s | `Auditorium.ts` | Built 31 Dec |
+| Business Administration and the block like it next door | 8 to 13 s | `GalleryBlock.ts` | Built 31 Dec. What the twin is used for is not known; ask |
+| Engineering workshops, five gables | 48 to 51 s | `Workshops.ts` | Built 31 Dec, on the five footprints 1057390596, …602, …603, …604 and …605 |
+| Art and Industrial Design: mural tower, reliefs, open stair, statue lawn | 25 to 34 s | `ArtBlock.ts` | Built 31 Dec. The mural and reliefs are our own drawings in the manner of the real ones |
+| The brick quarter, about 60 buildings | 25 to 51 s | `brickFacade` in `Textures.ts` | Restyled 31 Dec: dull red brick, pairs of barred windows under a pale lintel, plain bays between, no glass ridge |
+
+#### Stopped here: the last five from the video are written but nobody has looked at them (31 December)
+
+The owner asked for the last five on the video; the session ran out of quota. **The code is committed and wired in, but no picture of it has been taken.** The first try at photographing crashed (`Target crashed`)
+while other programs had nearly filled the machine's memory, so it is not known whether the cause was memory or the new code. Types: 0 errors. `landmarks`, `campusupdate` and `regions` tests: Tests 21 passed (21). The full suite and the production build have not been run on it.
+
+| Building | Footprints | Module, and group name for `look.cjs` | Frames of the video |
+|---|---|---|---|
+| Medical Centre and the wing behind | 778598797, 778598795 | `MedicalCentre.ts`, `medical-centre` | 6 to 8 s |
+| PTDF building, and the sails over the cars by ICT | 778598791, `ob:6FR5JGRF+R4WP` | `PtdfBuilding.ts`, `ptdf` | 52 to 56 s |
+| College of Applied Social Sciences, three blocks | 793629092, …093, …094 | `SocialSciences.ts`, `social-sciences` | 8 to 10 s |
+| Estate Management, three yellow blocks | 1088535626, …624, …625 | `EstateManagement.ts`, `estate-management` | 32 to 34 s |
+| Long cream block by the workshops | 1057390597 | `CreamBlocks.ts`, `engineering-cream` | 48 to 50 s |
+| Cream hall across the road (Food Science) | 778598794 | `CreamBlocks.ts`, `cream-hall` | 48 to 50 s |
+
+All but PTDF's details stand on `raiseBlock` in the new `Block.ts`: walls on any footprint, with windows, open galleries or nothing on each side, and a parapet or gable roof. `Site.ts` gained `solid2` (a solid of any plan) and
+`solidBox` (a turned one). `EstateManagement.ts` also hangs two signs read off the video on the brick blocks beside it: "Urban and Regional Planning" on 1088535621, now three floors, and "School of Environmental Studies" on 1088535243.
+
+**Next, in this order:**
+1. With at least 1 GB of memory free (`free -m`), photograph each from its own metres with `tools/qa/look.cjs`, two or three pictures at a time, and compare with the frames above. Look for: galleries whose ends or roofs do not meet the walls,
+   signs facing into a wall, the sails by ICT, the stair tower against the alley, the annexe strip of the Medical Centre.
+2. Check that each side faces the right way. Directions were worked out from the map and the frames, not seen.
+3. Run the full suite in two shards and the production build, then correct this section and the table above.
+
+**Guessed or our own:** the sides the video does not show; the round device on PTDF (not the real emblem); the painted strip on the Medical Centre; the wording of the pink boards and "College of Applied Social Sciences", which cannot be read on the video.
+The years after "TETF PROJECT" cannot be read and are left out.
+
+**Everything else needs photos from the owner**: one of the front and one from a corner, with the building's name. The backs and the inner sides of the five are guesses too, where the video does not show them.
+
+**Mind this:** the doors are painted on; nobody can go in. The five add 12 to 80 draw calls to a view and hardly any triangles. `landmarks.test.ts` fails if a building is handed to a module that does not
+exist, because it would vanish. In the whole game none of them has been walked round yet, only on the empty campus.
+
+**Computer Science and Mass Communication** are both just off the Second Gate road, says the owner (31 Dec). The game has Mass Communication near the Bursary, which is wrong, and
+Computer Science nowhere. The buildings along that road are numbered in a picture the owner has (`tools/qa/shots/gate2.png`, made on the day, not committed); **ask for the two numbers, and for
+photos**, then name them in `campus-places.json` and take the wrong label off. Nothing published says which they are.
+
+**What the owner said about the way through the school** (31 December), in walking order. Main road: First Gate, ICT, Engineering, Environmental Design, Library, Third Gate. Back by the clay road, the
+shortcut: College of Agriculture with the 500-seat auditorium, a very large field, the Marketing department, the 700-seater, Business Administration, the back of the Library, the College of Basic Sciences. Then
+the Activities Centre, the SUG building, **Computer Science, Mass Communication, the Physical Sciences laboratory, the Chemistry laboratory, the high school, the banks and ATMs**, and Second Gate. The game has no Marketing
+department, no banks, and puts the science laboratories beside the School of Technology, which this contradicts. `docs/reference/campus-walk-prompt.md` is a prompt the owner may give to another
+agent to look for these in Street View; its notes are for finding out which building is which, not for tracing.
 
 ---
 
@@ -332,8 +411,9 @@ meant** rather than rebuilding something that works.
 - **Façades.** Some buildings still "look like cardboard put together". Landmarks are done; the
   general façade system is not.
 - **Convocation.** Play it through on medium quality with the new people and send the owner a short clip.
-- Small loose ends: wire `boarding.clear()` into scene starts; unit tests for `windTo`, `outdoors`
-  and `driverSpeed`.
+- Small loose ends: unit tests for `windTo`, `outdoors` and `driverSpeed`; the two new buildings (`n:second-gate-hall`, `n:staff-annex`) have
+  guessed floors and walls; a small conifer stands left of the library door in
+  the video (a Norfolk pine, by its shape) and a mast tree stands in for it.
 
 ---
 
@@ -346,6 +426,8 @@ meant** rather than rebuilding something that works.
 4. Side-view reference pictures of the four women, which would make their profiles their own
    instead of inferred.
 5. Whether to delete the `backup/before-rewrite-20261228-092652` branch.
+6. Their notes from `docs/reference/campus-check.html`, and any newer photos or videos of buildings put up since 2022.
+7. How the camera, the driving and the arrow keys feel (§6.1 to 6.3).
 
 ---
 
@@ -363,19 +445,44 @@ meant** rather than rebuilding something that works.
 - Putting `wait` inside `with.sh`, which hangs on the dev server.
 - Letting a Python edit fail silently and then shipping the unfixed file. Assert that every edit applied.
 - A test that kept its own stale copy of a list the game also had. Have the test import the real one.
+- Committing after a test run with `;` instead of `&&`. A failing test went into a commit that way and had to be amended.
+- Believing map data. Microsoft's footprints took the tennis, basketball and volleyball courts for roofs, and two clumps of trees for buildings. Check
+  against the courts, the `remove` list and a fresh Sentinel-2 picture.
+- Judging a pose from its first frame. Arms, bags and cloth ease into place over about half a second; run the figure on before taking the picture.
+- Taking crowd bodies apart by hand from a QA script. The physics engine panics; switch them off instead (see `walkcam.cjs`).
+- Making leaf cards more solid so that trees do not thin out with distance. They turn into sheets. Thin them by a grain fixed to the picture.
+- Drawing extra numbers from the dice that place things. Every plant after that point moves. Use a second generator, as `kin` does in `buildVegetation`.
 
 ---
 
-## 10. State on the day of handover
+## 10. State on 31 December 2026
 
-- `claude/laughing-cray-c2ea1d` carries this handover plus everything that was on `main`.
-- The other session's 62 commits are merged in cleanly, with no conflicts.
-- 332 tests passed at `f01f6cd`; types clean; production build clean. **Re-run everything after the
-  merge** — the other session's changes have not been tested together with this branch.
-- A few recent commits on `main` do not follow the owner's message rules (one reads `upfates`, and
-  there are merge commits from pull requests). Not worth rewriting history again, but keep to the
-  rules from here: one line, a prefix, authored by jayo14.
-- One flaky test: `onfoot.test.ts` "backs away from a wall and goes round a wreck" failed once in
-  about twenty runs, under load. Driver patience is randomised; it has not been reproduced since and
-  is unrelated to recent work. Worth pinning the seed one day.
-- Working tree clean.
+- Branch `claude/laughing-cray-c2ea1d`, ahead of `main` (`9ce5bbe`), pushed up to `9462d0a`; see `git log origin/claude/laughing-cray-c2ea1d..` for what is not. No pull request is open. `main` has had nothing new since.
+- 407 tests pass, types are clean, the production build is clean, and none of the dev pages are in it.
+
+**What was looked at, and how far**
+
+| | Seen in the whole game | Seen on a light page | Tests only |
+|---|---|---|---|
+| Camera, jumps, arrow-key swing | Dare, low quality | | |
+| Camry drift, dry and in rain | yes | | |
+| Highlanders, keke, korope, danfo | | | yes |
+| Skirts and dresses | | stills of walk, jog and sprint; the denim one also seated | |
+| Tote | | standing and moving | |
+| Keke ride | Dare on arrow keys: called, seated, a few seconds' ride, the rest skipped, paid | both leads in the seat | getting down on the way, no money, security |
+| Enter for talking, buying and the phone | | | yes |
+| Trees | | low quality, clear morning | |
+| ICT Centre, auditorium, Business Administration, workshops, art block | | low quality, clear morning, against frames of the video | |
+
+**Not checked since these changes**
+
+- The story, on either lead. Run `flow.cjs` and `story.cjs`, and play a mission. The road past ICT was made formal, which moved plants all over the map, so watch for
+  a trunk standing where a mission wants somebody.
+- The whole game with the new trees: that machine had too little memory. Frame rate was never measured on a real graphics card, only triangles.
+- Favour riding a keke in the game; both tries ran out of memory.
+- High quality, for any of it.
+
+**Older notes that still hold**
+
+- A few commits on `main` do not follow the message rules (`upfates`, merge commits). Leave them, and keep to the rules from here.
+- `onfoot.test.ts` "backs away from a wall and goes round a wreck" failed once in about twenty runs, under load. It has passed in every run since. Worth pinning the seed.

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { loadGLTF } from '../core/Assets';
 import type { SlotMap } from '../anim/Retarget';
-import type { BagKind } from '../gameplay/Wardrobe';
+import { onShoulder, type BagKind } from '../gameplay/Wardrobe';
 
 /**
  * Bags people wear. The bodies are models (.claude/skills/luigi/bags); the straps are made here, because they have
@@ -16,6 +16,7 @@ const FINISH: Record<string, number> = { fabric: 0, trim: 0, inside: 0, tag: 0, 
 
 export function loadBag(kind: BagKind) {
   let p = models.get(kind);
+  if (!p && kind === 'canvas') { p = Promise.resolve({ full: softTote(26, 24), lite: softTote(6, 5), ...SIZE.canvas }); models.set(kind, p); }
   if (!p) { p = loadGLTF(`/assets/bags/${kind}.glb`).then((g) => {
     if (!g) return null;
     g.scene.updateMatrixWorld(true);
@@ -37,7 +38,34 @@ export function gather(node: THREE.Object3D, finish: (part: string) => number) {
   });
   return join(sets);
 }
-const SIZE: Record<BagKind, { w: number; h: number; d: number }> = { slim: { w: 0.3, h: 0.45, d: 0.125 }, campus: { w: 0.32, h: 0.47, d: 0.2 }, cargo: { w: 0.31, h: 0.46, d: 0.19 }, leather: { w: 0.295, h: 0.42, d: 0.145 }, tote: { w: 0.38, h: 0.28, d: 0.05 } };
+const SIZE: Record<BagKind, { w: number; h: number; d: number }> = { slim: { w: 0.3, h: 0.45, d: 0.125 }, campus: { w: 0.32, h: 0.47, d: 0.2 }, cargo: { w: 0.31, h: 0.46, d: 0.19 }, leather: { w: 0.295, h: 0.42, d: 0.145 }, tote: { w: 0.38, h: 0.28, d: 0.05 }, canvas: { w: 0.37, h: 0.43, d: 0.03 } };
+
+/** Two handles of a shoulder bag: how far each stands from the middle of the mouth, how wide and thick the strap is, how far the bag hangs below the shoulder (m), and how light the strap is beside the bag (0: near black whatever the bag's colour). */
+const HANDLES = { tote: { gap: 0.0315, wide: 0.017, thick: 0.0042, drop: 0.27, dyed: 0 }, canvas: { gap: 0.011, wide: 0.025, thick: 0.0022, drop: 0.29, dyed: 0.93 } };
+const handles = (kind: BagKind) => HANDLES[kind === 'canvas' ? 'canvas' : 'tote'];
+
+/**
+ * An empty cotton bag, 37 by 43 cm: two flat panels sewn together at the sides and the bottom. With nothing in it the panels nearly
+ * touch, the mouth sags away from the handles that carry it, and folds run down from where they are sewn on. It hangs from the middle
+ * of its mouth, long side along Z, like the leather one.
+ */
+function softTote(nz: number, ny: number) {
+  const { w, h } = SIZE.canvas, P: number[] = [], C: number[] = [], U: number[] = [], I: number[] = [], AT = 0.095;
+  for (const f of [1, -1]) {
+    const base = P.length / 3;
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nz; i++) {
+      const u = (i / nz) * 2 - 1, v = j / ny, z = (u * w) / 2, seam = Math.sqrt(Math.max(0, 1 - u * u)), foot = Math.min(1, (1 - v) * 7), near = Math.min(Math.abs(z - AT), Math.abs(z + AT));
+      const sag = -0.016 * Math.min(1, (near / 0.075) ** 2) * (1 - v) ** 3; // the mouth hangs between the handles and droops at its corners
+      const fold = (0.0042 * Math.cos((Math.abs(z) - AT) * 62) * Math.exp(-2.2 * v) + 0.003 * Math.sin(z * 41 + f * 1.3 + v * 3.1) * v) * seam * foot; // folds from the handles, softer waves lower down
+      const x = f * ((0.004 + 0.009 * seam * (0.55 + 0.45 * Math.sin(Math.PI * Math.min(1, v * 1.15)))) * foot + 0.0006) + fold, pull = 1 - 0.035 * Math.sin(Math.PI * v) * Math.abs(u); // the sides draw in a little
+      P.push(x, sag - v * h * (1 - 0.012 * (1 - Math.abs(u))), z * pull); U.push(z, v * h);
+      const hem = Math.abs(v * h - 0.026) < 0.6 * (h / ny) * (ny > 10 ? 0.5 : 0) ? 0.86 : 1, c = hem * (0.94 + f * fold * 11) * (0.86 + 0.14 * seam) * (v > 0.97 ? 0.85 : 1); C.push(c, c, c, 1);
+    }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nz; i++) { const a = base + j * (nz + 1) + i, b = a + 1, c = a + nz + 1, d = c + 1; f > 0 ? I.push(a, b, c, b, d, c) : I.push(a, c, b, b, c, d); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 4)); g.setIndex(I); g.computeVertexNormals();
+  return join([[g.toNonIndexed()], [], [], []]);
+}
 
 /** one geometry, one group per finish that is used */
 function join(sets: THREE.BufferGeometry[][]) {
@@ -222,7 +250,7 @@ export function putOn(kind: BagKind, bag: BagModel, root: THREE.Object3D, model:
   const key = `${body}|${kind}|${lite}|${inside?.name ?? ''}`; let fit = fitted.get(key), host: THREE.SkinnedMesh | null = null, fig: Figure | null = null;
   if (!fit) {
     fig = figure(root, model, map); if (!fig || !map.spine3) return null; host = fig.host;
-    fit = (kind === 'tote' ? fitTote(bag, fig, map, lite, inside?.geo) : fitPack(bag, fig, map, lite)) ?? undefined; if (!fit) return null;
+    fit = (onShoulder(kind) ? fitTote(kind, bag, fig, map, lite, inside?.geo) : fitPack(bag, fig, map, lite)) ?? undefined; if (!fit) return null;
     fit.geo.applyMatrix4(fig.toLocal.clone().invert()); fit.geo.normalizeNormals(); fitted.set(key, fit);
   } else { let n = -1; model.traverse((o) => { const s = o as THREE.SkinnedMesh; if (s.isSkinnedMesh && s.visible && s.name !== 'bag' && s.skeleton.bones.length > n) { n = s.skeleton.bones.length; host = s; } }); }
   if (!host) return null;
@@ -246,17 +274,22 @@ function dye(from: THREE.BufferGeometry, color: number) {
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3, true)); return geo;
 }
 
-/** A bag nobody is wearing, standing on the floor at y = 0 with its front towards +Z. A tote's handles stand up by themselves. */
+/** One handle of a shoulder bag along a line: leather is near black, cotton is the colour of its bag. */
+function strap(kind: BagKind, line: ReturnType<typeof layStrap>, lite: boolean) {
+  const { wide, thick, dyed } = handles(kind), g = ribbon(line, null, () => [wide, thick], (_, e) => (dyed ? dyed * (e ? 0.88 : 1) : e ? 0.022 : 0.032), lite);
+  if (dyed) { const c = g.attributes.color; for (let i = 0; i < c.count; i++) { c.setZ(i, c.getX(i)); c.setW(i, 1); } } return g;
+}
+/** A bag nobody is wearing, standing on the floor at y = 0 with its front towards +Z. A leather tote's handles stand up by themselves; a cotton one's fall down over it. */
 export function setDown(kind: BagKind, bag: BagModel, color: number, inside?: THREE.BufferGeometry) {
-  const body = filled(bag.full, inside), straps: THREE.BufferGeometry[] = [];
-  if (kind === 'tote') for (const f of [1, -1]) {
-    const pts = new THREE.CatmullRomCurve3([[0.095, -0.03], [0.092, 0.06], [0.078, 0.13], [0.04, 0.172], [0, 0.182], [-0.04, 0.172], [-0.078, 0.13], [-0.092, 0.06], [-0.095, -0.03]].map(([z, y]) => V(f * (0.0315 + Math.max(0, y) * 0.16), y * (f > 0 ? 1 : 0.94), z))).getSpacedPoints(47);
-    const tan = pts.map((_, i) => pts[Math.min(47, i + 1)].clone().sub(pts[Math.max(0, i - 1)]).normalize()), norm = pts.map((p, i) => { const o = V(0, p.y - 0.06, p.z); return o.addScaledVector(tan[i], -o.dot(tan[i])).normalize(); });
-    straps.push(ribbon({ pts, tan, norm }, null, () => [0.017, 0.0042], (_, e) => (e ? 0.022 : 0.032), false));
+  const body = filled(bag.full, inside), straps: THREE.BufferGeometry[] = [], hd = handles(kind);
+  if (onShoulder(kind)) for (const f of [1, -1]) {
+    const pts = new THREE.CatmullRomCurve3([[0.095, -0.03], [0.092, 0.06], [0.078, 0.13], [0.04, 0.172], [0, 0.182], [-0.04, 0.172], [-0.078, 0.13], [-0.092, 0.06], [-0.095, -0.03]].map(([z, y]) => (kind === 'tote' ? V(f * (hd.gap + Math.max(0, y) * 0.16), y * (f > 0 ? 1 : 0.94), z) : V(f * (0.02 + 0.004 * Math.min(1, Math.max(0, y) * 20)), 0.012 - Math.abs(y - 0.012) * (f > 0 ? 0.9 : 1), z)))).getSpacedPoints(47);
+    const tan = pts.map((_, i) => pts[Math.min(47, i + 1)].clone().sub(pts[Math.max(0, i - 1)]).normalize()), norm = pts.map((p, i) => { const o = kind === 'tote' ? V(0, p.y - 0.06, p.z) : V(f, 0, 0); return o.addScaledVector(tan[i], -o.dot(tan[i])).normalize(); });
+    straps.push(strap(kind, { pts, tan, norm }, false));
   }
-  const mesh = new THREE.Mesh(dye(assemble(body, straps, 1), color), finishes()); mesh.castShadow = mesh.receiveShadow = true; mesh.name = `bag_${kind}`;
+  const mesh = new THREE.Mesh(dye(assemble(body, straps, kind === 'canvas' ? 0 : 1), color), finishes()); mesh.castShadow = mesh.receiveShadow = true; mesh.name = `bag_${kind}`;
   // a tote lies along Z when worn and a pack's front looks back: turn both to face the room
-  const g = new THREE.Group(); mesh.rotation.y = kind === 'tote' ? -Math.PI / 2 : Math.PI; mesh.position.y = bag.h; g.add(mesh); return g;
+  const g = new THREE.Group(); mesh.rotation.y = onShoulder(kind) ? -Math.PI / 2 : Math.PI; mesh.position.y = bag.h; g.add(mesh); return g;
 }
 
 /** Backs bend, bags do not. Keep a pack flat along the line from the shoulders to the waist, and let a rounded back push it out. */
@@ -282,7 +315,7 @@ function bind(g: THREE.BufferGeometry, fig: Figure, tie: (p: THREE.Vector3) => [
     v.fromBufferAttribute(p, i); const k = `${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`; let top = memo.get(k);
     if (!top) {
       const sum = new Map<number, number>(), [hold, R] = tie(v), r2 = R * R;
-      if (hold < 1) { let any = 0; for (let j = 0; j < fig.weights.length; j++) { const dx = fig.pos[j * 3] - v.x, dy = fig.pos[j * 3 + 1] - v.y, dz = fig.pos[j * 3 + 2] - v.z, d = dx * dx + dy * dy + dz * dz; if (d > r2) continue; const f = (1 - d / r2) ** 2; for (const [b, w] of fig.weights[j]) { sum.set(b, (sum.get(b) ?? 0) + w * f); any += w * f; } } if (any) for (const [b, w] of sum) sum.set(b, (w / any) * (1 - hold)); else sum.set(anchor, 1 - hold); }
+      if (hold < 1) { let any = 0, near = -1, least = Infinity; for (let j = 0; j < fig.weights.length; j++) { const dx = fig.pos[j * 3] - v.x, dy = fig.pos[j * 3 + 1] - v.y, dz = fig.pos[j * 3 + 2] - v.z, d = dx * dx + dy * dy + dz * dz; if (d < least) { least = d; near = j; } if (d > r2) continue; const f = (1 - d / r2) ** 2; for (const [b, w] of fig.weights[j]) { sum.set(b, (sum.get(b) ?? 0) + w * f); any += w * f; } } if (any) for (const [b, w] of sum) sum.set(b, (w / any) * (1 - hold)); else for (const [b, w] of fig.weights[near]) sum.set(b, w * (1 - hold)); } // out of reach of the body: like the nearest of it, or the strap would jump there
       sum.set(anchor, (sum.get(anchor) ?? 0) + hold); top = [...sum].sort((a, b) => b[1] - a[1]).slice(0, 4); memo.set(k, top);
     }
     const t = top.reduce((a, b) => a + b[1], 0) || 1; top.forEach(([b, w], q) => { S[i * 4 + q] = b; W[i * 4 + q] = w / t; });
@@ -361,24 +394,24 @@ export function handleOver(points: [number, number][], across: (y: number) => nu
 const top = (p: THREE.Vector3[]) => Math.max(...p.map((q) => q.y));
 
 /** On the left shoulder: two handles over it, the bag hanging flat against the side, behind the elbow. */
-function fitTote(bag: BagModel, fig: Figure, map: SlotMap, lite: boolean, inside?: THREE.BufferGeometry): Fitted | null {
-  const { tri } = fig, chest = fig.at(map.spine3), hips = fig.at(map.hips), J = Math.abs(fig.at(map.upperarmL).x) || 0.16, sx = 0.74 * J, zs = fig.at(map.upperarmL).z;
+function fitTote(kind: BagKind, bag: BagModel, fig: Figure, map: SlotMap, lite: boolean, inside?: THREE.BufferGeometry): Fitted | null {
+  const hd = handles(kind), { tri } = fig, chest = fig.at(map.spine3), hips = fig.at(map.hips), J = Math.abs(fig.at(map.upperarmL).x) || 0.16, sx = 0.74 * J, zs = fig.at(map.upperarmL).z;
   const h = cast(tri, V(sx, chest.y + 0.6, zs), V(0, -1, 0)); if (h === null) return null;
-  const top = V(sx, chest.y + 0.6 - h, zs), drop = 0.27, y0 = top.y - drop, zb = zs - 0.012;
+  const top = V(sx, chest.y + 0.6 - h, zs), drop = hd.drop, y0 = top.y - drop, zb = zs - 0.012;
   // clear of the ribs, waist and hip on that side
   let side = 0; for (let y = y0 + 0.02; y > y0 - bag.h; y -= 0.03) for (const z of [-0.12, -0.05, 0.02, 0.09]) { const q = cast(tri, V(0.8, y, zb + z), V(-1, 0, 0)); if (q !== null) side = Math.max(side, 0.8 - q - 0.028 * Math.min(1, (y0 - y) / 0.2)); }
   const x0 = Math.max(side, hips.x) + 0.034, body = filled(lite ? bag.lite : bag.full, inside).applyMatrix4(new THREE.Matrix4().makeTranslation(x0, y0, zb)), n = fig.host.skeleton.bones.length, straps: THREE.BufferGeometry[] = [];
   for (const f of [1, -1]) {
-    const x = x0 + f * 0.0315, up = sx + f * 0.013, base = y0 - 0.03;
+    const x = x0 + f * hd.gap, up = sx + f * 0.013, base = y0 - 0.03;
     // the arm goes through the loop, so the handle has to clear the shoulder in front and behind: a string pulled over all of it
     const over: [number, number][] = [[0.095 + zb, base], [zs + 0.118, top.y - 0.09], [zs - 0.112, top.y - 0.10], [zb - 0.095, base], [zs + 0.126, top.y - 0.15], [zs + 0.075, top.y - 0.03], [zs + 0.12, top.y - 0.2], [zs - 0.08, top.y - 0.035]];
     for (let a = -65; a <= 65; a += 5) { const r = (a * Math.PI) / 180, d = V(0, -Math.cos(r), -Math.sin(r)), o = V(up, top.y - 0.07, zs).addScaledVector(d, -0.3), q = cast(tri, o, d); if (q !== null && q < 0.3) over.push([o.z + d.z * (q - 0.001), o.y + d.y * (q - 0.001)]); }
     const line = handleOver(over, (y) => up + (x - up) * Math.min(1, Math.max(0, (top.y - 0.025 - y) / (top.y - 0.025 - (f > 0 ? base + 0.03 : top.y - 0.19)))), lite ? 12 : 60);
-    straps.push(ribbon(line, null, () => [0.017, 0.0042], (_, e) => (e ? 0.022 : 0.032), lite));
+    straps.push(strap(kind, line, lite));
   }
   // the handles hang from the shoulder and swing with the bag towards the bottom
   for (const g of straps) bind(g, fig, (p) => [smooth(top.y - 0.05, y0 + 0.06, p.y), 0.05], n);
-  return { geo: assemble(rigid(body, n), straps, 1), pivot: { at: top.clone(), inverse: hung(fig, top) }, outside: x0 + 0.055 };
+  return { geo: assemble(rigid(body, n), straps, kind === 'canvas' ? 0 : 1), pivot: { at: top.clone(), inverse: hung(fig, top) }, outside: x0 + 0.055 };
 }
 /** a hanging bone's inverse, for geometry that putOn has moved back to bind space */
 function hung(fig: Figure, at: THREE.Vector3) { return new THREE.Matrix4().makeTranslation(-at.x, -at.y, -at.z).multiply(fig.toLocal).multiply(fig.host.bindMatrix.clone().invert()); }

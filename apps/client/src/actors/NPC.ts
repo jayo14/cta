@@ -30,7 +30,7 @@ export const LINES_FLEE = ['Look out!', 'Run!', 'Somebody call security!', 'Who 
 /** A campus pedestrian (students, staff, traders) or security guard. */
 const UP = new THREE.Vector3(0, 1, 0);
 /** what students carry: the slim one is everywhere, the hand-sewn one is rare */
-const CROWD_BAGS: Record<'male' | 'female', BagKind[]> = { male: ['slim', 'slim', 'slim', 'slim', 'campus', 'campus', 'cargo', 'leather'], female: ['tote', 'tote', 'tote', 'slim', 'slim', 'campus'] };
+const CROWD_BAGS: Record<'male' | 'female', BagKind[]> = { male: ['slim', 'slim', 'slim', 'slim', 'campus', 'campus', 'cargo', 'leather'], female: ['tote', 'tote', 'canvas', 'canvas', 'slim', 'slim', 'campus'] };
 
 /** People lean towards clothes that are in memory already, and take nothing else once there is no room for more pictures. */
 export const ease = (id: string, sex: 'male' | 'female') => (atHand(`${sex[0]}_${id}`) ? 1.6 : roomLeft() > 14 ? 1 : 0);

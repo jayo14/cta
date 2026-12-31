@@ -65,3 +65,19 @@ Photos of campus buildings taken by the user are **the user's own copyright**, s
 | Danfo conductor calls, generator hum | Record locally (best authenticity) | own |
 | Music (afrobeats/amapiano-style instrumental) | Commission, or a CC0 / royalty-free library with written terms | must allow game use |
 | Footsteps (concrete, laterite, grass) | Kenney "Impact sounds" / Freesound CC0 | CC0 |
+
+## Trees and hedges (31 December 2026)
+
+What grows at the school was read off the owner's drone video: weeping mast trees and clipped yellow-green hedges along the roads at First Gate and ICT, a grove
+of whistling pine left of the library walk and more round the art lawn, big dark round shade trees, tiered almond trees behind the workshops, palms, and bushes
+clipped to balls. Size and habit of each kind:
+
+| Kind | Used | Source |
+|---|---|---|
+| Whistling pine, *Casuarina equisetifolia* | 13 to 17.5 m; hanging green twigs 23 to 38 cm; open, feathery crown | [Agroforestree](https://apps.worldagroforestry.org/treedb2/speciesprofile.php?Spid=477), [FAO](https://www.fao.org/4/ai387e/AI387E09.htm), [NParks](https://nparks.gov.sg/florafaunaweb/flora/2/7/2793) |
+| Weeping mast tree, *Polyalthia longifolia* 'Pendula' | 10.5 to 14.5 m, a narrow column; wavy leaves 11 to 31 cm | [NParks](https://www.nparks.gov.sg/florafaunaweb/flora/3/0/3079) |
+| Tropical almond, *Terminalia catappa* | 8 to 10 m, branches in level tiers, a few red leaves | [University of Florida](https://ask.ifas.ufl.edu/publication/ST626) |
+| Mango, ficus | crowns 8 to 12 m wide, leaves 12 to 20 cm | the video, by eye |
+
+Which kind stands on which spot is ours, except for the groves and avenues named above. Leaves keep their share of gaps with distance by a grain fixed to the
+picture; [GPU Gems 3, chapter 4](https://developer.nvidia.com/gpugems/GPUGems3/gpugems3_ch04.html) describes the problem.

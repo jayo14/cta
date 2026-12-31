@@ -16,6 +16,10 @@ export interface Landmark {
   palms: V2[];
   /** and of clipped hedge, two metres a piece, with its turn */
   hedges: [x: number, z: number, yaw: number][];
+  /** bushes clipped to balls, and low yellow ones */
+  balls?: V2[];
+  /** groves of whistling pine */
+  pines?: V2[];
   /** and of tall narrow trees */
   masts: V2[];
 }
@@ -238,5 +242,5 @@ export function buildLibrary(ctx: SiteContext, pts: V2[], height: number): Landm
   site.add(new THREE.BoxGeometry(0.36, 0.04, 0.26), bronze, 0, 0.72, 0.36, fig).rotation.x = -0.6;
 
   const at = (l: V2[]) => l.map(([x, z]) => site.world(x, z));
-  return { door: site.stand(1.3, z1 + 8), root: site.finish([glass]), glowMats: [glass], palms: at([[-4.6, 7], [4.4, 7.5], [13, 11], [-5, 16]]), hedges, masts: at([[-9, 13]]) };
+  return { door: site.stand(1.3, z1 + 8), root: site.finish([glass]), glowMats: [glass], palms: at([[-4.6, 7], [4.4, 7.5], [13, 11], [-5, 16]]), hedges, masts: at([[-9, 13]]), pines: at([[-24, 19], [-28, 26], [-31, 17], [-33, 32], [-37, 23], [-39, 38], [-42, 29], [-45, 19], [-47, 41], [-50, 33], [-54, 24], [-29, 41]]) };
 }

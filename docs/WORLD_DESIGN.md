@@ -57,6 +57,12 @@ Neither source shows the school as it stands now, so `public/data/campus-2026.js
 
 How exact it is: a Sentinel-2 pixel is 10 m wide, so the walls of a building younger than mid-2023 may be 3 to 5 m out, and its floors are a guess. The boundary towards the factories in the east is a guess too. Corrections: change the JSON file; `__tests__/campusupdate.test.ts` then checks that no building stands on a road or on another, that new roads join the old ones, and that every place in the story exists.
 
+**Checked again on 31 December 2026** against [Overture Maps](https://docs.overturemaps.org/guides/buildings), release 2026-12-16, which joins OpenStreetMap, Google, Microsoft and
+Esri footprints. It has 464 buildings on campus; the game had 477. Of its buildings that the game lacked, 12 were 110 m² or larger. Three of those had been removed on purpose. Three were the
+tennis, basketball and volleyball courts, which Microsoft's model takes for roofs. Two are trees on Sentinel-2 pictures of 12, 20 and 30 December, and two (180 and 113 m²) are too
+faint there to be sure of. Two were real and are in now: `n:second-gate-hall` and `n:staff-annex`. So no open source shows the buildings the owner misses; only somebody who
+knows the school can name them. `docs/reference/campus-check.html` is for that: open it in a browser, click, compare, note.
+
 **Not usable: Google Maps / Google Earth.** The Google Maps Platform Terms (§3.2.3) forbid exporting or caching Maps content and "creat[ing] content based on Google Maps Content", for example tracing building outlines from satellite imagery or building 3D models from its imagery. Google Maps can be used as a personal *visual reference* while labelling, but nothing may be copied or traced from it into the game.
 
 ### The map on the screen
@@ -101,7 +107,11 @@ Concrete bollards, street lamps (single and double arm), a blue-and-white perime
 | 3 | **School of Technology**: gabled front with the blue board and two crests, arched louvres, open stair ends, the porch lettered ADMIN BLOCK, ribbed three-storey wings with open galleries, dancers in bronze, the block-paved car park with the landing circle | Owner's drone video, Commons photo, newspaper drone photo of March 2024 | `SchoolOfTech.ts` on `Site.ts` and `Masonry.ts`, wall style `techGrey` | **Built** on OSM way 778598780 |
 | 3b | **Senate Building**: eight-sided glass hall between two three-storey wings, deep canopy, forecourt with a round flower bed | Newspaper photos of the building site (2022), architect's picture, Sentinel-2 | `Senate.ts` | **Built** at (219, -430). The finished colours are partly a guess |
 | 3c | **Courts**: basketball, volleyball, two tennis courts | Owner's drone video, Sentinel-2 | `Courts.ts` | **Built**. The basketball court is not on any map; its place is right to about 4 m |
-| 4 | ICT Centre | Owner's drone video, Commons photo "ICT center of LASPOTECH" | Role `ict` in `RoleProps.ts` | **Placed** on OSM way 778598790 beside the PTDF building, with the lattice mast. The brick and cream front is still to be built |
+| 4 | **ICT Centre**: red and cream, parapet with two white lines, strips of glass, barred window over a white porch, island, mast | Owner's drone video | `IctCentre.ts` | **Built** on OSM way 778598790 |
+| 4b | **700-seat auditorium**: broken stone, rust band, steps to dark doors, eight-sided panels, red roof with pale hips | Owner's drone video | `Auditorium.ts` | **Built** on 746264217 |
+| 4c | **Business Administration** and the block like it: open galleries, painted balconies, a wedge with a pointed roof | Owner's drone video | `GalleryBlock.ts` | **Built** on 793629096 and 793629095 |
+| 4d | **Engineering workshops**: five gables with diamonds of black glass, folding doors | Owner's drone video | `Workshops.ts` | **Built** on 1057390596 and 1057390602 to …605 |
+| 4e | **Art and Industrial Design**: mural tower, reliefs, open stair, department gable, some twenty statues | Owner's drone video | `ArtBlock.ts` | **Built** on 1088535238 and beside 1088535239 |
 | 5 | Hostels (exteriors) | Needs reference | Modular + `RoleProps.ts` | **Generic (M2)**: polytanks on a steel tower, laundry lines, generator house. These are common Nigerian campus features, not copied from the real hostels |
 | 6 | Cafeteria / student union | Needs reference | Modular + `RoleProps.ts` | **Generic (M2)**: red awning on posts, plastic tables and chairs, two food kiosks, generator. Same caveat |
 | 7 | Signage | Generic | `Signage.ts` | **Built (M2)**: a blue monument sign (crest + name) at the road side of each labelled building, and fingerposts at the 10 busiest junctions. Arms point along the road that actually leads there, with walking distance. Text is drawn into one atlas, so all signs cost about 4 draws. Signs follow the names in `campus-places.json`, so corrections made with `?placeedit` update them |

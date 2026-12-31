@@ -1,8 +1,8 @@
-// driving views while really moving: node move.cjs PORT PREFIX KIND CASE[,CASE]  (speed:VIEW, slide:VIEW, crack:driver)
+// driving views while really moving: node move.cjs PORT PREFIX KIND CASE[,CASE]  (speed:VIEW, slide:VIEW, crack:driver); Q=low for a slow machine
 const {chromium}=require('playwright');(async()=>{setTimeout(()=>{console.log('STOP');process.exit(1)},110000);const S='shots/';
 const [port,pre,kind,cases]=process.argv.slice(2);
 const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:960,height:540}});p.on('pageerror',e=>console.log('ERR',e.message.slice(0,500)));
-await p.goto('http://localhost:'+port+'/?autostart&q=medium&weather=clear&hour=15');await p.waitForFunction(()=>window.game?.frames>3&&window.game.story,null,{timeout:90000});
+await p.goto('http://localhost:'+port+'/?autostart&q='+(process.env.Q||'medium')+'&weather=clear&hour=15');await p.waitForFunction(()=>window.game?.frames>3&&window.game.story,null,{timeout:90000});
 await p.evaluate(async kind=>{const G=window.game,R=G.r.render.bind(G.r);window.draw=false;G.r.nextCheck=1e9;G.r.render=d=>{if(window.draw)R(d)};document.querySelector('#clicktoplay').style.visibility='hidden';G.traffic.enabled=false;G.manageSpawns=()=>{};
  window.run=async(s,f)=>{for(let i=0;i<s*60;i++){f?.(i/60);G.frame(1/60);if(i%20===19)await new Promise(r=>setTimeout(r,0))}};
  // the longest straight road of some width near the campus

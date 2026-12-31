@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Vehicle, trafficKind, type VehicleKind } from './Vehicle';
 import { Humanoid } from '../actors/Humanoid';
 import { Physics, L, groups, RAPIER } from '../physics/Physics';
-import type { RoadGraph } from '../world/RoadGraph';
+import { drivable, type RoadGraph } from '../world/RoadGraph';
 import { clamp, pick } from '../core/math';
 import { NPC, ease } from '../actors/NPC';
 import { cast, type Role } from '../people/Looks';
@@ -31,8 +31,10 @@ export function inTheWay(v: { at: { x: number; z: number }; yaw: number; speed: 
   return near;
 }
 
-/** How many ride in the back of a keke met on the road. Drivers wait until they are nearly full. */
+/** How many ride in the back of a keke met on the road. Drivers wait until they are nearly full; the seat by the kerb is the last to go. */
 const RIDERS = [0, 1, 2, 2, 3, 3];
+/** the back seat by the kerb, where one gets in and out */
+export const KERB = 2;
 
 /** An AI driver controlling a vehicle along the road graph. */
 export class AIDriver {
@@ -43,6 +45,9 @@ export class AIDriver {
   humanoid: Humanoid | null = null;
   riders: Humanoid[] = [];
   private gone = false; private watched = true;
+  /** how many are on the back bench, or on their way to it */
+  private aboard = 0;
+  get full() { return this.aboard > 2; }
   edge = 0; toNode = 0; nextE = -1;
   mode: DriverMode = 'cruise';
   private stuckT = 0; private reverseT = 0; private blockedT = 0; private waitT = 0; private steered = 0;
@@ -69,9 +74,10 @@ export class AIDriver {
     if (this.vehicle.spec.kind === 'keke' && !security) await this.fill(RIDERS[Math.floor(Math.random() * RIDERS.length)]);
   }
 
-  /** People on a keke's back bench: one sits by a side, two take both sides, the third squeezes between them. */
+  /** People on a keke's back bench. They move up: whoever gets in next has the seat by the kerb. */
   async fill(n: number) {
-    for (const seat of n === 3 ? [0, 2, 1] : n === 2 ? [0, 2] : n === 1 ? [pick([0, 2])] : []) {
+    this.aboard = n;
+    for (const seat of [0, 1, KERB].slice(0, n)) {
       const h = new Humanoid(this.physics), female = Math.random() < 0.5;
       if (!(await h.dress(this.someone(Math.random() < 0.85 ? 'student' : 'staff', female)))) continue;
       if (this.gone) { h.dispose(); return; } // driven off or thrown out while loading
@@ -80,6 +86,45 @@ export class AIDriver {
   }
   /** Riders only move while someone can see them do it. */
   watch(distance: number) { this.watched = distance < 60; for (const h of this.riders) h.root.visible = distance < 160; }
+  // ---------------------------------------------------------------- stopping for somebody, and taking them where they want to go
+  /** where to pull in, and how long to stand there (s) before driving on */
+  private pull: { at: THREE.Vector3; wait: number } | null = null;
+  /** where the one in the back wants to go: the road, how far along it (0 to 1) and the end of it to make for */
+  private fare: { edge: number; t: number; node: number; at: THREE.Vector3; way: Int32Array } | null = null;
+  /** Somebody at `at` wants to get in: pull in there, and give them `wait` seconds. */
+  hail(at: THREE.Vector3, wait = 14) { this.pull = { at: at.clone(), wait }; }
+  /** It is pulling in for somebody, or stands there. */
+  get called() { return !!this.pull; }
+  /** It has pulled in and stands. */
+  get standing() { return !!this.pull && Math.abs(this.vehicle.speed) < 0.6; }
+  /** The way to the road nearest to (x, z), or null if no road leads there. */
+  private plan(x: number, z: number) {
+    const R = this.roads, p = R.nearestPoint(x, z, 8, drivable); if (!p) return null; const e = R.edges[p.edge], here = this.vehicle.position, next = R.nodes[this.toNode], first = Math.hypot(next.x - here.x, next.z - here.z), at = new THREE.Vector3(p.p[0], 0, p.p[1]);
+    let best: { node: number; far: number; way: Int32Array } | null = null;
+    for (const node of e.oneway ? [e.a] : [e.a, e.b]) { // it can be reached from either end of its road
+      const way = R.towards(node, true); let far = first + e.len * Math.abs((node === e.a ? 0 : 1) - p.t), n = this.toNode;
+      for (let k = 0; n !== node && way[n] >= 0 && k < 4000; k++) { far += R.edges[way[n]].len; n = R.other(way[n], n); }
+      if (n === node && (!best || far < best.far)) best = { node, far, way };
+    }
+    const on = this.edge === p.edge ? ((at.x - here.x) * (next.x - here.x) + (at.z - here.z) * (next.z - here.z)) / (first || 1) : -1; if (on > 8 && on < first + 1) best = { node: best?.node ?? e.a, far: on, way: best?.way ?? R.towards(e.a, true) }; // further along the road it is on
+    return best && { edge: p.edge, t: p.t, at, ...best };
+  }
+  /** How far it is by road (m) to (x, z), or null. */
+  quote(x: number, z: number) { return this.plan(x, z)?.far ?? null; }
+  /** Drive there. Returns how far it is. */
+  carry(x: number, z: number): number | null { const f = this.plan(x, z); if (!f) return null; this.fare = f; this.pull = null; this.nextE = this.choose(); return f.far; }
+  /** Has it brought them there? */
+  get arrived() { return !!this.fare && this.standing; }
+  /** Nobody to wait for or to take anywhere any more. */
+  release() { this.pull = this.fare = null; }
+  /** Put it on the road just short of where it is going (the ride is skipped). */
+  jumpAhead() { const f = this.fare; if (!f) return; const e = this.roads.edges[f.edge], on = f.node === e.a, back = Math.min(14, e.len * (on ? f.t : 1 - f.t)) / e.len; this.place(f.edge, on ? f.t - back : 1 - f.t - back, on); this.nextE = this.roads.nextEdge(this.toNode, this.edge); }
+  /** The next road: the way to where somebody wants to go, or whichever they like. */
+  private choose() {
+    const f = this.fare; if (f && this.edge !== f.edge) { const n = this.toNode === f.node ? f.edge : f.way[this.toNode]; if (n >= 0) return n; }
+    return this.roads.nextEdge(this.toNode, this.edge);
+  }
+
   /** Take the riders off; returns how many there were. */
   clear() { const n = this.riders.length; this.gone = true; for (const h of this.riders) h.dispose(); this.riders = []; return n; }
 
@@ -141,13 +186,17 @@ export class AIDriver {
           this.around = Math.max(this.around, 0.6); if (gap > -1) desired = Math.min(desired, 2.8); aside = clamp(off + this.side * wide, lane - e.width / 2 + own - 1, lane + e.width / 2 - own + 1);
         } else this.passing = null;
       }
+      if (this.pull && !this.around) { const lane = e.oneway ? 0 : e.width * 0.25, gap = Math.hypot(this.pull.at.x - pos.x, this.pull.at.z - pos.z); aside = -Math.max(0, e.width / 2 - lane - v.spec.half[0] - 0.3) * clamp((22 - gap) / 12, 0, 1); }
       if (remaining > look) target = this.lanePoint(this.edge, this.toNode, along + look, aside);
       else target = this.lanePoint(this.nextE, this.roads.other(this.nextE, this.toNode), look - remaining, aside);
+      // pulling in for somebody: over to the kerb, and to a stop
+      if (this.fare && !this.pull && this.edge === this.fare.edge) { const gap = (this.toNode === e.b ? this.fare.t : 1 - this.fare.t) * len - along; if (gap < 45 && gap > -8) this.pull = { at: this.fare.at.clone(), wait: Infinity }; }
       // slow down for the corner ahead
       const nN = this.roads.nodes[this.roads.other(this.nextE, this.toNode)];
       const ndx = nN.x - toN.x, ndz = nN.z - toN.z, nl = Math.hypot(ndx, ndz) || 1;
       const turn = 1 - (dx * ndx + dz * ndz) / (len * nl); // 0 straight .. 2 U-turn
       if (remaining < 25) desired = Math.min(desired, clamp(this.limit * (1 - turn * 0.55), 3.5, this.limit));
+      if (this.pull) { const gap = (this.pull.at.x - pos.x) * fwd.x + (this.pull.at.z - pos.z) * fwd.z - 1; desired = gap > 0.4 ? Math.min(desired, Math.sqrt(2 * 1.9 * gap)) : 0; if (this.standing && (this.pull.wait -= dt) <= 0) this.pull = null; }
       this.fright = Math.max(0, this.fright - dt); this.limit = (e.width >= 8 ? 14 : e.width >= 6 ? 11 : 8) * AIDriver.care * (this.fright > 0 ? 1.6 : 1);
     }
 
@@ -217,7 +266,7 @@ export class AIDriver {
     const from = this.toNode;
     this.edge = this.nextE;
     this.toNode = this.roads.other(this.edge, from);
-    this.nextE = this.roads.nextEdge(this.toNode, this.edge);
+    this.nextE = this.choose();
   }
 
   /** Remove the driver humanoid (when the player jacks the car). Returns it for the NPC system. */

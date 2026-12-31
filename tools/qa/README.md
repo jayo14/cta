@@ -5,7 +5,9 @@ calling into `window.game`, and save pictures to `tools/qa/shots/` (not committe
 every visual and gameplay claim in this project has been checked. **Look at the pictures. A number
 that passes is not proof that something looks or feels right.**
 
-Chromium and Playwright are pre-installed; `require('playwright')` works from any folder.
+The scripts need Playwright, which is pinned in this folder's own `package.json` so that the game never
+installs it. Once per checkout: `cd tools/qa && npm install`, then `npx playwright install chromium` if
+that browser is not on the machine yet.
 
 ## Running
 
@@ -22,6 +24,10 @@ cd tools/qa
 **Never put `wait` inside the quoted command** — it waits for the dev server too and hangs.
 To run two things at once use `./both.sh 'cmd1' 'cmd2'`, or chain with `;`.
 
+The whole game takes about 1 GB of memory in the headless browser. On a machine with 4 GB run one script
+at a time and nothing beside it: when memory runs out the system kills programs, and not only this one.
+`systemd-run --user --scope -p MemoryMax=1500M -p MemorySwapMax=700M ./with.sh '…'` keeps it to its own share.
+
 The first frame at `q=high` can take over 30 s, so screenshots need a long timeout
 (`p.screenshot({..., timeout: 150000})`).
 
@@ -31,13 +37,20 @@ The first frame at `q=high` can take over 30 s, so screenshots need a long timeo
 |---|---|
 | `flow.cjs` | **The whole game from the loading screen**: title, pick-your-student, opening scene, then plays missions. `node flow.cjs male 1 first-gate` |
 | `story.cjs` | Plays the story from any mission with real key presses (`START=` to jump in) |
+| `walkcam.cjs` | The camera on foot: how far it trails, whether it lifts in a jump, and arrow keys alone |
 | `move.cjs` | Walk, run, sprint, crouch, jump; prints foot slide and hip acceleration |
+| `keke.cjs` | Call a keke, ride in the back, skip, pay; `arrows` as the last word uses the arrow keys |
+| `seat.cjs` | Both leads on the back bench of a keke, on the plain ground |
+| `drift.cjs` | A handbrake drift with real keys, dry and in rain: tail angle, speed, pictures |
 | `drive.cjs`, `crash.cjs`, `jam.cjs` | Driving, damage and traffic |
 | `cab.cjs`, `board.cjs`, `bail.cjs` | Getting in and out of vehicles, boarding, jumping out |
 | `attack.cjs`, `greet.cjs`, `getup.cjs` | Fighting, greetings, standing up |
+| `plants.cjs`, `trees.cjs` | Trees and hedges: on a plain ground, and on the campus alone (`zz-campus.html`: no people or vehicles, loads in 12 s, fits a small machine) |
+| `look.cjs` | The campus alone from places of your own, to compare a building with a photo of it |
 | `spot.cjs` | Stills from given camera positions, any hour and weather |
 | `crowd.cjs` | The real crowd where the game puts it, with frame times |
 | `five.cjs` | Chosen people posed anywhere on campus (`site:` places them relative to a landmark) |
+| `skirts.cjs` | Skirts and dresses on the move, with or without a bag: one strip per outfit |
 | `lab.cjs` + `mk.cjs`, `trio.sh`, `heads.sh`, `duo.sh` | People on a plain ground: line-ups, turnarounds, close-ups |
 | `dress.cjs` | The hostel wardrobe |
 | `hall.cjs`, `convo.cjs` | Lecture hall, exam, convocation |

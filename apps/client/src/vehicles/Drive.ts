@@ -8,6 +8,8 @@ import { footing, turnWheel, wheelOut, type Surface, type WheelIn } from './Tyre
 const G = 9.81, AIR = 1.2;
 /** Tyre steps inside one physics step: tyres are stiff, the body is not. */
 const SUB = 4;
+/** Share of side grip a rear tyre has lost once it has let go, and how much of its grip the front may spend on pulling in a drift: more, and it cannot hold the tail out. */
+const LOOSE = 0.3, FEATHER = 0.3;
 
 const Q = new THREE.Quaternion(), QI = new THREE.Quaternion(), V = new THREE.Vector3(), W = new THREE.Vector3(), UP = new THREE.Vector3();
 const F = new THREE.Vector3(), S = new THREE.Vector3(), N = new THREE.Vector3(), P = new THREE.Vector3(), push = new THREE.Vector3(), twist = new THREE.Vector3();
@@ -43,12 +45,14 @@ export class Drive {
   private readonly base: number; private readonly rearZ: number; private readonly frontZ: number; private readonly still: number[]; private readonly own: boolean[]; private readonly drivenCount: number;
   private readonly dir: THREE.Vector3[]; private readonly side: THREE.Vector3[]; private readonly arm: THREE.Vector3[];
   private readonly drive: Float64Array; private readonly brakes: Float64Array; private readonly touch: boolean[];
+  /** per wheel: how much of its grip sideways is used up (1 = all of it) */
+  private readonly lean: Float64Array;
   private readonly muX: Float64Array; private readonly muY: Float64Array; private readonly slide: Float64Array;
 
   constructor(private spec: VehicleSpec) {
     const h = spec.handling, w = spec.wheels, n = w.length, zs = w.map((x) => x.z), f = () => new Float64Array(n), v = () => w.map(() => new THREE.Vector3());
     this.train = new Powertrain(h.engine, h.box);
-    this.omega = f(); this.spin = f(); this.load = f(); this.slip = f(); this.rub = f(); this.skid = f(); this.drive = f(); this.brakes = f(); this.muX = f(); this.muY = f(); this.slide = f();
+    this.omega = f(); this.spin = f(); this.load = f(); this.slip = f(); this.rub = f(); this.skid = f(); this.drive = f(); this.brakes = f(); this.lean = f(); this.muX = f(); this.muY = f(); this.slide = f();
     this.patch = v(); this.dir = v(); this.side = v(); this.arm = v(); this.ground = w.map(() => 'asphalt' as Surface); this.touch = w.map(() => false);
     const front = Math.max(...zs), rear = Math.min(...zs); this.base = front - rear;
     // the centre sits where the axle loads balance, at its real height over the road
@@ -93,8 +97,8 @@ export class Drive {
       this.patch[i].set(c.x, c.y, c.z); touching++;
       footing(g, road.wet, speed, foot);
       // a tyre carrying more grips more, but not in proportion: this is why weight shift costs grip
-      const share = foot.peak * clamp(1.1 - 0.1 * (fz / (m * G / n)), 0.72, 1.08), tail = wd.rear ? h.tyre.rear * (1 - 0.2 * h.drift * this.loose) : 1;
-      this.muX[i] = h.tyre.pull * share * (wd.rear ? 1 - 0.2 * h.drift * this.loose : 1); this.muY[i] = h.tyre.side * share * tail;
+      const share = foot.peak * clamp(1.1 - 0.1 * (fz / (m * G / n)), 0.72, 1.08), tail = wd.rear ? h.tyre.rear * (1 - LOOSE * h.drift * this.loose) : 1;
+      this.muX[i] = h.tyre.pull * share * (wd.rear ? 1 - LOOSE * h.drift * this.loose : 1); this.muY[i] = h.tyre.side * share * tail;
       this.slide[i] = Math.min(h.tyre.slide * (foot.slide / 0.88), 0.97); grip += foot.peak;
       this.arm[i].set(c.x - t.x, c.y - t.y, c.z - t.z).applyQuaternion(QI).sub(this.com);
       this.brakes[i] = foot.roll * fz * wd.radius;
@@ -112,18 +116,22 @@ export class Drive {
     // bring the nose round at the rate that suits the angle wanted: steering into the slide holds it, letting go straightens up,
     // steering the other way catches it. The handbrake asks for a wider angle, which is what makes a handbrake turn.
     const out = Math.abs(this.tail) - hold * 1.15, into = inp.steer * this.tail < 0, widest = h.drift ? 0.45 + (0.5 + 0.6 * this.hand) * h.drift : 0;
-    let aim = this.helm * limit;
+    let aim = this.helm * limit; const heading = Math.atan2(V.x + W.y * this.frontZ, Math.max(along, 1.5));
+    // A key is all or nothing, and a driver is not: in the dry the hands stop where the front tyres hold best. In the rain they misjudge it.
+    if (along > 3) { const most = hold * (lerp(0.86, 1.8, road.wet) + (h.drift ? 3 * this.hand : 0)); aim = clamp(aim, heading - most, heading + most); }
     if (along > 3 && out > 0) {
-      const heading = Math.atan2(V.x + W.y * this.frontZ, Math.max(along, 1.5)), want = this.course + 3.4 * (this.tail + this.helm * widest);
+      const want = this.course + 3.4 * (this.tail + this.helm * widest);
       aim += (heading + clamp((want - W.y) * 0.3, -hold * 1.3, hold * 1.3) - aim) * Math.min(1, out / 0.12);
     }
     aim = clamp(aim, -h.lock, h.lock); const swing = 5.5 * dt;
     this.steer += clamp(aim - this.steer, -swing, swing);
 
-    // ---- a tail that lets go
+    // ---- a tail that lets go, and stays out for as long as the driver steers into it on the gas
     let rear = 0; for (let i = 0; i < n; i++) if (s.wheels[i].rear) rear = Math.max(rear, this.slip[i]);
     const held = into || this.hand > 0.3;
-    this.loose = clamp(this.loose + (held && rear > 1.7 && speed > 4 && Math.abs(this.tail) > hold ? 9 : held ? -1 : -4) * dt, 0, 1);
+    const drifting = h.drift > 0 && into && inp.throttle > 0 && speed > 5 && Math.abs(this.tail) > hold * 1.3; // steering in and on the gas: they mean it, and it lasts
+    if (drifting) this.free = Math.max(this.free, 0.5);
+    this.loose = clamp(this.loose + (held && rear > 1.7 && speed > 4 && Math.abs(this.tail) > hold ? 9 : drifting ? 0 : held ? -1 : -4) * dt, 0, 1);
     this.free = inp.handbrake ? 2.5 : Math.abs(this.tail) > 0.2 ? this.free : Math.max(0, this.free - dt);
     const guard = h.stability && manned && !this.free;
 
@@ -143,7 +151,9 @@ export class Drive {
     for (let i = 0; i < n; i++) {
       const wd = s.wheels[i], axle = s.wheels.filter((x) => x.rear === wd.rear).length, cap = this.muX[i] * this.load[i] * wd.radius;
       this.drive[i] = this.own[i] ? torque / this.drivenCount : 0;
-      if (guard && this.own[i]) this.drive[i] = clamp(this.drive[i], -cap * 0.97, cap * 0.97); // traction control
+      // traction control; or, in the dry, a right foot that gives the wheels no more than cornering leaves them. In the rain that foot is too heavy
+      const spare = Math.sqrt(Math.max(0.03, 1 - Math.min(1, this.lean[i] ** 2))), foot = guard ? 0.95 * lerp(spare, 1, road.wet) : drifting ? FEATHER : this.free || !manned ? Infinity : lerp(0.95 * spare, 2, road.wet);
+      if (this.own[i]) this.drive[i] = clamp(this.drive[i], -cap * foot, cap * foot);
       this.brakes[i] += (this.stop * h.brake.force * m * G * (wd.rear ? 1 - h.brake.front : h.brake.front) * wd.radius) / axle;
       if (wd.rear) this.brakes[i] += this.hand * h.brake.hand * h.tyre.pull * this.still[i] * wd.radius;
       else if (excess > 0 && W.y * wd.x < 0) this.brakes[i] += Math.min(1, excess * 4) * cap * 0.8; // the outer front wheel pulls it straight
@@ -162,11 +172,11 @@ export class Drive {
       for (let i = 0; i < n; i++) {
         const wd = s.wheels[i]; wheel.omega = this.omega[i]; wheel.radius = wd.radius; wheel.inertia = 11 * wd.radius * wd.radius + (this.own[i] ? flywheel : 0);
         wheel.drive = this.drive[i]; wheel.brake = this.brakes[i]; wheel.load = this.load[i]; wheel.muX = this.muX[i]; wheel.muY = this.muY[i]; wheel.slide = this.slide[i];
-        wheel.peak = h.tyre.peak; wheel.abs = h.brake.abs && this.touch[i] && !(wd.rear && this.hand > 0.1);
+        wheel.peak = h.tyre.peak; wheel.abs = (h.brake.abs || (manned && road.wet < 0.25)) && this.touch[i] && !(wd.rear && h.drift && this.hand > 0.1);
         if (!this.touch[i]) { wheel.along = this.omega[i] * wd.radius; wheel.across = 0; this.omega[i] = turnWheel(wheel, dh).omega; this.slip[i] = this.rub[i] = 0; continue; }
         const p = this.arm[i], f = this.dir[i], l = this.side[i];
         P.set(V.x + W.y * p.z - W.z * p.y, V.y + W.z * p.x - W.x * p.z, V.z + W.x * p.y - W.y * p.x);
-        wheel.along = P.dot(f); wheel.across = P.dot(l);
+        wheel.along = P.dot(f); wheel.across = P.dot(l); this.lean[i] = Math.abs(wheel.across) / (Math.max(Math.abs(wheel.along), 2) * h.tyre.peak);
         turnWheel(wheel, dh);
         this.omega[i] = wheelOut.omega; this.slip[i] = wheelOut.slip; this.rub[i] = Math.hypot(wheelOut.omega * wd.radius - wheel.along, wheel.across);
         F.copy(f).multiplyScalar(wheelOut.fx).addScaledVector(l, wheelOut.fy); push.add(F); twist.add(S.crossVectors(p, F));

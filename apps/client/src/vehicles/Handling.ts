@@ -29,14 +29,14 @@ export interface Handling {
 
 const kmh = (n: number) => n / 3.6;
 
-/** Toyota Camry 2002-06, 2.4 automatic: 157 hp, front-wheel drive. 0-100 km/h in 10.5 s, 200 km/h. ABS was an option on it. */
+/** Toyota Camry 2002-06, 2.4 automatic: 157 hp, front-wheel drive. 0-100 km/h in 10.5 s, 200 km/h. It had ABS; stability control was an option this one was bought without. */
 const camry: Handling = {
   mass: 1495, front: 0.6, height: 0.55,
   engine: { idle: 700, limit: 6400, drag: 38, inertia: 0.14, curve: [[700, 120], [1500, 178], [2500, 203], [4000, 220], [4800, 214], [5600, 199.7], [6200, 176], [6500, 150]] },
   box: { auto: true, gears: [3.943, 2.197, 1.413, 1.02], reverse: 3.145, final: 2.74, shift: 0.4, efficiency: 0.83, up: [2200, 5900], launch: 2300 },
   driven: 'front', cda: 0.7, backing: kmh(45),
   tyre: { side: 0.86, pull: 1.0, slide: 0.8, peak: 0.12, rear: 1.03 },
-  brake: { force: 1.25, front: 0.68, abs: false, hand: 1.6 }, stability: false, drift: 1, lock: 0.6, level: 0.5,
+  brake: { force: 1.25, front: 0.68, abs: true, hand: 1.6 }, stability: false, drift: 1, lock: 0.6, level: 0.5,
 };
 
 /** Highlander 2004-07, 3.3 V6: 230 hp, front-wheel drive, ABS and stability control. No measured top speed found: given the later one's limiter. */
@@ -76,7 +76,7 @@ const king: Handling = {
   box: { auto: false, gears: [19.5, 13.2, 9.3, 6.83], reverse: 23, final: 1, shift: 0.45, efficiency: 0.85, up: [3000, 5000], launch: 2800 },
   driven: 'rear', cda: 1.15, backing: kmh(14),
   tyre: { side: 0.74, pull: 0.72, slide: 0.88, peak: 0.16, rear: 1.2 },
-  brake: { force: 0.66, front: 0.3, abs: false, hand: 0.7 }, stability: false, drift: 0, lock: 0.66, level: 0.25,
+  brake: { force: 0.66, front: 0.3, abs: false, hand: 0.55 }, stability: false, drift: 0, lock: 0.66, level: 0.25,
 };
 
 /** Danfo, an old Volkswagen bus with the 2.0 petrol: 84 hp for over two tonnes with people in it. Ratios and weight laden are estimates. */

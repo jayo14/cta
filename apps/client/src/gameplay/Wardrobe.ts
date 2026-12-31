@@ -10,7 +10,9 @@ export interface Look {
   worn: Worn;
 }
 
-export type BagKind = 'slim' | 'campus' | 'cargo' | 'leather' | 'tote';
+export type BagKind = 'slim' | 'campus' | 'cargo' | 'leather' | 'tote' | 'canvas';
+/** Hangs from one shoulder by two handles; the others go on the back. */
+export const onShoulder = (k: BagKind) => k === 'tote' || k === 'canvas';
 /** Bags are chosen apart from clothes, and most days a lead carries none. Prices in naira, near what they cost in Lagos in December 2026. */
 export const BAGS: Record<BagKind, { name: string; desc: string; price: number; style: number; color: number; crowd: number[] }> = {
   slim: { name: 'PONESU Slim', desc: 'Flat black laptop bag. The one everybody is carrying.', price: 18000, style: 3, color: 0x202329, crowd: [0x202329, 0x202329, 0x1b2436, 0x3a3e45] },
@@ -18,6 +20,7 @@ export const BAGS: Record<BagKind, { name: string; desc: string; price: number; 
   cargo: { name: 'PONESU Cargo', desc: 'Box pockets and an orange tag. Swallows a whole hostel.', price: 28000, style: 2, color: 0x2a2c30, crowd: [0x2a2c30, 0x3c4a34, 0x24272c] },
   leather: { name: 'IKO Handmade', desc: 'Leather, clips and an all-over print. A student cuts and sews every one himself.', price: 45000, style: 5, color: 0x8a5a34, crowd: [0x8a5a34, 0x5c5f66, 0x3b3f4a] },
   tote: { name: 'Leather Tote', desc: 'Stands up straight on its own, like its owner.', price: 22000, style: 3, color: 0x643c24, crowd: [0x3b2118, 0x17181b, 0xa88a62, 0x5a2430] },
+  canvas: { name: 'Plain Canvas Tote', desc: 'Cotton, no print, nothing in it yet. First semester has only just begun.', price: 6500, style: 1, color: 0xd9cdb4, crowd: [0xd9cdb4, 0xd9cdb4, 0xe6dfd0, 0x2a2b2e, 0x5b6b58] },
 };
 export type LaptopKind = 'elite' | 'tinka' | 'mango';
 /** Second-hand prices. The EliteBuk is near what Jiji sellers asked for the real thing in December 2026; the other two are our estimate. */
@@ -32,8 +35,10 @@ export const FIRST_LAPTOP: Record<'male' | 'female', LaptopKind> = { male: 'tink
 /** what each lead can carry, and what they already own on the first day */
 export const CARRIES: Record<'male' | 'female', { all: BagKind[]; owned: BagKind[]; worn: BagKind | null }> = {
   male: { all: ['slim', 'campus', 'cargo', 'leather'], owned: ['campus'], worn: null },
-  female: { all: ['tote', 'slim', 'campus', 'leather'], owned: ['tote'], worn: 'tote' },
+  female: { all: ['canvas', 'tote', 'slim', 'campus', 'leather'], owned: ['canvas'], worn: 'canvas' },
 };
+/** Is the laptop in the bag on the first day? Hers stays on the desk in the hostel: a fresher comes in with an empty bag. */
+export const PACKED: Record<'male' | 'female', boolean> = { male: true, female: false };
 
 /** How the campus reads you, 0..1, from clothes and bag together, and the laptop if people can see it. */
 export function status(l: { style: number }, bag: BagKind | null, laptop: LaptopKind | null = null) { return Math.min(1, (l.style + (bag ? BAGS[bag].style : 0) + (bag === 'tote' && laptop ? LAPTOPS[laptop].style : 0)) / 10); }
