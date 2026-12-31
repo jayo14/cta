@@ -209,7 +209,7 @@ describe('the story', () => {
     expect(s.ringing).toBe(true); s.decline(); expect(s.ringing).toBe(false);
     for (let t = 0; t < 46; t += 0.25) s.update(0.25, 0, 0);
     expect(s.ringing).toBe(true);
-    const d = new Story(host, story('male'), { done: [], at: { mission: 'almost-even', step: si, flags: [], tips: 0 } }), a = place('gate').road, b = place('LECTURE THEATRE').road;
+    const d = new Story(host, story('male'), { done: [], at: { mission: 'almost-even', step: si, flags: [], tips: 0 } }), a = place('gate').road, b = place('500-SEATER LECTURE THEATRE').road;
     w.riding = { kind: 'keke', speed: 0 };
     d.update(0.25, a.x, a.z); expect(w.board).toBe('Dr. Cole');
     for (let t = 0; t < 400; t += 0.25) d.update(0.25, 0, 0);

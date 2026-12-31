@@ -1,4 +1,4 @@
-const CAPS = /^(ICT|PTDF|UTILEX|LASUSTECH|LASPOTECH|SUG|CBT)$/i, SMALL = /^(of|and|the|at|for|in|on|to)$/i;
+const CAPS = /^(ICT|PTDF|UTILEX|LASUSTECH|LASPOTECH|SUG|CBT|SMBS)$/i, SMALL = /^(of|and|the|at|for|in|on|to)$/i;
 
 /** A name from the map data, which is in capitals, as one would write it: "COLLEGE OF BASIC SCIENCES" → "College of Basic Sciences". */
 export const title = (s: string) => s.replace(/\s*\(.*\)/, '').split(' ')

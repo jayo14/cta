@@ -72,7 +72,7 @@ export class SchoolUI {
 }
 
 /** short names that fit a timetable cell */
-const HALLS: Record<string, string> = { 'COLLEGE OF ENGINEERING & TECHNOLOGY': 'Engineering', 'COLLEGE OF BASIC SCIENCES': 'Basic Sciences' };
+const HALLS: Record<string, string> = { 'COLLEGE OF ENGINEERING & TECHNOLOGY': 'Engineering', 'DEPARTMENT OF MATHEMATICAL SCIENCES': 'Maths Sciences', '500-SEATER LECTURE THEATRE': '500-Seater' };
 
 const PER = (e: Exam) => e.paper.filter((q) => q.code === e.paper[0].code).length;
 const options = (o: string[], cls: (i: number) => string) => `<ol>${o.map((t, i) => `<li class="${cls(i)}"><kbd>${i + 1}</kbd>${t}</li>`).join('')}</ol>`;

@@ -15,7 +15,7 @@ const roundel = () => new THREE.MeshStandardMaterial({ transparent: true, alphaT
 }) });
 
 /**
- * The PTDF building beside the ICT Centre, from the owner's drone video (52 to 56 s): one tall floor of cream wall behind a parapet, a long strip window,
+ * The PTDF building beside the ICT Centre, home of the Huawei ICT Lab since 2025, from the owner's drone video (52 to 56 s): one tall floor of cream wall behind a parapet, a long strip window,
  * a dull purple frame round a cream panel with a round device on it, and the way in beside that under a purple beam. `shade`: where the cars stand
  * under four pale sails.
  */

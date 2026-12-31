@@ -8,7 +8,7 @@ import type { Mission, Option, Step } from './Story';
  */
 export const NAMES: Record<Lead, string> = { male: 'Dare Adeyemi', female: 'Favour Okafor' };
 
-const SENATE = 'SENATE BUILDING', ADMIN = 'BURSARY & ADMIN', LT = 'LECTURE THEATRE', HALL = '700-SEAT AUDITORIUM';
+const SENATE = 'SENATE BUILDING', ADMIN = 'BURSARY & ADMIN', LT = '500-SEATER LECTURE THEATRE', TECH = 'SCHOOL OF TECHNOLOGY', HALL = '700-SEAT AUDITORIUM';
 const ENG = 'COLLEGE OF ENGINEERING & TECHNOLOGY', CAF = 'cafeteria', LIB = 'library';
 
 export function story(lead: Lead): Mission[] {
@@ -281,7 +281,7 @@ export function story(lead: Lead): Mission[] {
         { label: '"Jide told me to."', desc: 'It is true.', lines: [['Mr. Lucas', 'And your hands? Did Jide borrow them?']] },
       ] },
       { do: 'say', lines: [['Mr. Lucas', 'Jide collects money for compulsory handouts. Find out where it goes. Don\'t let him see you.']] },
-      { do: 'tail', who: 'Jide', from: LT, to: ADMIN, text: 'Follow <b>Jide</b> with the handout money. Don\'t let him see you.',
+      { do: 'tail', who: 'Jide', from: TECH, to: ADMIN, text: 'Follow <b>Jide</b> with the handout money. Don\'t let him see you.',
         caught: [['Jide', 'Are you following me? If you need a loan, ask for it like a normal person.']],
         giveUp: [['Mr. Lucas', '(text) Never mind. I saw the window he went to.']] },
       { do: 'use', at: ADMIN, text: 'Photograph the list he left at the <b>{place}</b>.', prompt: 'Photograph the list', lines: [

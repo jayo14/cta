@@ -39,7 +39,7 @@ export function people(lead: Lead): Person[] {
     ]),
     person('halima', 'Halima', 'Mass Communication', APP, ['housed'], L({ label: 'The press room', areas: ['applied-social-sciences'] }, { label: 'Senate Building', areas: ['senate'] }), 'ON THE RECORD', 'Campus news needs a witness who will not exaggerate.', 1000, [
       { do: 'talk', who: 'Halima', at: APP, text: 'Talk to <b>Halima</b> at the <b>{place}</b>.', lines: [['Halima', 'Five hundred in one class. Go and count the people sitting on the floor, and don\'t invent.']] },
-      { do: 'go', at: 'LECTURE THEATRE', text: 'Count the class at the <b>{place}</b>.' },
+      { do: 'go', at: '500-SEATER LECTURE THEATRE', text: 'Count the class at the <b>{place}</b>.' },
       { do: 'talk', who: 'Halima', at: APP, text: 'Take the number back to <b>Halima</b> at the <b>{place}</b>.', lines: [[YOU, L('Eighty-six on the floor. One sitting in the window. I counted them twice.', 'Eighty-six on the floor. One in the window. I counted twice.')], ['Halima', 'A source who counts twice. I will remember you.']] },
     ]),
     person('tega', 'Tega', 'Art and Industrial Design', ART, ['student'], { label: 'Studios and sculpture garden', areas: ['environmental-design'] }, 'A MARK OF YOUR OWN', 'The bag needs a logo.', 1000, [

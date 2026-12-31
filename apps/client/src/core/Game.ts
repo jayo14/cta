@@ -831,7 +831,7 @@ export class Game {
   /** Mass Communication in its shirts: on weekdays, one group at a time, mostly near its own building. */
   private pressDay(near: THREE.Vector3) {
     const h = this.env.time, d = this.day % 7; if (h < 8 || h > 17 || d === 0 || d === 6 || this.npcs.some((n) => n.role === 'press')) return false;
-    const b = this.world.named.find((x) => x.name === 'MASS COMMUNICATION'); return Math.random() < (b && Math.hypot(b.center[0] - near.x, b.center[1] - near.z) < 180 ? 0.3 : 0.02);
+    const b = this.world.named.find((x) => x.name === 'MASS COMMUNICATION DEPARTMENT'); return Math.random() < (b && Math.hypot(b.center[0] - near.x, b.center[1] - near.z) < 180 ? 0.3 : 0.02);
   }
   /** Some more people who came with this one. */
   private async friends(lead: NPC, n: number) {

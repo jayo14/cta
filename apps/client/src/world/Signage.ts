@@ -151,7 +151,7 @@ export function buildSignage(ctx: SignContext, targets: SignTarget[]) {
       g.fillStyle = WHITE; g.fillRect(0, h - 10, w, 10);
       drawCrest(g, 52, 58, 88);
       g.fillStyle = WHITE; g.textAlign = 'left'; g.textBaseline = 'middle';
-      fit(g, t.name, w - 136, 40); g.fillText(t.name, 106, 50);
+      const name = t.name.replace(/\s*\(.*\)/, ''); fit(g, name, w - 136, 40); g.fillText(name, 106, 50);
       const sub = 'LAGOS STATE UNIVERSITY OF SCIENCE AND TECHNOLOGY';
       g.fillStyle = '#cfe0ff'; fit(g, sub, w - 136, 20, 600); g.fillText(sub, 106, 92);
     });

@@ -3,7 +3,7 @@ import { Academics, COURSES, TIMETABLE, grade, weekday } from '../gameplay/Acade
 import { Exam, EXAM_SECS, setPaper } from '../gameplay/Exam';
 
 const rng = (seed = 1) => { let s = seed; return () => ((s = (s * 16807) % 2147483647) / 2147483647); };
-const ENG = 'COLLEGE OF BASIC SCIENCES';
+const ENG = 'DEPARTMENT OF MATHEMATICAL SCIENCES';
 
 describe('timetable and attendance', () => {
   it('has a sound week for both leads: known courses, weekdays, no clashes, four options each', () => {
