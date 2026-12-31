@@ -1,13 +1,15 @@
 # CTA — handover to the next session
 
-Updated 31 December 2026 on `claude/laughing-cray-c2ea1d`. First written the day before; since then one long session went
+Updated 1 January 2027 on `claude/laughing-cray-c2ea1d`. First written the day before; since then one long session went
 through the owner's complaints in §6 and began on recognisable buildings (§6.10). Pull request 7 put everything up to `e2b2333` on `main` on 31 December; what came after is on the branch only.
 
 **The three things to know first**
 
-1. **The owner has not played any of it yet.** "Done" in §6 means built, tested and looked at in pictures. Feel is theirs to judge.
+1. **The owner has said little yet about how it plays.** They found that night came too fast (fixed). "Done" in §6 means built, tested and looked at in pictures. Feel is theirs to judge.
 2. **Nobody has played the story through since these changes.** Do that before building anything new (§10 says what was and was not checked).
 3. **The owner's first 15 notes about the campus are in** (§6.9). They may send more from the same page.
+
+The newest work is at the end of §6.2: gamepads, jumping out of moving vehicles, people who fight back, and drivers who react to being hit.
 
 **You may not be the only session on this repository.** Another one pushed 62 commits to `main` on 30 December. Before you start, run
 `git fetch origin && git log --oneline HEAD..origin/main`. Do not force-push over anyone.
@@ -125,7 +127,7 @@ docs/                 design, story, world, movement, vehicles, research
 ```bash
 cd apps/client
 npx tsc --noEmit 2>&1 | grep -v "^zz"        # types
-npx vitest run --shard=1/2 & npx vitest run --shard=2/2 & wait   # 407 tests, split to be quick
+npx vitest run --shard=1/2 & npx vitest run --shard=2/2 & wait   # 460 tests, split to be quick
 npx vite build --outDir /tmp/dist --emptyOutDir
 ```
 
@@ -173,7 +175,7 @@ Treat this as "built and checked", not "finished". Each line is a system you can
   gears, tyres, weight transfer, damage with dents, broken lamps, smoke, fire and a burnt wreck.
   Radios with 8 invented stations. Driving cameras you can switch, and look left and right.
 - **Movement.** Walk, sprint, jump, crouch, collisions, fighting, taking a vehicle, riding in the back of a
-  keke, jumping out of a moving one. Mouse, or arrow keys alone. Dapping between men, hugging between women. Documented in `docs/MOVEMENT.md`.
+  keke, jumping out of a moving one. Mouse, keys alone ("Joystick"), or a gamepad. Dapping between men, hugging between women. Documented in `docs/MOVEMENT.md`.
 - **Story.** Four chapters as missions for both leads, a story engine with chapter cards, locked
   choices, side missions and flags that survive the ending. Timetable, attendance, handbook, lecture
   hall, an exam minigame, grades and CGPA. A convocation scene.
@@ -262,10 +264,10 @@ round behind whoever is running, and waits 0.6 s after a turn made by hand. And 
 because getting into vehicles used the key up first; now the key is only used up when there is a vehicle.
 
 The owner calls this scheme **Joystick** (31 December); in the code and in saved settings it is still `arrows`. Its camera turns and tilts gradually, `;` `/` tilt it on a keyboard without
-number keys, `,` and `.` together put it behind the lead, and Settings has its speed and a switch for following. **No real gamepad is read**; ask before adding one. The settings screen
+number keys, `,` and `.` together put it behind the lead, and Settings has its speed and a switch for following. The settings screen
 is one tab a subject (`ui/SettingsPanel.ts`, `tools/qa/settings.cjs`). T must be held for a second to skip an hour.
 
-**Since then (31 December), all asked for by the owner:** PlayStation and Xbox gamepads (`core/Gamepad.ts`, by the Joystick scheme's rules; `tools/qa/pad.cjs`; tried only with a made-up pad, never a real one, so where the text above says that no gamepad is read it is out of date);
+**Since then (31 December), all asked for by the owner:** PlayStation and Xbox gamepads (`core/Gamepad.ts`, by the Joystick scheme's rules; `tools/qa/pad.cjs`; tried only with a made-up pad, never a real one);
 jumping out of a moving vehicle (`actors/Boarding.ts`, `tools/qa/leap.cjs`); people who hit back, back off or run (`actors/Temper.ts`, `tools/qa/temper.cjs`); and drivers who have something to say when you drive into them (`core/RoadRage.ts`, `tools/qa/rage.cjs`). How each works is in `docs/MOVEMENT.md`.
 
 ### 6.3 Skidding and drifting
@@ -448,7 +450,7 @@ agent to look for these in Street View; its notes are for finding out which buil
    instead of inferred.
 5. Whether to delete the `backup/before-rewrite-20261228-092652` branch.
 6. Where Civil Engineering is and photos of the SMBS Relaxation Hub, Computer Science, Mass Communication, Ajara Hall and the two labs (they will send both later), and any newer photos or videos of buildings put up since 2022.
-7. How the camera, the driving and the arrow keys feel (§6.1 to 6.3).
+7. How the camera, the driving and the Joystick scheme feel (§6.1 to 6.3), whether a real gamepad works, and whether the shares, sums and distances in `Temper.ts`, `RoadRage.ts` and `Boarding.ts` feel right: they are ours.
 
 ---
 
@@ -469,6 +471,7 @@ agent to look for these in Street View; its notes are for finding out which buil
 - Committing after a test run with `;` instead of `&&`. A failing test went into a commit that way and had to be amended.
 - Believing map data. Microsoft's footprints took the tennis, basketball and volleyball courts for roofs, and two clumps of trees for buildings. Check
   against the courts, the `remove` list and a fresh Sentinel-2 picture.
+- Letting the game's own clock run on between pictures in a QA script. Seconds go by while one is taken; hold `G.frame` and step it yourself (see `leap.cjs`).
 - Judging a pose from its first frame. Arms, bags and cloth ease into place over about half a second; run the figure on before taking the picture.
 - Taking crowd bodies apart by hand from a QA script. The physics engine panics; switch them off instead (see `walkcam.cjs`).
 - Making leaf cards more solid so that trees do not thin out with distance. They turn into sheets. Thin them by a grain fixed to the picture.
@@ -476,16 +479,24 @@ agent to look for these in Street View; its notes are for finding out which buil
 
 ---
 
-## 10. State on 31 December 2026
+## 10. State on 1 January 2027
 
 - Branch `claude/laughing-cray-c2ea1d`, ahead of `main` (`233d2f6`, the merge of pull request 7).
-- 407 tests pass, types are clean, the production build is clean, and none of the dev pages are in it.
+- 460 tests pass, types are clean, the production build is clean, and none of the dev pages are in it.
 
 **What was looked at, and how far**
 
 | | Seen in the whole game | Seen on a light page | Tests only |
 |---|---|---|---|
 | Camera, jumps, arrow-key swing | Dare, low quality | | |
+| Joystick camera keys, T held | Dare, on foot | | |
+| Settings screen | with the made-up pad | every tab, keyboard, narrow window | |
+| Gamepad | title page, settings, choosing Dare, walking, map, pause, getting into a car and driving; **made-up pad only** | | radio, menus, exam, the driver's own order of buttons on Linux |
+| Jumping out | car at 20 and 11 m/s, keke at 10 | | landing on the run, braking first, asking twice |
+| People who are hit | Dare and a man; Favour and a man, Favour and a woman | | Dare and a woman, friends joining in, onlookers, weapons |
+| Driving into somebody | Dare: paid, ignored, dragged out, driven off, chased by a keke | | Favour, saying sorry, refusing, not at fault, a report on the telephone |
+| Day of 48 minutes | | | yes |
+| Renamed buildings, cattle shed, relaxation hub | | the shed and the hub | names |
 | Camry drift, dry and in rain | yes | | |
 | Highlanders, keke, korope, danfo | | | yes |
 | Skirts and dresses | | stills of walk, jog and sprint; the denim one also seated | |
@@ -503,6 +514,7 @@ agent to look for these in Street View; its notes are for finding out which buil
 - The whole game with the new trees: that machine had too little memory. Frame rate was never measured on a real graphics card, only triangles.
 - Favour riding a keke in the game; both tries ran out of memory.
 - High quality, for any of it.
+- What the new fights and quarrels do in the middle of a mission, or in heavy traffic.
 
 **Older notes that still hold**
 
