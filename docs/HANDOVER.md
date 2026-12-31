@@ -1,5 +1,9 @@
 # CTA — handover to the next session
 
+> **Update, 31 December 2026.** Most of the queue in §6 has been worked through since this was written. Each heading there now says
+> where it stands. "Done" means built, tested and looked at in pictures; **the owner has not played any of it yet**, and feel is theirs
+> to judge. 400 tests pass, types and the production build are clean.
+
 Written 30 December 2026 on `claude/laughing-cray-c2ea1d`, which now carries everything on `main`.
 
 **You are not the only session on this repository.** While this was being written, another session
@@ -207,7 +211,11 @@ Things that were hard, so you do not rediscover them:
 Dictated 30 December 2026, after playing. Quotes are theirs. The owner is prepared to run at high or
 maximum effort to get this right, and wants it done thoroughly rather than patched.
 
-### 6.1 Player movement and camera — the biggest problem (partly done already)
+### 6.1 Player movement and camera — camera done 31 Dec, needs the owner's hands
+> *Status:* the owner was right, and it could be measured. The camera aimed ahead of him, so at a jog it closed in from 3.36 to 2.64 m,
+> lurched 1.05 m while he covered 0.4, and rose with every jump. Now it trails him on a spring and stays down in a jump
+> (`FollowCamera.ts`, `followcamera.test.ts`, `tools/qa/walkcam.cjs`). Not touched: the jump arc, take-off, landing and stance themselves.
+
 > "The way it runs, the way it works is somehow, it's not as intuitive. Like the camera is the one
 > that's actually running, not him... even the jump is rubbish. The stance is close, but it's rubbish."
 
@@ -233,6 +241,9 @@ conventions (gta.wiki). Measure with `tools/qa/move.cjs` and the `chrono` helper
 slide, planted-foot share and hip acceleration.
 
 ### 6.2 Keyboard-only control (no mouse) — done, needs playing
+> *Status 31 Dec:* two things were missing. The camera never came round by itself; it does now. And Enter could not talk, buy, answer the
+> phone or enter a class, because getting into vehicles used the key up first; fixed.
+
 > "What if I'm using a laptop and I don't have an external mouse?... For me to just use the arrow
 > keys, and the camera moves the same way, and I can walk about, I can run, and I can jump, I can sprint."
 
@@ -241,7 +252,11 @@ layer, camera turn and tilt from the keyboard, on-screen prompts naming the arro
 on the controls screen, Escape to pause in arrow mode, and tests. See `docs/controls.md`.
 Play it and confirm it is what the owner wanted before calling it finished.
 
-### 6.3 Vehicle physics — "Oh, it's so bad"
+### 6.3 Vehicle physics — "Oh, it's so bad" — done 31 Dec, needs playing
+> *Status:* full steering asked the front tyres for twice the slip they hold best at, so every bend was a skid, wet or dry. In the dry nothing
+> skids now until the handbrake is pulled; in rain bends run wide and wheels spin or lock. A drift lasts as long as you steer in on
+> the gas. See `docs/VEHICLES.md`, "How it works" and "Drifting".
+
 > "I can't drift. Even the drifting, it just skids. I mean, a Camry can drift. It is very possible to,
 > but why is it skidding? Even the Marua [keke Marwa] is skidding. Why? It's just that when it is
 > raining, that's when the skid can be applied."
@@ -256,7 +271,11 @@ Files: `src/vehicles/Tyre.ts`, `Handling.ts`, `Powertrain.ts`, `Steering.ts`, `V
 real tyre models (slip ratio and slip angle, load sensitivity, a proper friction circle) before
 touching the numbers. Test with `tools/qa/drive.cjs` and `crash.cjs`, in dry and in rain.
 
-### 6.4 Favour's clothes clip through her legs
+### 6.4 Favour's clothes clip through her legs — done 31 Dec
+> *Status:* skirts were two stiff panels from the hip that knew nothing of the knee. They have a hinge above each knee now (`people/Skirt.ts`),
+> for every skirt, dress and robe, the crowd's too; no garment had to be made again. Checked walking, running, sprinting and sitting.
+> Prints stretch a little at the side seam when a heel is high.
+
 > "The clothes is fused with her leg. That's her skirt."
 
 She starts in `denim-skirt` (`src/gameplay/Closet.ts`, `START.female`). The skirt geometry passes
@@ -264,7 +283,9 @@ through the legs when she moves. This is in the cloth pipeline (`tools/people/dr
 `garments.py`, `tailor.py`) and in how the skirt is skinned and allowed to swing at runtime
 (`src/people/Assemble.ts`). Check every women's skirt and dress, walking, running and sitting.
 
-### 6.5 What Favour carries
+### 6.5 What Favour carries — done 31 Dec
+> *Status:* a plain, empty cotton tote; her laptop is on her desk in the hostel. The leather tote can be bought. Old saves keep what they had.
+
 > "I'm wondering why she's carrying a laptop at that particular time. Laptop and tote bag. She's in
 > 100 level. She should be carrying a simple tote bag, empty tote bag... but we are not seeing
 > anything in it. But I can leave the laptop sharp, I think people might not really notice."
@@ -274,7 +295,10 @@ relaxed about the laptop itself but not about the combination. `src/actors/Bags.
 `src/actors/Laptops.ts`, `src/people/Looks.ts` (`CROWD_BAGS`). **Ask the owner** whether the laptop
 should go entirely or just the tote contents, if it is not obvious once you look at it.
 
-### 6.6 Boarding a keke as a passenger
+### 6.6 Boarding a keke as a passenger — done 31 Dec, needs playing
+> *Status:* `core/KekeRide.ts`. Call it, say where to, ride or skip, pay on the way out. `boarding.clear()` is wired in. Fares are an estimate:
+> no published keke fare for Ikorodu was found. Ask the owner what a drop really costs.
+
 > "The player should be able to board a keke, not just hijack one."
 
 Today you can only take a vehicle by force. Add boarding: approach a keke (standing in front of it,
@@ -282,7 +306,10 @@ or hailing it), get in as a passenger, ride, pay, get out. `src/actors/Boarding.
 `src/vehicles/Traffic.ts`, `src/core/Game.ts`. There is an unfinished thread here: `boarding.clear()`
 is not wired into scene starts (`Game.ts` around lines 601 and 680).
 
-### 6.7 Secondary motion on Favour
+### 6.7 Secondary motion on Favour — partly
+> *Status 31 Dec:* the lower halves of her skirt now swing one by one, and the tote swings and is pushed out by the knee. Nothing was added to
+> the body itself, and the recommendation is to leave it so (§2, younger players). The open-source cloth search was not done.
+
 > "The female has her own femininity, and I would love some jiggle physics... something that you will
 > notice, but it's not that it will be too obvious or conspicuous that it will become overkill.
 > Something that is there, which is natural. That's what I want for Favour."
@@ -299,13 +326,15 @@ they also mentioned a humanoid rig project they have used). Search for current o
 cloth that deforms with body motion and on secondary motion in real-time characters, check the
 licence carefully against §2, and report what you find before adopting anything.
 
-### 6.8 Trees and general realism
+### 6.8 Trees and general realism — not started
 > "The trees, no hyperrealism, some of those things are kind of off."
 
 The foliage does not hold up. Look at the tree models and the foliage system in `src/world/`.
 Keep the overall daylight look intact — the owner likes it.
 
-### 6.9 The map
+### 6.9 The map — ask the owner
+> *Status 31 Dec:* read in the code, not opened: M opens it, and a radar is always on screen. Ask what they expected.
+
 > "It has not gotten a map yet, but no problem."
 
 A map system exists with a legend, a settable target and named places. Either it is not opening for
@@ -332,7 +361,7 @@ meant** rather than rebuilding something that works.
 - **Façades.** Some buildings still "look like cardboard put together". Landmarks are done; the
   general façade system is not.
 - **Convocation.** Play it through on medium quality with the new people and send the owner a short clip.
-- Small loose ends: wire `boarding.clear()` into scene starts; unit tests for `windTo`, `outdoors`
+- Small loose ends: unit tests for `windTo`, `outdoors`
   and `driverSpeed`.
 
 ---
@@ -346,6 +375,7 @@ meant** rather than rebuilding something that works.
 4. Side-view reference pictures of the four women, which would make their profiles their own
    instead of inferred.
 5. Whether to delete the `backup/before-rewrite-20261228-092652` branch.
+6. What one seat in a keke costs around the school, and whether Favour's body should have any motion of its own at all (§6.7).
 
 ---
 
