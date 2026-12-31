@@ -5,7 +5,9 @@ calling into `window.game`, and save pictures to `tools/qa/shots/` (not committe
 every visual and gameplay claim in this project has been checked. **Look at the pictures. A number
 that passes is not proof that something looks or feels right.**
 
-Chromium and Playwright are pre-installed; `require('playwright')` works from any folder.
+The scripts need Playwright, which is pinned in this folder's own `package.json` so that the game never
+installs it. Once per checkout: `cd tools/qa && npm install`, then `npx playwright install chromium` if
+that browser is not on the machine yet.
 
 ## Running
 
@@ -31,6 +33,7 @@ The first frame at `q=high` can take over 30 s, so screenshots need a long timeo
 |---|---|
 | `flow.cjs` | **The whole game from the loading screen**: title, pick-your-student, opening scene, then plays missions. `node flow.cjs male 1 first-gate` |
 | `story.cjs` | Plays the story from any mission with real key presses (`START=` to jump in) |
+| `walkcam.cjs` | The camera on foot: how far it trails, whether it lifts in a jump, and arrow keys alone |
 | `move.cjs` | Walk, run, sprint, crouch, jump; prints foot slide and hip acceleration |
 | `drive.cjs`, `crash.cjs`, `jam.cjs` | Driving, damage and traffic |
 | `cab.cjs`, `board.cjs`, `bail.cjs` | Getting in and out of vehicles, boarding, jumping out |
