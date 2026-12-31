@@ -203,7 +203,7 @@ export function ballTree(seed: number): Plant {
   return { wood: mergeGeometries([tube([V(0, -0.1, 0), V(0.02, 0.4, 0), V(0, 0.8, 0)], 0.1, 0.08, 7), ...forks]), leaves: mergeGeometries([leaves.build(), core(solid)]), proxy: mergeGeometries([solid, stem(1.2, 0.1)]) };
 }
 /** A solid middle, coloured point by point, that takes its picture from a spot that is all leaf. */
-function core(g: THREE.BufferGeometry) { const n = g.attributes.position.count, uv = new Float32Array(n * 2), at = g.attributes.position, c = g.attributes.color as THREE.BufferAttribute; for (let i = 0; i < n; i++) { uv[i * 2] = 0.845 + (((at.getX(i) * 7.3) % 1 + 1) % 1) * 0.05; uv[i * 2 + 1] = 0.72 + (((at.getY(i) * 5.1) % 1 + 1) % 1) * 0.08; c.setXYZ(i, c.getX(i) * 6, c.getY(i) * 5.5, c.getZ(i) * 7); } const o = g.clone(); o.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); o.setIndex([...Array(n).keys()]); return o; }
+function core(g: THREE.BufferGeometry) { const n = g.attributes.position.count, uv = new Float32Array(n * 2), at = g.attributes.position, c = g.attributes.color as THREE.BufferAttribute; for (let i = 0; i < n; i++) { uv[i * 2] = 0.82 + ((((at.getX(i) + at.getZ(i) * 1.7) * 0.31) % 1 + 1) % 1) * 0.1; uv[i * 2 + 1] = 0.68 + ((((at.getY(i) + at.getZ(i) * 0.6) * 0.43) % 1 + 1) % 1) * 0.14; c.setXYZ(i, c.getX(i) * 6, c.getY(i) * 5.5, c.getZ(i) * 7); } const o = g.clone(); o.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); o.setIndex([...Array(n).keys()]); return o; }
 
 /** Two metres of clipped hedge along local X; the yellow-green Duranta that edges the campus drive. */
 export function hedge(seed: number): Plant {
@@ -213,6 +213,7 @@ export function hedge(seed: number): Plant {
     const x = -1 + ((i + 0.5) / count) * 2, top = n.y > 0.9;
     leaves.card(V(x + (r() - 0.5) * 0.15, top ? H - 0.03 : 0.28 + (i % 2) * 0.17, n.z * D * 0.88 + (r() - 0.5) * 0.05), n.clone().add(V((r() - 0.5) * 0.35, (r() - 0.5) * 0.25, (r() - 0.5) * 0.25)), 0.74 + r() * 0.12, r() * 6.28, SHEET.fine, (p) => V(p.x * 0.1, 0.5 + p.y, n.z * 0.8 + p.z).normalize(), shadeAt, tint());
   }
+  for (const s of [-1, 1]) for (const y of [0.24, 0.46]) leaves.card(V(s * 1.0, y, (r() - 0.5) * 0.12), V(s, 0.2, (r() - 0.5) * 0.3), 0.78, r() * 6.28, SHEET.fine, (p) => V(s, 0.5 + p.y, p.z).normalize(), shadeAt, tint()); // its two ends
   const box = new THREE.BoxGeometry(2.02, H - 0.1, D * 1.55).toNonIndexed(); box.translate(0, H / 2 - 0.05, 0); box.deleteAttribute('uv'); const n = box.attributes.position.count, col: number[] = [];
   for (let i = 0; i < n; i++) { const k = shadeAt(V(0, box.attributes.position.getY(i), 0)); col.push(0.085 * k, 0.105 * k, 0.022 * k); } box.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   const solid = box.clone(); solid.setAttribute('color', new THREE.Float32BufferAttribute(new Array(n).fill([0.13, 0.155, 0.03]).flat(), 3));

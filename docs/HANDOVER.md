@@ -238,6 +238,7 @@ Dictated 30 December 2026, after playing. Quotes are theirs. They want it right 
 | 6.7 | Secondary motion on Favour | Cloth and bag only |
 | 6.8 | Trees | Done |
 | 6.9 | The map and missing buildings | **Waiting for the owner's notes** |
+| 6.10 | Buildings a student would recognise | **Being built, one by one** |
 
 ### 6.1 Running, camera, jump and stance
 > "The way it runs, the way it works is somehow, it's not as intuitive. Like the camera is the one
@@ -331,6 +332,26 @@ They paste the notes into the chat as a list:
 `x` is east and `z` south, in metres, as in the data files. To act on them: `missing` goes into `buildings` in `campus-2026.json`, `gone` into `remove`, `looks` into `looks`, and `name`
 into `campus-places.json`. Read outlines off Sentinel-2 or Overture, never off Google's pictures (§2). Then run `campusupdate.test.ts`, which finds buildings that stand on roads or on
 each other, and make the page again with `tools/campus-check.py`.
+
+### 6.10 Buildings a student would recognise
+> "Are they built in a way that someone in the school can tell what they are, and are very recognisable?"
+
+The honest answer was no: 479 buildings stand in the right places, 40 have names (13 of them sure), and all but the landmarks were the same box with the same windows. The owner
+said to begin with what the drone video shows. Each gets its own module in `world/`, scaled from its footprint and compared with a frame of the video (frames are pulled with
+`ffmpeg` and never committed). `footing` in `Site.ts` finds the front, `block`, `brickwork` and `paneMaterial` do most walls, `tools/qa/look.cjs` photographs a building from places
+given in its own metres. A building drawn by a module has `"style": "own", "roof": "own"` under `looks` in `campus-2026.json`.
+
+| Building | In the video | Module | State |
+|---|---|---|---|
+| ICT Centre | 50 to 56 s | `IctCentre.ts` | Built 31 Dec |
+| 700-seat auditorium | 14 to 19 s | | next |
+| Business Administration and its twin | 8 to 13 s | | |
+| Engineering workshops, five gables | 48 to 51 s | | |
+| Art and Industrial Design, mural tower, statues; the brick quarter | 25 to 34 s | | |
+
+**Computer Science and Mass Communication** are both just off the Second Gate road, says the owner (31 Dec). The game has Mass Communication near the Bursary, which is wrong, and
+Computer Science nowhere. The buildings along that road are numbered in a picture the owner has (`tools/qa/shots/gate2.png`, made on the day, not committed); **ask for the two numbers, and for
+photos**, then name them in `campus-places.json` and take the wrong label off. Nothing published says which they are.
 
 ---
 

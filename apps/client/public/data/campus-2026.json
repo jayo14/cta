@@ -106,7 +106,7 @@
   {"floors": 1, "roof": "#3f8f7c", "style": "campusCream", "ids": ["ob:6FR5JGQM+4PPR", "ob:6FR5JGPM+VMR8"]},
   {"floors": 3, "roof": "#a07058", "style": "campusWhite", "ids": ["746264221"]},
   {"floors": 1, "roof": "#b5604c", "style": "campusCream", "ids": ["1057390600"]},
-  {"floors": 2, "roof": "#8a5a4a", "style": "campusCream", "ids": ["778598790"]},
+  {"floors": 2, "roof": "own", "style": "own", "ids": ["778598790"]},
   {"floors": 2, "roof": "#b5604c", "style": "campusWhite", "ids": ["1102735836"]},
   {"floors": 2, "roof": "#a07058", "style": "campusWhite", "ids": ["1101224451"]},
   {"floors": 1, "roof": "#74787c", "style": "brickBlock", "ids": ["778598789"]},

@@ -16,6 +16,8 @@ export interface Landmark {
   palms: V2[];
   /** and of clipped hedge, two metres a piece, with its turn */
   hedges: [x: number, z: number, yaw: number][];
+  /** bushes clipped to balls, and low yellow ones */
+  balls?: V2[];
   /** groves of whistling pine */
   pines?: V2[];
   /** and of tall narrow trees */

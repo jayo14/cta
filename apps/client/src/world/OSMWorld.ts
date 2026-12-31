@@ -12,6 +12,7 @@ import { buildSchoolOfTech } from './SchoolOfTech';
 import { applyOverrides, loadOverrides, loadRegionNames, renameRegions } from '../ui/PlaceEditor';
 import { buildLibrary, type Landmark } from './Library';
 import { buildSenate } from './Senate';
+import { buildIct } from './IctCentre';
 import { stainedConcrete } from './Masonry';
 import { COURT_SPORTS, buildCourts, buildHelipad, type Sport } from './Courts';
 import { buildEastGate } from './EastGate';
@@ -840,6 +841,8 @@ export class OSMWorld {
     const lib = this.named.find((b) => b.role === 'library'), senate = this.named.find((b) => b.role === 'senate');
     if (lib) raise(lib, buildLibrary(ctx, lib.pts, lib.height));
     if (senate) raise(senate, buildSenate(ctx, senate.pts, senate.height));
+    const towards = (b: Building): V2 => { const r = this.roads.nearestPoint(b.center[0], b.center[1])!; return [r.p[0] - b.center[0], r.p[1] - b.center[1]]; };
+    const ict = this.named.find((b) => b.role === 'ict'); if (ict) raise(ict, buildIct(ctx, ict.pts, towards(ict)));
     this.glowMats.push(...this.landmarks.flatMap((l) => l.glowMats));
     buildCourts(ctx, this.courts);
     if (this.helipad) buildHelipad(ctx, this.helipad.at, this.helipad.up);
@@ -909,13 +912,12 @@ export class OSMWorld {
       for (const [x, z, yaw] of l.hedges) hedges.push(tr(x, z, 1, yaw));
       for (const [x, z] of l.masts) { mast.push(tr(x, z, 1.15)); trunk(x, z, 0.25); }
       for (const [x, z] of l.pines ?? []) if (this.grid.get(x, z) === 0) { pines.push(tr(x, z, 0.85 + kin() * 0.35)); trunk(x, z, 0.3); }
+      for (const [x, z] of l.balls ?? []) { balls.push(tr(x, z, 1.05)); trunk(x, z, 0.15); }
     }
     for (const [x, z] of [...this.landmarks.flatMap((l) => l.palms), ...(this.gate?.palms ?? [])]) { palms.push(tr(x, z, 1)); trunk(x, z, 0.25); }
-    // a loose stand of whistling pine round the art lawn, and two bushes clipped to balls before the ICT Centre: both are in the owner's drone video
+    // a loose stand of whistling pine round the art lawn, as in the owner's drone video
     const art = this.named.find((b) => /ART & INDUSTRIAL/.test(b.name ?? ''));
     if (art) for (let i = 0, n = 0; i < 80 && n < 13; i++) { const a = kin() * 6.283, d = 24 + kin() * 34, x = art.center[0] + Math.cos(a) * d, z = art.center[1] + Math.sin(a) * d; if (this.grid.get(x, z) !== 0 || pines.some((m) => Math.hypot(m.elements[12] - x, m.elements[14] - z) < 5)) continue; pines.push(tr(x, z, 0.85 + kin() * 0.4)); trunk(x, z, 0.3); n++; }
-    const front = this.roads.nearestPoint(ict[0], ict[1]);
-    if (front && front.d > 8) for (const s of [-1, 1]) { const [ux, uz] = [(ict[0] - front.p[0]) / front.d, (ict[1] - front.p[1]) / front.d], off = front.width / 2 + 5.5, x = front.p[0] + ux * off - uz * s * 6.5, z = front.p[1] + uz * off + ux * s * 6.5; if (this.grid.get(x, z) !== 5) { balls.push(tr(x, z, 1.05)); trunk(x, z, 0.15); } }
     for (const [x, z] of this.gate?.trees ?? []) { shade.push(tr(x, z, 1.1)); trunk(x, z, 0.35); }
 
     const P = this.profile, tree = { near: P.foliageNear, far: P.foliageFar, shadow: P.foliageShadow }, low = { near: P.groundCover, far: P.groundCover, shadow: 0 };

@@ -51,6 +51,18 @@ export function paneMaterial(o: PaneStyle) {
   m.userData.nightGlow = 0.75; panes.set(key, m); return m;
 }
 
+const bricks = new Map<string, THREE.MeshStandardMaterial>();
+/** Brickwork in stretcher bond with weathered patches, 4 m to a repeat: bricks of 23 by 7.5 cm. `mortar` nearly the colour of the brick makes it painted or tiled. */
+export function brickwork(colour = '#96462f', mortar = '#8f7a66', seed = 1, grime = 0.5) {
+  const key = `${colour}${mortar}${seed}${grime}`, had = bricks.get(key); if (had) return had; const [R, G, B] = [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16));
+  const map = canvasTex(1024, 1024, (g) => {
+    const r = rng(seed * 31 + 3), bw = 1024 / 17, bh = 1024 / 50; g.fillStyle = mortar; g.fillRect(0, 0, 1024, 1024);
+    for (let j = 0; j < 50; j++) for (let i = -1; i < 17; i++) { const v = r(), k = v < 0.12 ? 0.8 : v > 0.9 ? 1.14 : 0.94 + r() * 0.12; g.fillStyle = `rgb(${R * k},${G * k * (0.97 + r() * 0.06)},${B * k})`; g.fillRect((i + (j % 2) / 2) * bw + 1.5, j * bh + 1.5, bw - 3, bh - 3); if (i === -1) g.fillRect((i + 17 + (j % 2) / 2) * bw + 1.5, j * bh + 1.5, bw - 3, bh - 3); }
+    for (let i = 0; i < 34; i++) { const x = r() * 1024, y = r() * 1024, k = 50 + r() * 190, dark = r() < 0.6; for (const dx of [-1024, 0, 1024]) for (const dy of [-1024, 0, 1024]) { const q = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, k); q.addColorStop(0, dark ? `rgba(46,26,20,${0.16 * grime})` : `rgba(226,196,170,${0.12 * grime})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x + dx - k, y + dy - k, k * 2, k * 2); } }
+  });
+  map.wrapS = map.wrapT = THREE.RepeatWrapping; const m = new THREE.MeshStandardMaterial({ map, roughness: 0.9 }); bricks.set(key, m); return m;
+}
+
 /** Bare concrete that rain has run down for years: for parapets, bands and flat roofs. u in units of 4 m, v from bottom to top. */
 export function stainedConcrete(colour: string, seed: number, grime = 0.5) {
   const t = canvasTex(256, 128, (g) => {
