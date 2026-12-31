@@ -2,11 +2,12 @@
  * The two control schemes, as one mapping layer.
  *
  * Mouse scheme (default): WASD + pointer-lock mouse, exactly as before.
- * Arrow scheme: the San Andreas classic cluster for keyboard-only play —
+ * Joystick (`arrows` in the code and in saved settings): the San Andreas classic cluster for keyboard-only play —
  * arrows move, Ctrl attacks, Del aims, End jumps, PgDn crouches, right
  * Shift sprints, Enter interacts, PgUp changes camera, Home swaps weapon,
  * Insert is the Q action (kick / heavy / reload), and , . (or numpad 4/6)
- * turn the camera, numpad 8/2 tilt it.
+ * turn the camera, ; / (or numpad 8/2) tilt it, , and . together put it
+ * back behind you.
  *
  * The mouse bindings stay live in arrow mode (they cost nothing and a
  * stray click still works); the arrow bindings are inert in mouse mode,
@@ -67,14 +68,18 @@ export const weaponSwapPressed = (s: KeyState, arrows: boolean) =>
 /** Camera turn axis, -1 left .. 1 right: , . or numpad 4/6, arrow mode only. */
 export const cameraTurn = (s: KeyState, arrows: boolean) =>
   arrows ? clampAxis(axis(s, 'Comma', 'Period') + axis(s, 'Numpad4', 'Numpad6')) : 0;
-/** Camera tilt axis, -1 up .. 1 down: numpad 8/2, arrow mode only. */
+/** Camera tilt axis, -1 up .. 1 down: ; / or numpad 8/2, arrow mode only. */
 export const cameraTilt = (s: KeyState, arrows: boolean) =>
-  arrows ? axis(s, 'Numpad8', 'Numpad2') : 0;
+  arrows ? clampAxis(axis(s, 'Semicolon', 'Slash') + axis(s, 'Numpad8', 'Numpad2')) : 0;
+/** Camera back behind the player: both turn keys at once, arrow mode only. */
+export const cameraBehind = (s: KeyState, arrows: boolean) =>
+  arrows && s.isDown('Comma') && s.isDown('Period');
 
 /** Keys whose browser default would scroll or jump the page while playing. */
 export const PREVENT_DEFAULT = [
   'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F1', 'F3',
   'Delete', 'PageUp', 'PageDown', 'Home', 'End', 'Insert',
+  'Slash', // Firefox opens its search bar with it
 ];
 
 /** A key that has to be held, so that a stray tap does nothing. Fires once for every `seconds` it stays down. */

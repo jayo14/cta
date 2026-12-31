@@ -353,6 +353,8 @@ export class Game {
         }
       }
       if (has('fov')) this.cam.baseFov = s.fov;
+      if (has('keySpeed')) this.cam.keySpeed = s.keySpeed;
+      if (has('follow')) this.cam.follow = s.follow;
       if (has('mouse')) this.cam.sensitivity = 0.0022 * s.mouse;
       if (has('invertY')) this.cam.invertY = s.invertY;
       if (has('view')) this.cam.drive.set(s.view);
@@ -1970,7 +1972,7 @@ export class Game {
       }
     } else {
       this.cam.fovKick = p.onFoot ? 4 * clamp((p.speed - PACE.jog) / (PACE.sprint - PACE.jog), 0, 1) : 0; this.frameFaces(dt);
-      this.cam.update(dt, this.input, this.boarding.moving ? p.humanoid.root.getWorldPosition(new THREE.Vector3()) : p.position, { moveVel: p.velocity, air: p.onFoot && !p.body.grounded && !p.busy, low: p.lowered, foe: p.foe?.upright ? p.foe.position : null });
+      this.cam.update(dt, this.input, this.boarding.moving ? p.humanoid.root.getWorldPosition(new THREE.Vector3()) : p.position, { moveVel: p.velocity, facing: p.humanoid.yaw, air: p.onFoot && !p.body.grounded && !p.busy, low: p.lowered, foe: p.foe?.upright ? p.foe.position : null });
       this.audio.horn(false);
       this.headlight.intensity = 0;
     }

@@ -1,5 +1,5 @@
 // The camera on foot in the real game: node walkcam.cjs PORT PREFIX [CASE,CASE]
-// Cases: start, sprint, turn, jump, leap, circle (arrow keys alone). Prints how far the camera stands from the lead, how far each of the
+// Cases: start, sprint, turn, jump, leap, circle (joystick scheme), keys (its camera keys, and T held). Prints how far the camera stands from the lead, how far each of the
 // two has moved, and where the lead's hips are in the picture (0 to 1 from the left and the top); saves one picture a case.
 const { chromium } = require('playwright');
 (async () => {
@@ -17,7 +17,7 @@ const { chromium } = require('playwright');
   });
   for (const [i, name] of cases.split(',').entries()) {
     const rows = await p.evaluate(async (name) => {
-      const G = window.game, D = G.input.down, P = G.input.pressed, { a, yaw } = window.road, s = Math.sin(yaw), c = Math.cos(yaw), out = []; D.clear(); G.input.arrows = name === 'circle';
+      const G = window.game, D = G.input.down, P = G.input.pressed, { a, yaw } = window.road, s = Math.sin(yaw), c = Math.cos(yaw), out = []; D.clear(); G.input.arrows = name === 'circle' || name === 'keys';
       G.player.teleport(new THREE.Vector3(a.x + s * 30, 0.3, a.z + c * 30), yaw); G.cam.yaw = yaw + Math.PI; G.cam.pitch = -0.18; const k = (code) => { D.add(code); P.add(code); };
       const frame = async (n, log) => { for (let j = 0; j < n; j++) { G.frame(1 / 60); if (log && j % log === log - 1) log && note(); if (j % 20 === 19) await new Promise((r) => setTimeout(r, 0)); } };
       let me0, cam0, t = 0; const note = () => {
@@ -29,6 +29,10 @@ const { chromium } = require('playwright');
       if (name === 'turn') { k('KeyW'); await frame(50); D.delete('KeyW'); k('KeyD'); await frame(48, 8); }
       if (name === 'jump' || name === 'leap') { if (name === 'leap') { k('KeyW'); await frame(50); } k('Space'); await frame(3); D.delete('Space'); await frame(42, 6); }
       if (name === 'circle') { k('ArrowLeft'); await frame(240, 40); }
+      if (name === 'keys') {
+        const say = (w) => out.push(`${w}: yaw ${G.cam.yaw.toFixed(2)} pitch ${G.cam.pitch.toFixed(2)} clock ${G.env.hourString}`), hold = async (n, ...c) => { c.forEach(k); await frame(n); c.forEach((x) => D.delete(x)); await frame(15); };
+        say('start'); await hold(4, 'Period'); say('tap .'); await hold(36, 'Period'); say('hold .'); await hold(30, 'Slash'); say('hold /'); await hold(50, 'Comma', 'Period'); say(', and .'); await hold(20, 'KeyT'); say('tap T'); await hold(66, 'KeyT'); say('hold T'); k('ArrowUp'); await frame(30);
+      }
       window.draw = true; G.frame(1 / 60); window.draw = false; D.clear(); return out;
     }, name);
     console.log(name); for (const r of rows) console.log('  ' + r); await p.screenshot({ path: `shots/${pre}-${name}.jpg`, type: 'jpeg', quality: 82, timeout: 60000 });

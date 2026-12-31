@@ -30,10 +30,10 @@ export const CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
   ] },
 ];
 
-/** The same screen for the arrow-key scheme (Settings: Arrow-key controls). */
+/** The same screen for the joystick scheme (Settings, Controls, Play with: Joystick). */
 export const ARROW_CONTROL_GROUPS: { title: string; rows: [string, string][] }[] = [
   { title: 'On foot', rows: [
-    ['↑ ↓ ← →', 'Move'], [',  .', 'Turn the camera (numpad 4 / 6; 8 / 2 tilt, + / − zoom)'], ['Right Shift', 'Sprint'], ['End', 'Jump; at a wall, a table or a bonnet: over it, or up onto it'], ['X', 'Walk'], ['PgDn', 'Crouch; out of a sprint: roll'],
+    ['↑ ↓ ← →', 'Move'], [',  .', 'Turn the camera: tap to nudge, hold to swing (or numpad 4 / 6)'], [';  /', 'Tilt the camera up, down (or numpad 8 / 2)'], [',  +  .', 'Both at once: camera back behind you'], ['Right Shift', 'Sprint'], ['End', 'Jump; at a wall, a table or a bonnet: over it, or up onto it'], ['X', 'Walk'], ['PgDn', 'Crouch; out of a sprint: roll'],
     ['G', 'Greet: Dare daps other men, Favour hugs other women, and elders get a good morning'], ['Enter', 'Talk, buy, go to class; get into a vehicle; call a keke and ride in the back'], ['F', 'Throw the driver out of a keke'],
     ['Ctrl', 'Punch, three in a row, or shoot'], ['Insert', 'Kick, or a heavy swing of the club; reload the pistol'],
     ['Del (hold)', 'Square up to somebody; with the pistol: aim'],

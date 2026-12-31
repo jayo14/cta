@@ -13,8 +13,12 @@ export interface SettingsData {
   /** 0.25–3, multiplies the default mouse sensitivity */
   mouse: number;
   invertY: boolean;
-  /** keyboard-only arrow cluster instead of WASD + mouse */
+  /** "Joystick": the keyboard-only arrow cluster instead of WASD + mouse */
   arrows: boolean;
+  /** joystick: 0.4–2, multiplies how fast the camera keys turn it */
+  keySpeed: number;
+  /** joystick: the camera comes round behind the lead by itself */
+  follow: boolean;
   /** the camera to drive with; V changes it on the road */
   view: View;
   /** in the driver's seat, the head moves with braking, bends and bumps */
@@ -35,13 +39,13 @@ export interface SettingsData {
 export const SETTINGS_KEY = 'cta.settings';
 
 export const DEFAULTS: SettingsData = {
-  quality: 'medium', renderScale: 1, fov: 60, mouse: 1, invertY: false, arrows: false, view: 'middle', sway: true,
+  quality: 'medium', renderScale: 1, fov: 60, mouse: 1, invertY: false, arrows: false, keySpeed: 1, follow: true, view: 'middle', sway: true,
   volMaster: 0.8, volSfx: 0.9, volVehicles: 0.8, volAmbience: 0.7, volRadio: 0.65, volUI: 0.8,
   subtitles: true, flashes: true, showFps: false,
 };
 
 const LIMITS: Partial<Record<keyof SettingsData, [number, number]>> = {
-  renderScale: [0.5, 1], fov: [50, 90], mouse: [0.25, 3],
+  renderScale: [0.5, 1], fov: [50, 90], mouse: [0.25, 3], keySpeed: [0.4, 2],
   volMaster: [0, 1], volSfx: [0, 1], volVehicles: [0, 1], volAmbience: [0, 1], volRadio: [0, 1], volUI: [0, 1],
 };
 

@@ -261,6 +261,10 @@ step (60 a second) and not between steps as vehicles are, so on a screen that ru
 round behind whoever is running, and waits 0.6 s after a turn made by hand. And Enter could never talk, buy, answer the phone or go to class,
 because getting into vehicles used the key up first; now the key is only used up when there is a vehicle.
 
+The owner calls this scheme **Joystick** (31 December); in the code and in saved settings it is still `arrows`. Its camera turns and tilts gradually, `;` `/` tilt it on a keyboard without
+number keys, `,` and `.` together put it behind the lead, and Settings has its speed and a switch for following. **No real gamepad is read**; ask before adding one. The settings screen
+is one tab a subject (`ui/SettingsPanel.ts`, `tools/qa/settings.cjs`). T must be held for a second to skip an hour.
+
 ### 6.3 Skidding and drifting
 > "I can't drift. Even the drifting, it just skids. I mean, a Camry can drift... Even the Marua [keke
 > Marwa] is skidding. Why? It's just that when it is raining, that's when the skid can be applied."

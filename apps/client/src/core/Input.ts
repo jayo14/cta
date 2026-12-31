@@ -68,6 +68,7 @@ export class Input {
   cameraPressed() { return C.cameraPressed(this, this.arrows); }
   weaponSwapPressed() { return C.weaponSwapPressed(this, this.arrows); }
   cameraTurn() { return C.cameraTurn(this, this.arrows); }
+  cameraBehind() { return C.cameraBehind(this, this.arrows); }
   cameraTilt() { return C.cameraTilt(this, this.arrows); }
 
   /** Clears one-shot key/mouse presses. Called after each fixed simulation step that consumed them. */

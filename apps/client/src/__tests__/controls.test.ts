@@ -71,6 +71,8 @@ describe('arrow-key scheme mapping', () => {
     expect(C.cameraTurn(state(['Numpad6', 'Period']), true)).toBe(1);
     expect(C.cameraTilt(state(['Numpad8']), true)).toBe(-1);
     expect(C.cameraTilt(state(['Numpad2']), true)).toBe(1);
+    expect(C.cameraTilt(state(['Semicolon']), true)).toBe(-1); expect(C.cameraTilt(state(['Slash']), true)).toBe(1); expect(C.cameraTilt(state(['Slash']), false)).toBe(0);
+    expect(C.cameraBehind(state(['Comma', 'Period']), true)).toBe(true); expect(C.cameraBehind(state(['Comma']), true)).toBe(false); expect(C.cameraBehind(state(['Comma', 'Period']), false)).toBe(false);
   });
 
   it('prevents browser defaults for the cluster keys, but never Ctrl', () => {
