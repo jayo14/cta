@@ -8,6 +8,7 @@ import { cast } from './src/people/Looks';
 import { LOOKS } from './src/people/Cast';
 import { MOVE_SETS } from './src/anim/MoveSets';
 import { leadSpec, START } from './src/gameplay/Closet';
+import { BAGS } from './src/gameplay/Wardrobe';
 import { Player } from './src/actors/Player';
 import { NPC } from './src/actors/NPC';
 import { FollowCamera } from './src/render/FollowCamera';
@@ -24,7 +25,7 @@ let line: Humanoid[] = []; const leads: Humanoid[] = [];
   for (const h of line) h.dispose(); line = []; env.time = o.hour ?? 10; env.day = o.date ?? 1; for (let i = 0; i < 3; i++) env.update(0.01, new THREE.Vector3());
   const per = o.per ?? 99; const t0 = performance.now();
   for (const [i, x] of o.roles.entries()) {
-    if (x[0] === 'lead') { const h = new Humanoid(physics); await h.dress(leadSpec(x[1] as 'male', { ...START[x[1] as 'male'], ...(x[2] ?? {}) }), MOVE_SETS[x[1] as 'male']); h.root.position.set((i - (o.roles.length - 1) / 2) * (o.gap ?? 0.75), 0, 0); h.yaw = o.turn ?? 0; h.person!.hold = !!o.hold; r.scene.add(h.root); h.play('Idle_Loop', 0); h.seek(0.5); h.update(0.016); leads.push(h); continue; }
+    if (x[0] === 'lead') { const h = new Humanoid(physics); await h.dress(leadSpec(x[1] as 'male', { ...START[x[1] as 'male'], ...(x[2] ?? {}) }), MOVE_SETS[x[1] as 'male']); h.root.position.set((i - (o.roles.length - 1) / 2) * (o.gap ?? 0.75), 0, 0); h.yaw = o.turn ?? 0; h.person!.hold = !!o.hold; r.scene.add(h.root); if (o.bag) await h.carry(o.bag, BAGS[o.bag as 'tote'].color, false, null); h.play('Idle_Loop', 0); h.seek(0.5); h.update(0.016); leads.push(h); continue; }
     const s = x[0] === 'cast' ? { ...LOOKS[x[1]] } : x[0] === 'spec' ? x[1] : cast(x[0], x[1], x[2], { day: o.day ?? 2, strict: o.strict ?? true, rain: o.rain ?? 0 }); Object.assign(s, x[3] ?? {}); const h = new Humanoid(physics); if (!(await h.dress(s))) { console.warn('no', JSON.stringify(x)); continue; }
     const row = Math.floor(i / per), n = Math.min(per, o.roles.length - row * per); h.root.position.set((i % per - (n - 1) / 2) * (o.gap ?? 0.75), 0, -row * (o.back ?? 1.2)); h.yaw = o.turn ?? 0; h.person!.hold = o.hold ?? true; r.scene.add(h.root);
     if (x[4]) await h.carry(x[4], x[5] ?? 0x6b3f24, false, x[4] === 'tote' ? 'elite' : null); if (o.gaze) h.gaze.to = new THREE.Vector3(...(o.gaze as [number, number, number])); h.gaze.talking = !!o.talk;
@@ -48,7 +49,7 @@ const PROFILES: Record<string, (t: number) => any> = {
 (window as any).chrono = async (o: any) => {
   for (const h of line) h.dispose(); line = []; env.time = 10; for (let i = 0; i < 3; i++) env.update(0.01, new THREE.Vector3()); const out: any = {}, sex = o.sex ?? 'male';
   for (const [row, name] of o.rows.entries()) {
-    const make = async () => { const h = new Humanoid(physics); await h.dress(leadSpec(sex, { ...START[sex as 'male'], ...(o.worn ?? {}) }), MOVE_SETS[sex as 'male']); h.root.position.set(o.x ?? 0, 0, -row * (o.back ?? 3)); r.scene.add(h.root); line.push(h); return h; };
+    const make = async () => { const h = new Humanoid(physics); await h.dress(leadSpec(sex, { ...START[sex as 'male'], ...(o.worn ?? {}) }), MOVE_SETS[sex as 'male']); h.root.position.set(o.x ?? 0, 0, -row * (o.back ?? 3)); r.scene.add(h.root); if (o.bag) await h.carry(o.bag, BAGS[o.bag as 'tote'].color, false, null); line.push(h); return h; };
     const h = await make(), feet = [h.map.toeL!, h.map.toeR!], last = feet.map(() => new THREE.Vector3()), sl: number[] = [], jump: number[] = [], hips = new THREE.Vector3(), hl = new THREE.Vector3(); let n = 0, down = 0, first = true, hv = 0;
     out.steps ??= Object.fromEntries([...h.gait.steps].map(([k, s]) => [k, [+s.v[0].toFixed(2), +s.v[1].toFixed(2), +s.dur.toFixed(2), +s.phase.toFixed(2)]]));
     simulate(h, PROFILES[name], o.until ?? 9, () => { h.root.updateMatrixWorld(true); feet.forEach((f, i) => { const p = f.getWorldPosition(new THREE.Vector3()), s = (h.stance as any).feet[i]; if (!first) { n++; if (s.down) { down++; sl.push(Math.hypot(p.x - last[i].x, p.z - last[i].z) * 60); } } last[i].copy(p); }); h.map.hips!.getWorldPosition(hips); if (!first) { const y = (hips.y - hl.y) * 60; jump.push(Math.abs(y - hv) * 60); hv = y; } hl.copy(hips); first = false; });

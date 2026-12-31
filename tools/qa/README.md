@@ -42,6 +42,7 @@ The first frame at `q=high` can take over 30 s, so screenshots need a long timeo
 | `spot.cjs` | Stills from given camera positions, any hour and weather |
 | `crowd.cjs` | The real crowd where the game puts it, with frame times |
 | `five.cjs` | Chosen people posed anywhere on campus (`site:` places them relative to a landmark) |
+| `skirts.cjs` | Skirts and dresses on the move, with or without a bag: one strip per outfit |
 | `lab.cjs` + `mk.cjs`, `trio.sh`, `heads.sh`, `duo.sh` | People on a plain ground: line-ups, turnarounds, close-ups |
 | `dress.cjs` | The hostel wardrobe |
 | `hall.cjs`, `convo.cjs` | Lecture hall, exam, convocation |
