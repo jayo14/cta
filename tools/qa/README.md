@@ -45,6 +45,7 @@ The first frame at `q=high` can take over 30 s, so screenshots need a long timeo
 | `drive.cjs`, `crash.cjs`, `jam.cjs` | Driving, damage and traffic |
 | `cab.cjs`, `board.cjs`, `bail.cjs` | Getting in and out of vehicles, boarding, jumping out |
 | `attack.cjs`, `greet.cjs`, `getup.cjs` | Fighting, greetings, standing up |
+| `plants.cjs`, `trees.cjs` | Trees and hedges: on a plain ground, and on the campus alone (`zz-campus.html`: no people or vehicles, loads in 12 s, fits a small machine) |
 | `spot.cjs` | Stills from given camera positions, any hour and weather |
 | `crowd.cjs` | The real crowd where the game puts it, with frame times |
 | `five.cjs` | Chosen people posed anywhere on campus (`site:` places them relative to a landmark) |
