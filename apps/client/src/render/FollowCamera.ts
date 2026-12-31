@@ -1,12 +1,21 @@
 import * as THREE from 'three';
 import { Physics, L, groups } from '../physics/Physics';
-import { clamp, damp, lerp, wrapAngle } from '../core/math';
+import { clamp, damp, lerp, Spring, wrapAngle } from '../core/math';
 import type { Input } from '../core/Input';
 import { DriveCamera, type Ride } from './DriveCamera';
 import { portrait, TalkShots, type Talk } from './PeopleCamera';
 
 /** How far behind on foot: near, middle, far (m). V goes round them. */
 export const DISTANCES = [2.3, 3.4, 5.6];
+/**
+ * The body leads and the camera is pulled along: seconds for it to cover half of what separates them, over the ground and up or
+ * down. At a steady speed it trails by speed x TRAIL / ln 2, which is 0.45 m at a jog and 0.8 m in a sprint.
+ */
+const TRAIL = 0.08, RISE = 0.06, TIGHT = 0.02;
+/** Feet this far (m) over the ground they left lift the camera with them; less is a jump, which only shows if the camera stays down. */
+const JUMP_ROOM = 0.9;
+/** Turning by key (rad/s). */
+const TURN = 2.4;
 
 /** The camera on foot: third person, orbiting, with collision. In a vehicle it hands over to `drive`. */
 export class FollowCamera {
@@ -14,7 +23,8 @@ export class FollowCamera {
   pitch = -0.18;
   distance = DISTANCES[1];
   private curDist = DISTANCES[1];
-  private target = new THREE.Vector3();
+  private target = new THREE.Vector3(); private trail = [new Spring(), new Spring(), new Spring()]; private floor = 0; private was = new THREE.Vector3();
+  private turning = 0;
   fovKick = 0;
   /** true while the player aims a weapon: tight over-the-shoulder view */
   aim = false;
@@ -64,16 +74,20 @@ export class FollowCamera {
     this.yaw = d.yaw + Math.PI; this.jolt = d.shake;
   }
 
+  /** Where the camera looks from now on, with no way to travel there. */
+  private settle(x: number, y: number, z: number) { this.target.set(x, y, z); this.was.set(x, y, z); this.trail[0].set(x); this.trail[1].set(y); this.trail[2].set(z); }
+
   /** Back on foot: carry on from the picture there is, or stand behind the person if that was from inside. */
   private alight(focus: THREE.Vector3) {
     this.driving = false; this.pitch = -0.18;
     const p = this.camera.position, d = p.distanceTo(focus);
-    if (this.drive.view === 'driver' || this.drive.view === 'bonnet' || this.drive.view === 'film') { this.curDist = this.distance; this.target.set(focus.x, focus.y + 1.55, focus.z); }
-    else { this.curDist = d; this.target.copy(p).addScaledVector(this.camera.getWorldDirection(new THREE.Vector3()), d); }
+    if (this.drive.view === 'driver' || this.drive.view === 'bonnet' || this.drive.view === 'film') { this.curDist = this.distance; this.settle(focus.x, focus.y + 1.55, focus.z); }
+    else { this.curDist = d; const at = this.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(d).add(p); this.settle(at.x, at.y, at.z); }
+    this.floor = focus.y;
     this.camera.near = 0.2; this.camera.updateProjectionMatrix();
   }
 
-  update(dt: number, input: Input, focus: THREE.Vector3, opts: { moveVel?: THREE.Vector3; /** how far down in a crouch, 0 to 1 */ low?: number; /** squared up to somebody: keep both in the picture */ foe?: THREE.Vector3 | null } = {}) {
+  update(dt: number, input: Input, focus: THREE.Vector3, opts: { moveVel?: THREE.Vector3; /** feet off the ground, in a jump or a fall */ air?: boolean; /** how far down in a crouch, 0 to 1 */ low?: number; /** squared up to somebody: keep both in the picture */ foe?: THREE.Vector3 | null } = {}) {
     if (this.posed()) return;
     if (this.driving) this.alight(focus);
     this.zoom += ((this.focus ? 1 : 0) - this.zoom) * damp(this.focus ? 7 : 9, dt); if (this.zoom < 0.002) this.zoom = 0;
@@ -83,7 +97,8 @@ export class FollowCamera {
     if (input.wheel) this.distance = clamp(this.distance + input.wheel * 0.6, 2.2, 12);
     // arrow scheme: , . turn the camera, numpad 8/2 tilt it, numpad +/- move it in and out
     const turn = input.cameraTurn(), tilt = input.cameraTilt();
-    if (turn) this.yaw -= turn * 2.4 * dt * slow;
+    this.turning += (turn * TURN - this.turning) * damp(16, dt); if (!turn && Math.abs(this.turning) < 0.01) this.turning = 0;
+    this.yaw -= this.turning * dt * slow;
     if (tilt) this.pitch = clamp(this.pitch + tilt * 1.6 * dt * slow, -1.2, 0.6);
     if (input.arrows) this.distance = clamp(this.distance + ((input.isDown('NumpadAdd') ? 1 : 0) - (input.isDown('NumpadSubtract') ? 1 : 0)) * 4 * dt, 2.2, 12);
 
@@ -94,22 +109,18 @@ export class FollowCamera {
     wantDist = Math.min(wantDist, this.maxDist);
     this.aimBlend += ((this.aim ? 1 : 0) - this.aimBlend) * damp(10, dt);
     wantDist = lerp(wantDist, 1.7, this.aimBlend); shoulder = lerp(shoulder, 0.62, this.aimBlend); height = lerp(height, 1.5, this.aimBlend);
-    // Look ahead: the pivot leads the player a little in the direction they are moving, so the road ahead
-    // stays in view (capped at 1.6 m). On foot the pivot follows with light damping, which hides the
-    // physics step's jitter; a teleport snaps instead of gliding across the map.
     this.low += ((opts.low ?? 0) - this.low) * damp(8, dt); height -= 0.5 * this.low; this.fight += ((opts.foe ? 1 : 0) - this.fight) * damp(5, dt);
     if (opts.foe) { // from behind the lead's shoulder with the other one beyond it; the mouse still has the last word
       this.apart = lerp(this.apart, Math.hypot(opts.foe.x - focus.x, opts.foe.z - focus.z), damp(6, dt)); this.still = Math.abs(input.mouseDX) + Math.abs(input.mouseDY) > 1 ? 0 : this.still + dt; if (this.still > 0.35) this.yaw += wrapAngle(Math.atan2(focus.x - opts.foe.x, focus.z - opts.foe.z) + 0.42 - this.yaw) * damp(2.6, dt);
     }
     shoulder = lerp(shoulder, 0.5, this.fight); wantDist = lerp(wantDist, Math.min(this.maxDist, 2.5 + this.apart * 0.28), this.fight);
-    const desired = new THREE.Vector3(focus.x, focus.y + height, focus.z);
-    if (opts.moveVel) {
-      const ahead = new THREE.Vector3(opts.moveVel.x, 0, opts.moveVel.z).multiplyScalar(0.22);
-      if (ahead.length() > 1.6) ahead.setLength(1.6);
-      desired.add(ahead);
-    }
-    if (this.target.distanceTo(desired) > 6) this.target.copy(desired);
-    else this.target.lerp(desired, damp(22, dt));
+    // The body moves first and the camera follows on a spring: it eases off when they start and settles when they stop. In a jump it
+    // keeps the height of the ground they left, and it goes down with a fall. A teleport snaps instead of gliding across the map.
+    this.floor = opts.air ? clamp(this.floor, focus.y - JUMP_ROOM, focus.y) : focus.y;
+    const [x, y, z] = this.trail, half = lerp(TRAIL, TIGHT, this.aimBlend), up = this.floor + height;
+    const now = new THREE.Vector3(focus.x, up, focus.z), mid = this.was.lerp(now, 0.5); // halfway through the frame, so that it trails as far at 30 frames a second as at 144
+    if (this.target.distanceTo(now) > 6) this.settle(now.x, now.y, now.z); else this.target.set(x.to(mid.x, half, dt), y.to(mid.y, RISE, dt), z.to(mid.z, half, dt));
+    this.was.copy(now);
 
     const dir = new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
