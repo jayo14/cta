@@ -362,6 +362,12 @@ exist, because it would vanish. In the whole game none of them has been walked r
 Computer Science nowhere. The buildings along that road are numbered in a picture the owner has (`tools/qa/shots/gate2.png`, made on the day, not committed); **ask for the two numbers, and for
 photos**, then name them in `campus-places.json` and take the wrong label off. Nothing published says which they are.
 
+**What the owner said about the way through the school** (31 December), in walking order. Main road: First Gate, ICT, Engineering, Environmental Design, Library, Third Gate. Back by the clay road, the
+shortcut: College of Agriculture with the 500-seat auditorium, a very large field, the Marketing department, the 700-seater, Business Administration, the back of the Library, the College of Basic Sciences. Then
+the Activities Centre, the SUG building, **Computer Science, Mass Communication, the Physical Sciences laboratory, the Chemistry laboratory, the high school, the banks and ATMs**, and Second Gate. The game has no Marketing
+department, no banks, and puts the science laboratories beside the School of Technology, which this contradicts. `docs/reference/campus-walk-prompt.md` is a prompt the owner may give to another
+agent to look for these in Street View; its notes are for finding out which building is which, not for tracing.
+
 ---
 
 ## 7. After that
