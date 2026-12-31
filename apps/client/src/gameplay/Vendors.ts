@@ -8,6 +8,8 @@ export const WARES: Record<Exclude<PostKind, 'okada'>, { seller: string; items: 
   snacks: { seller: 'Snack seller', items: [{ name: 'sausage roll', price: 200, sapa: 0.15 }, { name: 'plantain chips', price: 150, sapa: 0.12 }, { name: 'pack of groundnuts', price: 100, sapa: 0.08 }] },
 };
 
+/** One seat in a shared keke: less than an okada, which you have to yourself. Our estimate, like the okada's; no price list was found. */
+export function kekeFare(metres: number) { return Math.max(200, Math.round((100 + metres * 0.3) / 50) * 50); }
 /** Okada fare: a flat base plus distance, rounded to ₦50 as riders quote it. */
 export function okadaFare(metres: number) { return Math.max(200, Math.round((150 + metres * 0.5) / 50) * 50); }
 

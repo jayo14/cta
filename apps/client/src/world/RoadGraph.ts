@@ -3,6 +3,9 @@ type V2 = [number, number];
 export interface RoadNode { x: number; z: number; edges: number[] }
 export interface RoadEdge { a: number; b: number; width: number; hw: string; oneway: boolean; len: number; dirt?: boolean; name?: string }
 
+/** Wide and hard enough for a vehicle. */
+export const drivable = (e: RoadEdge) => e.hw !== 'track' && e.width >= 4;
+
 /** Road network built from OSM ways. Nodes are merged where ways share coordinates (junctions). */
 export class RoadGraph {
   nodes: RoadNode[] = [];
@@ -60,14 +63,14 @@ export class RoadGraph {
   }
 
   /** Closest point on any road to (x, z), searching nearby cells. */
-  nearestPoint(x: number, z: number, maxCells = 4) {
+  nearestPoint(x: number, z: number, maxCells = 4, only?: (e: RoadEdge) => boolean) {
     let best: { p: V2; dir: V2; width: number; edge: number; t: number; d: number } | null = null;
     const cx = Math.floor(x / this.cell), cz = Math.floor(z / this.cell);
     for (let r = 0; r <= maxCells && !best; r++) {
       for (let i = cx - r; i <= cx + r; i++) for (let j = cz - r; j <= cz + r; j++) {
         if (Math.max(Math.abs(i - cx), Math.abs(j - cz)) !== r) continue;
         for (const ei of this.hash.get(`${i},${j}`) ?? []) {
-          const e = this.edges[ei], a = this.nodes[e.a], b = this.nodes[e.b];
+          const e = this.edges[ei], a = this.nodes[e.a], b = this.nodes[e.b]; if (only && !only(e)) continue;
           const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1;
           const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l2));
           const px = a.x + dx * t, pz = a.z + dz * t;
@@ -127,10 +130,10 @@ export class RoadGraph {
   /**
    * Walking directions to `goal`: for every node, the edge to take next to get closer (-1 at the goal
    * or where it is unreachable). Dijkstra over every edge in both directions (people ignore one-ways).
-   * Cached per goal: there are only a few dozen destinations on campus.
+   * Cached per goal: there are only a few dozen destinations on campus. `driving`: for vehicles, which keep to roads and obey one-ways.
    */
-  towards(goal: number): Int32Array {
-    let f = this.fields.get(goal);
+  towards(goal: number, driving = false): Int32Array {
+    const key = driving ? -1 - goal : goal; let f = this.fields.get(key);
     if (f) return f;
     const n = this.nodes.length, dist = new Float64Array(n).fill(Infinity);
     f = new Int32Array(n).fill(-1);
@@ -146,11 +149,11 @@ export class RoadGraph {
       const [d, u] = pop();
       if (d > dist[u]) continue;
       for (const e of this.nodes[u].edges) {
-        const v = this.other(e, u), nd = d + this.edges[e].len;
+        const v = this.other(e, u), nd = d + this.edges[e].len; if (driving && !(drivable(this.edges[e]) && (!this.edges[e].oneway || this.edges[e].a === v))) continue;
         if (nd < dist[v]) { dist[v] = nd; f[v] = e; push(nd, v); }
       }
     }
-    this.fields.set(goal, f);
+    this.fields.set(key, f);
     return f;
   }
 
@@ -175,7 +178,7 @@ export class RoadGraph {
       if (e === from && node.edges.length > 1) continue;
       const ed = this.edges[e];
       if (vehicle && ed.oneway && ed.a !== n) continue; // can't go against a one-way
-      if (vehicle && (ed.hw === 'track' || ed.width < 4)) continue;
+      if (vehicle && !drivable(ed)) continue;
       const o = this.nodes[this.other(e, n)];
       const dx = o.x - node.x, dz = o.z - node.z, l = Math.hypot(dx, dz) || 1;
       const straight = (dx * inDx + dz * inDz) / (l * il); // 1 = straight on
