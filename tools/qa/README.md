@@ -24,6 +24,9 @@ cd tools/qa
 **Never put `wait` inside the quoted command** — it waits for the dev server too and hangs.
 To run two things at once use `./both.sh 'cmd1' 'cmd2'`, or chain with `;`.
 
+The whole game takes about 1 GB of memory in the headless browser. On a machine with 4 GB run one script
+at a time and nothing beside it: when memory runs out the system kills programs, and not only this one.
+
 The first frame at `q=high` can take over 30 s, so screenshots need a long timeout
 (`p.screenshot({..., timeout: 150000})`).
 
@@ -35,6 +38,7 @@ The first frame at `q=high` can take over 30 s, so screenshots need a long timeo
 | `story.cjs` | Plays the story from any mission with real key presses (`START=` to jump in) |
 | `walkcam.cjs` | The camera on foot: how far it trails, whether it lifts in a jump, and arrow keys alone |
 | `move.cjs` | Walk, run, sprint, crouch, jump; prints foot slide and hip acceleration |
+| `keke.cjs` | Call a keke, ride in the back, skip, pay; `arrows` as the last word uses the arrow keys |
 | `drift.cjs` | A handbrake drift with real keys, dry and in rain: tail angle, speed, pictures |
 | `drive.cjs`, `crash.cjs`, `jam.cjs` | Driving, damage and traffic |
 | `cab.cjs`, `board.cjs`, `bail.cjs` | Getting in and out of vehicles, boarding, jumping out |
