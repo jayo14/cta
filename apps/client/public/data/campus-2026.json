@@ -37,7 +37,8 @@
   {"id": "n:gate-white", "rect": [849.5, 438.6, 14, 19, 0.25], "floors": 1, "roof": "#dfe1df", "style": "campusWhite", "since": "2026"},
   {"id": "n:north-pair", "rect": [-250, -405, 22, 13, -0.6], "floors": 1, "roof": "#74787c", "style": "campusCream", "since": "2023"},
   {"id": "n:second-gate-hall", "pts": [[-903.0, -891.5], [-899.9, -902.8], [-928.8, -910.7], [-931.9, -899.4]], "floors": 1, "roof": "#a08c78", "style": "campusCream", "since": "2026"},
-  {"id": "n:staff-annex", "pts": [[-940.5, -429.7], [-957.4, -432.6], [-958.7, -425.1], [-941.9, -422.1]], "floors": 1, "roof": "#a8927a", "style": "houseCream", "since": "2026"}
+  {"id": "n:staff-annex", "pts": [[-940.5, -429.7], [-957.4, -432.6], [-958.7, -425.1], [-941.9, -422.1]], "floors": 1, "roof": "#a8927a", "style": "houseCream", "since": "2026"},
+  {"id": "n:smbs-hub", "rect": [-34.4, 12.5, 12, 8, 0.17], "floors": 1, "open": true, "since": "2026"}
  ],
  "roads": [
   {"id": "n:road-automotive", "kind": "service", "width": 5.5, "surface": "concrete", "pts": [[662, 412], [676, 376], [690, 340], [702, 316], [714, 292]], "join": true},

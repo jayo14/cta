@@ -15,7 +15,7 @@ export interface CampusUpdate {
   outline: V2[];
   /** buildings that are gone (OpenStreetMap ids, or 'ob:…' for Google Open Buildings) */
   remove: string[];
-  buildings: ({ id: string; rect?: Rect; pts?: V2[]; since?: string } & Look)[];
+  buildings: ({ id: string; rect?: Rect; pts?: V2[]; since?: string; /** a roof on posts, without walls */ open?: boolean } & Look)[];
   roads: { id: string; kind: string; width?: number; surface?: string; pts: V2[]; join?: boolean }[];
   /** roads that run somewhere else than the map says, and buildings with another outline */
   reshape: Record<string, V2[]>;
@@ -89,7 +89,7 @@ export function applyUpdate(features: MapFeature[], up: CampusUpdate): { feature
   const looks = new Map<string, Look>();
   for (const { ids, ...look } of up.looks) for (const id of ids) looks.set(id, look);
   for (const b of up.buildings) {
-    out.push({ id: b.id, t: 'building', tags: { building: 'yes' }, pts: b.pts ?? rectRing(b.rect!) });
+    out.push({ id: b.id, t: 'building', tags: { building: b.open ? 'roof' : 'yes' }, pts: b.pts ?? rectRing(b.rect!) });
     looks.set(b.id, { floors: b.floors, roof: b.roof, style: b.style });
   }
   return { features: out, looks };

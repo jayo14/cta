@@ -577,7 +577,7 @@ export class OSMWorld {
 
       if (handBuilt) continue;
       const tileKey = `${Math.floor(c[0] / 500)},${Math.floor(c[1] / 500)}`;
-      const isCanopy = btype === 'roof';
+      const isCanopy = btype === 'roof', shed = isCanopy && inCampus && area > 300;
 
       // walls
       if (!isCanopy) {
@@ -619,12 +619,15 @@ export class OSMWorld {
           }
         }
       } else {
-        // open canopy: pillars at the corners of the OBB
+        // open canopy: pillars at the corners of the OBB, or every few metres along the edge of a big shed
         const pb = get(`w:houseBlock:${tileKey}`, wallMats.houseBlock);
         const ca = Math.cos(o.angle), sa = Math.sin(o.angle);
-        for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-          const lx = (sx * (o.w / 2 - 0.5)), lz = (sz * (o.d / 2 - 0.5));
-          const px = o.cx + lx * ca - lz * sa, pz = o.cz + lx * sa + lz * ca;
+        const feet: V2[] = shed ? ring.flatMap((p, i) => {
+          const q = ring[(i + 1) % ring.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.round(len / 5.5)); if (len < 0.05) return [];
+          const inX = -(q[1] - p[1]) / len * 0.4, inZ = (q[0] - p[0]) / len * 0.4; // the ring runs so that the inside is on this hand
+          return Array.from({ length: n }, (_, k): V2 => [p[0] + (q[0] - p[0]) * k / n + inX, p[1] + (q[1] - p[1]) * k / n + inZ]);
+        }) : [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]): V2 => { const lx = sx * (o.w / 2 - 0.5), lz = sz * (o.d / 2 - 0.5); return [o.cx + lx * ca - lz * sa, o.cz + lx * sa + lz * ca]; });
+        for (const [px, pz] of feet) {
           const s = 0.18;
           const pts: V2[] = [[px - s, pz - s], [px + s, pz - s], [px + s, pz + s], [px - s, pz + s]];
           for (let i = 0; i < 4; i++) {
@@ -648,7 +651,7 @@ export class OSMWorld {
       if (longSpan) {
         this.longSpanRoof(get(`r:ls:${roof}:${tileKey}`, roofMat(roof!)), get(`clere:${tileKey}`, clereGlass),
           get(`gable:${style}:${tileKey}`, plainMats[style]), o, h, pushTri, !WALL_STYLES[style].brick);
-      } else if (sheeted && area < 6000) {
+      } else if ((sheeted || (shed && !pitched && !!roof && roof !== 'flat')) && area < 6000) {
         // irregular academic blocks (L, T, Z plans) get hipped metal roofs that follow the footprint
         skeletonRoof(get(`r:ls:${roof}:${tileKey}`, roofMat(roof!)), ring, h, 0.2, 2.8, pushTri);
       } else if (pitched) {
@@ -797,7 +800,7 @@ export class OSMWorld {
     }
     const p = b.pts[bi], q = b.pts[(bi + 1) % b.pts.length];
     const len = best; const width = Math.min(len * 0.8, 18);
-    const tex = signTexture(b.name, '#1f4f9a');
+    const tex = signTexture(b.name.replace(/\s*\(.*\)/, ''), '#1f4f9a');
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.15 });
     const g = new THREE.PlaneGeometry(width, width * (160 / 1024));
     const m = new THREE.Mesh(g, mat);
