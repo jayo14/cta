@@ -489,7 +489,8 @@ agent to look for these in Street View; its notes are for finding out which buil
 
 **Not checked since these changes**
 
-- The story, on either lead. Run `flow.cjs` and `story.cjs`, and play a mission. The road past ICT was made formal, which moved plants all over the map, so watch for
+- The story, on either lead. Run `flow.cjs` and `story.cjs`, and play a mission. Tried twice on 31 December without a result: at the script's own 480 by 270
+  the title logo covers the New Game button, and at 960 by 540 the run was stopped after 160 s with nothing printed. Classes and errands that moved to the 500-seater, and the shorter tail in *You Owe Me*, have only been tested in code. The road past ICT was made formal, which moved plants all over the map, so watch for
   a trunk standing where a mission wants somebody.
 - The whole game with the new trees: that machine had too little memory. Frame rate was never measured on a real graphics card, only triangles.
 - Favour riding a keke in the game; both tries ran out of memory.
