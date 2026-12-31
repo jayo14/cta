@@ -13,6 +13,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 export const CELL = 160;
 
 interface Cell { center: THREE.Vector3; radius: number; near: THREE.InstancedMesh[]; far: THREE.InstancedMesh[] }
+/** Within this share of the near distance plants show every leaf card; from there on the lighter version, if they have one. */
+const FULL = 0.24;
 export interface FoliageRanges { near: number; far: number; shadow: number }
 
 export class Foliage {
@@ -33,7 +35,7 @@ export class Foliage {
    * Add a kind of plant: `parts` are its meshes in model space (normalised already), `proxy` an optional
    * low-poly stand-in (same space) used between ranges.near and ranges.far.
    */
-  add(parts: { geo: THREE.BufferGeometry; mat: THREE.Material; cast?: boolean }[], proxy: { geo: THREE.BufferGeometry; mat: THREE.Material }[] | null,
+  add(parts: { geo: THREE.BufferGeometry; mat: THREE.Material; cast?: boolean; /** the same with fewer cards, for the middle distance */ lite?: THREE.BufferGeometry }[], proxy: { geo: THREE.BufferGeometry; mat: THREE.Material }[] | null,
     transforms: THREE.Matrix4[], ranges: FoliageRanges, cast = true) {
     const buckets = new Map<string, THREE.Matrix4[]>();
     const p = new THREE.Vector3();
@@ -57,7 +59,7 @@ export class Foliage {
         return im;
       };
       const cell: Cell = { center: new THREE.Vector3(), radius: 0, near: [], far: [] };
-      for (const part of parts) cell.near.push(make(part.geo, part.mat, cast && part.cast !== false));
+      for (const part of parts) { const m = make(part.geo, part.mat, cast && part.cast !== false); m.userData.band = part.lite ? 'full' : ''; cell.near.push(m); if (part.lite) { const l = make(part.lite, part.mat, cast && part.cast !== false); l.userData.band = 'lite'; cell.near.push(l); } }
       if (proxy) {
         let bake = this.farBake.get(k); if (!bake) { bake = []; this.farBake.set(k, bake); }
         for (const part of proxy) {
@@ -118,7 +120,7 @@ export class Foliage {
         const d = Math.max(0, Math.hypot(c.center.x - cam.x, c.center.z - cam.z) - c.radius);
         const near = d < L.ranges.near, far = !near && d < L.ranges.far;
         const shadow = L.cast && d < L.ranges.shadow;
-        for (const m of c.near) { m.visible = near; m.castShadow = shadow && m.userData.cast; }
+        const band = d < L.ranges.near * FULL ? 'full' : 'lite'; for (const m of c.near) { m.visible = near && (!m.userData.band || m.userData.band === band); m.castShadow = shadow && m.userData.cast; }
         for (const m of c.far) m.visible = far;
         if (near) n++;
       }
