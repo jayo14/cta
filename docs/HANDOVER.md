@@ -335,8 +335,10 @@ licence carefully against §2, and report what you find before adopting anything
 The foliage does not hold up. Look at the tree models and the foliage system in `src/world/`.
 Keep the overall daylight look intact — the owner likes it.
 
-### 6.9 The map — ask the owner
-> *Status 31 Dec:* read in the code, not opened: M opens it, and a radar is always on screen. Ask what they expected.
+### 6.9 The map — waiting for the owner's notes
+> *Status 31 Dec:* the owner meant that buildings are missing and the school is not exactly as it is. The newest open data has none of them (see "Checked again" in
+> `docs/WORLD_DESIGN.md`), so the owner is asked to mark them in `docs/reference/campus-check.html` and paste the notes. Each note is a place in the game's metres (x east,
+> z south) and some words; add the building to `campus-2026.json`. Google Maps is for the owner to look at, not for us to trace.
 
 > "It has not gotten a map yet, but no problem."
 

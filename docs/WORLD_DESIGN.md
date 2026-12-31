@@ -57,6 +57,12 @@ Neither source shows the school as it stands now, so `public/data/campus-2026.js
 
 How exact it is: a Sentinel-2 pixel is 10 m wide, so the walls of a building younger than mid-2023 may be 3 to 5 m out, and its floors are a guess. The boundary towards the factories in the east is a guess too. Corrections: change the JSON file; `__tests__/campusupdate.test.ts` then checks that no building stands on a road or on another, that new roads join the old ones, and that every place in the story exists.
 
+**Checked again on 31 December 2026** against [Overture Maps](https://docs.overturemaps.org/guides/buildings), release 2026-12-16, which joins OpenStreetMap, Google, Microsoft and
+Esri footprints. It has 464 buildings on campus; the game had 477. Of its buildings that the game lacked, 12 were 110 m² or larger. Three of those had been removed on purpose. Three were the
+tennis, basketball and volleyball courts, which Microsoft's model takes for roofs. Two are trees on Sentinel-2 pictures of 12, 20 and 30 December, and two (180 and 113 m²) are too
+faint there to be sure of. Two were real and are in now: `n:second-gate-hall` and `n:staff-annex`. So no open source shows the buildings the owner misses; only somebody who
+knows the school can name them. `docs/reference/campus-check.html` is for that: open it in a browser, click, compare, note.
+
 **Not usable: Google Maps / Google Earth.** The Google Maps Platform Terms (§3.2.3) forbid exporting or caching Maps content and "creat[ing] content based on Google Maps Content", for example tracing building outlines from satellite imagery or building 3D models from its imagery. Google Maps can be used as a personal *visual reference* while labelling, but nothing may be copied or traced from it into the game.
 
 ### The map on the screen
