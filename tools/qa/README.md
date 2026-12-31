@@ -35,6 +35,7 @@ The first frame at `q=high` can take over 30 s, so screenshots need a long timeo
 | `story.cjs` | Plays the story from any mission with real key presses (`START=` to jump in) |
 | `walkcam.cjs` | The camera on foot: how far it trails, whether it lifts in a jump, and arrow keys alone |
 | `move.cjs` | Walk, run, sprint, crouch, jump; prints foot slide and hip acceleration |
+| `drift.cjs` | A handbrake drift with real keys, dry and in rain: tail angle, speed, pictures |
 | `drive.cjs`, `crash.cjs`, `jam.cjs` | Driving, damage and traffic |
 | `cab.cjs`, `board.cjs`, `bail.cjs` | Getting in and out of vehicles, boarding, jumping out |
 | `attack.cjs`, `greet.cjs`, `getup.cjs` | Fighting, greetings, standing up |
