@@ -28,6 +28,10 @@ Nobody walks over or through anybody: people push past each other, the lighter o
 ## Fighting
 Hold the right mouse button to square up; the camera keeps both in the picture. Left button: quick blows in threes. Q: a kick. Space tapped: dodge; held: arms up. A blow that is dodged or blocked just in time makes the next one of yours count for more. The others pull the shoulder back before they hit, so it can be seen coming.
 
+Whoever is hit answers in their own way (`actors/Temper.ts`): some hit back, some back off facing you with their palms up, some run. Hit by Dare, about two men in three and one woman in four fight; hit by Favour,
+about three women in five fight, and men do not: most step out of her way and a few leave. Elders never fight, lecturers and staff seldom, nobody takes on a pistol. Fighters block now and then, circle, take turns, stop when you are
+down, and have had enough after going down twice. Friends may join in; most others stop at a distance and watch, and with a weapon out they run. The owner asked for this on 31 December; the shares are ours.
+
 ## Vehicles (`actors/Boarding.ts`, `vehicles/Door.ts`)
 - F: the lead walks round to the driver's door, opens it, gets in and pulls it shut. Any key of movement calls it off on the way.
 - Somebody at the wheel is taken by the shoulders and pulled out first. With the pistol (aim, then E) they get out by themselves, hands up.

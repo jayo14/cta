@@ -4,6 +4,7 @@ import { NAMES, story as chapters } from '../gameplay/Chapters';
 import { people, waiting, type Person, unseen } from '../gameplay/People';
 import { Academics, clockText, DAYS, EXAM_HALL, NEEDED, weekday, type AcademicsSave, type Door } from '../gameplay/Academics';
 import { Hold } from './Controls';
+import { NOT_HER, SAYS } from '../actors/Temper';
 import type { Pad } from './Gamepad';
 import { StoryStage } from './StoryStage';
 import { ExamScene, LectureScene, type HallStage } from './HallScenes';
@@ -55,7 +56,7 @@ import { myStation } from './MyMusic';
 import { Greetings, WAY_LABEL } from './Greetings';
 import { braking, Boarding } from '../actors/Boarding';
 import { KekeRide } from './KekeRide';
-import { NPC, LINES_BEG_NO, LINES_BUMP, LINES_BEG_RICH, LINES_BEG_YES, LINES_FLEE, LINES_HAIL, LINES_HIT } from '../actors/NPC';
+import { NPC, LINES_BEG_NO, LINES_BUMP, LINES_BEG_RICH, LINES_BEG_YES, LINES_FLEE, LINES_HAIL } from '../actors/NPC';
 import { loadCars } from '../vehicles/CarModels';
 import { loadOkada } from '../vehicles/OkadaModel';
 import { loadKeke } from '../vehicles/KekeModel';
@@ -981,7 +982,7 @@ export class Game {
   frames = 0;
   private fixed(dt: number) {
     if (!this.player) return;
-    this.simTime += dt;
+    this.simTime += dt; NPC.now = this.simTime;
     const input = this.input;
     if (this.flow === 'play' && !this.inRoom) { if (input.wasPressed('KeyG') && !this.roomMenu && !this.tale?.talking && this.wanted.level === 0) this.greetings.start(); this.greetings.before(dt); }
     if (this.flow === 'scene') input.endFrame(); // a scene takes no orders but Skip
@@ -1349,7 +1350,7 @@ export class Game {
     }
     if (this.rides.use(false)) return;
     // ask the nearest pedestrian for change
-    const n = this.npcs.find((x) => x.upright && !x.post && x.state !== 'fight' && x.position.distanceTo(pp) < 2.2);
+    const n = this.npcs.find((x) => x.upright && !x.post && x.state !== 'fight' && x.state !== 'back' && x.position.distanceTo(pp) < 2.2);
     if (n) {
       n.state = 'idle'; (n as any).timer = 3;
       n.humanoid.play('Idle_Talking_Loop', 0.2); n.says(2.4);
@@ -1716,11 +1717,11 @@ export class Game {
     this.audio.play('impact', melee.force > 1 ? 0.8 : 0.5, melee.force > 1 ? 1.0 : 1.6);
     if (melee.force > 1) this.cam.shake = Math.max(this.cam.shake, 0.06);
     const down = hit.punched(dir.clone().multiplyScalar(melee.force), rand(...melee.damage), melee.knock);
-    if (Math.random() < 0.4 && hit.upright) { hit.says(1.8); this.hud.subtitle('Student', pick(LINES_HIT), 2200, '#ff8a6b'); }
+    const r = hit.reply; if (Math.random() < 0.5 && hit.upright && !hit.security) { hit.says(1.8); this.hud.subtitle('Student', pick(r === 'back' && !hit.female && this.gender === 'female' ? NOT_HER : SAYS[r]), 2200, '#ff8a6b'); }
     this.crime(down ? 'knockout' : 'assault', hit.position);
     if (hit.security) this.crime('resist', hit.position);
     if (down) this.dropCash(hit);
-    for (const n of this.npcs) if (n !== hit && n.position.distanceTo(hit.position) < 14) n.panic(hit.position);
+    const friends = hit.crew?.members ?? []; for (const n of this.npcs.filter((n) => n !== hit && n.position.distanceTo(hit.position) < 14)) n.sees(hit.position, this.player.position, friends.includes(n));
     return true;
   }
 
@@ -2007,6 +2008,7 @@ export class Game {
     const out = this.inRoom || this.flow === 'hall' || this.flow === 'set', ear = this.havoc.noises.ear, eye = this.r.camera, m = eye.matrixWorld.elements;
     ear.x = eye.position.x; ear.y = eye.position.y; ear.z = eye.position.z; ear.rx = m[0]; ear.rz = m[2]; ear.shut = this.soundscape.weather.roof;
     { const a = this.env.air, [tx, tz] = windTo(a), push = 0.4 + 5 * a.wind; this.havoc.update(dt, this.vehicles, eye, { sun: this.env.sun, hemi: this.env.hemi, horizon: this.env.sky.horizon, daylight: this.env.daylight }, [tx * push, tz * push], a.rain, out); }
+    NPC.lead.female = this.gender === 'female'; NPC.lead.arm = p.inv.spec.gun ? 'gun' : p.inv.current === 'club' ? 'club' : 'none';
     NPC.setting.day = this.day % 7; NPC.setting.hour = this.env.time; NPC.setting.strict = this.world.isInCampus(p.position.x, p.position.z) && this.env.time > 7 && this.env.time < 17;
     updatePeople(dt, this.r.camera, this.env.daylight);
     this.world.updateLights(this.env.daylight, this.r.camera.position, dt);
@@ -2099,7 +2101,7 @@ export class Game {
         if (this.inRoom) prompt = this.roomMenu || this.roomBusy || this.dressing?.open ? null : this.byWardrobe() ? '<kbd>E</kbd> Open the wardrobe' : '<kbd>E</kbd> Room options';
         else if (hd) prompt = this.housed ? (this.wanted.level > 0 ? 'Lose the security first: the caretaker won\'t let you in.' : '<kbd>E</kbd> Enter your room') : '<kbd>E</kbd> Knock';
         else if (caf) prompt = '<kbd>E</kbd> Buy food (₦500)';
-        else if (this.npcs.some((n) => n.upright && !n.post && n.state !== 'fight' && n.position.distanceTo(pp) < 2.2)) prompt = '<kbd>E</kbd> Ask for some change';
+        else if (this.npcs.some((n) => n.upright && !n.post && n.state !== 'fight' && n.state !== 'back' && n.position.distanceTo(pp) < 2.2)) prompt = '<kbd>E</kbd> Ask for some change';
       }
     }
     if (p.onFoot && this.flow === 'play') {

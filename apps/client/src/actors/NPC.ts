@@ -15,8 +15,10 @@ import { clamp, damp, pick, rand, wrapAngle } from '../core/math';
 import { leanFor } from '../anim/Stance';
 import { Stride } from './Stride';
 import { arriveSpeed, sidestep } from './Steer';
+import { armTo } from '../anim/Pose';
+import { reply, saw, type Reply, type Sight } from './Temper';
 
-export type NPCState = 'walk' | 'idle' | 'flee' | 'fight' | 'chase' | 'hit' | 'ragdoll' | 'getup' | 'greet' | 'held' | 'down' | 'gone';
+export type NPCState = 'walk' | 'idle' | 'flee' | 'back' | 'fight' | 'chase' | 'hit' | 'ragdoll' | 'getup' | 'greet' | 'held' | 'down' | 'gone';
 
 
 export const LINES_BEG_YES = ['Here, take ₦{n}.', 'I can spare ₦{n}. That is all I have.', '₦{n}. You owe me, and I will remember.', 'Take ₦{n}. Eat something.'];
@@ -24,7 +26,6 @@ export const LINES_BEG_NO = ['Sorry, I don\'t have any change.', 'Not today, ple
 export const LINES_BEG_RICH = ['With a bag like that? Are you serious?', 'You should be lending me money.', 'Dressed like that, and you need change?', 'Sell the bag first, then ask me.'];
 export const LINES_HAIL = ['I love that outfit!', 'Look at you!', 'Where did you buy that?', 'Very sharp!'];
 export const LINES_BUMP = ['Watch where you are going!', 'Easy!', 'Are you blind?', 'Sorry... wait, that was you.', 'Say excuse me next time.', 'My shoulder!'];
-export const LINES_HIT = ['Hey! What is wrong with you?!', 'Do you want a fight?', 'Security! Security!', 'What did I do to you?!', 'You will regret that!'];
 export const LINES_FLEE = ['Look out!', 'Run!', 'Somebody call security!', 'Who drives like that?!'];
 
 /** A campus pedestrian (students, staff, traders) or security guard. */
@@ -51,7 +52,19 @@ export class NPC {
   state: NPCState = 'walk';
   health = 100;
   money = Math.floor(rand(50, 900));
-  brave = Math.random() < 0.3;
+  /** true: always hits back (security); false: never again; null: it depends (see Temper.ts) */
+  brave: boolean | null = null;
+  /** their own share of courage, low is bold */
+  nerve = Math.random();
+  /** the lead as they see them (the game keeps it up to date), the time, and when the next blow may fall: they come one at a time */
+  static lead: Sight = { female: false, arm: 'none' };
+  static now = 0; private static turn = 0;
+  /** how often they have been put on the floor */
+  private falls = 0;
+  /** how much room they want when they back off (m) */
+  private room = 3.2;
+  /** arms up in front of them, for this long */
+  private guardT = 0; private dodge = Math.random() < 0.5 ? 1 : -1;
   female: boolean;
   security = false;
   edge = 0; toNode = 0; side = 1;
@@ -186,13 +199,13 @@ export class NPC {
       return;
     }
     this.punchCd -= dt; this.bumpT -= dt;
-    if (this.state === 'getup') { this.timer -= dt; h.root.position.copy(this.body.feet); h.update(dt); if (this.timer <= 0) { this.state = this.after; this.timer = 10; h.move({ ahead: 0, left: 0 }, 0.25); } return; }
+    if (this.state === 'getup') { this.timer -= dt; h.root.position.copy(this.body.feet); h.update(dt); if (this.timer <= 0) { this.answers(this.after, playerPos); h.move({ ahead: 0, left: 0 }, 0.25); } return; }
     if (this.state === 'greet') { this.vel.set(0, 0, 0); h.grounded = playerPos.distanceToSquared(this.body.feet) < 14 * 14; h.planted = 1; h.update(dt); return; } // core/Greetings.ts places them
     if (this.punchLand > 0) {
       this.punchLand -= dt;
       if (this.punchLand <= 0 && this.body.feet.distanceTo(playerPos) < 1.8) this.onPunchPlayer?.(this);
     }
-    let speed = 0;
+    let speed = 0; this.squared = undefined; if (this.guardT > 0 && (this.guardT -= dt) <= 0) h.setUpper(null, 0.15);
     let anim: 'walk' | 'run' | 'idle' | 'talk' = 'idle';
     const pos = this.body.feet;
     // rain: up go the umbrellas and the books; whoever has no umbrella runs once it falls in earnest
@@ -251,26 +264,37 @@ export class NPC {
         if (this.timer <= 0) this.resumeWalking(roads);
         break;
       }
+      case 'back': { // out of the way, not away: a few steps backwards with an eye on them, and then on with the day
+        const away = pos.clone().sub(playerPos).setY(0), d = away.length() || 1; this.timer -= dt; if (d < this.room * 0.8) this.timer = Math.max(this.timer, 1.6);
+        if (this.timer <= 0) { this.resumeWalking(roads); break; }
+        this.squared = Math.atan2(-away.x, -away.z); if (d < this.room) { away.multiplyScalar(1 / d); this.target.set(pos.x + away.x * 4 + away.z * this.dodge * 1.6, 0, pos.z + away.z * 4 - away.x * this.dodge * 1.6); speed = clamp(0.7 + (this.room - d) * 1.3, 0.7, 2.6); anim = 'walk'; }
+        break;
+      }
       case 'fight':
       case 'chase': {
         this.target.copy(playerPos);
         const d = playerPos.distanceTo(pos);
         this.timer -= dt;
         if (this.state === 'fight' && (this.timer <= 0 || d > 30)) { this.resumeWalking(roads); break; }
+        if (this.state === 'fight' && !playerOnFoot && d < 3) { this.timer = Math.min(this.timer, 2.5); this.squared = Math.atan2(playerPos.x - pos.x, playerPos.z - pos.z); break; } // nobody hits who is down already
         if (d < 1.3 && playerOnFoot) {
           speed = 0; anim = 'idle';
           this.face(playerPos, dt);
-          if (this.punchCd <= 0) {
-            this.punchCd = this.security ? 1.0 : 1.3;
+          if (this.punchCd <= 0 && NPC.now >= NPC.turn && this.guardT <= 0) {
+            this.punchCd = this.security ? 1.0 : 1.15 + this.nerve * 0.5; NPC.turn = NPC.now + 0.5; if (Math.random() < 0.4) this.dodge *= -1;
             const c = pick(['Fight_JabL', 'Fight_JabR', 'Fight_Hook', 'Punch_Cross'] as const), slow = c === 'Fight_Hook' ? 0.8 : 1.05; // the shoulder goes back first: time enough to see it coming
             h.play(c, 0.12, { once: true, restart: true, speed: slow }); this.punchLand = 0.36;
           }
-        } else { speed = this.security ? 5.4 : 4.6; anim = 'run'; }
+          else if (!this.security && this.punchCd > 0.25 && this.punchLand <= 0) { // between blows they go round, a step at a time
+            const x = playerPos.x - pos.x, z = playerPos.z - pos.z; this.squared = Math.atan2(x, z); this.target.set(pos.x + z * this.dodge * 3 - x * (d < 0.95 ? 2 : 0), 0, pos.z - x * this.dodge * 3 - z * (d < 0.95 ? 2 : 0)); speed = 0.9; anim = 'walk';
+          }
+        } else if (this.state === 'fight' && d < 3.4 && playerOnFoot) { this.squared = Math.atan2(playerPos.x - pos.x, playerPos.z - pos.z); speed = 2.5; anim = 'walk'; } // the last steps with the fists up
+        else { speed = this.security ? 5.4 : 4.6; anim = 'run'; }
         break;
       }
       case 'hit':
         this.timer -= dt;
-        if (this.timer <= 0) this.state = this.brave ? 'fight' : 'flee', this.timer = this.brave ? 15 : 10;
+        if (this.timer <= 0) this.answers(this.reply, playerPos);
         break;
     }
 
@@ -279,20 +303,20 @@ export class NPC {
     if (this.detourT > 0) { this.detourT -= dt; to.applyAxisAngle(UP, this.detour); }
     const dist = to.length();
     // round people, not through them; friends walk beside each other, and a fighter goes straight at the lead
-    if (speed > 0 && dist > 0.6 && (this.state === 'walk' || this.state === 'flee')) {
+    if (speed > 0 && dist > 0.6 && (this.state === 'walk' || this.state === 'flee' || this.state === 'back')) {
       ROUND.length = 0; for (const o of CharacterBody.all) if (o !== this.body && o.on && Math.abs(o.feet.y - pos.y) < 1.3 && !this.crew?.members.some((m) => m.body === o)) ROUND.push(o.feet);
       const turn = sidestep(pos.x, pos.z, to.x / dist, to.z / dist, ROUND); if (turn) to.applyAxisAngle(UP, turn);
     }
     const stopping = this.state === 'walk' && !!(this.post || (this.goal && this.toNode === this.goalNode && !this.crew));
     if (stopping) speed = arriveSpeed(dist, speed);
     if (this.state === 'hit') this.vel.multiplyScalar(1 - damp(8, dt));
-    else if (dt > 0) { const st = this.stride, going = dist > 0.2 && speed > 0; st.vel.copy(this.vel); st.yaw = h.yaw; st.update(dt, { x: going ? to.x / dist : 0, z: going ? to.z / dist : 0, speed, grounded: true, ease: anim === 'run' ? 1 : 0.4 }); this.vel.copy(st.vel); h.yaw = st.yaw; }
+    else if (dt > 0) { const st = this.stride, going = dist > 0.2 && speed > 0; st.vel.copy(this.vel); st.yaw = h.yaw; st.update(dt, { x: going ? to.x / dist : 0, z: going ? to.z / dist : 0, speed, face: this.squared, grounded: true, ease: anim === 'run' ? 1 : 0.4 }); this.vel.copy(st.vel); h.yaw = st.yaw; }
     const before = pos.clone();
     this.body.move(this.vel.x + this.shove.x, this.vel.z + this.shove.z, dt); this.shove.multiplyScalar(1 - damp(8, dt));
     h.root.position.copy(this.body.feet);
     const moved = this.body.feet.distanceTo(before) / Math.max(dt, 1e-3);
     if (speed > 0.5 && moved < speed * 0.25) this.stuck += dt; else this.stuck = Math.max(0, this.stuck - dt);
-    if ((this.state === 'chase' || this.state === 'flee' || this.state === 'fight') && this.stuck > 0.5) {
+    if ((this.state === 'chase' || this.state === 'flee' || this.state === 'fight' || this.state === 'back') && this.stuck > 0.5) {
       this.stuck = 0; this.detour = (Math.random() < 0.5 ? 1 : -1) * rand(0.9, 1.5); this.detourT = rand(1.2, 2.2);
     }
     if (this.stuck > 1.5 && !(this.crew && this.crew.lead !== this)) { this.stuck = 0; if (this.state === 'walk') { this.side *= -1; this.toNode = roads.other(this.edge, this.toNode); } }
@@ -302,25 +326,45 @@ export class NPC {
     if (!busy) {
       const v = this.vel.length(), f = this.vel.x * Math.sin(h.yaw) + this.vel.z * Math.cos(h.yaw); h.gait.set.idle = this.state === 'fight' || this.state === 'chase' ? 'Fight_Idle' : 'Idle_Loop';
       if (v < 0.15 && this.post?.pose === 'sit' && this.state === 'idle') h.play('Sitting_Idle_Loop', 0.4);
-      else if (v < 0.15 && anim === 'talk') h.play('Idle_Talking_Loop', 0.3); else h.move({ ahead: Math.max(0, f), left: 0 }, 0.25);
+      else if (v < 0.15 && anim === 'talk') h.play('Idle_Talking_Loop', 0.3); else if (this.squared !== undefined) h.move({ ahead: this.stride.ahead, left: this.stride.left, strafe: true }, 0.2); else h.move({ ahead: Math.max(0, f), left: 0 }, 0.25);
       if (near) { const spin = wrapAngle(h.yaw - this.yaw0) / Math.max(dt, 1e-3), push = (v - this.v0) / Math.max(dt, 1e-3), lean = leanFor(push, spin * v, v, 0.65, { pitch: clamp(push * 0.008, -0.08, 0.08), roll: clamp(-spin * v * 0.008, -0.14, 0.14) }); h.stance.pitch = lean.pitch; h.stance.roll = lean.roll; } this.v0 = v;
     }
     this.yaw0 = h.yaw; this.habits(dt, near);
     if (this.crew?.lead === this) this.crew.update(dt); this.watch(dt, playerPos);
-    h.update(dt);
+    h.update(dt); if (this.state === 'back' && near && !busy && playerPos.distanceTo(this.body.feet) < this.room + 0.4) this.palms();
+  }
+  /** which way they face while they step another way */
+  private squared: number | undefined;
+  /** Both hands up in front, open: no trouble. */
+  private palms() {
+    const y = this.humanoid.yaw, s = Math.sin(y), c = Math.cos(y), p = this.humanoid.root.position; this.humanoid.root.updateMatrixWorld(true);
+    for (const [side, q] of [['L', 1], ['R', -1]] as const) armTo(this.humanoid, side, AT.set(p.x + s * 0.38 + c * q * 0.2, p.y + 1.22, p.z + c * 0.38 - s * q * 0.2).clone(), new THREE.Vector3(c * q * 0.5, -1, -s * q * 0.5), 0.9);
+  }
+
+  /** What this one does about being hit by the lead. */
+  get reply(): Reply { return this.brave === true ? 'fight' : this.brave === false || this.falls > 1 ? 'flee' : reply(this, NPC.lead); }
+  private answers(r: Reply, from: THREE.Vector3) {
+    this.threat.copy(from); if (this.security) { this.state = 'chase'; return; }
+    if (r !== 'flee') this.crew?.drop(this); this.state = r; this.startle = 0; this.room = 3.2; this.timer = r === 'fight' ? 22 : r === 'back' ? rand(4, 7) : 10;
+  }
+  /** Saw the lead hit somebody. Friends of whoever it was may join in; others watch from further off, or leave. Traders stay with their goods. */
+  sees(at: THREE.Vector3, lead: THREE.Vector3, friend: boolean) {
+    if (!this.upright || !['walk', 'idle', 'flee'].includes(this.state) || this.security) return; const r = friend ? this.reply : saw(this, NPC.lead);
+    if (r === 'flee') { this.panic(at); return; } if (this.post && !friend) { this.seen = 4; this.looks = true; return; }
+    this.answers(r, lead); if (!friend) { this.room = rand(4.6, 7); this.timer = rand(5, 11); }
   }
 
   private sayT = 0;
   /** has something to say to the lead for this many seconds */
   says(t: number) { this.sayT = t; this.seen = Math.max(this.seen, t); this.looks = true; }
-  private yaw0 = 0; private v0 = 0; private after: NPCState = 'flee';
+  private yaw0 = 0; private v0 = 0; private after: Reply = 'flee';
   private seen = rand(0, 4); private looks = false;
   /** Eyes: on whoever is talking among friends, now and then on somebody passing close, and on the lead who stands in front of them. */
   private watch(dt: number, player: THREE.Vector3) {
     const g = this.humanoid.gaze, p = this.body.feet, dx = player.x - p.x, dz = player.z - p.z, d = Math.hypot(dx, dz); g.talking = false; if (d > 26) { g.to = null; return; }
     if ((this.seen -= dt) <= 0) { this.looks = !this.looks && Math.random() < (d < 4 ? 0.85 : 0.5); this.seen = this.looks ? rand(1.2, 3.4) : rand(1.5, 7); }
     const ahead = (Math.sin(this.humanoid.yaw) * dx + Math.cos(this.humanoid.yaw) * dz) / (d || 1), say = this.crew?.speaker; this.sayT -= dt; g.talking = this.upright && (say === this || this.sayT > 0);
-    if (this.state === 'fight' || this.state === 'chase' || this.sayT > 0 || (this.state === 'idle' && d < 2.6) || (this.looks && d < 11 && ahead > 0.1)) g.to = AT.clone().set(player.x, player.y + 1.52, player.z);
+    if (this.state === 'fight' || this.state === 'back' || this.state === 'chase' || this.sayT > 0 || (this.state === 'idle' && d < 2.6) || (this.looks && d < 11 && ahead > 0.1)) g.to = AT.clone().set(player.x, player.y + 1.52, player.z);
     else if (say && say !== this) g.to = say.position.setY(p.y + 1.5); else if (say === this) { const o = this.crew!.members.find((m) => m !== this)!; g.to = o.position.setY(p.y + 1.5); } else g.to = null;
   }
 
@@ -345,7 +389,7 @@ export class NPC {
   }
 
   panic(from: THREE.Vector3) {
-    if (!this.upright || this.state === 'fight' || this.state === 'chase') return;
+    if (!this.upright || this.state === 'fight' || this.state === 'chase' || this.state === 'getup') return;
     this.threat.copy(from);
     if (this.state !== 'flee') this.startle = rand(0.08, 0.5);
     this.state = 'flee'; this.timer = rand(6, 11);
@@ -354,6 +398,9 @@ export class NPC {
   /** Punched by the player; `knock` puts them down whatever their health. Returns true if knocked down. */
   punched(dir: THREE.Vector3, dmg: number, knock = false) {
     if (!this.upright) return false;
+    if (this.state === 'fight' && !knock && this.punchLand <= 0 && this.guardT <= 0 && Math.random() < 0.3 - 0.15 * this.nerve) { // saw it coming
+      this.health -= dmg * 0.2; this.guardT = 0.5; this.humanoid.setUpper('Guard', 0.07); this.shove.addScaledVector(dir, 0.8); return false;
+    }
     this.health -= dmg;
     if (knock || this.health <= 35) {
       this.ragdoll(dir.clone().multiplyScalar(2.5), dir.clone().multiplyScalar(110).setY(40));
@@ -376,7 +423,7 @@ export class NPC {
 
   private getUp() {
     const p = this.humanoid.recover(); this.body.setEnabled(true); this.body.teleport(new THREE.Vector3(p.x, 0.1, p.z)); this.humanoid.root.position.copy(this.body.feet); this.humanoid.grounded = false; this.vel.set(0, 0, 0);
-    this.health = Math.max(this.health, 40); this.after = this.brave ? 'fight' : 'flee'; this.threat.copy(this.body.feet).add(new THREE.Vector3(1, 0, 0)); this.state = 'getup'; this.timer = (this.humanoid.clip('Get_Up')?.duration ?? 1.2) / 1.15; this.humanoid.update(0);
+    this.health = Math.max(this.health, 40); this.falls++; this.after = this.reply; this.state = 'getup'; this.timer = (this.humanoid.clip('Get_Up')?.duration ?? 1.2) / 1.15; this.humanoid.update(0);
   }
   /** Knocked off their stride, not off their feet. */
   stagger(dir: THREE.Vector3, hard: number) {
