@@ -4,8 +4,8 @@
     python3 tools/textures/build_textures.py <dir of ambientCG _1K-JPG zips> apps/client/public/assets/textures
 
 Zips needed (https://ambientcg.com, CC0): Grass004, Ground103, Asphalt031, Granite002A, PaintedPlaster017, Bark012,
-LeafSet005, LeafSet023, Foliage001. Surfaces are written as <name>/{color,normal,roughness}.jpg; the foliage
-cards are painted from the photographed leaves into foliage/{leaves,grass}.webp (alpha cut-outs).
+Foliage001. Surfaces are written as <name>/{color,normal,roughness}.jpg; the grass cards are cut from
+photographed blades into foliage/grass.webp. The leaves of trees and hedges are drawn by build_leaves.py.
 """
 import io, json, math, random, sys, zipfile
 from pathlib import Path
@@ -100,44 +100,9 @@ def bleed(im, tint):
     return Image.fromarray(a)
 
 
-heart = [l.rotate(90, expand=True) for l in cutouts('LeafSet023', [(0, 0, .5, .33), (.5, 0, 1, .33), (0, .33, .5, .66), (.5, .33, 1, .66), (0, .66, .5, 1), (.5, .66, 1, 1)])]
-lance = cutouts('LeafSet005', [(.44, .08, .7, .8), (.73, .05, 1, .84)])
 blades = [b.crop(b.getchannel('A').getbbox()) for b in cutouts('Foliage001', [(i / 9 + .005, 0, (i + 1) / 9 - .005, 1) for i in range(6)])]
-rnd = random.Random(21); N = 512
-sheet = Image.new('RGBA', (N * 2, N * 2))
-
-# (0,0) broad-leaved cluster: mango / almond, back leaves darker
-c = Image.new('RGBA', (N, N))
-for i in range(210):
-    k = i / 210; a_, rr = rnd.uniform(0, 360), N * 0.40 * math.sqrt(rnd.random()); x, y = N / 2 + rr * math.cos(math.radians(a_)), N / 2 + rr * math.sin(math.radians(a_))
-    tint = rnd.choice([(74, 104, 40), (62, 94, 38), (92, 118, 46), (54, 82, 36)])
-    stamp(c, recolour(rnd.choice(lance), tint, 0.5 + 0.55 * k), x, y, rnd.uniform(52, 84), a_ + 90 + rnd.uniform(-50, 50))
-sheet.paste(bleed(c, (70, 98, 40)), (0, 0))
-# (1,0) fine, rounder cluster: ficus, hedges, shrubs
-c = Image.new('RGBA', (N, N))
-for i in range(430):
-    k = i / 430; a_, rr = rnd.uniform(0, 360), N * 0.44 * math.sqrt(rnd.random()); x, y = N / 2 + rr * math.cos(math.radians(a_)), N / 2 + rr * math.sin(math.radians(a_))
-    tint = rnd.choice([(84, 112, 42), (104, 128, 48), (66, 96, 40)])
-    stamp(c, recolour(rnd.choice(heart), tint, 0.5 + 0.55 * k), x, y, rnd.uniform(26, 44), rnd.uniform(0, 360))
-sheet.paste(bleed(c, (84, 110, 42)), (N, 0))
-# (0,1) hanging mast-tree (Polyalthia) spray: long wavy leaves pointing down
-c = Image.new('RGBA', (N, N))
-for i in range(190):
-    k = i / 190; x, y = rnd.uniform(.12, .88) * N, rnd.uniform(.04, .72) * N
-    tint = rnd.choice([(58, 88, 40), (48, 76, 36), (76, 102, 46)])
-    stamp(c, recolour(rnd.choice(lance), tint, 0.5 + 0.55 * k), x, y, rnd.uniform(80, 128), 180 + rnd.uniform(-26, 26))
-sheet.paste(bleed(c, (56, 84, 40)), (0, N))
-# (1,1) palm frond: rib runs left to right (u = 0 at the crown), leaflets both sides
-c = Image.new('RGBA', (N, N))
-for i in range(64):
-    k = i / 63; x = 6 + k * (N - 50); L = N * 0.47 * math.sin(math.pi * min(1, .16 + k * .80)) ** .6
-    for s in (-1, 1):
-        tint = rnd.choice([(88, 112, 46), (74, 100, 42), (104, 122, 54)])
-        b = recolour(rnd.choice(blades), tint, rnd.uniform(.75, 1.05)); b = b.resize((max(3, int(b.width * 1.6)), b.height))
-        stamp(c, b, x, N / 2, L, (90 - s * 52) + rnd.uniform(-5, 5) if s > 0 else 142 + rnd.uniform(-5, 5))
-ImageDraw.Draw(c).polygon([(0, N / 2 - 6), (N - 30, N / 2 - 1), (N - 30, N / 2 + 1), (0, N / 2 + 6)], fill=(122, 124, 66, 255))
-sheet.paste(bleed(c, (84, 108, 46)), (N, N))
-d = out / 'foliage'; d.mkdir(exist_ok=True); sheet.save(d / 'leaves.webp', quality=86, exact=True)
+rnd = random.Random(21)
+d = out / 'foliage'; d.mkdir(exist_ok=True)
 
 # grass tufts: 4 cards side by side
 g = Image.new('RGBA', (1024, 256))
