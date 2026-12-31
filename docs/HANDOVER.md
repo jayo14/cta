@@ -238,7 +238,7 @@ Dictated 30 December 2026, after playing. Quotes are theirs. They want it right 
 | 6.7 | Secondary motion on Favour | Cloth and bag only |
 | 6.8 | Trees | Done |
 | 6.9 | The map and missing buildings | **Waiting for the owner's notes** |
-| 6.10 | Buildings a student would recognise | Five done from the drone video; the rest need the owner's photos |
+| 6.10 | Buildings a student would recognise | Five done from the drone video, five more written but not looked at; the rest need the owner's photos |
 
 ### 6.1 Running, camera, jump and stance
 > "The way it runs, the way it works is somehow, it's not as intuitive. Like the camera is the one
@@ -350,8 +350,31 @@ given in its own metres. A building drawn by a module has `"style": "own", "roof
 | Art and Industrial Design: mural tower, reliefs, open stair, statue lawn | 25 to 34 s | `ArtBlock.ts` | Built 31 Dec. The mural and reliefs are our own drawings in the manner of the real ones |
 | The brick quarter, about 60 buildings | 25 to 51 s | `brickFacade` in `Textures.ts` | Restyled 31 Dec: dull red brick, pairs of barred windows under a pale lintel, plain bays between, no glass ridge |
 
-**Also in the video and not built yet**, in the order they are easiest to know: the Medical Centre (green roofs, 6 s), the PTDF building beside ICT (cream, dark red piers and a round emblem, 53 to 56 s),
-the College of Applied Social Sciences (white, flat parapets round blue roofs, 9 and 13 s), the long cream block and the cream hall by the workshops (50 s), the yellow Estate Management block (33 s).
+#### Stopped here: the last five from the video are written but nobody has looked at them (31 December)
+
+The owner asked for the last five on the video; the session ran out of quota. **The code is committed and wired in, but no picture of it has been taken.** The first try at photographing crashed (`Target crashed`)
+while other programs had nearly filled the machine's memory, so it is not known whether the cause was memory or the new code. Types: 0 errors. `landmarks`, `campusupdate` and `regions` tests: Tests 21 passed (21). The full suite and the production build have not been run on it.
+
+| Building | Footprints | Module, and group name for `look.cjs` | Frames of the video |
+|---|---|---|---|
+| Medical Centre and the wing behind | 778598797, 778598795 | `MedicalCentre.ts`, `medical-centre` | 6 to 8 s |
+| PTDF building, and the sails over the cars by ICT | 778598791, `ob:6FR5JGRF+R4WP` | `PtdfBuilding.ts`, `ptdf` | 52 to 56 s |
+| College of Applied Social Sciences, three blocks | 793629092, …093, …094 | `SocialSciences.ts`, `social-sciences` | 8 to 10 s |
+| Estate Management, three yellow blocks | 1088535626, …624, …625 | `EstateManagement.ts`, `estate-management` | 32 to 34 s |
+| Long cream block by the workshops | 1057390597 | `CreamBlocks.ts`, `engineering-cream` | 48 to 50 s |
+| Cream hall across the road (Food Science) | 778598794 | `CreamBlocks.ts`, `cream-hall` | 48 to 50 s |
+
+All but PTDF's details stand on `raiseBlock` in the new `Block.ts`: walls on any footprint, with windows, open galleries or nothing on each side, and a parapet or gable roof. `Site.ts` gained `solid2` (a solid of any plan) and
+`solidBox` (a turned one). `EstateManagement.ts` also hangs two signs read off the video on the brick blocks beside it: "Urban and Regional Planning" on 1088535621, now three floors, and "School of Environmental Studies" on 1088535243.
+
+**Next, in this order:**
+1. With at least 1 GB of memory free (`free -m`), photograph each from its own metres with `tools/qa/look.cjs`, two or three pictures at a time, and compare with the frames above. Look for: galleries whose ends or roofs do not meet the walls,
+   signs facing into a wall, the sails by ICT, the stair tower against the alley, the annexe strip of the Medical Centre.
+2. Check that each side faces the right way. Directions were worked out from the map and the frames, not seen.
+3. Run the full suite in two shards and the production build, then correct this section and the table above.
+
+**Guessed or our own:** the sides the video does not show; the round device on PTDF (not the real emblem); the painted strip on the Medical Centre; the wording of the pink boards and "College of Applied Social Sciences", which cannot be read on the video.
+The years after "TETF PROJECT" cannot be read and are left out.
 
 **Everything else needs photos from the owner**: one of the front and one from a corner, with the building's name. The backs and the inner sides of the five are guesses too, where the video does not show them.
 
@@ -434,7 +457,7 @@ agent to look for these in Street View; its notes are for finding out which buil
 
 ## 10. State on 31 December 2026
 
-- Branch `claude/laughing-cray-c2ea1d`, ahead of `main` (`9ce5bbe`), pushed up to `e189461`; see `git log origin/claude/laughing-cray-c2ea1d..` for what is not. No pull request is open. `main` has had nothing new since.
+- Branch `claude/laughing-cray-c2ea1d`, ahead of `main` (`9ce5bbe`), pushed up to `9462d0a`; see `git log origin/claude/laughing-cray-c2ea1d..` for what is not. No pull request is open. `main` has had nothing new since.
 - 407 tests pass, types are clean, the production build is clean, and none of the dev pages are in it.
 
 **What was looked at, and how far**
