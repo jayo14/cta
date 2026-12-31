@@ -43,6 +43,12 @@ down, and have had enough after going down twice. Friends may join in; most othe
 
 - A keke can be ridden as well as driven (`core/KekeRide.ts`). E calls one that is coming; it pulls in to the kerb if there is a seat. E again: say where to, and sit in the back. Space skips the ride, E gets down on the way for the fare so far. You pay when you get down. Drivers do not stop with security behind you. F still throws the driver out. Fares are the owner's: ₦200 from First or Third Gate as far as ICT or the Activities Centre, ₦300 beyond, gate to gate included.
 
+### Driving into somebody (`core/RoadRage.ts`)
+The driver sits stunned for a moment, longer after a hard crash. Then, by their own nerve, who you are and how hard it was: a light tap gets a shout from the window; otherwise they get out and come to your door to shout and ask for money,
+drag you out and fight, telephone security, or let it go and drive on. You can pay, say sorry (it may not be enough) or refuse. Somebody bold gives you about five seconds before the door opens. If it was not your fault they apologise, or blame you all the same.
+Leave more than 24 m behind with nothing settled and it is a hit and run: a bold driver still at the wheel comes after you with the horn going, one who is out already runs back to the car if bold enough, and the rest report you. They lose you at 90 m or after 40 s, and report that too.
+When it is over they get back in and drive on. No man drags Favour out; elders and lecturers drag nobody. At most two quarrels at a time. `tools/qa/rage.cjs` plays each case. All shares, sums and distances are ours.
+
 ## Greeting (`actors/Greeting.ts`, `core/Greetings.ts`)
 G greets whoever is in front of you. Dare daps other men: the hands swing, slap and clasp, a short half hug with a pat on the back, and a snap of the fingers on the way out. Favour hugs other women: arms open, one over and one under, hands on the upper back, a pat, and a step back. Men and women wave to each other. Lecturers, elders and people at work get a nod and a good morning, sir or ma. Students who meet on the way sometimes greet each other in the same ways.
 

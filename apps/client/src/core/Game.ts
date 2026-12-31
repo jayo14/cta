@@ -4,6 +4,7 @@ import { NAMES, story as chapters } from '../gameplay/Chapters';
 import { people, waiting, type Person, unseen } from '../gameplay/People';
 import { Academics, clockText, DAYS, EXAM_HALL, NEEDED, weekday, type AcademicsSave, type Door } from '../gameplay/Academics';
 import { Hold } from './Controls';
+import { RoadRage } from './RoadRage';
 import { NOT_HER, SAYS } from '../actors/Temper';
 import type { Pad } from './Gamepad';
 import { StoryStage } from './StoryStage';
@@ -1058,7 +1059,7 @@ export class Game {
     this.walkers();
     this.traffic.update(dt, pp, (v) => this.removeVehicle(v));
     for (const v of this.vehicles) v.fixedUpdate(dt);
-    this.havoc?.fixed(dt, this.vehicles); this.wakeAhead(dt);
+    this.havoc?.fixed(dt, this.vehicles); if (this.flow === 'play') this.rage.update(dt); this.wakeAhead(dt);
     this.vehiclePedestrianHits();
     this.pickupCash(pp);
     this.updateWanted(dt);
@@ -1152,7 +1153,7 @@ export class Game {
     reached: (to) => { if (this.own.to === to) this.own.set(null); },
   });
   /** The story or the game takes the lead somewhere else: nobody is half way into a vehicle any more, and no ride goes on. */
-  private offTheRoad() { this.rides.end(); this.boarding.clear(); }
+  private offTheRoad() { this.rides.end(); this.rage.clear(); this.boarding.clear(); }
   /** cars taken from a car park and not reported yet */
   private lifted = new Set<Vehicle>();
   /** Takes the driver away from the wheel, as one of the people on foot; the riders on the back bench get off and run. */
@@ -1178,8 +1179,32 @@ export class Game {
   private onKnock(k: Knock) {
     const mine = k.vehicle === this.player.vehicle, d = k.at.distanceTo(this.player.position);
     if (mine) this.cam.shake = Math.max(this.cam.shake, Math.min(0.6, k.hard * 0.045));
+    this.collided(k, mine);
     if (k.hard > 5 && d < 60) for (const n of this.npcs) if (n.upright && n.position.distanceTo(k.at) < 5 + k.hard * 0.8) n.panic(k.at); // people jump at the bang
   }
+
+  /** Two vehicles have met, and the player drives one of them: the other driver will have a view on it. */
+  private collided(k: Knock, mine: boolean) {
+    const v = this.player.vehicle; if (!v || this.player.riding || this.flow !== 'play' || !(mine || k.met === v)) return;
+    const o = mine ? k.met ?? this.vehicles.find((x) => x !== v && x.driver === 'ai' && x.position.distanceTo(k.at) < x.spec.half[2] + 0.7) : k.vehicle, d = o && this.traffic.driverOf(o); if (!o || !d || o.driver !== 'ai' || this.securityDrivers.includes(d)) return;
+    const was = (x: Vehicle) => (x === k.vehicle && k.before ? k.before : x.lastVelocity); this.rage.met(d, k.hard, v.position, was(v), was(o));
+  }
+  /** What comes of driving into people (core/RoadRage.ts). */
+  readonly rage = new RoadRage({
+    lead: () => { const p = this.player, v = p.vehicle; return { at: p.position, vel: v ? v.velocity : p.velocity, vehicle: p.riding ? null : v, female: this.gender === 'female', money: this.money, fit: p.health > 0 && !p.scripted && !this.boarding.moving && (p.onFoot || p.state === 'driving') }; },
+    stands: (d) => this.traffic.drivers.includes(d) && this.vehicles.includes(d.vehicle),
+    stepOut: (d, then) => {
+      const h = d.humanoid && d.getDown(); if (!h) return null; const n = new NPC(this.physics, d.vehicle.position, d.female); n.takeOver(h, d.role); n.nerve = d.nerve * 0.8; n.onPunchPlayer = (m) => this.npcPunchPlayer(m); this.npcs.push(n);
+      this.boarding.alights(n, d.vehicle, then); return n;
+    },
+    stepIn: (d, n, then) => this.boarding.alights(n, d.vehicle, () => { const i = this.npcs.indexOf(n); if (i >= 0) this.npcs.splice(i, 1); if (d.vehicle.driver || !this.traffic.drivers.includes(d)) { n.dispose(); return; } d.getBack(n.yields()); then(); }, true),
+    haul: () => !!this.player.vehicle && this.boarding.hauled(this.player.vehicle),
+    says: (who, what) => this.hud.subtitle(who, what, 2600, '#ff8a6b'), notify: (t) => this.hud.notify(t, 3000),
+    ask: (m) => { if (m) { this.roomMenu = { ...m, sel: 0, story: true }; this.menuAt = this.player.position.clone(); } else if (this.roomMenu?.story) this.closeRoomMenu(); },
+    pay: (n) => { this.money = Math.max(0, this.money - n); this.hud.notify(`You paid <b>₦${n.toLocaleString()}</b> for the damage.`, 3000); },
+    report: (at) => this.wanted.report('hitAndRun', at.distanceTo(this.player.position) < 400),
+    free: () => !this.roomMenu && !this.tale?.talking && !this.tale?.ringing && !this.passing && !this.boarding.busy && this.flow === 'play',
+  });
 
   /** It is on fire: everybody in it gets out, while there is time. */
   private onFire(v: Vehicle) {

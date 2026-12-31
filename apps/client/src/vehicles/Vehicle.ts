@@ -161,7 +161,7 @@ const WORKING = [true, true, true, true];
 const LEFT_ALONE: VehicleInput = { throttle: 0, brake: 0, steer: 0, handbrake: true }, ROLLING: VehicleInput = { throttle: 0, brake: 0, steer: 0, handbrake: false };
 const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), n0 = (b: RAPIER.RigidBody) => { const v = b.linvel(); return Math.hypot(v.x, v.z); };
 /** Something hit a vehicle: where (in the world), how hard (m/s), and what broke. */
-export interface Knock { vehicle: Vehicle; at: THREE.Vector3; hard: number; broken: Broken[] }
+export interface Knock { vehicle: Vehicle; at: THREE.Vector3; hard: number; broken: Broken[]; /** the vehicle it met, if it was one, and how this one was moving before */ met?: Vehicle | null; before?: THREE.Vector3 }
 
 export class Vehicle {
   spec: VehicleSpec;
@@ -181,6 +181,8 @@ export class Vehicle {
   /** the player had a hand in this */
   blame = false;
   /** told of every knock, for the noise, the sparks and the pieces */
+  /** every vehicle by the number of its body */
+  static readonly at = new Map<number, Vehicle>();
   static onKnock: ((k: Knock) => void) | null = null;
   /** where people are watching from: nobody sees a dent from further away than 140 m */
   static readonly watcher = new THREE.Vector3();
@@ -205,6 +207,8 @@ export class Vehicle {
   lightsOn = false;
   horn = false;
   private lastVel = new THREE.Vector3();
+  /** how it was moving a step ago (m/s): before whatever has just happened to it */
+  readonly lastVelocity = new THREE.Vector3();
   /** where it was one physics step ago, so it is drawn moving smoothly between steps */
   private was = new THREE.Vector3(); private wasTurned = new THREE.Quaternion(); private stepped = false;
   /** Largest change of velocity in the last step (m/s), for crash detection */
@@ -232,6 +236,7 @@ export class Vehicle {
       RAPIER.RigidBodyDesc.dynamic().setTranslation(pos.x, pos.y, pos.z).setRotation(rot)
         .setLinearDamping(0).setAngularDamping(0.15).setCcdEnabled(true).setCanSleep(true),
     );
+    Vehicle.at.set(this.body.handle, this);
     this.collider = w.createCollider(
       RAPIER.ColliderDesc.cuboid(...s.half).setDensity(0).setFriction(0.4).setRestitution(0.1)
         .setCollisionGroups(groups(L.VEHICLE, L.WORLD | L.VEHICLE | L.RAGDOLL | L.PROP | L.SENSE))
@@ -312,7 +317,7 @@ export class Vehicle {
   /** Physics step (fixed dt) */
   fixedUpdate(dt: number) {
     const t = this.body.translation(), r = this.body.rotation(), v = this.body.linvel();
-    this.was.set(t.x, t.y, t.z); this.wasTurned.set(r.x, r.y, r.z, r.w); this.stepped = true;
+    this.lastVelocity.copy(this.lastVel); this.was.set(t.x, t.y, t.z); this.wasTurned.set(r.x, r.y, r.z, r.w); this.stepped = true;
     if (this.health > 0 && this.health < STAGE.fire) this.burning += dt;
     this.dented.ago += dt;
     if (this.body.isSleeping() && !this.driver) return;
@@ -337,12 +342,12 @@ export class Vehicle {
   /** The last step changed its speed by `dv`: find what it ran into, and give way there. */
   private crash(dv: THREE.Vector3) {
     const hard = dv.length(), back = _q.copy(this.wasTurned).invert(), push = dv.clone().applyQuaternion(back).divideScalar(hard), up = dv.y / hard;
-    const w = this.physics.world, at = new THREE.Vector3(), pts: THREE.Vector3[] = [];
+    const w = this.physics.world, at = new THREE.Vector3(), pts: THREE.Vector3[] = []; let met: Vehicle | null = null;
     for (const c of [this.collider, this.upper]) {
       const o = c === this.upper ? c.translationWrtParent() : null;
-      w.contactPairsWith(c, (other) => w.contactPair(c, other, (m, flipped) => {
+      w.contactPairsWith(c, (other) => { const b = other.parent(); if (b) met ??= Vehicle.at.get(b.handle) ?? null; w.contactPair(c, other, (m, flipped) => {
         for (let i = 0; i < m.numContacts(); i++) { const p = flipped ? m.localContactPoint2(i) : m.localContactPoint1(i); if (!p || m.contactDist(i) > 0.12) continue; const q = new THREE.Vector3(p.x + (o?.x ?? 0), p.y + (o?.y ?? 0), p.z + (o?.z ?? 0)); if (q.dot(push) < 0.1) pts.push(q); }
-      }));
+      }); });
     }
     const [hx, hy, hz] = this.spec.half;
     if (pts.length) for (const p of pts) at.addScaledVector(p, 1 / pts.length);
@@ -352,7 +357,7 @@ export class Vehicle {
     this.damage(toll(hard));
     const depth = crush(hard) * (1 + 0.5 * Math.max(0, 1 - wide / hx)), d = this.dented; if (d.ago < 0.125 && depth < d.deep * 1.15) return; d.ago = 0; d.deep = depth;
     const broken = this.knock({ at, push, depth, wide, fold: Math.abs(push.z) > 0.7 ? 1.05 : 0.42 });
-    Vehicle.onKnock?.({ vehicle: this, at: at.applyQuaternion(this.wasTurned).add(this.was), hard, broken });
+    Vehicle.onKnock?.({ vehicle: this, at: at.applyQuaternion(this.wasTurned).add(this.was), hard, broken, met, before: this.lastVel.clone() });
   }
   /** Something hit it at a place in its own frame. The dent shows if anybody is near enough to see it. */
   knock(b: Blow): Broken[] { return this.wrecked || this.was.distanceToSquared(Vehicle.watcher) > 140 * 140 ? [] : this.dents.hit(b); }
@@ -443,6 +448,7 @@ export class Vehicle {
   }
 
   dispose() {
+    if (Vehicle.at.get(this.body.handle) === this) Vehicle.at.delete(this.body.handle);
     this.strip(); this.wreck?.dispose();
     this.physics.world.removeRigidBody(this.body);
     this.root.removeFromParent();

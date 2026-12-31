@@ -46,4 +46,4 @@ Notes: plain Ctrl is read as a game key, but browser shortcuts such as
 Ctrl+W still belong to the browser. Laptop keyboards without a numpad
 use , . to turn, ; / to tilt and PgUp for distance.
 
-"Joystick" is the owner's name for the keys-only scheme. A real gamepad is not read. The code and saved settings call it `arrows`.
+"Joystick" is the owner's name for the keys-only scheme. A real gamepad (PlayStation or Xbox type) takes over as soon as a button on it is pressed; its buttons are on the controls screen (`padHelp` in `core/Gamepad.ts`). The code and saved settings call it `arrows`.

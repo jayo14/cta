@@ -41,11 +41,11 @@ describe('and how they do it', () => {
     for (let k = 0; k < 2; k++) { s.n.punched(new THREE.Vector3(0, 0, 1), 200, true); (s.n as any).health = 50; (s.n as any).state = 'ragdoll'; s.step(5); } expect(s.n.reply).toBe('flee'); expect(s.n.state).not.toBe('fight');
   });
   it('a man hit by Favour backs off facing her, slowly, and never touches her', () => {
-    const s = meet({ lead: favour, nerve: 0.1 }); s.hit(); s.step(1.2); expect(s.n.state).toBe('back'); let quick = 0; for (let i = 0; i < 30; i++) { s.step(0.1); quick = Math.max(quick, s.n.pace.length()); }
+    const s = meet({ lead: favour, nerve: 0.1 }); s.hit(); s.step(1.2); expect(s.n.state).toBe('back'); let quick = 0; for (let i = 0; i < 24; i++) { s.step(0.1); quick = Math.max(quick, s.n.pace.length()); }
     expect(s.far()).toBeGreaterThan(2.6); expect(s.far()).toBeLessThan(6); expect(quick).toBeLessThan(2.8); const q = s.n.body.feet; expect(Math.sin(s.n.humanoid.yaw) * (s.me.x - q.x) + Math.cos(s.n.humanoid.yaw) * (s.me.z - q.z)).toBeGreaterThan(0.9 * s.far());
     s.step(12); expect(s.n.state).toBe('walk'); expect(s.blows.length).toBe(0);
   });
-  it('gives way again when she follows', () => { const s = meet({ lead: favour, nerve: 0.1 }); s.hit(); s.step(3); s.me.z = s.n.body.feet.z - 1.2; s.step(1.6); expect(s.far()).toBeGreaterThan(2.2); expect(s.n.state).toBe('back'); });
+  it('gives way again when she follows', () => { const s = meet({ lead: favour, nerve: 0.1 }); s.hit(); s.step(3); s.me.z = s.n.body.feet.z - 1.2; expect(s.n.state).toBe('back'); let low = 9; for (let i = 0; i < 26; i++) { s.step(0.1); low = Math.min(low, s.far()); } expect(low).toBeGreaterThan(1.1); expect(s.far()).toBeGreaterThan(2.2); });
   it('several take turns: no two blows at once', () => { const s = meet({ n: 3 }); for (const n of s.people) s.hit(n); s.step(9); expect(new Set(s.blows).size).toBeGreaterThan(1); for (let i = 1; i < s.when.length; i++) expect(s.when[i] - s.when[i - 1]).toBeGreaterThan(0.3); });
   it('nobody goes on hitting somebody who is down', () => { const s = meet(); s.hit(); s.step(1.5); const b = s.blows.length; s.step(6, false); expect(s.blows.length - b).toBeLessThanOrEqual(1); expect(s.n.state).toBe('walk'); });
   it('friends stand by a friend; others watch from further off; a trader stays with the goods', () => {

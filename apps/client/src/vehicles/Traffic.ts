@@ -59,6 +59,12 @@ export class AIDriver {
   limit = 9;
   chaseTarget = new THREE.Vector3();
   female = Math.random() < 0.25;
+  /** their own share of courage (low is bold), and what they are */
+  nerve = Math.random(); role: Role = 'driver';
+  /** after somebody who hit them and drove off: how fast that one goes now (m/s), so that they stop behind and not in the boot. They mind people on foot, that one too. */
+  rage = false; quarry = 0;
+  /** leaning on the horn */
+  blare = false;
 
   constructor(public vehicle: Vehicle, private physics: Physics, private roads: RoadGraph) {}
 
@@ -66,7 +72,7 @@ export class AIDriver {
 
   async seat(scene: THREE.Scene, security = false) {
     const h = new Humanoid(this.physics), hired = ['keke', 'korope', 'danfo'].includes(this.vehicle.spec.kind); if (hired && !security) this.female = Math.random() < 0.02;
-    const who = this.someone(security ? 'guard' : hired ? 'driver' : pick(['lecturer', 'lecturer', 'staff', 'elder', 'student'] as const), !security && this.female);
+    this.role = security ? 'guard' : hired ? 'driver' : pick(['lecturer', 'lecturer', 'staff', 'elder', 'student'] as const); const who = this.someone(this.role, !security && this.female);
     if (!(await h.dress(who))) return; whoDrove.set(this.vehicle, who);
     this.humanoid = h;
     this.vehicle.sit(h);
@@ -159,14 +165,14 @@ export class AIDriver {
     const v = this.vehicle;
     this.humanoid?.update(dt);
     if (this.watched) for (const h of this.riders) h.update(dt);
-    if (v.wrecked || this.mode === 'parked') { v.input = { throttle: 0, brake: 0, steer: 0, handbrake: true }; return; }
+    if (v.wrecked || this.mode === 'parked') { this.honk = this.blare; v.input = { throttle: 0, brake: 0, steer: 0, handbrake: true }; return; }
     const pos = v.position, fwd = v.forward, speed = v.speed;
     let target: THREE.Vector3;
     let desired = this.limit;
 
     if (this.mode === 'chase') {
       target = this.chaseTarget.clone();
-      desired = 22;
+      desired = 22; if (this.rage) { const gap = target.distanceTo(pos); desired = Math.min(17, Math.max(this.quarry * 0.9, Math.sqrt(2 * 3.2 * Math.max(0, gap - 7)))); }
     } else {
       // progress along the current edge
       const e = this.roads.edges[this.edge];
@@ -227,7 +233,7 @@ export class AIDriver {
       }
     } else this.blockedT = 0;
     // people: nobody drives into them, not even security on a chase (you, the one they are after, are another matter)
-    const people = this.mode === 'chase' ? AIDriver.walkers.filter((w) => !w.you) : AIDriver.walkers, gap = inTheWay({ at: pos, yaw: v.yaw, speed, half: v.spec.half, turn: Math.tan(this.steered * v.drive.limit) / v.wheelbase }, people, 5 + Math.max(0, speed) * 2.4);
+    const people = this.mode === 'chase' && !this.rage ? AIDriver.walkers.filter((w) => !w.you) : AIDriver.walkers, gap = inTheWay({ at: pos, yaw: v.yaw, speed, half: v.spec.half, turn: Math.tan(this.steered * v.drive.limit) / v.wheelbase }, people, 5 + Math.max(0, speed) * 2.4);
     this.steered = steer;
     if (gap < Infinity) {
       if (Math.abs(speed) < 0.6) { this.waitT += dt; this.blockedT = Math.max(this.blockedT, this.waitT); }
@@ -235,7 +241,7 @@ export class AIDriver {
       const room = gap - 1.7; desired = Math.min(desired, this.waitT > 7 ? 0.9 : Math.sqrt(2 * 3.2 * Math.max(0, room)));
       if (speed > desired + 0.8) brake = Math.max(brake, clamp((speed * speed) / (2 * Math.max(0.4, room)) / 6.5, 0.25, 1));
     } else this.waitT = Math.max(0, this.waitT - dt * 3);
-    this.honk = this.blockedT > 1.5 && this.blockedT % 2 < 0.4;
+    this.honk = this.blare || (this.blockedT > 1.5 && this.blockedT % 2 < 0.4);
 
     if (this.reverseT > 0) {
       this.reverseT -= dt;
@@ -255,6 +261,16 @@ export class AIDriver {
 
     v.input = { throttle, brake, steer, handbrake: false };
   }
+
+  /** Back to ordinary driving, from wherever they have ended up: along the nearest road, the way they face. */
+  rejoin() {
+    this.mode = 'cruise'; this.rage = this.blare = false; const v = this.vehicle, R = this.roads, p = R.nearestPoint(v.position.x, v.position.z, 8, drivable); if (!p) return; const e = R.edges[p.edge], a = R.nodes[e.a], b = R.nodes[e.b], f = v.forward;
+    this.edge = p.edge; this.toNode = e.oneway || (b.x - a.x) * f.x + (b.z - a.z) * f.z >= 0 ? e.b : e.a; this.nextE = this.choose(); this.stuckT = this.reverseT = this.blockedT = 0; this.passing = null; this.around = 0;
+  }
+  /** Gets down for a while; the vehicle is still theirs. */
+  getDown(): Humanoid | null { const h = this.humanoid; this.humanoid = null; this.mode = 'parked'; this.vehicle.driver = null; return h; }
+  /** Behind the wheel again. */
+  getBack(h: Humanoid) { this.humanoid = h; this.vehicle.sit(h); this.vehicle.driver = 'ai'; }
 
   /** Is the strip beside the vehicle, on its left (1) or right (-1), free for the next few metres? */
   private free(v: Vehicle, side: 1 | -1) {

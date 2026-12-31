@@ -265,6 +265,9 @@ The owner calls this scheme **Joystick** (31 December); in the code and in saved
 number keys, `,` and `.` together put it behind the lead, and Settings has its speed and a switch for following. **No real gamepad is read**; ask before adding one. The settings screen
 is one tab a subject (`ui/SettingsPanel.ts`, `tools/qa/settings.cjs`). T must be held for a second to skip an hour.
 
+**Since then (31 December), all asked for by the owner:** PlayStation and Xbox gamepads (`core/Gamepad.ts`, by the Joystick scheme's rules; `tools/qa/pad.cjs`; tried only with a made-up pad, never a real one, so where the text above says that no gamepad is read it is out of date);
+jumping out of a moving vehicle (`actors/Boarding.ts`, `tools/qa/leap.cjs`); people who hit back, back off or run (`actors/Temper.ts`, `tools/qa/temper.cjs`); and drivers who have something to say when you drive into them (`core/RoadRage.ts`, `tools/qa/rage.cjs`). How each works is in `docs/MOVEMENT.md`.
+
 ### 6.3 Skidding and drifting
 > "I can't drift. Even the drifting, it just skids. I mean, a Camry can drift... Even the Marua [keke
 > Marwa] is skidding. Why? It's just that when it is raining, that's when the skid can be applied."
