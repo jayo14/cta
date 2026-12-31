@@ -861,7 +861,7 @@ export class OSMWorld {
   // ---------------------------------------------------------------- vegetation
   private async buildVegetation() {
     const r = rng(777);
-    const shade: THREE.Matrix4[] = [], mast: THREE.Matrix4[] = [], palms: THREE.Matrix4[] = [], shrubs: THREE.Matrix4[] = [], hedges: THREE.Matrix4[] = [];
+    const shade: THREE.Matrix4[] = [], almond: THREE.Matrix4[] = [], pines: THREE.Matrix4[] = [], balls: THREE.Matrix4[] = [], mast: THREE.Matrix4[] = [], palms: THREE.Matrix4[] = [], shrubs: THREE.Matrix4[] = [], hedges: THREE.Matrix4[] = [];
     const trunkBody = this.physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     const tr = (x: number, z: number, s: number, yaw = r() * Math.PI * 2) => new THREE.Matrix4().compose(
       new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(s, s, s));
@@ -869,15 +869,17 @@ export class OSMWorld {
       this.physics.world.createCollider(RAPIER.ColliderDesc.cylinder(2, rad).setTranslation(x, 2, z).setCollisionGroups(groups(L.WORLD, ALL)), trunkBody);
       this.grid.mark(x, z, 5);
     };
-    const [gx, gz] = this.mainGate;
+    const [gx, gz] = this.mainGate, ict = this.named.find((b) => b.role === 'ict')?.center ?? this.mainGate;
+    // what kind a tree is does not touch the dice that say where it stands
+    const kin = rng(4242), leafy = (x: number, z: number, m: THREE.Matrix4, wild: boolean) => { const k = kin(); if (k < 0.24) almond.push(m); else if (wild && k > 0.95) { pines.push(m); } else shade.push(m); trunk(x, z, 0.35); };
 
-    // Along campus roads. The drive in from the main gate is formal: clipped hedge behind the pavement,
-    // mast trees and palms in step. Other roads get looser shade trees.
+    // Along campus roads. The drive in from the main gate and the road past the ICT Centre are formal: clipped hedge
+    // behind the pavement, mast trees and palms in step. Other roads get looser shade trees.
     for (const e of this.roads.edges) {
       const a = this.roads.nodes[e.a], b = this.roads.nodes[e.b], mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
       if (!this.isInCampus(mx, mz)) continue;
       const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz); if (len < 6) continue;
-      const nx = -dz / len, nz = dx / len, yaw = Math.atan2(-dz, dx), avenue = e.width >= 6 && Math.hypot(mx - gx, mz - gz) < 420;
+      const nx = -dz / len, nz = dx / len, yaw = Math.atan2(-dz, dx), avenue = e.width >= 6 && (Math.hypot(mx - gx, mz - gz) < 420 || Math.hypot(mx - ict[0], mz - ict[1]) < 170);
       const at = (t: number, off: number): V2 => [a.x + (dx * t) / len + nx * off, a.z + (dz * t) / len + nz * off];
       for (const side of [1, -1]) {
         if (avenue) for (let t = 1; t < len; t += 2) {
@@ -890,7 +892,7 @@ export class OSMWorld {
           if (this.grid.get(x, z) !== 0 || Math.hypot(x - gx, z - gz) < 20) continue;
           if (avenue ? k % 3 === 2 : r() < 0.25) { palms.push(tr(x, z, 0.9 + r() * 0.3)); trunk(x, z, 0.25); }
           else if (avenue) { mast.push(tr(x, z, 0.85 + r() * 0.3)); trunk(x, z, 0.25); }
-          else { shade.push(tr(x, z, 0.85 + r() * 0.4)); trunk(x, z, 0.35); }
+          else leafy(x, z, tr(x, z, 0.85 + r() * 0.4), false);
         }
       }
     }
@@ -899,20 +901,26 @@ export class OSMWorld {
       const x = (r() * 2 - 1) * (WORLD_HALF.x - 20), z = (r() * 2 - 1) * (WORLD_HALF.z - 20);
       if (this.grid.get(x, z) !== 0) continue;
       const roll = r(), campus = this.isInCampus(x, z);
-      if (roll < (campus ? 0.24 : 0.12)) { shade.push(tr(x, z, 0.8 + r() * 0.6)); trunk(x, z, 0.35); }
+      if (roll < (campus ? 0.24 : 0.12)) leafy(x, z, tr(x, z, 0.8 + r() * 0.6), campus);
       else if (roll < 0.3) { palms.push(tr(x, z, 0.8 + r() * 0.45)); trunk(x, z, 0.25); }
       else if (roll < 0.55) { for (let k = 0; k < 3; k++) { const sx = x + (r() - 0.5) * 5, sz = z + (r() - 0.5) * 5; if (this.grid.get(sx, sz) === 0) shrubs.push(tr(sx, sz, 0.8 + r() * 0.9)); } }
     }
     for (const l of this.landmarks) {
       for (const [x, z, yaw] of l.hedges) hedges.push(tr(x, z, 1, yaw));
       for (const [x, z] of l.masts) { mast.push(tr(x, z, 1.15)); trunk(x, z, 0.25); }
+      for (const [x, z] of l.pines ?? []) if (this.grid.get(x, z) === 0) { pines.push(tr(x, z, 0.85 + kin() * 0.35)); trunk(x, z, 0.3); }
     }
     for (const [x, z] of [...this.landmarks.flatMap((l) => l.palms), ...(this.gate?.palms ?? [])]) { palms.push(tr(x, z, 1)); trunk(x, z, 0.25); }
+    // a loose stand of whistling pine round the art lawn, and two bushes clipped to balls before the ICT Centre: both are in the owner's drone video
+    const art = this.named.find((b) => /ART & INDUSTRIAL/.test(b.name ?? ''));
+    if (art) for (let i = 0, n = 0; i < 80 && n < 13; i++) { const a = kin() * 6.283, d = 24 + kin() * 34, x = art.center[0] + Math.cos(a) * d, z = art.center[1] + Math.sin(a) * d; if (this.grid.get(x, z) !== 0 || pines.some((m) => Math.hypot(m.elements[12] - x, m.elements[14] - z) < 5)) continue; pines.push(tr(x, z, 0.85 + kin() * 0.4)); trunk(x, z, 0.3); n++; }
+    const front = this.roads.nearestPoint(ict[0], ict[1]);
+    if (front && front.d > 8) for (const s of [-1, 1]) { const [ux, uz] = [(ict[0] - front.p[0]) / front.d, (ict[1] - front.p[1]) / front.d], off = front.width / 2 + 5.5, x = front.p[0] + ux * off - uz * s * 6.5, z = front.p[1] + uz * off + ux * s * 6.5; if (this.grid.get(x, z) !== 5) { balls.push(tr(x, z, 1.05)); trunk(x, z, 0.15); } }
     for (const [x, z] of this.gate?.trees ?? []) { shade.push(tr(x, z, 1.1)); trunk(x, z, 0.35); }
 
     const P = this.profile, tree = { near: P.foliageNear, far: P.foliageFar, shadow: P.foliageShadow }, low = { near: P.groundCover, far: P.groundCover, shadow: 0 };
     const leaf = leafMaterial(this.breeze), bark = barkMaterial(this.breeze);
-    plant('shade', shade, this.foliage, leaf, bark, tree); plant('mast', mast, this.foliage, leaf, bark, tree); plant('palm', palms, this.foliage, leaf, bark, tree);
+    plant('shade', shade, this.foliage, leaf, bark, tree); plant('almond', almond, this.foliage, leaf, bark, tree); plant('pine', pines, this.foliage, leaf, bark, tree); plant('ball', balls, this.foliage, leaf, bark, tree); plant('mast', mast, this.foliage, leaf, bark, tree); plant('palm', palms, this.foliage, leaf, bark, tree);
     plant('shrub', shrubs, this.foliage, leaf, bark, low); plant('hedge', hedges, this.foliage, leaf, bark, tree);
     this.foliage.finalize();
     const areas = this.wornAreas.map((a) => ({ ...a, x0: Math.min(...a.ring.map((p) => p[0])), x1: Math.max(...a.ring.map((p) => p[0])), z0: Math.min(...a.ring.map((p) => p[1])), z1: Math.max(...a.ring.map((p) => p[1])) }));

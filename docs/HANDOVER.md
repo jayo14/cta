@@ -326,7 +326,10 @@ they also mentioned a humanoid rig project they have used). Search for current o
 cloth that deforms with body motion and on secondary motion in real-time characters, check the
 licence carefully against §2, and report what you find before adopting anything.
 
-### 6.8 Trees and general realism — not started
+### 6.8 Trees and general realism — trees done 31 Dec
+> *Status:* the leaf sheet and every tree were made again after the owner's video (`tools/textures/build_leaves.py`, `world/Trees.ts`); see "Trees and hedges" in
+> `docs/ASSET_RESEARCH.md`. Costs 6 to 19% more triangles in a view. `tools/qa/plants.cjs` shows one kind at a time, `trees.cjs` the campus.
+
 > "The trees, no hyperrealism, some of those things are kind of off."
 
 The foliage does not hold up. Look at the tree models and the foliage system in `src/world/`.
