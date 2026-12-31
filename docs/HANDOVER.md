@@ -1,7 +1,7 @@
 # CTA — handover to the next session
 
 Updated 1 January 2027 on `claude/laughing-cray-c2ea1d`. First written the day before; since then one long session went
-through the owner's complaints in §6 and began on recognisable buildings (§6.10). Pull request 7 put everything up to `e2b2333` on `main` on 31 December; what came after is on the branch only.
+through the owner's complaints in §6 and began on recognisable buildings (§6.10). On 1 January 2027 the owner had all of it merged into `main`, up to `ab37eeb`.
 
 **The three things to know first**
 
@@ -481,7 +481,7 @@ agent to look for these in Street View; its notes are for finding out which buil
 
 ## 10. State on 1 January 2027
 
-- Branch `claude/laughing-cray-c2ea1d`, ahead of `main` (`233d2f6`, the merge of pull request 7).
+- Branch `claude/laughing-cray-c2ea1d` and `main` were level at `ab37eeb` on 1 January 2027. Nothing more goes to `main` without a fresh yes from the owner.
 - 460 tests pass, types are clean, the production build is clean, and none of the dev pages are in it.
   On the owner's laptop, three shards at once while it is busy can push four slow physics tests (`leap`, `onfoot`, `drive`, `cabin`) over their 20 s limit. That is `Test timed out`, not a wrong result: run that shard again alone.
 
