@@ -17,6 +17,10 @@ export const SWAY: Record<string, SwayTuning> = {
   hem: { length: 0.14, hz: 3.2, damping: 0.4, max: 9, pull: 0.5 },
   skirt_front: { length: 0.34, hz: 2.2, damping: 0.4, max: 10, pull: 0.5 },
   skirt_back: { length: 0.34, hz: 2, damping: 0.35, max: 14, pull: 0.55 },
+  skirt_front_L: { length: 0.3, hz: 2.6, damping: 0.5, max: 7, pull: 0.4 },
+  skirt_front_R: { length: 0.3, hz: 2.6, damping: 0.5, max: 7, pull: 0.4 },
+  skirt_back_L: { length: 0.3, hz: 3.4, damping: 0.6, max: 5, pull: 0.3 },
+  skirt_back_R: { length: 0.3, hz: 3.4, damping: 0.6, max: 5, pull: 0.3 },
   braids: { length: 0.09, hz: 2.8, damping: 0.25, max: 28, pull: 0.6 },
   bag: { length: 0.55, hz: 1.1, damping: 0.45, max: 5, pull: 0.3 },
 };
@@ -67,15 +71,29 @@ export class Sway {
 
 const DOWN = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0);
 /** How far forward of straight down a thigh points, seen from the hips (radians). */
-function lift(thigh: THREE.Object3D, shin: THREE.Object3D) {
+export function lift(thigh: THREE.Object3D, shin: THREE.Object3D) {
   DOWN.copy(shin.position).applyQuaternion(thigh.quaternion);
   return Math.atan2(DOWN.z, -DOWN.y);
 }
 /** However high a knee comes, in a climb, a kick or a tumble, the cloth goes no further than this from the hips (radians): it always covers the lap. */
 const COVER = 1.2;
-/** A skirt's front panel rides on whichever leg is further forward, its back panel on the one further back. */
-export function drapeSkirt(front: Sway, back: Sway, legs: [THREE.Object3D, THREE.Object3D][]) {
-  const a = legs.map(([thigh, shin]) => Math.min(COVER, Math.max(-COVER, lift(thigh, shin))));
-  front.hang.setFromAxisAngle(X, -Math.max(0, ...a));
-  back.hang.setFromAxisAngle(X, -1.15 * Math.min(0, ...a) - Math.max(0, Math.min(...a)));
+/** The same for the shin: straight down is 0, a heel coming up behind is negative. */
+function calf(thigh: THREE.Object3D, shin: THREE.Object3D, foot: THREE.Object3D) {
+  DOWN.copy(foot.position).applyQuaternion(shin.quaternion).applyQuaternion(thigh.quaternion);
+  const a = Math.atan2(DOWN.z, -DOWN.y); return a > 2.2 ? a - 2 * Math.PI : a; // a heel right up against the seat is still behind
+}
+/** Cloth between two legs is one piece: when one half is lifted, the other goes this much of the way with it. */
+const TOGETHER = 0.3;
+/** How far (radians) a calf comes up before it meets the back of a skirt, which stands away from it. */
+const ROOM = 0.24;
+/**
+ * A skirt's front panel rides on whichever leg is further forward, its back panel on the one further back. Below the knee (`low`:
+ * front left and right, back left and right) the front hangs from the knee, unless a shin is further forward still, and the back
+ * lies along the calf when a heel comes up.
+ */
+export function drapeSkirt(front: Sway, back: Sway, legs: [thigh: THREE.Object3D, shin: THREE.Object3D, foot?: THREE.Object3D][], low?: Sway[]) {
+  const a = legs.map(([thigh, shin]) => Math.min(COVER, Math.max(-COVER, lift(thigh, shin)))), f = Math.max(0, ...a), b = 1.15 * Math.min(0, ...a) + Math.max(0, Math.min(...a));
+  front.hang.setFromAxisAngle(X, -f); back.hang.setFromAxisAngle(X, -b); if (!low) return;
+  const s = legs.map(([thigh, shin, foot]) => calf(thigh, shin, foot!)), fore = s.map((q) => Math.min(COVER, Math.max(f * 0.2, q))), aft = s.map((q) => Math.max(-1.95, Math.min(b, q + ROOM))), most = Math.max(...fore), least = Math.min(...aft);
+  legs.forEach((_, i) => { low[i].hang.setFromAxisAngle(X, f - (fore[i] + (most - fore[i]) * TOGETHER)); low[2 + i].hang.setFromAxisAngle(X, b - (aft[i] + (least - aft[i]) * TOGETHER)); });
 }

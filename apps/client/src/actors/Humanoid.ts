@@ -9,7 +9,9 @@ import { mapSkeleton, type SlotMap } from '../anim/Retarget';
 import { holdPose, measureBuild, type Build } from './Seating';
 import { solveLimb } from '../anim/Restyle';
 import { makeShelter, type Shelter } from './Umbrella';
-import { SWAY, Sway, drapeSkirt } from '../anim/Sway';
+import { SWAY, Sway, drapeSkirt, lift } from '../anim/Sway';
+import { clamp } from '../core/math';
+import { addKnees, LOWER } from '../people/Skirt';
 import { ANIM } from '../anim/Flags';
 import { counterRotation } from '../anim/Counter';
 import { bend, level, twist } from '../anim/Pose';
@@ -31,7 +33,7 @@ export function loadRig(sex: Sex, moves?: MoveSet): Promise<Template | null> {
   const key = `${sex}|${moves?.id ?? ''}`; let p = rigs.get(key);
   if (!p) rigs.set(key, (p = (async () => {
     const gltf = await loadGLTF(`/assets/people/rig_${sex}.glb`); if (!gltf) return null; const scene = gltf.scene, map = mapSkeleton(scene, gltf);
-    const { clips, steps, travel } = moves ? await leadClips(scene, gltf, map, moves) : await crowdClips(scene, gltf, map, CROWD[sex]);
+    addKnees(scene); const { clips, steps, travel } = moves ? await leadClips(scene, gltf, map, moves) : await crowdClips(scene, gltf, map, CROWD[sex]);
     return { scene, clips: [...clips, ...splitBody(clips, map)], height: sex === 'male' ? 1.76 : 1.66, map, steps, travel };
   })()));
   return p;
@@ -39,7 +41,7 @@ export function loadRig(sex: Sex, moves?: MoveSet): Promise<Template | null> {
 
 const WALKS: GaitSet = { idle: 'Idle_Loop', walk: 'Walk_Loop', jog: 'Jog_Fwd_Loop', sprint: 'Sprint_Loop', back: 'Walk_Back', left: 'Strafe_L', right: 'Strafe_R', crouch: 'Crouch_Idle_Loop', crouchWalk: 'Crouch_Fwd_Loop' };
 
-const LEAN = new THREE.Euler();
+const LEAN = new THREE.Euler(), TURN = new THREE.Quaternion(), AHEAD = new THREE.Vector3(0, 0, 1);
 
 /** A skinned, animated, ragdoll-capable person. Gameplay (player / NPC) drives it. */
 export class Humanoid {
@@ -110,9 +112,9 @@ export class Humanoid {
     if (!lead) this.gaitStart = Math.random() * Math.PI * 2; const k = this.model.scale.x, steps = new Map([...t.steps].map(([n, s]) => [n, { ...s, v: [s.v[0] * k, s.v[1] * k] as [number, number] }])); this.gait = new Gait(this.actions, steps, { ...WALKS }); this.gait.phase = this.gaitStart; this.stance = new Stance(this.root, this.model, this.map); this.travel = t.travel;
     this.ragdoll = new Ragdoll(this.physics, this.map);
     for (const [name, tuning] of Object.entries(SWAY)) { const b = byName.get(name); if (b) this.sways.push(new Sway(b, tuning)); }
-    const panel = (n: string) => this.sways.find((s) => s.bone.name === n), front = panel('skirt_front'), back = panel('skirt_back');
-    const { thighL, shinL, thighR, shinR } = this.map;
-    if (front && back && thighL && shinL && thighR && shinR) this.skirt = [front, back, [[thighL, shinL], [thighR, shinR]]];
+    const panel = (n: string) => this.sways.find((s) => s.bone.name === n), front = panel('skirt_front'), back = panel('skirt_back'), low = LOWER.map(([n]) => panel(n)!);
+    const { thighL, shinL, footL, thighR, shinR, footR } = this.map;
+    if (front && back && thighL && shinL && footL && thighR && shinR && footR) this.skirt = [front, back, [[thighL, shinL, footL], [thighR, shinR, footR]], low.every(Boolean) ? low : undefined];
     this.play('Idle_Loop', 0);
     this.ready = true;
   }
@@ -265,21 +267,24 @@ export class Humanoid {
 
   private raw: [THREE.Object3D, THREE.Quaternion][] = [];
   private stood = false;
-  private armOut = 0;
+  private armOut = 0; private bagOut = 0;
   /** After the pose: rest a backpack on the back; hang a shoulder bag upright and keep that arm outside it. */
   private holdBag(dt: number) {
     const w = this.worn!, { spine3, upperarmL, forearmL, handL } = this.map; w.mesh.visible = !this.seated; // it comes off to sit in a vehicle
     if (!w.mesh.visible) return;
     if (w.settle) { w.settle(); return; }
     this.root.updateWorldMatrix(true, false); spine3!.updateWorldMatrix(true, false);
-    const root = this.root.getWorldQuaternion(new THREE.Quaternion()); w.sway?.hang.copy(spine3!.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(root);
+    const root = this.root.getWorldQuaternion(new THREE.Quaternion()); if (w.sway) { // a knee that lifts the skirt lifts the bag off the hip with it
+      const t = this.map.thighL, up = this.skirt && t && this.map.shinL ? clamp(lift(t, this.map.shinL), 0, 1.1) : 0; this.bagOut += (up * 0.27 - this.bagOut) * Math.min(1, dt * 12);
+      w.sway.hang.copy(spine3!.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(root).multiply(TURN.setFromAxisAngle(AHEAD, this.bagOut));
+    }
     // punches, aiming, falls and the like keep their own arms
     const free = !this.ragdoll.active && !this.upper && /^(Idle|Walk|Jog|Sprint|Turn)/.test(this.currentName);
     this.armOut += ((free ? 1 : 0) - this.armOut) * Math.min(1, dt * 7);
     if (this.armOut < 0.01 || !upperarmL || !forearmL || !handL) return;
     const was = [upperarmL, forearmL].map((b) => b.quaternion.clone()); upperarmL.updateWorldMatrix(true, true);
     const at = (b: THREE.Object3D) => this.root.worldToLocal(b.getWorldPosition(new THREE.Vector3())), s = at(upperarmL), e = at(forearmL), h = at(handL), reach = s.distanceTo(e) + e.distanceTo(h);
-    const x = w.outside!, dz = THREE.MathUtils.clamp((h.z - s.z) * 0.35, -0.10, 0.12), to = new THREE.Vector3(x + 0.045, 0, s.z + 0.05 + dz); to.y = s.y - Math.sqrt(Math.max(0.01, (reach * 0.985) ** 2 - (to.x - s.x) ** 2 - (to.z - s.z) ** 2));
+    const x = w.outside! + this.bagOut * 0.5, dz = THREE.MathUtils.clamp((h.z - s.z) * 0.35, -0.10, 0.12), to = new THREE.Vector3(x + 0.045, 0, s.z + 0.05 + dz); to.y = s.y - Math.sqrt(Math.max(0.01, (reach * 0.985) ** 2 - (to.x - s.x) ** 2 - (to.z - s.z) ** 2));
     solveLimb(upperarmL, forearmL, handL, this.root.localToWorld(to), new THREE.Vector3(0.6, 0, -1).applyQuaternion(root));
     [upperarmL, forearmL].forEach((b, i) => { b.quaternion.copy(was[i].slerp(b.quaternion, this.armOut)); });
   }
