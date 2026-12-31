@@ -1,7 +1,7 @@
 # CTA — handover to the next session
 
-Updated 31 December 2026 on `claude/laughing-cray-c2ea1d`. First written the day before; since then a session of 27 commits went
-through the owner's complaints in §6. They are pushed to that branch and are not on `main`.
+Updated 31 December 2026 on `claude/laughing-cray-c2ea1d`. First written the day before; since then one long session went
+through the owner's complaints in §6 and began on recognisable buildings (§6.10). All of it is on that branch, none of it on `main`.
 
 **The three things to know first**
 
@@ -125,7 +125,7 @@ docs/                 design, story, world, movement, vehicles, research
 ```bash
 cd apps/client
 npx tsc --noEmit 2>&1 | grep -v "^zz"        # types
-npx vitest run --shard=1/2 & npx vitest run --shard=2/2 & wait   # 403 tests, split to be quick
+npx vitest run --shard=1/2 & npx vitest run --shard=2/2 & wait   # 407 tests, split to be quick
 npx vite build --outDir /tmp/dist --emptyOutDir
 ```
 
@@ -238,7 +238,7 @@ Dictated 30 December 2026, after playing. Quotes are theirs. They want it right 
 | 6.7 | Secondary motion on Favour | Cloth and bag only |
 | 6.8 | Trees | Done |
 | 6.9 | The map and missing buildings | **Waiting for the owner's notes** |
-| 6.10 | Buildings a student would recognise | **Being built, one by one** |
+| 6.10 | Buildings a student would recognise | Five done from the drone video; the rest need the owner's photos |
 
 ### 6.1 Running, camera, jump and stance
 > "The way it runs, the way it works is somehow, it's not as intuitive. Like the camera is the one
@@ -337,7 +337,7 @@ each other, and make the page again with `tools/campus-check.py`.
 > "Are they built in a way that someone in the school can tell what they are, and are very recognisable?"
 
 The honest answer was no: 479 buildings stand in the right places, 40 have names (13 of them sure), and all but the landmarks were the same box with the same windows. The owner
-said to begin with what the drone video shows. Each gets its own module in `world/`, scaled from its footprint and compared with a frame of the video (frames are pulled with
+said to begin with what the drone video shows, and those five are built (31 December). Each has its own module in `world/`, scaled from its footprint and compared with a frame of the video (frames are pulled with
 `ffmpeg` and never committed). `footing` in `Site.ts` finds the front, `block`, `brickwork` and `paneMaterial` do most walls, `tools/qa/look.cjs` photographs a building from places
 given in its own metres. A building drawn by a module has `"style": "own", "roof": "own"` under `looks` in `campus-2026.json`.
 
@@ -346,8 +346,17 @@ given in its own metres. A building drawn by a module has `"style": "own", "roof
 | ICT Centre | 50 to 56 s | `IctCentre.ts` | Built 31 Dec |
 | 700-seat auditorium | 14 to 19 s | `Auditorium.ts` | Built 31 Dec |
 | Business Administration and the block like it next door | 8 to 13 s | `GalleryBlock.ts` | Built 31 Dec. What the twin is used for is not known; ask |
-| Engineering workshops, five gables | 48 to 51 s | | next |
-| Art and Industrial Design, mural tower, statues; the brick quarter | 25 to 34 s | | |
+| Engineering workshops, five gables | 48 to 51 s | `Workshops.ts` | Built 31 Dec, on the five footprints 1057390596, …602, …603, …604 and …605 |
+| Art and Industrial Design: mural tower, reliefs, open stair, statue lawn | 25 to 34 s | `ArtBlock.ts` | Built 31 Dec. The mural and reliefs are our own drawings in the manner of the real ones |
+| The brick quarter, about 60 buildings | 25 to 51 s | `brickFacade` in `Textures.ts` | Restyled 31 Dec: dull red brick, pairs of barred windows under a pale lintel, plain bays between, no glass ridge |
+
+**Also in the video and not built yet**, in the order they are easiest to know: the Medical Centre (green roofs, 6 s), the PTDF building beside ICT (cream, dark red piers and a round emblem, 53 to 56 s),
+the College of Applied Social Sciences (white, flat parapets round blue roofs, 9 and 13 s), the long cream block and the cream hall by the workshops (50 s), the yellow Estate Management block (33 s).
+
+**Everything else needs photos from the owner**: one of the front and one from a corner, with the building's name. The backs and the inner sides of the five are guesses too, where the video does not show them.
+
+**Mind this:** the doors are painted on; nobody can go in. The five add 12 to 80 draw calls to a view and hardly any triangles. `landmarks.test.ts` fails if a building is handed to a module that does not
+exist, because it would vanish. In the whole game none of them has been walked round yet, only on the empty campus.
 
 **Computer Science and Mass Communication** are both just off the Second Gate road, says the owner (31 Dec). The game has Mass Communication near the Bursary, which is wrong, and
 Computer Science nowhere. The buildings along that road are numbered in a picture the owner has (`tools/qa/shots/gate2.png`, made on the day, not committed); **ask for the two numbers, and for
@@ -419,8 +428,8 @@ photos**, then name them in `campus-places.json` and take the wrong label off. N
 
 ## 10. State on 31 December 2026
 
-- Branch `claude/laughing-cray-c2ea1d`, 27 commits ahead of `main` (`9ce5bbe`) and pushed up to `e189461`; this handover is the commit after. No pull request is open. `main` has had nothing new since.
-- 403 tests pass, types are clean, the production build is clean, and none of the dev pages are in it.
+- Branch `claude/laughing-cray-c2ea1d`, ahead of `main` (`9ce5bbe`), pushed up to `e189461`; see `git log origin/claude/laughing-cray-c2ea1d..` for what is not. No pull request is open. `main` has had nothing new since.
+- 407 tests pass, types are clean, the production build is clean, and none of the dev pages are in it.
 
 **What was looked at, and how far**
 
@@ -434,6 +443,7 @@ photos**, then name them in `campus-places.json` and take the wrong label off. N
 | Keke ride | Dare on arrow keys: called, seated, a few seconds' ride, the rest skipped, paid | both leads in the seat | getting down on the way, no money, security |
 | Enter for talking, buying and the phone | | | yes |
 | Trees | | low quality, clear morning | |
+| ICT Centre, auditorium, Business Administration, workshops, art block | | low quality, clear morning, against frames of the video | |
 
 **Not checked since these changes**
 
