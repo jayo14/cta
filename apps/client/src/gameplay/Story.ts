@@ -295,6 +295,8 @@ export class Story {
     this.speak(caught ? s.caught : s.fail, () => this.enter());
   }
   /** can the exam be written now? */
+  /** hours until the moment the story is waiting for, if it is waiting for one */
+  get alarm() { const { day, hour } = this.host.now(); return this.step?.do === 'until' && this.due !== undefined ? this.due - day * 24 - hour : Infinity; }
   get examOpen() { const { day, hour } = this.host.now(); return hour >= 8 && hour < 16 && day * 24 + hour >= (this.due ?? 0); }
 
   /** What E would do here, if the story has something to do here. */

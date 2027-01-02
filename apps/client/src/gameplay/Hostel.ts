@@ -2,10 +2,12 @@
 
 /**
  * Sleep until 7am if it is evening or night, otherwise nap for 4 hours.
+ * `alarm`: in how many hours the story wants them up; whoever waits for night does not sleep through it.
  * Returns the hour you wake (0..24) and how long you slept.
  */
-export function sleepUntil(hour: number): { wake: number; slept: number } {
-  const h = ((hour % 24) + 24) % 24;
+export function sleepUntil(hour: number, alarm = Infinity): { wake: number; slept: number } {
+  const h = ((hour % 24) + 24) % 24, all = alarm === Infinity ? null : sleepUntil(h);
+  if (all && alarm > 0 && alarm < all.slept) return { wake: (h + alarm) % 24, slept: alarm };
   if (h >= 19 || h < 5) {
     const slept = h >= 19 ? 24 - h + 7 : 7 - h;
     return { wake: 7, slept };

@@ -1686,14 +1686,14 @@ export class Game {
     this.roomBusy = true;
     this.hud.fade(true);
     this.later(1.6, () => {
-      const { wake, slept } = sleepUntil(this.env.time);
+      const { wake, slept } = sleepUntil(this.env.time, this.tale?.alarm);
       this.env.time = wake; this.countDays(); // a night's sleep ends on the next day, and the save has to know it
       this.player.health = 100; this.player.stamina = 1;
       this.sapa = sapaAfterSleep(this.sapa, slept);
       const saved = this.save();
       this.roomBusy = false;
       this.hud.fade(false);
-      this.hud.notify(`You slept ${Math.round(slept)} hours. It is ${this.env.hourString}, ${shortDate(this.day)}.${saved ? ' Game saved.' : ''}`, 4000);
+      this.hud.notify(`You slept ${slept < 0.5 ? 'a little while' : slept < 1.5 ? 'an hour' : `${Math.round(slept)} hours`}. It is ${this.env.hourString}, ${shortDate(this.day)}.${saved ? ' Game saved.' : ''}`, 4000);
       this.later(1.5, () => this.inRoom && this.hud.subtitle(ROOMMATES[this.gender].who, pick(ROOMMATES[this.gender].wake)));
     });
   }
