@@ -1,7 +1,7 @@
 // story.cjs gender [pick] [until-mission] : plays the story in the real game with key presses; FRIENDS=1 does the side jobs, CHOICE='{title:n}' picks
 const {chromium}=require('playwright');(async()=>{const [g,pick='1',stop='zz',out='']=process.argv.slice(2);const T0=Date.now();
 setTimeout(()=>{console.log('HARD STOP');process.exit(1)},(+process.env.MAX||170)*1000+15000);const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:+process.env.W||480,height:+process.env.H||270}});
-p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(m.type()==='error')console.log('CON',m.text().slice(0,160))});
+p.on('pageerror',e=>console.log('ERR',(e.stack||e.message).slice(0,1800)));p.on('console',m=>{if(m.type()==='error')console.log('CON',m.text().slice(0,160))});
 if(process.env.SAVE)await p.addInitScript(()=>0);
 const SH='shots/';let sn=0;
 const step=async(name,ms=0)=>{if(ms)await p.waitForTimeout(ms);await p.evaluate(()=>{if(window.game){window.draw=true;game.frame(1/60);game.frame(1/60)}}).catch(()=>0);await p.screenshot({path:`${SH}flow${sn}.jpg`,type:'jpeg',quality:88});await p.evaluate(()=>{if(window.game)window.draw=false}).catch(()=>0);console.log(`[${((Date.now()-T0)/1000).toFixed(0)}s] shot${sn} ${name}`);sn++};

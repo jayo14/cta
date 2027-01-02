@@ -1,7 +1,7 @@
 // story.cjs gender [pick] [until-mission] : plays the story in the real game with key presses; FRIENDS=1 does the side jobs, CHOICE='{title:n}' picks
 const {chromium}=require('playwright');(async()=>{const [g,pick='1',stop='zz',out='']=process.argv.slice(2);const T0=Date.now();
 setTimeout(()=>{console.log('HARD STOP');process.exit(1)},(+process.env.MAX||170)*1000+15000);const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:+process.env.W||480,height:+process.env.H||270}});
-p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(m.type()==='error')console.log('CON',m.text().slice(0,160))});
+p.on('pageerror',e=>console.log('ERR',(e.stack||e.message).slice(0,1800)));p.on('console',m=>{if(m.type()==='error')console.log('CON',m.text().slice(0,160))});
 if(process.env.SAVE)await p.addInitScript(()=>0);
 await p.goto('http://localhost:5173/?autostart&q='+(process.env.Q||'low')+'&gender='+g);await p.waitForFunction(()=>window.game?.frames>4&&window.game.story,null,{timeout:80000});
 await p.evaluate(([pick,start,shots,bad,choice,friends])=>{const G=window.game;window.log=[];window.bad=bad;const R=G.r.render.bind(G.r);window.draw=!!shots;G.r.render=d=>{if(window.draw)R(d)};window.press=k=>{G.input.pressed.add(k);G.advance(1/60)};
