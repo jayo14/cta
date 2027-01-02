@@ -6,7 +6,7 @@ through the owner's complaints in §6 and began on recognisable buildings (§6.1
 **The three things to know first**
 
 1. **The owner has said little yet about how it plays.** They found that night came too fast (fixed). "Done" in §6 means built, tested and looked at in pictures. Feel is theirs to judge.
-2. **Dare's story was played through by script on 2 January 2027**, in four runs that start one where the last stopped, and it found three faults, now fixed (§10). Nobody has played it by hand.
+2. **Both stories were played through by script on 2 January 2027**, Dare's in four runs and Favour's in five, each starting where the last stopped; three faults were found and fixed (§10). Nobody has played it by hand.
 3. **The owner's first 15 notes about the campus are in** (§6.9). They may send more from the same page.
 
 The newest work is at the end of §6.2: gamepads, jumping out of moving vehicles, people who fight back, and drivers who react to being hit.
@@ -525,7 +525,7 @@ agent to look for these in Street View; its notes are for finding out which buil
 **Not checked since these changes**
 
 - **Dare's story: done on 2 January 2027** with `story.cjs`, all 16 missions, first choice each time, low quality, people moved from place to place by the script. Fixed on the way: a crash when a vehicle with a story passenger in it
-  was taken away far from the lead (`StoryStage.ts`, `passenger.test.ts`); a passenger who loaded late and stayed in the seat; and sleeping through the night the story was waiting for. Favour's story, the other choices and the title page (`flow.cjs`) are still to do.
+  was taken away far from the lead (`StoryStage.ts`, `passenger.test.ts`); a passenger who loaded late and stayed in the seat; and sleeping through the night the story was waiting for. Favour's story went through the same way on the new campus, in five runs, without a fault. The other choices and the title page (`flow.cjs`) are still to do.
 - **Memory decides whether the whole game runs here.** With 3 GB already in swap it crawled, and then crashed, at a place it had passed before. Look at `free -m` first, and start long stories at a later mission with `START=`. The `systemd-run`
   cap above does not hold the browser: Chromium moves itself to a scope of its own.
 - The older note on this: tried twice on 31 December without a result: at the script's own 480 by 270
