@@ -116,6 +116,24 @@ Concrete bollards, street lamps (single and double arm), a blue-and-white perime
 | 6 | Cafeteria / student union | Needs reference | Modular + `RoleProps.ts` | **Generic (M2)**: red awning on posts, plastic tables and chairs, two food kiosks, generator. Same caveat |
 | 7 | Signage | Generic | `Signage.ts` | **Built (M2)**: a blue monument sign (crest + name) at the road side of each labelled building, and fingerposts at the 10 busiest junctions. Arms point along the road that actually leads there, with walking distance. Text is drawn into one atlas, so all signs cost about 4 draws. Signs follow the names in `campus-places.json`, so corrections made with `?placeedit` update them |
 
+### Measured from the video (2 January 2027)
+
+The camera of a frame can be worked out from the outline of a building on the map (`tools/measure`). Three shots solved together gave one lens and these heights, in metres:
+
+| Building | Was | Measured | Now |
+|---|---|---|---|
+| 700-seat auditorium, top of the wall | 8.2 | 9.43 ± 0.23 | 9.45; upper roof 15.7 from middle to corner, its eave at 10.5; **five** panels on a side, not six |
+| Library, eave | 10.3 | 12.7 ± 0.45 | 12.7 (4.1 a storey), recess 10.4 wide, steeper roof |
+| Engineering workshops, eave and peak | 5.75 and 8.0 | 7.1 to 8.4 and 10 to 11.4, depending on the solve | 7.5 and 10.2 |
+| Cream hall, eave | 6.5 | 6.55 ± 0.86 | unchanged |
+| Business Administration, eave | 6.75 | 5.6 ± 0.7 | unchanged: too loose to act on |
+| School of Technology wings | 10.3 | 11.2 ± 0.5, with people a little tall | unchanged, for the same reason |
+| Medical Centre, main block | 7.3 | 8.7 ± 0.95 | unchanged, for the same reason |
+
+Drawing the whole map over the frames showed what the game lacked. Added: **the second row of workshops** (Mechanical Engineering, four gables, on 1057390618 to …621; its height is taken to be that of the
+first row), the cream pump house, the water tower and the open shed (`WorkshopYard.ts`), and two tanks by Social Sciences. Left out: a small roofless store at about (221, 376), because nobody knows what became of it.
+The three unfinished blocks beside the Medical Centre are `n:ward-1` to `n:ward-3`. The file's own date is 7 October 2022, so nothing newer can be seen in it. Every sign that can be read agrees with our names.
+
 **Photogrammetry:** worthwhile only for the two statues and perhaps the gate tower. It needs ~60–150 overlapping phone photos per object, processed in RealityScan/Meshroom, retopologised to ≤10k tris, with 1–2k textures. This is a manual task for the user on site; see `ASSET_RESEARCH.md` §4.
 
 ## 5. Reconstruction pipeline (the hybrid approach)

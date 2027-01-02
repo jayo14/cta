@@ -6,7 +6,7 @@ through the owner's complaints in §6 and began on recognisable buildings (§6.1
 **The three things to know first**
 
 1. **The owner has said little yet about how it plays.** They found that night came too fast (fixed). "Done" in §6 means built, tested and looked at in pictures. Feel is theirs to judge.
-2. **Nobody has played the story through since these changes.** Do that before building anything new (§10 says what was and was not checked).
+2. **Dare's story was played through by script on 2 January 2027**, in four runs that start one where the last stopped, and it found three faults, now fixed (§10). Nobody has played it by hand.
 3. **The owner's first 15 notes about the campus are in** (§6.9). They may send more from the same page.
 
 The newest work is at the end of §6.2: gamepads, jumping out of moving vehicles, people who fight back, and drivers who react to being hit.
@@ -127,7 +127,7 @@ docs/                 design, story, world, movement, vehicles, research
 ```bash
 cd apps/client
 npx tsc --noEmit 2>&1 | grep -v "^zz"        # types
-npx vitest run --shard=1/2 & npx vitest run --shard=2/2 & wait   # 460 tests, split to be quick
+npx vitest run --shard=1/2 & npx vitest run --shard=2/2 & wait   # 467 tests, split to be quick
 npx vite build --outDir /tmp/dist --emptyOutDir
 ```
 
@@ -403,6 +403,10 @@ All but PTDF's details stand on `raiseBlock` in the new `Block.ts`: walls on any
 **Guessed or our own:** the sides the video does not show; the round device on PTDF (not the real emblem); the painted strip on the Medical Centre; the wording of the pink boards and "College of Applied Social Sciences", which cannot be read on the video.
 The years after "TETF PROJECT" cannot be read and are left out.
 
+**Measured on 2 January 2027.** The owner asked whether NVIDIA's SceneAnything could be used on the video. Its software is not released and would not run on this laptop, but its first step, fixing the camera, is now
+`tools/measure`. It showed the library, auditorium and workshops too low and a whole row of workshops missing; all corrected. Figures in `docs/WORLD_DESIGN.md`, "Measured from the video". Still different from the video:
+trees stand where the video has open grass, the School of Technology's wings have another rhythm of windows, and the brick quarter has one general façade.
+
 **Everything else needs photos from the owner**: one of the front and one from a corner, with the building's name. The backs and the inner sides of the five are guesses too, where the video does not show them.
 
 **Mind this:** the doors are painted on; nobody can go in. The five add 12 to 80 draw calls to a view and hardly any triangles. `landmarks.test.ts` fails if a building is handed to a module that does not
@@ -482,7 +486,7 @@ agent to look for these in Street View; its notes are for finding out which buil
 ## 10. State on 1 January 2027
 
 - Branch `claude/laughing-cray-c2ea1d` and `main` were level at `ab37eeb` on 1 January 2027. Nothing more goes to `main` without a fresh yes from the owner.
-- 460 tests pass, types are clean, the production build is clean, and none of the dev pages are in it.
+- 467 tests pass, types are clean, the production build is clean, and none of the dev pages are in it.
   On the owner's laptop, three shards at once while it is busy can push four slow physics tests (`leap`, `onfoot`, `drive`, `cabin`) over their 20 s limit. That is `Test timed out`, not a wrong result: run that shard again alone.
 
 **What was looked at, and how far**
@@ -509,7 +513,9 @@ agent to look for these in Street View; its notes are for finding out which buil
 
 **Not checked since these changes**
 
-- The story, on either lead. Run `flow.cjs` and `story.cjs`, and play a mission. Tried twice on 31 December without a result: at the script's own 480 by 270
+- **Dare's story: done on 2 January 2027** with `story.cjs`, all 16 missions, first choice each time, low quality, people moved from place to place by the script. Fixed on the way: a crash when a vehicle with a story passenger in it
+  was taken away far from the lead (`StoryStage.ts`, `passenger.test.ts`); a passenger who loaded late and stayed in the seat; and sleeping through the night the story was waiting for. Favour's story, the other choices and the title page (`flow.cjs`) are still to do.
+- The older note on this: tried twice on 31 December without a result: at the script's own 480 by 270
   the title logo covers the New Game button, and at 960 by 540 the run was stopped after 160 s with nothing printed. Classes and errands that moved to the 500-seater, and the shorter tail in *You Owe Me*, have only been tested in code. The road past ICT was made formal, which moved plants all over the map, so watch for
   a trunk standing where a mission wants somebody.
 - The whole game with the new trees: that machine had too little memory. Frame rate was never measured on a real graphics card, only triangles.
