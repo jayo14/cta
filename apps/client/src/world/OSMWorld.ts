@@ -241,7 +241,9 @@ export class OSMWorld {
   /** painted courts of the sports ground */
   courts: { ring: V2[]; sport: Sport }[] = [];
   private helipad?: CampusUpdate['helipad'];
-  private openGround: { p: V2[]; x0: number; x1: number; z0: number; z1: number }[] = []; private singles: CampusUpdate['trees'] = [];
+  /** among the trees of a wood, and not in one of its clearings */
+  private inWood(x: number, z: number) { return this.woods.some((w) => x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1 && pointInPolygon(x, z, w.pts) && !w.clear.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r)); }
+  private openGround: { p: V2[]; x0: number; x1: number; z0: number; z1: number }[] = []; private singles: CampusUpdate['trees'] = []; private woods: (CampusUpdate['woods'][number] & { x0: number; x1: number; z0: number; z1: number })[] = [];
   /** grass that the drone video shows without trees */
   private isOpen(x: number, z: number) { return this.openGround.some((o) => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && pointInPolygon(x, z, o.p)); }
   private fronts: CampusUpdate['fronts'] = {};
@@ -284,7 +286,7 @@ export class OSMWorld {
     ]);
     // OSM's buildings here are from 2022-23: first what has changed since, then Google Open Buildings for the gaps
     const today = campusToday(data.features, now, ob?.features);
-    data.features = today.features; this.looks = today.looks; this.obAdded = today.added; this.helipad = now.helipad; this.openGround = now.open.map((p) => ({ p, x0: Math.min(...p.map((q) => q[0])), x1: Math.max(...p.map((q) => q[0])), z0: Math.min(...p.map((q) => q[1])), z1: Math.max(...p.map((q) => q[1])) })); this.singles = now.trees; this.fronts = now.fronts;
+    data.features = today.features; this.looks = today.looks; this.obAdded = today.added; this.helipad = now.helipad; this.openGround = now.open.map((p) => ({ p, x0: Math.min(...p.map((q) => q[0])), x1: Math.max(...p.map((q) => q[0])), z0: Math.min(...p.map((q) => q[1])), z1: Math.max(...p.map((q) => q[1])) })); this.singles = now.trees; this.woods = now.woods.map((w) => ({ ...w, x0: Math.min(...w.pts.map((q) => q[0])), x1: Math.max(...w.pts.map((q) => q[0])), z0: Math.min(...w.pts.map((q) => q[1])), z1: Math.max(...w.pts.map((q) => q[1])) })); this.fronts = now.fronts;
     // label edits made in-game with ?placeedit (kept in this browser until exported)
     places.buildings = applyOverrides(places.buildings, loadOverrides());
     this.places = places; this.regions = new Regions(renameRegions(regions, loadRegionNames()));
@@ -986,6 +988,18 @@ export class OSMWorld {
       else if (roll < 0.3) { const m = tr(x, z, 0.8 + r() * 0.45); if (!this.isOpen(x, z)) { palms.push(m); trunk(x, z, 0.25); } }
       else if (roll < 0.55) { for (let k = 0; k < 3; k++) { const sx = x + (r() - 0.5) * 5, sz = z + (r() - 0.5) * 5; if (this.grid.get(sx, sz) === 0) shrubs.push(tr(sx, sz, 0.8 + r() * 0.9)); } }
     }
+    // Woods, from dice of their own. The edge is what people see: inside it one in three is enough.
+    const wood = rng(6161);
+    for (const w of this.woods) {
+      for (let gx = w.x0; gx < w.x1; gx += w.gap) for (let gz = w.z0; gz < w.z1; gz += w.gap) {
+        const x = gx + (wood() - 0.5) * w.gap * 0.9, z = gz + (wood() - 0.5) * w.gap * 0.9, what = wood(), size = wood(), turn = wood() * Math.PI * 2;
+        if (!pointInPolygon(x, z, w.pts) || !this.inWood(x, z) || this.grid.get(x, z) !== 0) continue;
+        const edge = w.pts.reduce((d, p, i) => { const q = w.pts[(i + 1) % w.pts.length], ex = q[0] - p[0], ez = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * ex + (z - p[1]) * ez) / (ex * ex + ez * ez))); return Math.min(d, Math.hypot(x - p[0] - ex * t, z - p[1] - ez * t)); }, Infinity);
+        if (edge > 35 && (what * 97) % 1 < 0.68) continue;
+        if (what < 0.45) palms.push(tr(x, z, 0.9 + size * 0.5, turn)); else if (what < 0.85) shade.push(tr(x, z, 0.75 + size * 0.5, turn)); else almond.push(tr(x, z, 0.8 + size * 0.5, turn));
+        trunk(x, z, 0.3); if (edge < 20) for (const k of [-1, 1]) { const sx = x + k * (1.5 + size * 3), sz = z + (what - 0.5) * 7; if (this.grid.get(sx, sz) === 0) shrubs.push(tr(sx, sz, 1.1 + size, turn)); }
+      }
+    }
     const kinds = { shade, palm: palms, mast, ball: balls, pine: pines };
     for (const [kind, x, z, size] of this.singles) if (this.grid.get(x, z) < 2) { kinds[kind].push(tr(x, z, size)); trunk(x, z, kind === 'ball' ? 0.15 : 0.3); } // the ones the video shows
     for (const l of this.landmarks) {
@@ -1010,7 +1024,7 @@ export class OSMWorld {
       const v = this.grid.get(x, z); if (v === 2 || v === 3 || v === 4) return 1;
       for (const a of areas) if (x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1 && pointInPolygon(x, z, a.ring)) return a.wear;
       return this.isInCampus(x, z) ? 0 : 0.3;
-    });
+    }, (x, z) => this.inWood(x, z));
     this.ground.setTufts(P.grassTufts, P.grassReach); this.ground.setSimple(P.simpleGround);
   }
 

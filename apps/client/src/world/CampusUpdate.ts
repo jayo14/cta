@@ -32,7 +32,10 @@ export interface CampusUpdate {
   /** the landing circle painted on the big car park: its middle, and which way the H stands */
   helipad: { at: V2; up: V2 };
   /** ground where nothing is planted by chance, and the single trees that stand there */
-  open: V2[][]; trees: [kind: 'shade' | 'palm' | 'mast' | 'ball' | 'pine', x: number, z: number, size: number][];
+  open: V2[][];
+  /** woods: trees about `gap` metres apart, thinner inside where nobody sees them; none within r of the points in `clear` */
+  woods: { pts: V2[]; gap: number; clear: [x: number, z: number, r: number][] }[];
+  trees: [kind: 'shade' | 'palm' | 'mast' | 'ball' | 'pine', x: number, z: number, size: number][];
   looks: ({ ids: string[] } & Look)[];
 }
 

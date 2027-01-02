@@ -58,7 +58,7 @@ export class Ground {
 
   constructor(private half: { x: number; z: number }) {
     this.uniforms.wearHalf.value.set(half.x, half.z);
-    const blank = new THREE.DataTexture(new Uint8Array([90]), 1, 1, THREE.RedFormat); blank.needsUpdate = true;
+    const blank = new THREE.DataTexture(new Uint8Array([90, 0]), 1, 1, THREE.RGFormat); blank.needsUpdate = true;
     this.uniforms.wearMap.value = blank; this.uniforms.soilMap.value = blank;
     const L = new THREE.TextureLoader();
     const tile = (t: THREE.Texture, metres: number, srgb: boolean) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.setScalar(1 / metres); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -82,6 +82,8 @@ export class Ground {
           // lawns are never one green: dry yellow patches, lush hollows
           grass *= mix(vec3(0.95, 0.98, 0.78), vec3(1.62, 1.22, 0.85), smoothstep(0.35, 0.68, broad * 0.6 + mid * 0.4));
           grass *= 0.82 + 0.36 * mid;
+          float wood = smoothstep(0.35, 0.75, texture2D(wearMap, (vGround + wearHalf) / (2.0 * wearHalf)).g * (0.6 + 0.8 * mid));
+          grass *= mix(vec3(1.0), vec3(0.34, 0.5, 0.42), wood);
           vec3 soil = mix(vec3(0.36, 0.17, 0.08), texture2D(soilMap, vGround / 3.1).rgb, soilReady);
           soil = mix(soil, vec3(dot(soil, vec3(0.33))), 0.18) * (0.55 + 0.45 * mid + 0.4 * texture2D(groundNoise, vGround / 9.0).r);
           float bare = smoothstep(0.5, 0.72, bareness(vGround));
@@ -103,9 +105,10 @@ export class Ground {
   }
 
   /** Call once the map's occupancy is final. */
-  setWear(at: WearSource['at']) {
-    const { data, w, h } = (this.worn = wearField({ half: this.half, at }));
-    const t = new THREE.DataTexture(data, w, h, THREE.RedFormat);
+  setWear(at: WearSource['at'], /** under trees: dark leaf litter and weeds instead of lawn */ shady: (x: number, z: number) => boolean = () => false) {
+    const { data, w, h } = (this.worn = wearField({ half: this.half, at })), both = new Uint8Array(data.length * 2);
+    for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) { both[k * 2] = data[k]; both[k * 2 + 1] = shady(-this.half.x + (i + 0.5) * CELL, -this.half.z + (j + 0.5) * CELL) ? 255 : 0; }
+    const t = new THREE.DataTexture(both, w, h, THREE.RGFormat);
     t.magFilter = t.minFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true;
     this.uniforms.wearMap.value = t;
   }
