@@ -9,6 +9,11 @@ The scripts need Playwright, which is pinned in this folder's own `package.json`
 installs it. Once per checkout: `cd tools/qa && npm install`, then `npx playwright install chromium` if
 that browser is not on the machine yet.
 
+If Playwright then complains that the browser is not installed even though it is, the pinned version
+wants a browser revision the machine does not have. Check which copy is being used
+(`node -e "console.log(require.resolve('playwright'))"`); a working global install, if there is one,
+is used instead by moving this folder's `node_modules` aside for the run.
+
 ## Running
 
 Everything goes through `with.sh`, which starts the dev server, runs your command in this folder
