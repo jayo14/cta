@@ -7,6 +7,8 @@ type V2 = [number, number];
 export interface Street { pts: V2[]; width: number; oneway: boolean }
 
 const KERB_W = 0.3, KERB_H = 0.16, WALK_W = 2.2, WALK_H = 0.15;
+/** the open concrete storm drain outside the footway, as on the campus roads: a channel with a raised outer rim */
+const DRAIN_W = 0.5, DRAIN_RIM = 0.14, RIM_W = 0.14;
 /** Distance from the road centreline to the middle of the sidewalk (used by pedestrians). */
 export const SIDEWALK_OFFSET = KERB_W + WALK_W / 2;
 
@@ -121,9 +123,21 @@ export function buildStreetDressing(streets: Street[], roads: RoadGraph, physics
             const o0 = off(p0, n0, hw + KERB_W + WALK_W, WALK_H), o1 = off(p1, n1, hw + KERB_W + WALK_W, WALK_H);
             const uv = (v: THREE.Vector3) => [v.x / 1.6, v.z / 1.6];
             walk.quad(w0, w1, o1, o0, up, [...uv(w0), ...uv(w1), ...uv(o1), ...uv(o0)]);
-            const g0 = off(p0, n0, hw + KERB_W + WALK_W, 0), g1 = off(p1, n1, hw + KERB_W + WALK_W, 0);
-            walk.quad(o0, o1, g1, g0, outward, [0, 0, 1, 0, 1, 0.1, 0, 0.1]);
+            const B = hw + KERB_W + WALK_W;
+            const g0 = off(p0, n0, B, 0), g1 = off(p1, n1, B, 0);
+            walk.quad(o0, o1, g1, g0, outward, [0, 0, 1, 0, 1, 0.1, 0, 0.1]); // inner wall of the drain
             col(w0, w1, o1, o0);
+            // the open drain: floor, outer wall, and the rim that stands a little above it
+            const f0 = off(p0, n0, B + DRAIN_W, 0), f1 = off(p1, n1, B + DRAIN_W, 0);
+            const r0 = off(p0, n0, B + DRAIN_W, DRAIN_RIM), r1 = off(p1, n1, B + DRAIN_W, DRAIN_RIM);
+            const s0 = off(p0, n0, B + DRAIN_W + RIM_W, DRAIN_RIM), s1 = off(p1, n1, B + DRAIN_W + RIM_W, DRAIN_RIM);
+            const e0 = off(p0, n0, B + DRAIN_W + RIM_W, 0), e1 = off(p1, n1, B + DRAIN_W + RIM_W, 0);
+            const uvd = (v: THREE.Vector3) => [v.x / 1.6, v.z / 1.6];
+            walk.quad(g0, g1, f1, f0, up, [...uvd(g0), ...uvd(g1), ...uvd(f1), ...uvd(f0)]);
+            walk.quad(f0, f1, r1, r0, outward.clone().negate(), [0, 0, 1, 0, 1, 0.1, 0, 0.1]);
+            walk.quad(r0, r1, s1, s0, up, [...uvd(r0), ...uvd(r1), ...uvd(s1), ...uvd(s0)]);
+            walk.quad(s0, s1, e1, e0, outward, [0, 0, 1, 0, 1, 0.1, 0, 0.1]);
+            col(r0, r1, s1, s0); // you can step over the rim, not fall in
           }
           // edge line on wide roads
           if (st.width >= 7 && !nearJunction(mid[0], mid[1], -2)) {

@@ -2,7 +2,7 @@
  "_note": "What has changed on campus since the OpenStreetMap download was drawn (its buildings are from about 2022-23), read from Copernicus Sentinel-2 pictures of 10, 12, 15 and 20 December 2026, Google's yearly building height maps and the drone video of the school. world/CampusUpdate.ts lays this over campus-osm.json before anything is built. Metres, like campus-osm.json: x east, z south. New outlines were read off 10 m satellite pixels: right to about 3-5 m; their floors are guesses. 'rect' = centre x, centre z, width, depth, angle of the width axis from +x towards +z in radians. 'open' = grass and bare earth that the drone video of 2022 shows without trees, and 'trees' = the single trees it shows there (kind, x, z, size): both worked out from the video with tools/measure, right to a few metres near the camera and to 10 m or so far from it. 'woods' = the palms and bush behind Business Administration (OpenStreetMap way 797152095, cut off at z -600), the bush between it and the lecture blocks, and the thicket east of the library: all in the drone video and still dark green on Sentinel-2 of 20 December 2026; 'clear' = circles where that picture shows them cut down; 'gap' = metres from tree to tree. 'looks' = floors, roof colour and wall style for the buildings that were already there.",
  "credit": "Contains modified Copernicus Sentinel data 2026; Google Open Buildings 2.5D Temporal (CC BY 4.0); Overture Maps Foundation 2026-12-16, Microsoft footprints (ODbL 1.0); OpenStreetMap contributors (ODbL 1.0)",
  "outline": [[-1021.6, 321.45], [-981.97, 271.57], [-888.58, 156.35], [-703.42, -69.37], [-875.33, -226.56], [-910.97, -259.35], [-1066.54, -405.42], [-1081.32, -355.85], [-1172.56, -379.22], [-1123.39, -535.44], [-1117.62, -538.24], [-1112.17, -541.9], [-1111.13, -549.63], [-1114.81, -557.05], [-1117.08, -563.72], [-1101.63, -614.34], [-1075.82, -623.34], [-1064.51, -622.54], [-1062.53, -629.83], [-1060.25, -638.24], [-1070.19, -641.19], [-1086.08, -662.19], [-1016, -891.95], [-1007.18, -895.37], [-1005.92, -900.66], [-1004.45, -906.84], [-1007.85, -917.59], [-992.43, -963.73], [-932, -1169], [-727.5, -1107.5], [-525, -1045], [-104, -907.5], [-61, -895.5], [-23.5, -888.5], [36, -875], [84, -865], [147, -853.5], [189, -847], [300, -828], [400, -806], [500, -783], [600, -760], [700, -737], [800, -715], [770, -560], [715, -370], [665, -230], [650, -80], [650, 20], [640, 200], [760, 240], [920, 300], [1045, 395], [1080.62, 463.06], [1156.47, 542.31], [1171.51, 566.21], [1103.11, 593.63], [1051.35, 613.29], [1020.3, 626.11], [998.3, 649.88], [993.4, 655.46], [966.69, 668.84], [963.44, 670.72], [833.59, 736.67], [706.99, 800.58], [607.84, 839.36], [569.58, 853.33], [516.06, 872.88], [426.39, 906.42], [357.83, 924.75], [266.05, 938.38], [128.78, 961.28], [70.59, 964.9], [-63.72, 964.86], [-205.82, 964.44], [-263.94, 962.35], [-318.44, 937.05], [-419.09, 856.12], [-465.18, 819.3], [-472.2, 813.73], [-511.2, 780.3], [-609.2, 692.81], [-633.62, 662.32], [-669.03, 628.65], [-812.47, 504.11]],
- "remove": ["1100974979", "1100974980", "1100974983", "1100974984", "1100974985", "ob:6FR5JGVH+QR98", "ob:6FR5JGPH+XPRF", "ob:6FR5JGQG+86VF", "ob:6FR5JGQG+85WC", "ob:6FR5JGQG+87RM", "ob:6FR5JGV9+V853", "ob:6FR5JGWF+J9VX", "ob:6FR5JGRG+J633", "ob:6FR5JGWF+32HC", "ob:6FR5JGQF+65C2", "ob:6FR5JGW9+G5C5", "ob:6FR5JGQF+885R", "ob:6FR5JGQF+79VG", "1100976078", "ob:6FR5JGVH+HJ9Q", "ob:6FR5JGVH+JR24", "ob:6FR5JGVH+JR7J", "ob:6FR5JGVH+CQVX", "ob:6FR5JGVH+HRHR", "ob:6FR5JGVH+VJ8H", "1100976073", "ob:6FR5JGVH+VCH3", "ob:6FR5JGVH+VC94", "1100976074", "1100976075", "ob:6FR5JGVH+VC6H", "ob:6FR5JGVH+VCCM", "1100976077", "ob:6FR5JGWH+38G5", "ob:6FR5JGRF+CG8C", "ob:6FR5JGRF+6HC7"],
+ "remove": ["1100974979", "1100974980", "1100974983", "1100974984", "1100974985", "ob:6FR5JGVH+QR98", "ob:6FR5JGPH+XPRF", "ob:6FR5JGQG+86VF", "ob:6FR5JGQG+85WC", "ob:6FR5JGQG+87RM", "ob:6FR5JGV9+V853", "ob:6FR5JGWF+J9VX", "ob:6FR5JGRG+J633", "ob:6FR5JGWF+32HC", "ob:6FR5JGQF+65C2", "ob:6FR5JGW9+G5C5", "ob:6FR5JGQF+885R", "ob:6FR5JGQF+79VG", "1100976078", "ob:6FR5JGVH+HJ9Q", "ob:6FR5JGVH+JR24", "ob:6FR5JGVH+JR7J", "ob:6FR5JGVH+CQVX", "ob:6FR5JGVH+HRHR", "ob:6FR5JGVH+VJ8H", "1100976073", "ob:6FR5JGVH+VCH3", "ob:6FR5JGVH+VC94", "1100976074", "1100976075", "ob:6FR5JGVH+VC6H", "ob:6FR5JGVH+VCCM", "1100976077", "ob:6FR5JGWH+38G5", "ob:6FR5JGRF+CG8C", "ob:6FR5JGRF+6HC7", "1100988990", "1100988989", "778598809", "778598808", "1132362064"],
  "buildings": [
   {"id": "n:senate-hall", "pts": [[223.89, -419.41], [230.39, -425.91], [230.39, -435.09], [223.89, -441.59], [214.71, -441.59], [208.21, -435.09], [208.21, -425.91], [214.71, -419.41]], "floors": 3, "roof": "own", "style": "campusWhite", "since": "2022"},
   {"id": "n:hall-west", "rect": [-570.3, 51.0, 58.7, 41.0, 0.51], "floors": 2, "roof": "#9c4330", "style": "campusCream", "since": "2025"},
@@ -57,6 +57,9 @@
  "fronts": {"778598780": [0.2, -0.98]},
  "width": {"793629088": 9, "574475919": 5, "1145023176": 7.2, "1145023177": 7.2},
  "areas": [
+  {"id": "n:third-gate-forecourt", "kind": "laterite", "pts": [[1062, 560], [1178, 566], [1186, 668], [1074, 664]]},
+  {"id": "n:shuttle-rank", "kind": "earthpark", "pts": [[1092, 580], [1166, 585], [1164, 628], [1090, 624]]},
+  {"id": "n:shuttle-park", "kind": "laterite", "pts": [[1082, 566], [1172, 572], [1176, 640], [1086, 636]]},
   {"id": "n:laterite-link", "kind": "laterite", "pts": [[-155, -300], [-95, -300], [-95, -100], [-155, -100]]},
   {"id": "n:yard-hall-west", "kind": "laterite", "pts": [[-647, -30], [-560, -38], [-494, 20], [-494, 98], [-560, 98], [-647, 60]]},
   {"id": "n:yard-hall-east", "kind": "laterite", "pts": [[330, -150], [330, -235], [425, -235], [425, -120], [345, -120]]},
@@ -90,6 +93,19 @@
     [[224.8, 765.4], [-7.4, 293.0], [328.3, 310.0], [381.0, 398.8]]
   ],
   "trees": [
+   ["shade", 1096, 574, 1.05],
+   ["shade", 1116, 571, 0.95],
+   ["shade", 1136, 574, 1.1],
+   ["shade", 1156, 577, 0.9],
+   ["shade", 1170, 592, 1.0],
+   ["shade", 1092, 630, 0.95],
+   ["shade", 1112, 634, 1.05],
+   ["shade", 1134, 632, 0.9],
+   ["shade", 1158, 630, 1.0],
+   ["palm", 1078, 588, 0.5],
+   ["palm", 1078, 616, 0.5],
+   ["palm", 1176, 600, 0.5],
+   ["palm", 1176, 624, 0.5],
     ["palm", 2.6, 72.6, 0.45], ["palm", -13.8, 112.2, 0.45], ["palm", -24.6, 113.0, 0.45], ["palm", -22.7, 103.6, 0.45], ["palm", -20.9, 92.1, 0.45],
     ["shade", -215.3, 74.7, 0.8], ["shade", -194.1, 57.9, 0.8], ["shade", -206.6, 98.3, 0.8], ["shade", -166.2, 103.4, 0.8], ["shade", -217.5, 149.1, 1.0], ["ball", -169.6, 246.1, 1.6],
     ["ball", -178.3, 259.5, 1.6], ["ball", -186.6, 271.7, 1.6], ["ball", -164.4, 235.8, 1.6], ["shade", -468.4, 183.3, 1.45], ["shade", -470.1, 167.4, 1.1], ["shade", -435.7, 286.3, 0.9],

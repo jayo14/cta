@@ -26,7 +26,7 @@ export interface CampusUpdate {
   /** which way the front of a hand-built place looks */
   fronts: Record<string, V2>;
   width: Record<string, number>;
-  areas: { id: string; kind: 'laterite' | 'pitch' | 'parking' | 'paved' | 'basketball'; pts: V2[] }[];
+  areas: { id: string; kind: 'laterite' | 'pitch' | 'parking' | 'paved' | 'basketball' | 'earthpark'; pts: V2[] }[];
   /** what is played on the pitches the map has */
   courts: Record<string, string>;
   /** the landing circle painted on the big car park: its middle, and which way the H stands */
@@ -46,7 +46,7 @@ export function rectRing([cx, cz, w, d, a]: Rect): V2[] {
 }
 
 const AREA: Record<CampusUpdate['areas'][number]['kind'], Record<string, string>> = {
-  laterite: { landuse: 'brownfield' }, pitch: { leisure: 'pitch', sport: 'soccer' }, parking: { amenity: 'parking' }, paved: { amenity: 'parking', surface: 'paving_stones', colour: 'red' },
+  laterite: { landuse: 'brownfield' }, pitch: { leisure: 'pitch', sport: 'soccer' }, parking: { amenity: 'parking' }, earthpark: { amenity: 'parking', surface: 'ground' }, paved: { amenity: 'parking', surface: 'paving_stones', colour: 'red' },
   basketball: { leisure: 'pitch', sport: 'basketball' },
 };
 

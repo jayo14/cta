@@ -67,6 +67,33 @@ change the feel of every street at once — more than any single building would.
 - Sky was flat white overcast and the light was soft; the laterite reads orange-brown, the tar
   mid-grey, the vegetation very saturated green.
 
+## Third Gate has two gates, not one
+
+The owner's correction after watching this back: the gate complex has **an entrance gate and an exit
+gate**, both with the statue and the ornaments. On the day of filming the **entrance was locked**, so
+the keke went in through the **exit** gate — which is why only one is seen here. The owner will film
+the entrance separately.
+
+`world/EastGate.ts` currently builds one gate. It needs the pair, with the island and the statue
+between them, and a way to show one of them shut.
+
+## What was done on 2 January from this video
+
+- The forecourt and shuttle park outside the gate are now **bare red laterite**, not mown lawn
+  (`areas` `n:third-gate-forecourt` and `n:shuttle-park` in `campus-2026.json`).
+- Five buildings standing in the forecourt were removed: OSM `1100988990`, `1100988989`, `778598809`,
+  `778598808`, `1132362064`. **If any of those is real, say so and it goes back.**
+- Nine shade trees and four palms were placed round the park, as the video shows them.
+- A new area kind **`earthpark`** parks vehicles on bare earth instead of concrete
+  (`CampusUpdate.ts`, `OSMWorld.ts`), used for `n:shuttle-rank`.
+- Every road with a footway now has the **open concrete drain** along its outer edge
+  (`StreetDressing.ts`, `DRAIN_W`, `DRAIN_RIM`). It is shallow and has a rim you step over, so
+  nothing can fall into it.
+
+Still to do here: the kekes themselves. The rank fills with cars and a korope, because parked kekes
+need their own instanced rank (the keke model is stored as parts, unlike `okadaRank`). The bench and
+the open waiting shed are not built yet either.
+
 ## What is still missing
 
 The walk from First Gate through the highway and the First Gate streets was cut off, and the owner

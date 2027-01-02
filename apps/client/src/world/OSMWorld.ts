@@ -458,16 +458,17 @@ export class OSMWorld {
       const kind = f.tags.leisure || f.tags.amenity || f.tags.landuse;
       let mat: THREE.Material | null = null;
       const court = kind === 'pitch' && COURT_SPORTS.includes(f.tags.sport), earth = kind === 'pitch' && f.tags.sport === 'laterite';
+      const earthPark = kind === 'parking' && f.tags.surface === 'ground'; // vehicles stand on bare laterite, as at the gates
       if (court) { this.courts.push({ ring: cleanRing(f.pts!), sport: f.tags.sport as Sport }); continue; } // slabs with lines and nets (Courts.ts)
       if (kind === 'pitch' && !earth) mat = pitchMat;
-      else if (kind === 'parking' || kind === 'fuel') mat = f.tags.surface !== 'paving_stones' ? concrete : f.tags.colour === 'red' ? redBlocks : greyBlocks;
-      const trodden = kind === 'marketplace' || kind === 'retail' || kind === 'brownfield' || earth ? 0.85 : kind === 'farmland' ? 0.45 : 0;
+      else if ((kind === 'parking' && !earthPark) || kind === 'fuel') mat = f.tags.surface !== 'paving_stones' ? concrete : f.tags.colour === 'red' ? redBlocks : greyBlocks;
+      const trodden = kind === 'marketplace' || kind === 'retail' || kind === 'brownfield' || earth || earthPark ? 0.85 : kind === 'farmland' ? 0.45 : 0;
       if (!mat && !trodden) continue;
       const ring = cleanRing(f.pts!);
       if (ring.length < 3) continue;
       if (kind === 'pitch') this.fields.push({ ring, sport: f.tags.sport ?? 'soccer' });
       if (earth) this.addGoalposts(ring);
-      if (!mat) { this.wornAreas.push({ ring, wear: trodden }); continue; } // drawn by the ground itself
+      if (!mat) { this.wornAreas.push({ ring, wear: trodden }); if (earthPark) this.parkingLots.push(ring); continue; } // drawn by the ground itself
       const shape = new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x, -z)));
       const g = new THREE.ShapeGeometry(shape);
       g.rotateX(-Math.PI / 2); g.translate(0, 0.012, 0);
