@@ -1,7 +1,7 @@
 # CTA — handover to the next session
 
-Updated 1 January 2027 on `claude/laughing-cray-c2ea1d`. First written the day before; since then one long session went
-through the owner's complaints in §6 and began on recognisable buildings (§6.10). On 1 January 2027 the owner had all of it merged into `main`, up to `ab37eeb`.
+Updated 2 January 2027 on `claude/laughing-cray-c2ea1d`. First written the day before; since then one long session went
+through the owner's complaints in §6 and began on recognisable buildings (§6.10). The owner had all of it merged into `main` on 1 January 2027, and again on 2 January with the measured buildings, the woods and the story fixes.
 
 **The three things to know first**
 
@@ -494,9 +494,9 @@ agent to look for these in Street View; its notes are for finding out which buil
 
 ---
 
-## 10. State on 1 January 2027
+## 10. State on 2 January 2027
 
-- Branch `claude/laughing-cray-c2ea1d` and `main` were level at `ab37eeb` on 1 January 2027. Nothing more goes to `main` without a fresh yes from the owner.
+- On 2 January 2027 the owner had everything merged into `main` again; it and `claude/laughing-cray-c2ea1d` are level at the commit that says so. Nothing more goes to `main` without a fresh yes from the owner.
 - 470 tests pass, types are clean, the production build is clean, and none of the dev pages are in it.
   On the owner's laptop, three shards at once while it is busy can push four slow physics tests (`leap`, `onfoot`, `drive`, `cabin`) over their 20 s limit. That is `Test timed out`, not a wrong result: run that shard again alone.
 
