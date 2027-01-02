@@ -127,7 +127,7 @@ docs/                 design, story, world, movement, vehicles, research
 ```bash
 cd apps/client
 npx tsc --noEmit 2>&1 | grep -v "^zz"        # types
-npx vitest run --shard=1/2 & npx vitest run --shard=2/2 & wait   # 469 tests, split to be quick
+npx vitest run --shard=1/2 & npx vitest run --shard=2/2 & wait   # 470 tests, split to be quick
 npx vite build --outDir /tmp/dist --emptyOutDir
 ```
 
@@ -410,7 +410,12 @@ The years after "TETF PROJECT" cannot be read and are left out.
 - **Brick quarter.** Three kinds of block (`brickKind`, `brickBay`, `brickRoof` in `OSMWorld.ts`): two slopes with long windows under the eaves, one slope, and two slopes with a slot between. Eleven are set by what the video
   shows (`BRICK_KNOWN`); the others get theirs by shape and a fixed throw, so they are in the right manner but not portraits.
 
-Still different from the video: the woods behind Business Administration and beside the library are open grass in the game, the brick quarter's ground floors on posts and its little pyramid-roofed stair towers are missing but for one, and the
+- **Woods** (`woods` in `campus-2026.json`), behind Business Administration and east of the library. OpenStreetMap, the video and Sentinel-2 of 20 December 2026 all show them. Kept light on purpose: one tree in 16 m, one in three inside, and
+  a dark forest floor in the ground's own texture, which costs next to nothing. On the owner's laptop (Intel, 1366 by 768, campus alone without people or vehicles) a frame takes 13 to 18 ms on low, as before within what can be measured, and 27 to 34 on
+  medium, about 4 more than before. Measure with `tools/qa/speed.cjs` before planting more.
+- **Trees that vanished.** Near and far versions of a plant went by different measures, so at some distances neither was drawn. Fixed in `Foliage.ts`; `foliagebands.test.ts`.
+
+Still different from the video: the woods are thinner than the real ones, the brick quarter's ground floors on posts and its little pyramid-roofed stair towers are missing but for one, and the
 School of Technology's wings have smaller slits over the windows.
 
 **Everything else needs photos from the owner**: one of the front and one from a corner, with the building's name. The backs and the inner sides of the five are guesses too, where the video does not show them.
@@ -492,7 +497,7 @@ agent to look for these in Street View; its notes are for finding out which buil
 ## 10. State on 1 January 2027
 
 - Branch `claude/laughing-cray-c2ea1d` and `main` were level at `ab37eeb` on 1 January 2027. Nothing more goes to `main` without a fresh yes from the owner.
-- 469 tests pass, types are clean, the production build is clean, and none of the dev pages are in it.
+- 470 tests pass, types are clean, the production build is clean, and none of the dev pages are in it.
   On the owner's laptop, three shards at once while it is busy can push four slow physics tests (`leap`, `onfoot`, `drive`, `cabin`) over their 20 s limit. That is `Test timed out`, not a wrong result: run that shard again alone.
 
 **What was looked at, and how far**
@@ -521,10 +526,12 @@ agent to look for these in Street View; its notes are for finding out which buil
 
 - **Dare's story: done on 2 January 2027** with `story.cjs`, all 16 missions, first choice each time, low quality, people moved from place to place by the script. Fixed on the way: a crash when a vehicle with a story passenger in it
   was taken away far from the lead (`StoryStage.ts`, `passenger.test.ts`); a passenger who loaded late and stayed in the seat; and sleeping through the night the story was waiting for. Favour's story, the other choices and the title page (`flow.cjs`) are still to do.
+- **Memory decides whether the whole game runs here.** With 3 GB already in swap it crawled, and then crashed, at a place it had passed before. Look at `free -m` first, and start long stories at a later mission with `START=`. The `systemd-run`
+  cap above does not hold the browser: Chromium moves itself to a scope of its own.
 - The older note on this: tried twice on 31 December without a result: at the script's own 480 by 270
   the title logo covers the New Game button, and at 960 by 540 the run was stopped after 160 s with nothing printed. Classes and errands that moved to the 500-seater, and the shorter tail in *You Owe Me*, have only been tested in code. The road past ICT was made formal, which moved plants all over the map, so watch for
   a trunk standing where a mission wants somebody.
-- The whole game with the new trees: that machine had too little memory. Frame rate was never measured on a real graphics card, only triangles.
+- The whole game with the new trees: that machine had too little memory. Frame rate of the whole game, with people and traffic, was never measured on a real graphics chip; the campus alone was (§6.10).
 - Favour riding a keke in the game; both tries ran out of memory.
 - High quality, for any of it.
 - What the new fights and quarrels do in the middle of a mission, or in heavy traffic.

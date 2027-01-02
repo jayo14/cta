@@ -28,7 +28,8 @@ The whole game takes about 1 GB of memory in the headless browser. On a machine 
 at a time and nothing beside it: when memory runs out the system kills programs, and not only this one.
 `systemd-run --user --scope -p MemoryMax=1500M -p MemorySwapMax=700M ./with.sh '…'` keeps it to its own share.
 
-`GPU=1` before `node story.cjs` or `flow.cjs` uses the machine's own graphics chip instead of drawing on the processor.
+`GPU=1` before `node story.cjs` or `flow.cjs` uses the machine's own graphics chip instead of drawing on the processor. On the owner's laptop the whole game has
+not yet finished loading that way (one try, 80 s, with memory nearly full); the campus alone does, see `speed.cjs`.
 
 The first frame at `q=high` can take over 30 s, so screenshots need a long timeout
 (`p.screenshot({..., timeout: 150000})`).
