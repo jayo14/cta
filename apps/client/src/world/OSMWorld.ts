@@ -5,6 +5,7 @@ import { buildCampusFence } from './CampusGate';
 import { BuildingLOD } from './BuildingLOD';
 import { campusToday, type CampusUpdate, type Look, type MapFeature as Feature } from './CampusUpdate';
 import { buildSignage } from './Signage';
+import { kekeRank } from './ShuttleRank';
 import { ParkedCars } from './ParkedCars';
 import { buildGateLife, type Post } from './GateLife';
 import { buildRoleProps } from './RoleProps';
@@ -255,6 +256,8 @@ export class OSMWorld {
   buildingLOD?: BuildingLOD;
   /** car-park polygons from OSM (amenity=parking) */
   parkingLots: V2[][] = [];
+  /** lots that are a shuttle rank on bare earth: koropes and kekes wait there, not private cars */
+  shuttleLots = new Set<number>();
   /** football pitches, for the map */
   fields: { ring: V2[]; sport: string }[] = [];
   parked?: ParkedCars;
@@ -302,7 +305,8 @@ export class OSMWorld {
     onProgress('Building campus fence…'); this.buildFence();
     onProgress('Putting up signs…'); this.buildSignageLater?.();
     onProgress('Parking cars…');
-    this.parked = new ParkedCars(this.physics, this.parkingLots, (x, z) => { const v = this.grid.get(x, z); return v === 0 || v === 1; });
+    this.parked = new ParkedCars(this.physics, this.parkingLots, (x, z) => { const v = this.grid.get(x, z); return v === 0 || v === 1; }, 7, this.shuttleLots);
+    for (const i of this.shuttleLots) { const rank = kekeRank(this.physics, this.parkingLots[i]); if (rank) this.group.add(rank); }
     this.group.add(this.parked.root);
     // car parks are paved: keep trees and ground cover out of them
     for (const ring of this.parkingLots) {
@@ -468,7 +472,7 @@ export class OSMWorld {
       if (ring.length < 3) continue;
       if (kind === 'pitch') this.fields.push({ ring, sport: f.tags.sport ?? 'soccer' });
       if (earth) this.addGoalposts(ring);
-      if (!mat) { this.wornAreas.push({ ring, wear: trodden }); if (earthPark) this.parkingLots.push(ring); continue; } // drawn by the ground itself
+      if (!mat) { this.wornAreas.push({ ring, wear: trodden }); if (earthPark) { this.shuttleLots.add(this.parkingLots.length); this.parkingLots.push(ring); } continue; } // drawn by the ground itself
       const shape = new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x, -z)));
       const g = new THREE.ShapeGeometry(shape);
       g.rotateX(-Math.PI / 2); g.translate(0, 0.012, 0);

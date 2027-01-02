@@ -107,14 +107,15 @@ export class ParkedCars {
   static NEAR = 32;
   private colliders: (RAPIER.Collider | null)[] = [];
 
-  constructor(private physics: Physics, lots: V2[][], isFree: (x: number, z: number) => boolean, seed = 7) {
+  constructor(private physics: Physics, lots: V2[][], isFree: (x: number, z: number) => boolean, seed = 7, shuttle = new Set<number>()) {
     let s = seed; const rand = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
     this.root.name = 'parked-cars';
     const parks = lots.map((ring) => layoutBays(ring, isFree, rand, 0.5)); this.bays = parks.flat();
+    const shuttleBay = new Set(parks.flatMap((park, i) => (shuttle.has(i) ? park : [])));
     this.occupied = this.bays.filter((b) => b.occupied);
     this.paintLines();
     if (!this.occupied.length) return;
-    for (const _ of this.occupied) this.kinds.push(passengerCar(rand()));
+    for (const b of this.occupied) this.kinds.push(shuttleBay.has(b) ? 'korope' : passengerCar(rand())); // a shuttle rank is koropes, not private cars
     for (const kind of Object.keys(CHASSIS_Y) as CarId[]) {
       if (!this.kinds.includes(kind)) continue;
       const of = shapes(kind);

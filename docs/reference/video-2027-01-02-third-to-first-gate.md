@@ -90,9 +90,11 @@ between them, and a way to show one of them shut.
   (`StreetDressing.ts`, `DRAIN_W`, `DRAIN_RIM`). It is shallow and has a rim you step over, so
   nothing can fall into it.
 
-Still to do here: the kekes themselves. The rank fills with cars and a korope, because parked kekes
-need their own instanced rank (the keke model is stored as parts, unlike `okadaRank`). The bench and
-the open waiting shed are not built yet either.
+- The rank is now **kekes and koropes**, not private cars: a shuttle lot fills with koropes
+  (`ParkedCars`), and `world/ShuttleRank.ts` stands a row of kekes nose-out in front of them, solid,
+  with their own fleet numbers. Both models already existed (`makeKeke`, the `korope` car).
+
+Still to do here: the bench and the open waiting shed.
 
 ## What is still missing
 
