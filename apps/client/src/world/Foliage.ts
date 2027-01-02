@@ -20,7 +20,7 @@ export interface FoliageRanges { near: number; far: number; shadow: number }
 export class Foliage {
   readonly group = new THREE.Group();
   private cells = new Map<string, Cell>();
-  private layers: { cells: Cell[]; ranges: FoliageRanges; cast: boolean }[] = [];
+  private layers: { cells: Cell[]; ranges: FoliageRanges; cast: boolean; proxied: boolean }[] = [];
   private t = 0;
   /** far proxies of every plant kind, baked per cell into one vertex-coloured mesh (one draw per cell) */
   private farBake = new Map<string, THREE.BufferGeometry[]>();
@@ -79,7 +79,7 @@ export class Foliage {
       layerCells.push(cell);
       this.cells.set(`${this.layers.length}:${k}`, cell);
     }
-    this.layers.push({ cells: layerCells, ranges, cast });
+    this.layers.push({ cells: layerCells, ranges, cast, proxied: !!proxy });
   }
 
   /**
@@ -98,12 +98,14 @@ export class Foliage {
   /** Build the baked far meshes; call once after every add(). */
   finalize() {
     const R = this.farRanges; if (!R) return;
-    for (const [, geos] of this.farBake) {
+    for (const [key, geos] of this.farBake) {
       const geo = mergeGeometries(geos, false); if (!geo) continue;
       geo.computeBoundingSphere();
       const mesh = new THREE.Mesh(geo, this.farMat);
       mesh.receiveShadow = true; mesh.castShadow = false; mesh.visible = false;
       this.group.add(mesh);
+      // the plants themselves go by the same measure as the mesh that stands in for them, or there are distances at which neither is drawn
+      this.layers.forEach((L, i) => { const c = this.cells.get(`${i}:${key}`); if (c && L.proxied) { c.center.copy(geo.boundingSphere!.center); c.radius = geo.boundingSphere!.radius; } });
       this.farCells.push({ center: geo.boundingSphere!.center.clone(), radius: geo.boundingSphere!.radius, mesh, near: R.near, far: R.far });
     }
     this.farBake.clear();
