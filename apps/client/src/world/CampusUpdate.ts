@@ -6,7 +6,7 @@ type V2 = [number, number];
 export interface MapFeature { id: number | string; t: string; tags: Record<string, string>; pts?: V2[]; p?: V2 }
 
 /** How a building looks: floors, wall style from Textures.WALL_STYLES and roof colour, or 'flat'. 'own': its landmark module draws the roof, or (as a style) all of it. `ribs`: upright piers between the bays of the long sides. */
-export interface Look { floors?: number; roof?: string; style?: string; ribs?: boolean }
+export interface Look { floors?: number; roof?: string; style?: string; ribs?: boolean; /** metres from floor to floor, where it was measured */ storey?: number }
 
 type Rect = [cx: number, cz: number, w: number, d: number, angle: number];
 

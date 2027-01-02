@@ -22,6 +22,7 @@ import { buildPtdf } from './PtdfBuilding';
 import { buildSocialSciences } from './SocialSciences';
 import { buildEstateManagement } from './EstateManagement';
 import { buildCreamBlock, buildCreamHall } from './CreamBlocks';
+import { buildPumpHouse, buildYardShed } from './WorkshopYard';
 import { stainedConcrete } from './Masonry';
 import { COURT_SPORTS, buildCourts, buildHelipad, type Sport } from './Courts';
 import { buildEastGate } from './EastGate';
@@ -549,7 +550,7 @@ export class OSMWorld {
       }
       if (info?.floors ?? look?.floors) floors = (info?.floors ?? look?.floors)!;
       if (btype === 'roof') floors = 1;
-      const h = floors * FLOOR_H + (btype === 'roof' ? 1 : 0.4);
+      const storey = look?.storey ?? FLOOR_H, h = floors * storey + (btype === 'roof' ? 1 : 0.4);
 
       // style
       let style = info?.style ?? look?.style;
@@ -590,7 +591,7 @@ export class OSMWorld {
           const A = new THREE.Vector3(p[0], 0, p[1]), B = new THREE.Vector3(q[0], 0, q[1]);
           const Bt = new THREE.Vector3(q[0], h, q[1]), At = new THREE.Vector3(p[0], h, p[1]);
           // whole bays, so that no window is cut by a corner; short returns and the ends of ribbed wings have none
-          const bays = Math.max(1, Math.round(len / 4)), u0 = Math.floor(hash01(`${f.id}/${i}`) * 4), vt = h / FLOOR_H;
+          const bays = Math.max(1, Math.round(len / 4)), u0 = Math.floor(hash01(`${f.id}/${i}`) * 4), vt = h / storey;
           const ribbed = !!look?.ribs && len > 20;
           if (look?.ribs && !ribbed) get(`end:${style}:${tileKey}`, blankMat(style)).quad(A, B, Bt, At, n, [0, 0, len / 6, 0, len / 6, 1, 0, 1]);
           else if (len < 2.4) get(`gable:${style}:${tileKey}`, plainMats[style]).quad(A, B, Bt, At, n, [0, 0, 1, 0, 1, 1, 0, 1]);
@@ -610,7 +611,7 @@ export class OSMWorld {
             const lb = get(`ledge:${tileKey}`, ledgeMat);
             const o = 0.35, upN = new THREE.Vector3(0, 1, 0), dn = new THREE.Vector3(0, -1, 0);
             for (let fl = 1; fl <= floors; fl++) {
-              const y = fl * FLOOR_H - 0.05;
+              const y = fl * storey - 0.05;
               const P = (q2: V2, off: number, yy: number) => new THREE.Vector3(q2[0] + n.x * off, yy, q2[1] + n.z * off);
               lb.quad(P(p, o, y - 0.18), P(q, o, y - 0.18), P(q, o, y + 0.1), P(p, o, y + 0.1), n, [0, 0, len / 3, 0, len / 3, 0.1, 0, 0.1]);
               lb.quad(P(p, 0, y + 0.1), P(q, 0, y + 0.1), P(q, o, y + 0.1), P(p, o, y + 0.1), upN, [0, 0, len / 3, 0, len / 3, 0.1, 0, 0.1]);
@@ -865,7 +866,8 @@ export class OSMWorld {
     known('BUSINESS ADMINISTRATION', (b) => buildGalleryBlock(ctx, b.pts, { name: 'business-administration', painted: 1, sign: 'BUSINESS ADMINISTRATION' }));
     const twin = this.buildings.find((q) => String(q.id) === '793629095'); if (twin) raise(twin, buildGalleryBlock(ctx, twin.pts, { name: 'business-twin', painted: -1 }));
     const byId = (id: string) => this.buildings.find((q) => String(q.id) === id), five = ['1057390596', '1057390602', '1057390603', '1057390604', '1057390605'].map(byId), shops = byId('1057390603');
-    if (shops && five.every(Boolean)) raise(shops, buildWorkshops(ctx, five.map((b) => b!.pts)));
+    if (shops && five.every(Boolean)) raise(shops, buildWorkshops(ctx, five.map((b) => b!.pts), { name: 'workshops', blue: 2, mended: 1, hedges: true }));
+    const four = ['1057390618', '1057390619', '1057390620', '1057390621'].map(byId), lathes = byId('1057390620'); if (lathes && four.every(Boolean)) raise(lathes, buildWorkshops(ctx, four.map((b) => b!.pts), { name: 'mechanical', blue: 0, mended: 1, hedges: false }));
     const mural = byId('1088535238'), arts = byId('1088535239'), link = byId('1088535240'), hall = byId('1088535241'); if (mural && arts) raise(arts, buildArtBlock(ctx, mural.pts, arts.pts, [link, hall].flatMap((b) => (b ? [b.center] : []))));
     const plan = (id: string) => byId(id)?.pts ?? null, put = (id: string, f: (pts: V2[]) => Landmark) => { const b = byId(id); if (b) raise(b, f(b.pts)); };
     put('778598797', (p) => buildMedicalCentre(ctx, p, plan('778598795')));
@@ -874,6 +876,7 @@ export class OSMWorld {
     put('1088535626', (p) => buildEstateManagement(ctx, p, plan('1088535624'), plan('1088535625'), plan('1088535621'), plan('1088535243')));
     put('1057390597', (p) => buildCreamBlock(ctx, p));
     put('778598794', (p) => buildCreamHall(ctx, p));
+    put('ob:6FR5JGQF+G8HV', (p) => buildPumpHouse(ctx, p)); put('ob:6FR5JGQF+F4X9', (p) => buildYardShed(ctx, p));
     this.glowMats.push(...this.landmarks.flatMap((l) => l.glowMats));
     buildCourts(ctx, this.courts);
     if (this.helipad) buildHelipad(ctx, this.helipad.at, this.helipad.up);

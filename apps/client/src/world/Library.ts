@@ -82,7 +82,7 @@ function walkFrom(ctx: SiteContext, p: V2, reach: number): V2[] {
 export function buildLibrary(ctx: SiteContext, pts: V2[], height: number): Landmark {
   const f = entrance(ctx, pts), W = f.len, D = f.deep, H = height;
   const site = new Site(ctx, 'library-complex', f.mid, f.n);
-  const RW = 8.6, RD = 4.5; // the recess
+  const RW = 10.4, RD = 4.5; // the recess
 
   const pale = new THREE.MeshStandardMaterial({ map: plasterTexture('#c3c6c3', 71), roughness: 0.9 });
   const white = new THREE.MeshStandardMaterial({ map: plasterTexture('#e2e3de', 72), roughness: 0.85 });
@@ -108,7 +108,7 @@ export function buildLibrary(ctx: SiteContext, pts: V2[], height: number): Landm
   const ribbon = (len: number, x: number, z: number, turn: number) => {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = turn; site.root.add(g);
     site.add(new THREE.BoxGeometry(len, 3.05, 0.16), pale, 0, 1.52, 0.02, g);
-    for (const [y, d] of [[3.2, 0.6], [6.55, 0.4], [H - 0.15, 0.3]]) site.add(new THREE.BoxGeometry(len + 0.02, 0.26, d), white, 0, y, d / 2 - 0.05, g);
+    for (const [y, d] of [[3.5, 0.6], [7.25, 0.4], [H - 0.15, 0.3]]) site.add(new THREE.BoxGeometry(len + 0.02, 0.26, d), white, 0, y, d / 2 - 0.05, g);
     const n = Math.max(1, Math.round(len / 4)), w = len / n;
     for (let i = 0; i < n; i++) {
       const cx = -len / 2 + (i + 0.5) * w;
@@ -125,25 +125,25 @@ export function buildLibrary(ctx: SiteContext, pts: V2[], height: number): Landm
   ribbon(W, 0, -D, Math.PI);
 
   // ---- the roof: two wide slopes, ridge running back from the front, set back over the recess
-  const eave = H + 0.15, pitch = 0.115, over = 0.7, rise = (x: number) => eave + (W / 2 - Math.abs(x)) * pitch;
-  const pos: number[] = [], uv: number[] = [];
-  const quad = (a: THREE.Vector3Tuple, b: THREE.Vector3Tuple, c: THREE.Vector3Tuple, d: THREE.Vector3Tuple, along: 0 | 2) => {
-    for (const p of [a, b, c, a, c, d]) { pos.push(...p); uv.push(p[along] / 2, 0.5); }
+  const eave = H + 0.15, pitch = 0.165, over = 0.7, rise = (x: number) => eave + (W / 2 - Math.abs(x)) * pitch;
+  const tops = { pos: [] as number[], uv: [] as number[] }, ends = { pos: [] as number[], uv: [] as number[] }; // the sheets, and the pale boarding of the gables
+  const quad = (a: THREE.Vector3Tuple, b: THREE.Vector3Tuple, c: THREE.Vector3Tuple, d: THREE.Vector3Tuple, along: 0 | 2, to = tops) => {
+    for (const p of [a, b, c, a, c, d]) { to.pos.push(...p); to.uv.push(p[along] / 2, p[1] / 4); }
   };
   for (const s of [-1, 1]) {
     const e = s * (W / 2 + over), r = s * RW / 2;
     quad([e, rise(e), over], [r, rise(r), over], [r, rise(r), -D - over], [e, rise(e), -D - over], 2);
     quad([r, rise(r) - 0.5, over - RD], [0, rise(0) - 0.5, over - RD], [0, rise(0) - 0.5, -D - over], [r, rise(r) - 0.5, -D - over], 2);
     // ribbed gable ends, front and back, and the cheeks where the roof steps back over the recess
-    quad([e, eave - 0.25, over], [r, eave - 0.25, over], [r, rise(r), over], [e, rise(e), over], 0);
-    quad([r, eave - 0.25, over - RD], [0, eave - 0.25, over - RD], [0, rise(0) - 0.5, over - RD], [r, rise(r) - 0.5, over - RD], 0);
-    quad([r, eave - 0.25, over], [r, eave - 0.25, over - RD], [r, rise(r), over - RD], [r, rise(r), over], 2);
-    quad([e, eave - 0.25, -D - over], [0, eave - 0.25, -D - over], [0, rise(0), -D - over], [e, rise(e), -D - over], 0);
+    quad([e, eave - 0.25, over], [r, eave - 0.25, over], [r, rise(r), over], [e, rise(e), over], 0, ends);
+    quad([r, eave - 0.25, over - RD], [0, eave - 0.25, over - RD], [0, rise(0) - 0.5, over - RD], [r, rise(r) - 0.5, over - RD], 0, ends);
+    quad([r, eave - 0.25, over], [r, eave - 0.25, over - RD], [r, rise(r), over - RD], [r, rise(r), over], 2, ends);
+    quad([e, eave - 0.25, -D - over], [0, eave - 0.25, -D - over], [0, rise(0), -D - over], [e, rise(e), -D - over], 0, ends);
   }
-  const roof = new THREE.BufferGeometry();
-  roof.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); roof.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  roof.computeVertexNormals();
-  site.add(roof, sheet);
+  const gable = new THREE.MeshStandardMaterial({ map: plasterTexture('#b9bdba', 74), roughness: 0.85, side: THREE.DoubleSide });
+  for (const [o, m] of [[tops, sheet], [ends, gable]] as const) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(o.uv, 2)); g.computeVertexNormals(); site.add(g, m);
+  }
   site.solid(W / 2, 0.5, D / 2, 0, H + 0.4, -D / 2);
   // water tanks and dishes in the well behind the ridge
   for (const [x, z] of [[-1.6, -D * 0.62], [0.9, -D * 0.62]]) site.add(new THREE.CylinderGeometry(0.95, 1, 2, 14), bronze, x, rise(x) + 0.7, z);
