@@ -127,7 +127,7 @@ docs/                 design, story, world, movement, vehicles, research
 ```bash
 cd apps/client
 npx tsc --noEmit 2>&1 | grep -v "^zz"        # types
-npx vitest run --shard=1/2 & npx vitest run --shard=2/2 & wait   # 467 tests, split to be quick
+npx vitest run --shard=1/2 & npx vitest run --shard=2/2 & wait   # 469 tests, split to be quick
 npx vite build --outDir /tmp/dist --emptyOutDir
 ```
 
@@ -404,8 +404,14 @@ All but PTDF's details stand on `raiseBlock` in the new `Block.ts`: walls on any
 The years after "TETF PROJECT" cannot be read and are left out.
 
 **Measured on 2 January 2027.** The owner asked whether NVIDIA's SceneAnything could be used on the video. Its software is not released and would not run on this laptop, but its first step, fixing the camera, is now
-`tools/measure`. It showed the library, auditorium and workshops too low and a whole row of workshops missing; all corrected. Figures in `docs/WORLD_DESIGN.md`, "Measured from the video". Still different from the video:
-trees stand where the video has open grass, the School of Technology's wings have another rhythm of windows, and the brick quarter has one general façade.
+`tools/measure`. It showed the library, auditorium and workshops too low and a whole row of workshops missing; all corrected. Figures in `docs/WORLD_DESIGN.md`, "Measured from the video". Then, at the owner's word:
+- **Trees.** `open` in `campus-2026.json` marks ground the video shows bare: nothing is planted there by chance. `trees` holds the single ones it shows. The statue lawn's outline was drawn by eye, the rest was worked out with the camera.
+- **School of Technology.** Eleven bays of 4.5 m to a wing; wide and narrow windows against the piers, every other bay the other way round (`pairFacade`).
+- **Brick quarter.** Three kinds of block (`brickKind`, `brickBay`, `brickRoof` in `OSMWorld.ts`): two slopes with long windows under the eaves, one slope, and two slopes with a slot between. Eleven are set by what the video
+  shows (`BRICK_KNOWN`); the others get theirs by shape and a fixed throw, so they are in the right manner but not portraits.
+
+Still different from the video: the woods behind Business Administration and beside the library are open grass in the game, the brick quarter's ground floors on posts and its little pyramid-roofed stair towers are missing but for one, and the
+School of Technology's wings have smaller slits over the windows.
 
 **Everything else needs photos from the owner**: one of the front and one from a corner, with the building's name. The backs and the inner sides of the five are guesses too, where the video does not show them.
 
@@ -486,7 +492,7 @@ agent to look for these in Street View; its notes are for finding out which buil
 ## 10. State on 1 January 2027
 
 - Branch `claude/laughing-cray-c2ea1d` and `main` were level at `ab37eeb` on 1 January 2027. Nothing more goes to `main` without a fresh yes from the owner.
-- 467 tests pass, types are clean, the production build is clean, and none of the dev pages are in it.
+- 469 tests pass, types are clean, the production build is clean, and none of the dev pages are in it.
   On the owner's laptop, three shards at once while it is busy can push four slow physics tests (`leap`, `onfoot`, `drive`, `cabin`) over their 20 s limit. That is `Test timed out`, not a wrong result: run that shard again alone.
 
 **What was looked at, and how far**
