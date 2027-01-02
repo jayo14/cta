@@ -28,6 +28,8 @@ The whole game takes about 1 GB of memory in the headless browser. On a machine 
 at a time and nothing beside it: when memory runs out the system kills programs, and not only this one.
 `systemd-run --user --scope -p MemoryMax=1500M -p MemorySwapMax=700M ./with.sh '…'` keeps it to its own share.
 
+`GPU=1` before `node story.cjs` or `flow.cjs` uses the machine's own graphics chip instead of drawing on the processor.
+
 The first frame at `q=high` can take over 30 s, so screenshots need a long timeout
 (`p.screenshot({..., timeout: 150000})`).
 
@@ -47,6 +49,7 @@ The first frame at `q=high` can take over 30 s, so screenshots need a long timeo
 | `attack.cjs`, `greet.cjs`, `getup.cjs` | Fighting, greetings, standing up |
 | `plants.cjs`, `trees.cjs` | Trees and hedges: on a plain ground, and on the campus alone (`zz-campus.html`: no people or vehicles, loads in 12 s, fits a small machine) |
 | `look.cjs` | The campus alone from places of your own, to compare a building with a photo of it |
+| `speed.cjs` | Frame times, draw calls and triangles on the machine's own graphics chip, from six places |
 | `spot.cjs` | Stills from given camera positions, any hour and weather |
 | `crowd.cjs` | The real crowd where the game puts it, with frame times |
 | `five.cjs` | Chosen people posed anywhere on campus (`site:` places them relative to a landmark) |
