@@ -76,21 +76,31 @@ export class StoryStage {
   }
 
   // ---------------------------------------------------------------- people
+  /** whose clothes are on the way, and what they are to do when they are here: whatever was asked last */
+  private loading = new Map<string, object>();
+  private wish = new Map<string, (a: Actor) => void>();
+  /** Has `who` do something, now or as soon as they have loaded. */
+  private async want(who: string, then: (a: Actor) => void) {
+    const have = this.actors.get(who); if (have) { then(have); return; }
+    this.wish.set(who, then); if (have === null) return; // on the way
+    const a = await this.make(who); if (!a) return;
+    const last = this.wish.get(who); this.wish.delete(who); last?.(a);
+  }
   private async make(who: string): Promise<Actor | null> {
-    const have = this.actors.get(who); if (have) return have;
-    if (have === null) return null; // on the way
-    const looks = looksOf(who); if (!looks) return null;
-    this.actors.set(who, null);
+    const looks = looksOf(who); if (!looks) { this.wish.delete(who); return null; }
+    const mine = {}; this.actors.set(who, null); this.loading.set(who, mine);
     const h = new Humanoid(this.physics);
-    if (!(await h.dress(looks, who === 'Dare' ? MOVE_SETS.male : who === 'Favour' ? MOVE_SETS.female : undefined))) { this.actors.delete(who); return null; }
-    if (!this.actors.has(who)) { h.dispose(); return null; } // sent away while loading
+    if (!(await h.dress(looks, who === 'Dare' ? MOVE_SETS.male : who === 'Favour' ? MOVE_SETS.female : undefined))) { if (this.loading.get(who) === mine) this.forget(who); return null; }
+    if (this.loading.get(who) !== mine) { h.dispose(); return null; } // sent away while loading
+    this.loading.delete(who);
     const a: Actor = { h, ref: '', at: new THREE.Vector3(), yaw: 0 };
     this.actors.set(who, a); h.called = who;
     return a;
   }
+  private forget(who: string) { this.actors.delete(who); this.loading.delete(who); this.wish.delete(who); }
   /** stand `who` in front of a place (or on the verge beside its kerb) */
-  async stand(who: string, p: Place, ref: string, kerb = false) {
-    const a = await this.make(who); if (!a) return;
+  stand(who: string, p: Place, ref: string, kerb = false) { return this.want(who, (a) => this.standing(a, p, ref, kerb)); }
+  private standing(a: Actor, p: Place, ref: string, kerb: boolean) {
     a.ref = ref; this.unseat(a);
     if (kerb) {
       const r = this.world.roads.nearestPoint(p.road.x, p.road.z, 8), dx = p.spot.x - p.road.x, dz = p.spot.z - p.road.z, d = Math.hypot(dx, dz) || 1, off = Math.min(d, 2.6);
@@ -111,15 +121,16 @@ export class StoryStage {
   }
   private unseat(a: Actor) { if (a.vehicle) { a.vehicle = undefined; a.h.unseat(); a.h.root.removeFromParent(); } }
   dismiss(who: string) {
-    const a = this.actors.get(who); this.actors.delete(who);
+    const a = this.actors.get(who); this.forget(who);
     if (a) { this.solid(a, false); this.unseat(a); a.h.dispose(); }
     if (this.tail?.who === who) this.tail = null;
     if (this.stranded === who) this.stranded = null;
   }
   /** seat `who` behind the driver */
-  async board(who: string, v: Vehicle) {
-    const a = await this.make(who); if (!a) return;
-    this.solid(a, false); a.vehicle = v; a.ref = ''; if (this.stranded === who) this.stranded = null;
+  board(who: string, v: Vehicle) { return this.want(who, (a) => this.seat(who, a, v)); }
+  private seat(who: string, a: Actor, v: Vehicle) {
+    this.unseat(a); this.solid(a, false); if (!v.root.parent) { a.ref = ''; this.stranded = who; return; } // it was taken away while they loaded
+    a.vehicle = v; a.ref = ''; if (this.stranded === who) this.stranded = null;
     v.sit(a.h, 0);
   }
   /** the vehicle a passenger is waiting in */
@@ -137,8 +148,8 @@ export class StoryStage {
   actor(who: string) { return this.actors.get(who) ?? null; }
 
   // ---------------------------------------------------------------- the tail
-  async walk(who: string, from: Place, to: Place) {
-    const a = await this.make(who); if (!a) return;
+  walk(who: string, from: Place, to: Place) { return this.want(who, (a) => this.follow(who, a, from, to)); }
+  private follow(who: string, a: Actor, from: Place, to: Place) {
     const r = this.world.roads.route(from.spot.x, from.spot.z, to.spot.x, to.spot.z) ?? [];
     const raw = [[from.spot.x, from.spot.z], ...r, [to.spot.x, to.spot.z]] as [number, number][];
     // keep to the pavement: every road point moves off the right-hand edge of the road he is on

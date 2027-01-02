@@ -972,6 +972,7 @@ export class Game {
   }
 
   private removeVehicle(v: Vehicle) {
+    this.stage?.jumpOut(v); // somebody from the story may still sit in it, far from the lead: they wait for the next one
     const d = this.traffic.driverOf(v);
     if (d?.humanoid) d.humanoid.dispose();
     v.dispose();
