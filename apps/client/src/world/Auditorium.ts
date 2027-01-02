@@ -71,8 +71,8 @@ export function buildAuditorium(ctx: SiteContext, pts: V2[]): Landmark {
   // ---- a covered drain along the west side, and a tank on its stand at the north-east corner
   for (let z = 3; z > -D - 2; z -= 1.25) site.box(1.1, 0.12, 1.1, cream, h + 6.2, 0.06, z).castShadow = false; for (let z = 3; z > -D - 2; z -= 3) site.keepClear(h + 6.2, z, 1.4);
   const tx = -h - 4.5, tz = -4; for (const a of [-1, 1]) for (const b of [-1, 1]) site.box(0.16, 6, 0.16, rail, tx + a * 1.3, 3, tz + b * 1.3, true); site.box(3.2, 0.2, 3.2, rail, tx, 6.05, tz); for (const x of [-0.8, 0.8]) site.add(new THREE.CylinderGeometry(0.74, 0.78, 1.7, 14), dark, tx + x, 7, tz);
-  site.keepClear(DX, 5, 4); site.keepClear(DX, 9, 4); const at = (x: number, z: number) => site.world(x, z);
-  return { door: site.stand(DX - 2.6, 7.2), root: site.finish([tall, low]), glowMats: [tall, low], palms: [at(h - 9, 9), at(h + 10, -3), at(h + 11, -14), at(h + 4, -D + 7)], hedges: [], masts: [] };
+  site.keepClear(DX, 5, 4); site.keepClear(DX, 9, 4);
+  return { door: site.stand(DX - 2.6, 7.2), root: site.finish([tall, low]), glowMats: [tall, low], palms: [], hedges: [], masts: [] };
 }
 let lettering: THREE.MeshStandardMaterial | null = null;
 const letters = () => (lettering ??= new THREE.MeshStandardMaterial({ transparent: true, alphaTest: 0.35, roughness: 0.7, map: canvasTex(1024, 70, (g) => { g.clearRect(0, 0, 1024, 70); g.fillStyle = '#2a2320'; g.font = '700 56px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TETF SPECIAL PROJECT 2012', 512, 37, 1000); }) }));

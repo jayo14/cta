@@ -31,6 +31,8 @@ export interface CampusUpdate {
   courts: Record<string, string>;
   /** the landing circle painted on the big car park: its middle, and which way the H stands */
   helipad: { at: V2; up: V2 };
+  /** ground where nothing is planted by chance, and the single trees that stand there */
+  open: V2[][]; trees: [kind: 'shade' | 'palm' | 'mast' | 'ball' | 'pine', x: number, z: number, size: number][];
   looks: ({ ids: string[] } & Look)[];
 }
 

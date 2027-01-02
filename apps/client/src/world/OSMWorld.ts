@@ -191,6 +191,19 @@ function standOut(buf: GeoBuf, p: V2, q: V2, n: THREE.Vector3, y0: number, y1: n
   if (y0 > 0) face(at(p, 0, y0), at(q, 0, y0), at(q, d, y0), at(p, d, y0), new THREE.Vector3(0, -1, 0), len, false);
 }
 
+/** How a block of the brick quarter is roofed: two slopes, one slope, or two slopes with a slot where the ridge would be. */
+type BrickKind = 'gable' | 'mono' | 'split';
+/** Known from the drone video; for the others their shape and a fixed throw decide, in about the mixture the video shows. */
+const BRICK_KNOWN: Record<string, BrickKind> = { '1088535243': 'split', '1088535622': 'split', '1088535621': 'mono', '1057390622': 'gable', '1057390623': 'gable', '1057390599': 'gable', '1057390601': 'gable', '1057390610': 'mono', '1057390607': 'gable', '1057390609': 'mono', '1057390633': 'gable' };
+function brickKind(id: string, o: ReturnType<typeof obb>, floors: number): BrickKind { const short = Math.min(o.w, o.d), k = hash01(`${id}/roof`); return BRICK_KNOWN[id] ?? (floors >= 3 || short < 9 || k < 0.25 ? 'mono' : k < 0.5 ? 'split' : 'gable'); }
+/** What bay `k` of a wall shows, by which way the wall looks (nx, nz): long windows under the eaves, ends nearly blank. */
+function brickBay(kind: BrickKind, o: ReturnType<typeof obb>, nx: number, nz: number, k: number, bays: number): 'bare' | 'pair' | 'ribbon' | 'slit' {
+  const ca = Math.cos(o.angle), sa = Math.sin(o.angle), across = o.w >= o.d ? -nx * sa + nz * ca : nx * ca + nz * sa, eaves = Math.abs(across) > 0.7, mid = Math.floor(bays / 2);
+  if (kind === 'gable') return eaves ? 'ribbon' : k === mid || (bays % 2 === 0 && k === mid - 1) ? 'pair' : 'bare';
+  if (kind === 'split') return eaves ? (k % 3 === 1 ? 'bare' : 'pair') : k === mid && bays > 1 ? 'slit' : 'bare';
+  return across > 0.7 ? (k === 0 && bays > 2 ? 'slit' : 'bare') : eaves ? 'ribbon' : k === bays - 1 ? 'pair' : 'bare';
+}
+
 export class OSMWorld {
   group = new THREE.Group();
   buildings: Building[] = [];
@@ -228,6 +241,9 @@ export class OSMWorld {
   /** painted courts of the sports ground */
   courts: { ring: V2[]; sport: Sport }[] = [];
   private helipad?: CampusUpdate['helipad'];
+  private openGround: { p: V2[]; x0: number; x1: number; z0: number; z1: number }[] = []; private singles: CampusUpdate['trees'] = [];
+  /** grass that the drone video shows without trees */
+  private isOpen(x: number, z: number) { return this.openGround.some((o) => x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && pointInPolygon(x, z, o.p)); }
   private fronts: CampusUpdate['fronts'] = {};
   signage?: { monuments: number; posts: number; arms: number; spots: { kind: string; x: number; z: number; yaw: number; name: string }[] };
   private buildSignageLater?: () => void;
@@ -268,7 +284,7 @@ export class OSMWorld {
     ]);
     // OSM's buildings here are from 2022-23: first what has changed since, then Google Open Buildings for the gaps
     const today = campusToday(data.features, now, ob?.features);
-    data.features = today.features; this.looks = today.looks; this.obAdded = today.added; this.helipad = now.helipad; this.fronts = now.fronts;
+    data.features = today.features; this.looks = today.looks; this.obAdded = today.added; this.helipad = now.helipad; this.openGround = now.open.map((p) => ({ p, x0: Math.min(...p.map((q) => q[0])), x1: Math.max(...p.map((q) => q[0])), z0: Math.min(...p.map((q) => q[1])), z1: Math.max(...p.map((q) => q[1])) })); this.singles = now.trees; this.fronts = now.fronts;
     // label edits made in-game with ?placeedit (kept in this browser until exported)
     places.buildings = applyOverrides(places.buildings, loadOverrides());
     this.places = places; this.regions = new Regions(renameRegions(regions, loadRegionNames()));
@@ -493,6 +509,9 @@ export class OSMWorld {
       wallMats[k] = m;
     });
     const bareBrick = new THREE.MeshStandardMaterial({ map: wallTexture({ ...WALL_STYLES.brickBlock, blank: true }, 140), roughness: 0.92 });
+    const slitBrick = new THREE.MeshStandardMaterial({ map: wallTexture({ ...WALL_STYLES.brickBlock, slit: true }, 141), roughness: 0.92 });
+    const long = { ...WALL_STYLES.brickBlock, ribbon: true }, ribbonBrick = new THREE.MeshStandardMaterial({ map: wallTexture(long, 142), roughness: 0.88, emissive: 0xffffff, emissiveMap: windowGlowTexture(242, 0.5, long), emissiveIntensity: 0 });
+    ribbonBrick.userData.nightGlow = 1.6; this.glowMats.push(ribbonBrick);
     const roofFlat = new THREE.MeshStandardMaterial({ map: concreteTexture('#9a958c'), roughness: 0.95 });
     const ledgeMat = new THREE.MeshStandardMaterial({ map: concreteTexture('#d8ceb4'), roughness: 0.9 });
     (roofFlat.map as THREE.Texture).repeat.set(1 / 5, 1 / 5);
@@ -580,6 +599,7 @@ export class OSMWorld {
       const tileKey = `${Math.floor(c[0] / 500)},${Math.floor(c[1] / 500)}`;
       const isCanopy = btype === 'roof', shed = isCanopy && inCampus && area > 300;
 
+      const brick = WALL_STYLES[style].brick && inCampus && !isCanopy && !own && area / (o.w * o.d) > 0.8 && ring.length <= 8 ? brickKind(String(f.id), o, floors) : null;
       // walls
       if (!isCanopy) {
         const walls = get(`w:${style}:${tileKey}`, wallMats[style]);
@@ -591,13 +611,14 @@ export class OSMWorld {
           const A = new THREE.Vector3(p[0], 0, p[1]), B = new THREE.Vector3(q[0], 0, q[1]);
           const Bt = new THREE.Vector3(q[0], h, q[1]), At = new THREE.Vector3(p[0], h, p[1]);
           // whole bays, so that no window is cut by a corner; short returns and the ends of ribbed wings have none
-          const bays = Math.max(1, Math.round(len / 4)), u0 = Math.floor(hash01(`${f.id}/${i}`) * 4), vt = h / storey;
+          const bays = Math.max(1, Math.round(len / (WALL_STYLES[style].pair ? 4.5 : 4))), u0 = WALL_STYLES[style].pair ? 1 : Math.floor(hash01(`${f.id}/${i}`) * 4), vt = h / storey;
           const ribbed = !!look?.ribs && len > 20;
           if (look?.ribs && !ribbed) get(`end:${style}:${tileKey}`, blankMat(style)).quad(A, B, Bt, At, n, [0, 0, len / 6, 0, len / 6, 1, 0, 1]);
           else if (len < 2.4) get(`gable:${style}:${tileKey}`, plainMats[style]).quad(A, B, Bt, At, n, [0, 0, 1, 0, 1, 1, 0, 1]);
           else if (WALL_STYLES[style].brick) for (let k = 0; k < bays; k++) { // bay by bay: about one in three is plain brick, more on the short sides
             const a = new THREE.Vector3().lerpVectors(A, B, k / bays), b = new THREE.Vector3().lerpVectors(A, B, (k + 1) / bays), bare = hash01(`${f.id}/${i}/${k}`) < (len < 13 ? 0.6 : 0.28);
-            (bare ? get(`bare:${tileKey}`, bareBrick) : walls).quad(a, b, b.clone().setY(h), a.clone().setY(h), n, [k, 0, k + 1, 0, k + 1, vt, k, vt]);
+            const how = brick ? brickBay(brick, o, n.x, n.z, k, bays) : bare ? 'bare' : 'pair';
+            (how === 'bare' ? get(`bare:${tileKey}`, bareBrick) : how === 'ribbon' ? get(`ribbon:${tileKey}`, ribbonBrick) : how === 'slit' ? get(`slit:${tileKey}`, slitBrick) : walls).quad(a, b, b.clone().setY(h), a.clone().setY(h), n, [k, 0, k + 1, 0, k + 1, vt, k, vt]);
           }
           else walls.quad(A, B, Bt, At, n, [u0, 0, u0 + bays, 0, u0 + bays, vt, u0, vt]);
           pushTri(A, B, Bt); pushTri(A, Bt, At);
@@ -649,7 +670,8 @@ export class OSMWorld {
       const pitched = (house || (!inCampus && r() < 0.7) || isCanopy) && rectangular && o.w < 40 && o.d < 40;
       const sheeted = !pitched && inCampus && !house && !isCanopy && !!roof && roof !== 'flat';
       const longSpan = sheeted && rectangular && Math.min(o.w, o.d) < 34 && Math.max(o.w, o.d) < 120;
-      if (longSpan) {
+      if (brick && sheeted) this.brickRoof(get(`r:ls:${roof}:${tileKey}`, roofMat(roof!)), get(`bare:${tileKey}`, bareBrick), get(`ledge:${tileKey}`, ledgeMat), o, h, brick, pushTri);
+      else if (longSpan) {
         this.longSpanRoof(get(`r:ls:${roof}:${tileKey}`, roofMat(roof!)), get(`clere:${tileKey}`, clereGlass),
           get(`gable:${style}:${tileKey}`, plainMats[style]), o, h, pushTri, !WALL_STYLES[style].brick);
       } else if ((sheeted || (shed && !pitched && !!roof && roof !== 'flat')) && area < 6000) {
@@ -761,6 +783,27 @@ export class OSMWorld {
         face(gable, [P(a, h, c0), P(a, h, c1), P(a, y1, c1), P(a, y0, c0)], [0, 0, 1, 0, 1, 1, 0, 1], true, true);
       }
     }
+  }
+
+  /** The roofs of the brick quarter, as the drone video shows them (26 to 48 s): flush with the walls, a pale board along every edge. */
+  private brickRoof(roof: GeoBuf, wall: GeoBuf, trim: GeoBuf, o: ReturnType<typeof obb>, h: number, kind: BrickKind, pushTri: (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => void) {
+    const alongX = o.w >= o.d, L = (alongX ? o.w : o.d) / 2, S = (alongX ? o.d : o.w) / 2, ca = Math.cos(o.angle), sa = Math.sin(o.angle), v = 0.22, slot = 0.7;
+    const P = (a: number, y: number, c: number) => { const lx = alongX ? a : c, lz = alongX ? c : a; return new THREE.Vector3(o.cx + lx * ca - lz * sa, y, o.cz + lx * sa + lz * ca); };
+    const top = h + (kind === 'mono' ? Math.min(1.9, S * 0.32) : S * 0.3);
+    // the roof cut across: [how far from the middle, height]
+    const line: [number, number][] = kind === 'mono' ? [[-S, h], [S, top]] : kind === 'split' ? [[-S, h], [-slot, top], [-slot, h + 0.1], [slot, h + 0.1], [slot, top], [S, h]] : [[-S, h], [0, top], [S, h]];
+    const put = (b: GeoBuf, q: THREE.Vector3[], uv: number[], out: THREE.Vector3) => { let n = quadNormal(q); if (n.dot(out) < 0) { q = [q[0], q[3], q[2], q[1]]; uv = [uv[0], uv[1], uv[6], uv[7], uv[4], uv[5], uv[2], uv[3]]; n = n.negate(); } b.quad(q[0], q[1], q[2], q[3], n, uv); if (b !== trim) { pushTri(q[0], q[1], q[2]); pushTri(q[0], q[2], q[3]); } };
+    const up = new THREE.Vector3(0, 1, 0), mid = P(0, 0, 0), ahead = P(1, 0, 0).sub(mid), across = P(0, 0, 1).sub(mid), ends = [-1, 1];
+    for (let i = 0; i < line.length - 1; i++) {
+      const [c0, y0] = line[i], [c1, y1] = line[i + 1];
+      if (c0 === c1) { put(wall, [P(-L, y0, c0), P(L, y0, c0), P(L, y1, c0), P(-L, y1, c0)], [-L / 4, y0 / 3.3, L / 4, y0 / 3.3, L / 4, y1 / 3.3, -L / 4, y1 / 3.3], across.clone().multiplyScalar(c0 < 0 ? 1 : -1)); continue; } // the cheeks of the slot
+      const a = i === 0 ? -v : 0, b = i === line.length - 2 ? v : 0, k = (y1 - y0) / (c1 - c0), A: [number, number] = [c0 + a, y0 + a * k + 0.06], B: [number, number] = [c1 + b, y1 + b * k + 0.06], w = Math.hypot(B[0] - A[0], B[1] - A[1]) / 3;
+      put(roof, [P(-L - v, A[1], A[0]), P(L + v, A[1], A[0]), P(L + v, B[1], B[0]), P(-L - v, B[1], B[0])], [-L / 3, 0, L / 3, 0, L / 3, w, -L / 3, w], up);
+      for (const e of ends) { const x = e * L, z = e * (L + v), out = ahead.clone().multiplyScalar(e); // brick up to the slope, and the board along it
+        put(wall, [P(x, h - 0.02, c0), P(x, h - 0.02, c1), P(x, y1, c1), P(x, y0, c0)], [c0 / 4, h / 3.3, c1 / 4, h / 3.3, c1 / 4, y1 / 3.3, c0 / 4, y0 / 3.3], out); put(trim, [P(z, A[1] - 0.24, A[0]), P(z, B[1] - 0.24, B[0]), P(z, B[1] + 0.02, B[0]), P(z, A[1] + 0.02, A[0])], [0, 0, w, 0, w, 0.1, 0, 0.1], out); }
+    }
+    for (const e of ends) { const [c, y] = e < 0 ? line[0] : line[line.length - 1], out = across.clone().multiplyScalar(e), z = c + e * v; put(trim, [P(-L - v, y - 0.26, z), P(L + v, y - 0.26, z), P(L + v, y + 0.04, z), P(-L - v, y + 0.04, z)], [0, 0, L / 2, 0, L / 2, 0.1, 0, 0.1], out); }
+    if (kind === 'mono') put(wall, [P(-L, h - 0.02, S), P(L, h - 0.02, S), P(L, top, S), P(-L, top, S)], [-L / 4, h / 3.3, L / 4, h / 3.3, L / 4, top / 3.3, -L / 4, top / 3.3], across);
   }
 
   private hipRoof(buf: GeoBuf, o: ReturnType<typeof obb>, h: number, pushTri: (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => void) {
@@ -908,7 +951,7 @@ export class OSMWorld {
     };
     const [gx, gz] = this.mainGate, ict = this.named.find((b) => b.role === 'ict')?.center ?? this.mainGate;
     // what kind a tree is does not touch the dice that say where it stands
-    const kin = rng(4242), leafy = (x: number, z: number, m: THREE.Matrix4, wild: boolean) => { const k = kin(); if (k < 0.24) almond.push(m); else if (wild && k > 0.95) { pines.push(m); } else shade.push(m); trunk(x, z, 0.35); };
+    const kin = rng(4242), leafy = (x: number, z: number, m: THREE.Matrix4, wild: boolean) => { const k = kin(); if (this.isOpen(x, z)) return; if (k < 0.24) almond.push(m); else if (wild && k > 0.95) { pines.push(m); } else shade.push(m); trunk(x, z, 0.35); };
 
     // Along campus roads. The drive in from the main gate and the road past the ICT Centre are formal: clipped hedge
     // behind the pavement, mast trees and palms in step. Other roads get looser shade trees.
@@ -927,8 +970,9 @@ export class OSMWorld {
           if (!avenue && r() < 0.2) continue;
           const [x, z] = at(t, side * (e.width / 2 + (avenue ? 5.2 : 5)));
           if (this.grid.get(x, z) !== 0 || Math.hypot(x - gx, z - gz) < 20) continue;
-          if (avenue ? k % 3 === 2 : r() < 0.25) { palms.push(tr(x, z, 0.9 + r() * 0.3)); trunk(x, z, 0.25); }
-          else if (avenue) { mast.push(tr(x, z, 0.85 + r() * 0.3)); trunk(x, z, 0.25); }
+          const open = this.isOpen(x, z); // the dice are thrown all the same, so that the plants after this one stay where they are
+          if (avenue ? k % 3 === 2 : r() < 0.25) { const m = tr(x, z, 0.9 + r() * 0.3); if (!open) { palms.push(m); trunk(x, z, 0.25); } }
+          else if (avenue) { const m = tr(x, z, 0.85 + r() * 0.3); if (!open) { mast.push(m); trunk(x, z, 0.25); } }
           else leafy(x, z, tr(x, z, 0.85 + r() * 0.4), false);
         }
       }
@@ -939,9 +983,11 @@ export class OSMWorld {
       if (this.grid.get(x, z) !== 0) continue;
       const roll = r(), campus = this.isInCampus(x, z);
       if (roll < (campus ? 0.24 : 0.12)) leafy(x, z, tr(x, z, 0.8 + r() * 0.6), campus);
-      else if (roll < 0.3) { palms.push(tr(x, z, 0.8 + r() * 0.45)); trunk(x, z, 0.25); }
+      else if (roll < 0.3) { const m = tr(x, z, 0.8 + r() * 0.45); if (!this.isOpen(x, z)) { palms.push(m); trunk(x, z, 0.25); } }
       else if (roll < 0.55) { for (let k = 0; k < 3; k++) { const sx = x + (r() - 0.5) * 5, sz = z + (r() - 0.5) * 5; if (this.grid.get(sx, sz) === 0) shrubs.push(tr(sx, sz, 0.8 + r() * 0.9)); } }
     }
+    const kinds = { shade, palm: palms, mast, ball: balls, pine: pines };
+    for (const [kind, x, z, size] of this.singles) if (this.grid.get(x, z) < 2) { kinds[kind].push(tr(x, z, size)); trunk(x, z, kind === 'ball' ? 0.15 : 0.3); } // the ones the video shows
     for (const l of this.landmarks) {
       for (const [x, z, yaw] of l.hedges) hedges.push(tr(x, z, 1, yaw));
       for (const [x, z] of l.masts) { mast.push(tr(x, z, 1.15)); trunk(x, z, 0.25); }
@@ -951,7 +997,7 @@ export class OSMWorld {
     for (const [x, z] of [...this.landmarks.flatMap((l) => l.palms), ...(this.gate?.palms ?? [])]) { palms.push(tr(x, z, 1)); trunk(x, z, 0.25); }
     // a loose stand of whistling pine round the art lawn, as in the owner's drone video
     const art = this.named.find((b) => /ART & INDUSTRIAL/.test(b.name ?? ''));
-    if (art) for (let i = 0, n = 0; i < 80 && n < 13; i++) { const a = kin() * 6.283, d = 24 + kin() * 34, x = art.center[0] + Math.cos(a) * d, z = art.center[1] + Math.sin(a) * d; if (this.grid.get(x, z) !== 0 || pines.some((m) => Math.hypot(m.elements[12] - x, m.elements[14] - z) < 5)) continue; pines.push(tr(x, z, 0.85 + kin() * 0.4)); trunk(x, z, 0.3); n++; }
+    if (art) for (let i = 0, n = 0; i < 80 && n < 13; i++) { const a = kin() * 6.283, d = 24 + kin() * 34, x = art.center[0] + Math.cos(a) * d, z = art.center[1] + Math.sin(a) * d; if (this.grid.get(x, z) !== 0 || this.isOpen(x, z) || pines.some((m) => Math.hypot(m.elements[12] - x, m.elements[14] - z) < 5)) continue; pines.push(tr(x, z, 0.85 + kin() * 0.4)); trunk(x, z, 0.3); n++; }
     for (const [x, z] of this.gate?.trees ?? []) { shade.push(tr(x, z, 1.1)); trunk(x, z, 0.35); }
 
     const P = this.profile, tree = { near: P.foliageNear, far: P.foliageFar, shadow: P.foliageShadow }, low = { near: P.groundCover, far: P.groundCover, shadow: 0 };
