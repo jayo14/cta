@@ -22,7 +22,7 @@ const letters = (rows: string[]) => new THREE.MeshStandardMaterial({ transparent
  */
 export function buildSocialSciences(ctx: SiteContext, west: V2[], long: V2[] | null, mid: V2[] | null): Landmark {
   const all = [...west, ...(long ?? []), ...(mid ?? [])], site = new Site(ctx, 'social-sciences', middle(all), NORTH), plaster = (c: string, k: number) => new THREE.MeshStandardMaterial({ map: plasterTexture(c, k), roughness: 0.9 });
-  const white = plaster('#e2e3dc', 231), rim = plaster('#c9cac3', 232), foot = plaster('#8fb3c4', 233), roof = roofSheet('#a6d3de', 81), wall = rooms(41, '#cfd8d6'), win = paneMaterial({ cols: 5, rows: 3, frame: '#cfd4d0', seed: 81, open: 1 }), small = paneMaterial({ cols: 2, rows: 3, frame: '#cfd4d0', seed: 82 }), tank = new THREE.MeshStandardMaterial({ color: 0x20303f, roughness: 0.55 }), slab = plaster('#aaa79c', 234);
+  const white = plaster('#e2e3dc', 231), rim = plaster('#c9cac3', 232), foot = plaster('#8fb3c4', 233), roof = roofSheet('#8cc3d6', 81), wall = rooms(41, '#cfd8d6'), win = paneMaterial({ cols: 5, rows: 3, frame: '#cfd4d0', seed: 81, open: 1 }), small = paneMaterial({ cols: 2, rows: 3, frame: '#cfd4d0', seed: 82 }), tank = new THREE.MeshStandardMaterial({ color: 0x20303f, roughness: 0.55 }), slab = plaster('#aaa79c', 234);
   const windows: Side = { kind: 'windows', pane: win, w: 2.3, h: 1.25, every: 3.1, sill: 1.15 }, few: Side = { kind: 'windows', pane: small, w: 0.95, h: 1.3, every: 6.2, sill: 1.1 }, gallery: Side = { kind: 'gallery', rooms: wall, bay: 3.9 };
   const S = 3.4, look = { floors: 2, storey: S, wall: white, trim: rim, base: foot, roof: { kind: 'parapet' as const, sheet: roof, up: 0.95 } }, H = 2 * S + 0.3;
   const reach = (P: V2[], s: 1 | -1) => Math.max(...P.map((p) => p[1] * s)); // how far its wings stand out on that side
@@ -41,5 +41,7 @@ export function buildSocialSciences(ctx: SiteContext, west: V2[], long: V2[] | n
     const P = block(west, -1), z = -reach(P, -1), ends = P.filter((p) => p[1] < z + 2.5).map((p) => p[0]), x = Math.max(...ends), n = Math.max(...P.map((p) => p[1]));
     const m = site.add(new THREE.PlaneGeometry(5.6, 1.85), sign, x - 8, 3.95, z - 0.09); m.rotation.y = Math.PI; m.castShadow = false; if (!long) door = site.stand(x, n + 2.4);
   }
+  // ---- two black tanks on a concrete plinth in the grass behind the gallery; their place was measured on the video (9 s), to a few metres
+  { const [x, z] = site.local([-64, 34]), black = new THREE.MeshStandardMaterial({ color: 0x17191b, roughness: 0.5 }), slab = new THREE.MeshStandardMaterial({ map: plasterTexture('#a9a294', 311), roughness: 0.95 }); site.box(5.4, 0.7, 2.6, slab, x, 0.35, z, true); for (const s of [-1, 1]) { site.add(new THREE.CylinderGeometry(0.95, 1.0, 1.9, 16), black, x + s * 1.25, 1.65, z); site.add(new THREE.CylinderGeometry(0.4, 0.92, 0.32, 16), black, x + s * 1.25, 2.76, z); site.solid(1, 1, 1, x + s * 1.25, 1.6, z); } site.keepClear(x, z, 4); }
   return { door, root: site.finish([win, small]), glowMats: [win, small], palms: [], hedges: [], masts: [] };
 }
